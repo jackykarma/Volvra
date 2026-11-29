@@ -1,0 +1,25 @@
+# 由 Agent 根据 detect-test-tasks 输出填写 gradle_tasks；勿保留占位冒号任务进执行。
+profile: standard
+project_root: .
+modules: []
+params:
+  blocking: true
+  require_device: auto
+tiers:
+  - id: unit
+    required: true
+    gradle_tasks:
+      # 示例: [":app:testDebugUnitTest"]
+      []
+  - id: screenshot
+    required: false
+    gradle_tasks: []
+  - id: instrumented
+    required: false
+    gradle_tasks: []
+    instrumentation_args:
+      # 示例 standard: annotation=Smoke
+      {}
+  - id: maestro
+    required: false
+    shell_commands: []

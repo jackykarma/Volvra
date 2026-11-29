@@ -1,0 +1,68 @@
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#E3F2FD', 'primaryTextColor': '#1565C0', 'primaryBorderColor': '#1976D2', 'lineColor': '#546E7A', 'secondaryColor': '#E8F5E9', 'tertiaryColor': '#FFF3E0'}}}%%
+flowchart TB
+    subgraph Client["客户端层"]
+        direction LR
+        App["Volvra App"]
+        Widget["桌面小组件"]
+        Wear["穿戴扩展"]
+    end
+
+    subgraph Presentation["表示层"]
+        direction TB
+        Nav["Navigation Compose"]
+        VM["ViewModel"]
+        UiState["UiState / Event"]
+    end
+
+    subgraph Domain["领域层"]
+        direction TB
+        UC1["SyncMediaUseCase"]
+        UC2["ResolveConflictUseCase"]
+        Policy["同步策略引擎"]
+    end
+
+    subgraph Data["数据层"]
+        direction TB
+        Repo["MediaRepository"]
+        Local["Room + DataStore"]
+        Remote["Cloud API Client"]
+    end
+
+    subgraph Platform["平台与系统"]
+        direction LR
+        WorkMgr["WorkManager"]
+        Account["AccountManager"]
+        Files["MediaStore / SAF"]
+    end
+
+    subgraph External["外部服务"]
+        CDN["对象存储 CDN"]
+        IdP["身份提供方 OAuth"]
+    end
+
+    App --> Nav
+    Widget --> UC1
+    Wear --> UC2
+    Nav --> VM
+    VM --> UiState
+    VM --> UC1
+    VM --> UC2
+    UC1 --> Policy
+    UC2 --> Policy
+    UC1 --> Repo
+    UC2 --> Repo
+    Repo --> Local
+    Repo --> Remote
+    Repo --> WorkMgr
+    VM --> Account
+    Repo --> Files
+    Remote --> CDN
+    Remote --> IdP
+
+    style Client fill:#E0F7FA,stroke:#0097A7,stroke-width:2px
+    style Presentation fill:#E3F2FD,stroke:#1976D2,stroke-width:2px
+    style Domain fill:#E8F5E9,stroke:#388E3C,stroke-width:2px
+    style Data fill:#FFF3E0,stroke:#F57C00,stroke-width:2px
+    style Platform fill:#E3F2FD,stroke:#1976D2,stroke-width:2px
+    style External fill:#FFF8E1,stroke:#FFC107,stroke-width:2px
+    style Policy fill:#FFF3E0,stroke:#F57C00

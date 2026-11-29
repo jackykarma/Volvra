@@ -1,0 +1,11 @@
+# AI Native verify 片段示例（复制到你们自己的 verify 配置即可）
+
+verify:
+  - name: android-automation
+    skill: android-automated-testing
+    params:
+      profile: standard
+      blocking: true
+      require_device: auto
+      # modules: [":app"]
+      # maestro_flows: ".maestro/smoke"

@@ -1,0 +1,49 @@
+%%{init: {'theme': 'base', 'themeVariables': { 'actorBkg': '#E3F2FD', 'actorBorder': '#1976D2', 'actorTextColor': '#1565C0', 'signalColor': '#1976D2', 'signalTextColor': '#212121', 'noteBkgColor': '#FFF8E1', 'noteBorderColor': '#FFC107'}}}%%
+sequenceDiagram
+    autonumber
+
+    actor User as 用户
+    participant UI as MainViewModel
+    participant UC as SyncMediaUseCase
+    participant Repo as MediaRepository
+    participant Local as Room
+    participant WM as WorkManager
+    participant API as Cloud API
+
+    User->>UI: 下拉刷新
+    UI->>UC: execute(force=true)
+    UC->>Repo: enqueueSync(batch)
+
+    alt 本地无待传
+        Repo->>Local: queryPending()
+        Local-->>Repo: empty
+        Repo->>API: pullDelta(cursor)
+        API-->>Repo: delta + nextCursor
+        Repo->>Local: applyDelta()
+        Repo-->>UC: Success(synced)
+        UC-->>UI: UpdateState
+        UI-->>User: 展示最新库
+    else 有待上传分片
+        Repo->>WM: enqueue(UploadWorker)
+        WM->>Repo: doWork()
+        Repo->>API: pushChunk(chunk)
+        alt 分片成功
+            API-->>Repo: receipt
+            Repo->>Local: markSynced(ids)
+            Repo-->>UC: Success(partial)
+        else 网络/鉴权失败
+            API-->>Repo: 401/5xx
+            Repo->>Local: markRetry(ids)
+            Repo-->>UC: Error(retryable)
+            UC-->>UI: Snackbar + 退避
+            UI-->>User: 提示稍后重试
+        end
+    else 冲突
+        Repo->>Local: detectConflict()
+        Local-->>Repo: conflictIds
+        Repo-->>UC: Conflict(ids)
+        UC-->>UI: 冲突列表
+        UI-->>User: 选择保留策略
+    end
+
+    Note over User,API: 后台周期同步由 WorkManager 触发，与手动刷新共用 Repository 入口

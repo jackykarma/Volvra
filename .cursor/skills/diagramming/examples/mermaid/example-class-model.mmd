@@ -1,0 +1,66 @@
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#E3F2FD', 'primaryTextColor': '#1565C0', 'primaryBorderColor': '#1976D2', 'lineColor': '#546E7A'}}}%%
+classDiagram
+    direction TB
+
+    class MediaItem {
+        +id: String
+        +uri: Uri
+        +mimeType: String
+        +syncState: SyncState
+    }
+
+    class SyncState {
+        <<enumeration>>
+        LOCAL_ONLY
+        PENDING_UPLOAD
+        SYNCED
+        CONFLICT
+    }
+
+    class IMediaRepository {
+        <<interface>>
+        +observeLibrary() Flow~List~MediaItem~~
+        +enqueueSync(batch: SyncBatch) Result
+        +resolveConflict(id: String, strategy: ConflictStrategy) Result
+    }
+
+    class MediaRepositoryImpl {
+        -local: MediaLocalDataSource
+        -remote: MediaRemoteDataSource
+        -mapper: MediaMapper
+        +observeLibrary() Flow
+        +enqueueSync(batch) Result
+        +resolveConflict(id, strategy) Result
+    }
+
+    class MediaLocalDataSource {
+        +dao: MediaDao
+        +getPaged() PagingSource
+        +upsertAll(items: List)
+    }
+
+    class MediaRemoteDataSource {
+        -api: VolvraApi
+        +pullDelta(cursor: String) DeltaPage
+        +pushChunk(chunk: UploadChunk) UploadReceipt
+    }
+
+    class SyncCoordinator {
+        -workManager: WorkManager
+        +schedulePeriodic()
+        +cancelAll()
+    }
+
+    class ConflictStrategy {
+        <<interface>>
+        +apply(local: MediaItem, remote: MediaItem) MediaItem
+    }
+
+    IMediaRepository <|.. MediaRepositoryImpl
+    MediaRepositoryImpl --> MediaLocalDataSource
+    MediaRepositoryImpl --> MediaRemoteDataSource
+    MediaRepositoryImpl --> SyncCoordinator
+    MediaRepositoryImpl ..> ConflictStrategy : uses
+    MediaItem --> SyncState
+    MediaLocalDataSource ..> MediaItem
+    MediaRemoteDataSource ..> MediaItem

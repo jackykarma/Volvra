@@ -1,0 +1,97 @@
+<mxfile host="app.diagrams.net" agent="Cursor" version="24.7.0">
+  <diagram id="volvra-arch" name="多层架构">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="900">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="lane-client" value="客户端层" style="swimlane;horizontal=0;startSize=28;fillColor=#E0F7FA;strokeColor=#0097A7;fontStyle=1" vertex="1" parent="1">
+          <mxGeometry x="40" y="40" width="1320" height="120" as="geometry"/>
+        </mxCell>
+        <mxCell id="n-app" value="Volvra App" style="rounded=1;whiteSpace=wrap;fillColor=#E3F2FD;strokeColor=#1976D2;" vertex="1" parent="lane-client">
+          <mxGeometry x="40" y="40" width="140" height="56" as="geometry"/>
+        </mxCell>
+        <mxCell id="n-widget" value="Widget" style="rounded=1;whiteSpace=wrap;fillColor=#E3F2FD;strokeColor=#1976D2;" vertex="1" parent="lane-client">
+          <mxGeometry x="220" y="40" width="120" height="56" as="geometry"/>
+        </mxCell>
+        <mxCell id="n-wear" value="Wear" style="rounded=1;whiteSpace=wrap;fillColor=#E3F2FD;strokeColor=#1976D2;" vertex="1" parent="lane-client">
+          <mxGeometry x="380" y="40" width="100" height="56" as="geometry"/>
+        </mxCell>
+        <mxCell id="lane-pres" value="表示层" style="swimlane;horizontal=0;startSize=28;fillColor=#E3F2FD;strokeColor=#1976D2;fontStyle=1" vertex="1" parent="1">
+          <mxGeometry x="40" y="180" width="1320" height="120" as="geometry"/>
+        </mxCell>
+        <mxCell id="n-nav" value="Navigation" style="rounded=1;whiteSpace=wrap;fillColor=#E3F2FD;strokeColor=#1976D2;" vertex="1" parent="lane-pres">
+          <mxGeometry x="40" y="40" width="130" height="56" as="geometry"/>
+        </mxCell>
+        <mxCell id="n-vm" value="ViewModel" style="rounded=1;whiteSpace=wrap;fillColor=#E3F2FD;strokeColor=#1976D2;" vertex="1" parent="lane-pres">
+          <mxGeometry x="210" y="40" width="130" height="56" as="geometry"/>
+        </mxCell>
+        <mxCell id="n-state" value="UiState / Event" style="rounded=1;whiteSpace=wrap;fillColor=#E3F2FD;strokeColor=#1976D2;" vertex="1" parent="lane-pres">
+          <mxGeometry x="390" y="40" width="150" height="56" as="geometry"/>
+        </mxCell>
+        <mxCell id="lane-domain" value="领域层" style="swimlane;horizontal=0;startSize=28;fillColor=#E8F5E9;strokeColor=#388E3C;fontStyle=1" vertex="1" parent="1">
+          <mxGeometry x="40" y="320" width="1320" height="120" as="geometry"/>
+        </mxCell>
+        <mxCell id="n-uc1" value="SyncMediaUseCase" style="rounded=1;whiteSpace=wrap;fillColor=#E8F5E9;strokeColor=#388E3C;" vertex="1" parent="lane-domain">
+          <mxGeometry x="40" y="40" width="170" height="56" as="geometry"/>
+        </mxCell>
+        <mxCell id="n-uc2" value="ResolveConflictUseCase" style="rounded=1;whiteSpace=wrap;fillColor=#E8F5E9;strokeColor=#388E3C;" vertex="1" parent="lane-domain">
+          <mxGeometry x="240" y="40" width="200" height="56" as="geometry"/>
+        </mxCell>
+        <mxCell id="n-policy" value="同步策略" style="rhombus;whiteSpace=wrap;fillColor=#FFF3E0;strokeColor=#F57C00;" vertex="1" parent="lane-domain">
+          <mxGeometry x="480" y="32" width="120" height="72" as="geometry"/>
+        </mxCell>
+        <mxCell id="lane-data" value="数据层" style="swimlane;horizontal=0;startSize=28;fillColor=#FFF3E0;strokeColor=#F57C00;fontStyle=1" vertex="1" parent="1">
+          <mxGeometry x="40" y="460" width="1320" height="120" as="geometry"/>
+        </mxCell>
+        <mxCell id="n-repo" value="MediaRepository" style="rounded=1;whiteSpace=wrap;fillColor=#FFF3E0;strokeColor=#F57C00;" vertex="1" parent="lane-data">
+          <mxGeometry x="40" y="40" width="160" height="56" as="geometry"/>
+        </mxCell>
+        <mxCell id="n-room" value="Room" style="rounded=1;whiteSpace=wrap;fillColor=#FFF3E0;strokeColor=#F57C00;" vertex="1" parent="lane-data">
+          <mxGeometry x="230" y="40" width="100" height="56" as="geometry"/>
+        </mxCell>
+        <mxCell id="n-api" value="Retrofit API" style="rounded=1;whiteSpace=wrap;fillColor=#FFF3E0;strokeColor=#F57C00;" vertex="1" parent="lane-data">
+          <mxGeometry x="370" y="40" width="120" height="56" as="geometry"/>
+        </mxCell>
+        <mxCell id="lane-ext" value="外部" style="swimlane;horizontal=0;startSize=28;fillColor=#FFF8E1;strokeColor=#FFC107;fontStyle=1" vertex="1" parent="1">
+          <mxGeometry x="40" y="600" width="1320" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="n-cdn" value="对象存储 CDN" style="rounded=1;whiteSpace=wrap;fillColor=#FFF8E1;strokeColor=#FFC107;" vertex="1" parent="lane-ext">
+          <mxGeometry x="40" y="36" width="150" height="52" as="geometry"/>
+        </mxCell>
+        <mxCell id="n-oauth" value="OAuth IdP" style="rounded=1;whiteSpace=wrap;fillColor=#FFF8E1;strokeColor=#FFC107;" vertex="1" parent="lane-ext">
+          <mxGeometry x="230" y="36" width="120" height="52" as="geometry"/>
+        </mxCell>
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#546E7A;endArrow=classic;" edge="1" parent="1" source="n-app" target="n-nav">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e2" style="strokeColor=#546E7A;endArrow=classic;" edge="1" parent="1" source="n-nav" target="n-vm">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e3" style="strokeColor=#546E7A;endArrow=classic;" edge="1" parent="1" source="n-vm" target="n-uc1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e4" style="strokeColor=#546E7A;endArrow=classic;" edge="1" parent="1" source="n-uc1" target="n-repo">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e5" style="strokeColor=#546E7A;endArrow=classic;" edge="1" parent="1" source="n-repo" target="n-room">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e6" style="strokeColor=#546E7A;endArrow=classic;" edge="1" parent="1" source="n-repo" target="n-api">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e7" style="strokeColor=#546E7A;endArrow=classic;" edge="1" parent="1" source="n-api" target="n-cdn">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e8" style="strokeColor=#546E7A;endArrow=classic;" edge="1" parent="1" source="n-api" target="n-oauth">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e9" style="strokeColor=#546E7A;dashed=1;endArrow=classic;" edge="1" parent="1" source="n-widget" target="n-uc1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e10" style="strokeColor=#546E7A;dashed=1;endArrow=classic;" edge="1" parent="1" source="n-uc2" target="n-policy">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

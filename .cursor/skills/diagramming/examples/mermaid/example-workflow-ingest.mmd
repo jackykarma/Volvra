@@ -1,0 +1,43 @@
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#E3F2FD', 'primaryTextColor': '#212121', 'primaryBorderColor': '#1976D2', 'lineColor': '#546E7A'}}}%%
+flowchart TD
+    Start([用户选择导入]) --> Picker[SAF / PhotoPicker]
+    Picker --> Perm{存储权限?}
+    Perm -->|拒绝| PermEducate[引导设置页]
+    PermEducate --> EndFail([结束])
+    Perm -->|授予| ReadMeta[读取 EXIF / MIME]
+    ReadMeta --> Validate{格式支持?}
+    Validate -->|否| Unsupported[提示不支持]
+    Unsupported --> EndFail
+    Validate -->|是| Dedupe{哈希已存在?}
+    Dedupe -->|是| SkipDup[跳过重复]
+    SkipDup --> EndOk
+    Dedupe -->|否| Thumbnail[生成缩略图]
+    Thumbnail --> Persist[写入 Room]
+    Persist --> IndexOk{索引成功?}
+    IndexOk -->|否| Rollback[回滚事务]
+    Rollback --> ErrorDb[(错误: 本地损坏)]
+    ErrorDb --> EndFail
+    IndexOk -->|是| Schedule{开启云同步?}
+    Schedule -->|否| EndOk([完成: 仅本地])
+    Schedule -->|是| Queue[入队 UploadWorker]
+    Queue --> Net{网络可用?}
+    Net -->|否| Defer[延后约束执行]
+    Defer --> EndOk
+    Net -->|是| Upload[分片上传]
+    Upload --> RemoteOk{云端确认?}
+    RemoteOk -->|是| MarkSynced[标记 SYNCED]
+    MarkSynced --> EndOk
+    RemoteOk -->|否| MarkPending[标记 PENDING + 重试策略]
+    MarkPending --> EndOk
+
+    style Start fill:#E8F5E9,stroke:#388E3C
+    style EndOk fill:#E8F5E9,stroke:#388E3C
+    style EndFail fill:#FFEBEE,stroke:#D32F2F
+    style Perm fill:#FFF3E0,stroke:#F57C00
+    style Validate fill:#FFF3E0,stroke:#F57C00
+    style Dedupe fill:#FFF3E0,stroke:#F57C00
+    style Schedule fill:#FFF3E0,stroke:#F57C00
+    style Net fill:#FFF3E0,stroke:#F57C00
+    style RemoteOk fill:#FFF3E0,stroke:#F57C00
+    style ErrorDb fill:#FFEBEE,stroke:#D32F2F
+    style Unsupported fill:#FFEBEE,stroke:#D32F2F

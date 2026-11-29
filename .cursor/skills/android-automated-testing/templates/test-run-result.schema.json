@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TestRunResult",
+  "type": "object",
+  "required": ["skill", "status", "profile", "started_at", "finished_at", "tiers"],
+  "properties": {
+    "skill": { "const": "android-automated-testing" },
+    "status": { "enum": ["passed", "failed", "degraded", "error"] },
+    "profile": { "enum": ["quick", "standard", "full"] },
+    "blocking": { "type": "boolean" },
+    "project_root": { "type": "string" },
+    "modules": { "type": "array", "items": { "type": "string" } },
+    "started_at": { "type": "string", "description": "ISO-8601" },
+    "finished_at": { "type": "string" },
+    "vcs": {
+      "type": "object",
+      "properties": {
+        "revision": { "type": "string" }
+      }
+    },
+    "detected_stack": { "type": "object" },
+    "run_dir": { "type": "string" },
+    "tiers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "outcome"],
+        "properties": {
+          "id": { "enum": ["unit", "screenshot", "instrumented", "maestro"] },
+          "outcome": { "enum": ["passed", "failed", "skipped", "error"] },
+          "gradle_tasks": { "type": "array", "items": { "type": "string" } },
+          "commands": { "type": "array", "items": { "type": "string" } },
+          "exit_code": { "type": "integer" },
+          "duration_ms": { "type": "integer" },
+          "tests_total": { "type": "integer" },
+          "tests_failed": { "type": "integer" },
+          "failure_category": { "type": "string" },
+          "artifacts": {
+            "type": "array",
+            "items": { "type": "string", "description": "paths to XML, diff PNG, log" }
+          },
+          "message": { "type": "string" }
+        }
+      }
+    },
+    "summary_path": { "type": "string" }
+  }
+}
