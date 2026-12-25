@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### 变更
+
+- Cursor 插件清单 `.cursor-plugin/plugin.json` 的 `agents` 改为指向 `./.agents/agents/` 目录，由目录内的 Owner 链接统一加载，新增 Owner 无需再逐个登记路径
+
 ## [0.2.0] - 2026-12-25
 
 ### 新增

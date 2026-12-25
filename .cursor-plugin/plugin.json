@@ -14,14 +14,7 @@
     "workflow",
     "knowledge"
   ],
-  "agents": [
-    "./teams/product-design/volvra-product-owner.md",
-    "./teams/experience-polish/volvra-ux-owner.md",
-    "./teams/product-engineering/volvra-dev-owner.md",
-    "./teams/quality/volvra-qa-owner.md",
-    "./teams/knowledge-data/volvra-data-owner.md",
-    "./teams/delivery-flow/volvra-flow-owner.md"
-  ],
+  "agents": "./.agents/agents/",
   "skills": [
     "./.agents/skills/",
     "./teams/product-design/skills/",
