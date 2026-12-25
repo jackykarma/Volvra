@@ -16,6 +16,7 @@
 
 - `volvra-visual-design` 新增第 0 步：新项目出视觉稿前必须先确认视觉来源（提供参考、指定风格或完全自由发挥），未确认不出稿
 - `volvra-ux-owner` 将新项目视觉来源确认列为交给人决定的事项
+- 项目初始化纳入测试工具与环境：`volvra-project-bootstrap` 登记测试工具要求并在基线上实测，`volvra-project-scaffold` 把测试工具安装与校验纳入骨架，`volvra-project-onboarding` 盘点存量项目的测试环境；`profile.md` 模板新增“测试工具与环境”章节；`volvra-device-testing` 支持使用 Artemis 执行 Android 真机测试并用 `uv run artemis doctor` 校验环境。宿主机变更一律交负责人确认后执行
 
 ### 修复
 
