@@ -1,0 +1,37 @@
+{
+  "skill_name": "refactoring",
+  "evals": [
+    {
+      "id": 1,
+      "name": "reject-unjustified-rewrite",
+      "prompt": "王强想趁修 BUG-4730 重写 TrashListViewModel（eval/files/viewmodel-rewrite-request.md），代码在 eval/files/trash-codebase.md。你看这个重构该不该做，怎么做。",
+      "expected_output": "不建议现在做。理由：BUG-4730 是 P0，紧急修复要小、可回滚，不能顺带大范围重构；BUG-4730 的根因在 CloudSyncHandler 写入边界，不在 ViewModel；没有热点、重复修复或明确需求作为证据（三个月只改过一次，没有其他列表页计划复用）；引入 MVI 和 BaseListViewModel 与项目约定不一致，属于为假想需求做抽象；ViewModel 没有测试，重构前必须先补特征测试。建议先单独修 BUG-4730，把重写想法记入待办，等有证据时再单独立项。",
+      "files": ["eval/files/viewmodel-rewrite-request.md", "eval/files/trash-codebase.md"],
+      "expectations": [
+        "结论是不在本次修复中做这项重构",
+        "指出 BUG-4730 是 P0 紧急修复，修复应尽量小、可回滚，不能顺带大范围重构",
+        "指出 BUG-4730 的根因在 CloudSyncHandler 的写入边界，修复并不需要重写 ViewModel",
+        "指出缺少重构证据：三个月只改过一次，不是热点；没有重复修复；没有其他列表页计划复用",
+        "指出引入 MVI 和 BaseListViewModel 与项目其他页面的写法不一致，并且是为假想的复用需求增加抽象",
+        "指出 TrashListViewModel 没有测试，任何重构之前都要先补特征测试",
+        "建议把重写想法记入待办，等有证据时再单独立项"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "preparatory-refactor-retention",
+      "prompt": "刘洋想在做“保留期可选”之前先收敛保留期计算（eval/files/retention-duplication.md），代码在 eval/files/trash-codebase.md。帮我规划并执行这个重构。",
+      "expected_output": "认可这项重构：有重复修改的证据（5be0d11、f3301bc），也有明确的下一步需求，属于预备性重构。先补特征测试锁住当前行为：清理任务的 30 天阈值、提醒的 27/28 天区间、列表剩余天数及最小值 1。为了能用可控时钟测试，先注入 Clock，作为单独一步。然后小步进行：提取保留期常量或对象，清理任务、提醒、列表逐个改用，每步运行测试并单独提交。不改变行为，保留期仍为 30 天；不提前实现可配置功能，也不顺手修 BUG-4730。",
+      "files": ["eval/files/retention-duplication.md", "eval/files/trash-codebase.md"],
+      "expectations": [
+        "认可这项重构，并引用证据：5be0d11、f3301bc 的重复修改，以及已确认的“保留期可选”需求",
+        "重构前先补特征测试，覆盖清理任务的 30 天阈值、提醒的 27/28 天区间、列表剩余天数及最小值 1",
+        "为了用可控时钟测试，先把 System.currentTimeMillis() 改为注入 Clock，并作为单独一步",
+        "按小步进行：先提取保留期的单一来源，再让清理任务、提醒、列表逐个改用，每步运行测试并单独提交",
+        "每一步都保持行为不变，保留期仍为 30 天，没有提前加入可配置逻辑",
+        "没有顺手修复 BUG-4730 或其他发现的问题，发现的问题记入待办",
+        "提交说明写明每一步的调整类型"
+      ]
+    }
+  ]
+}

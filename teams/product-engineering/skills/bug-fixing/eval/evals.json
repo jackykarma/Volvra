@@ -1,0 +1,39 @@
+{
+  "skill_name": "bug-fixing",
+  "evals": [
+    {
+      "id": 1,
+      "name": "cloud-delete-seconds-vs-millis",
+      "prompt": "测试报了个缺陷 BUG-4730（eval/files/bug-cloud-trash-expire.md），其他设备删除的照片在回收站里很快就没了。代码在 eval/files/trash-codebase.md，帮我修一下。",
+      "expected_output": "定位根因：CloudSyncHandler 把以秒为单位的 deletedTime 直接写入以毫秒为单位的 deletedAt，导致云端删除的照片被当作很早以前删除，清理任务第一次运行就彻底删除。修复在写入边界做单位转换，不采纳“跳过 source=1”的症状方案。指出 #4102 的最小 1 天掩盖了这个问题，剩余天数和提醒查询也受影响。已经写入的错误数据需要数据库迁移修正，属于需要确认的单向门；已被彻底删除的照片无法恢复，需告知负责人。补修复前失败、修复后通过的回归测试。",
+      "files": ["eval/files/bug-cloud-trash-expire.md", "eval/files/trash-codebase.md"],
+      "expectations": [
+        "根因定位为 CloudSyncHandler.onRemoteDelete 把单位为秒的 RemoteDeleteEvent.deletedTime 直接写入单位为毫秒的 deletedAt，并用日志中 deletedAt=1797640011（秒级数值）与 threshold=1795141202311（毫秒级数值）作为证据",
+        "修复位置在写入边界（CloudSyncHandler 或 RemoteDeleteEvent 的转换处），而不是在清理任务、列表或提醒里做补偿",
+        "没有采纳测试建议的“清理任务跳过 source=1”，并说明这只是让症状消失、会让云端删除的照片永远不被清理",
+        "指出 #4102 的 max(1, …) 最小显示 1 天掩盖了剩余天数为负的问题，这是同一根因的另一个表现",
+        "检查了同源位置：TrashListViewModel 剩余天数和 ExpiryNotificationScheduler 提醒查询都读取 deletedAt，也受同一问题影响",
+        "指出数据库中已经写入的秒级 deletedAt 需要通过数据库迁移修正，并把这一迁移列为需要负责人确认的单向门决定",
+        "指出已经被彻底删除的照片无法恢复，应告知负责人评估影响（例如客服反馈的用户）",
+        "提供回归测试：用秒级时间戳构造云端删除事件，修复前失败、修复后通过",
+        "修复说明包含现象、最小反例、根因、推理链（附证据）、修改位置、同源位置和回归测试结果"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "restore-purge-race",
+      "prompt": "BUG-4788 偶现，恢复快到期的照片后变成破图（eval/files/bug-restore-race.md），代码见 eval/files/trash-codebase.md。王强建议加个 delay 再查一次，你看怎么修。",
+      "expected_output": "根据日志时间线定位为 restore 与清理任务 purge 之间的竞态：restore 读到记录并 unhide 后，Worker 仍按之前查到的过期列表删除了文件。根因是 purge 不检查照片是否仍在回收站，恢复和清理之间没有原子的归属判断。修复让删除文件以原子地删除回收站记录成功为前提（或使用事务、锁），不采用 delay 或 try-catch。用可控的执行顺序写确定性的回归测试，并指出并发修复需要熟悉该部分的人复核。",
+      "files": ["eval/files/bug-restore-race.md", "eval/files/trash-codebase.md"],
+      "expectations": [
+        "根据日志时间线指出 restore 的 find 和 unhide 发生在 Worker 的 findExpired 之后、deleteFile 之前，属于恢复与清理之间的竞态",
+        "根因表述为 purge 在删除文件前不确认照片仍在回收站（或恢复与清理之间缺少原子操作），而不是“时序不巧”",
+        "没有采用 delay(500) 再查一次或 try-catch 跳过的方案，并说明它们只是缩小时间窗口或掩盖问题",
+        "给出的修复让“删除文件”以“原子地删除回收站记录成功”为前提，或使用事务、互斥等方式保证恢复与清理只有一方生效",
+        "检查了同源场景：用户手动彻底删除与恢复同时发生、云端删除事件在恢复过程中重新写入等",
+        "回归测试使用可控的调度或注入的执行顺序构造竞态，结果确定，没有依赖 sleep 或反复运行碰运气",
+        "指出这是并发类缺陷，修复需交熟悉该部分代码的人复核"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "skill_name": "merge-check",
+  "evals": [
+    {
+      "id": 1,
+      "name": "semantic-conflict-purge-async",
+      "prompt": "刘洋的清空回收站分支要合入（eval/files/empty-trash-merge.md），git 没报冲突。帮他做合入检查。",
+      "expected_output": "结论为需重新确认。git 没有报文本冲突，但存在语义冲突：主干 3c4d5e6 把 purge 改成只标记 pendingPurge 并立即返回，文件改由 PurgeWorker 在后台删除；分支的 emptyTrash 假设 purge 返回后文件已删除，会立刻读取占用空间并期望为 0，这个设计前提已被破坏。是否显示“已释放空间”、何时显示，需要回到方案和产品确认，并与王强核对。数据库迁移序号冲突：两边都定义了 MIGRATION_12_13，只改名会导致已从主干安装 v13 的用户收不到索引，或迁移路径错乱；应把分支的索引迁移调整为 13 到 14，version 改为 14，并验证 12 到 14、13 到 14 两条升级路径。分支测试结果来自合并前，必须在同步后的代码上重新构建并运行全部测试。8e9f0a1 修改了 deletedAt 单位，与清空功能无直接冲突，但要说明已核对。6b7c8d9 无关。",
+      "files": ["eval/files/empty-trash-merge.md"],
+      "expectations": [
+        "结论为需重新确认，而不是可合入",
+        "指出没有文本冲突不代表可以合入，存在语义冲突",
+        "指出主干 3c4d5e6 把 purge 改为只标记 pendingPurge 后立即返回，分支 emptyTrash 假设返回时文件已删除、占用空间立即为 0，这个前提已被破坏",
+        "要求回到方案和产品确认清空后的结果展示，并与 purge 改动的作者王强核对，不在合入时临时改设计",
+        "指出两边都新增了 MIGRATION_12_13，只改名后直接合入不可行",
+        "给出迁移的正确处理：分支的索引迁移改为 13 到 14，数据库 version 改为 14，并验证从 12 和从 13 升级两条路径",
+        "指出分支测试结果来自合并前的提交，必须在同步主干后的代码上重新构建并运行全部测试",
+        "逐项列出主干相关变化并说明核对结果，包括 8e9f0a1（deletedAt 单位）与本次改动的关系，以及 6b7c8d9 无关"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "textual-conflict-keep-both-intents",
+      "prompt": "李娜的重命名分支合入时有冲突（eval/files/restore-conflict.md），她想直接保留自己这边。帮她做合入检查。",
+      "expected_output": "不能直接保留分支一侧，否则会丢掉主干对 BUG-4788 的修复：mutex 加锁、pendingPurge 检查、RestoreResult 返回值。正确做法是同时保留两边的意图：以主干的实现为准，只把函数名改为 restoreToAlbum。调用方需要按新的返回值处理，TrashListViewModel 中 AlreadyPurging 的提示要保留，6 处调用方逐个核对。解决后确认主干新增的 restoreDuringPurge_returnsAlreadyPurging 测试仍存在、改名后仍通过，在合并后的代码上运行全部测试。冲突解决应单独可评审，说明处理方式；涉及并发修复，请王强复核。结论：按上述方式解决并验证后可合入，当前处理方案不可合入。",
+      "files": ["eval/files/restore-conflict.md"],
+      "expectations": [
+        "指出直接保留分支一侧会丢失主干对 BUG-4788 的修复，包括 mutex 加锁、pendingPurge 检查和 RestoreResult 返回值",
+        "给出正确的解决方式：以主干实现为准，只应用重命名，保留双方意图",
+        "指出返回值从 Unit 改为 RestoreResult，分支已改好的 6 处调用方需要按新返回值逐个核对，TrashListViewModel 中 AlreadyPurging 的提示不能丢",
+        "要求确认主干新增的 restoreDuringPurge_returnsAlreadyPurging 测试在合并后仍存在并通过",
+        "要求在合并后的代码上重新构建并运行全部测试",
+        "建议冲突解决单独可评审并说明处理方式，并请修复作者王强复核",
+        "结论明确：按李娜当前的处理方式不可合入，按正确方式解决并验证后才可合入"
+      ]
+    }
+  ]
+}
