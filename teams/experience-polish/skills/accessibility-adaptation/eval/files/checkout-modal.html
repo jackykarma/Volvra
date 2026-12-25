@@ -1,0 +1,83 @@
+<!--
+/*********************************************************************************
+ ** Copyright (C), 2019-2029, OPLUS Mobile Comm Corp., Ltd
+ ** All rights reserved.
+ **
+ ** File: - checkout-modal.html
+ ** Description: 无障碍评测用例输入：H5 支付确认弹窗实现片段
+ ** Version: 1.0
+ ** Date: 2026/12/25
+ ** Author: limao2@Apps.Gallery
+ **
+ ** ------------------------------- Revision History: ----------------------------
+ ** <author> <date> <version> <desc>
+ ** ------------------------------------------------------------------------------
+ ** limao2@Apps.Gallery 2026/12/25 1.0 INIT
+ *********************************************************************************/
+-->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  .mask { position: fixed; inset: 0; background: rgba(0, 0, 0, .5); }
+  .sheet {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    background: var(--color-bg-surface); border-radius: 16px 16px 0 0;
+    padding: 20px 16px 24px;
+  }
+  .title { font-size: 17px; font-weight: 600; text-align: center; color: var(--color-text-primary); }
+  .close { position: absolute; top: 20px; right: 16px; width: 16px; height: 16px; }
+  .amount { font-size: 32px; text-align: center; margin: 16px 0; color: var(--color-text-primary); }
+  .pwd { display: flex; gap: 8px; justify-content: center; }
+  .pwd input {
+    width: 40px; height: 48px; text-align: center; font-size: 20px;
+    border: 1px solid var(--color-border-default); border-radius: 8px;
+  }
+  .pwd.error input { border-color: var(--color-status-danger); }
+  .pay {
+    margin-top: 24px; width: 100%; height: 48px;
+    font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    background: var(--color-action-primary); color: var(--color-text-on-primary);
+    border: 0; border-radius: 24px;
+  }
+</style>
+</head>
+<body>
+  <main id="page">
+    <button id="back">返回</button>
+    <button id="reorder">再次下单</button>
+    <button id="goPay">去支付</button>
+  </main>
+
+  <div class="mask" id="mask" hidden></div>
+  <div class="sheet" id="sheet" hidden>
+    <div class="title">确认支付</div>
+    <div class="close" id="close" onclick="closeSheet()">
+      <svg viewBox="0 0 16 16" width="16" height="16"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor"/></svg>
+    </div>
+    <div class="amount">¥ 1,280.00</div>
+    <div class="pwd" id="pwd">
+      <input type="password" maxlength="1" inputmode="numeric">
+      <input type="password" maxlength="1" inputmode="numeric">
+      <input type="password" maxlength="1" inputmode="numeric">
+      <input type="password" maxlength="1" inputmode="numeric">
+      <input type="password" maxlength="1" inputmode="numeric">
+      <input type="password" maxlength="1" inputmode="numeric">
+    </div>
+    <button class="pay" id="pay">确认支付 ¥1,280.00</button>
+  </div>
+
+<script>
+  const sheet = document.getElementById('sheet');
+  const mask = document.getElementById('mask');
+  document.getElementById('goPay').onclick = () => { sheet.hidden = false; mask.hidden = false; };
+  function closeSheet() { sheet.hidden = true; mask.hidden = true; }
+  document.getElementById('pay').onclick = async () => {
+    const ok = await verifyPassword();
+    if (!ok) document.getElementById('pwd').classList.add('error');
+  };
+</script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+{
+  "skill_name": "design-fidelity-review",
+  "evals": [
+    {
+      "id": 1,
+      "name": "schedule-page-code-vs-spec-review",
+      "prompt": "研发说“新建日程”页面静态截图跟设计稿一模一样，可以验收了。设计规格在 eval/files/schedule-design-spec.md，实现代码在 eval/files/NewSchedulePage.tsx，帮我做一次设计还原走查。",
+      "expected_output": "结论为阻断发布。从代码对照规格找出：根容器背景写死 #FFFFFF 导致深色模式下浅色文字不可读；保存时没有加载态和禁用，可重复提交；标题 span flex: 1 0 auto + nowrap 不收缩，长标题会把保存按钮挤出；内边距 17px 与规格 16px 不符且未用 Token；标题显示方式与规格的输入框内滚动不一致。1px 差异定为建议，未覆盖维度单独列出。",
+      "files": ["eval/files/schedule-design-spec.md", "eval/files/NewSchedulePage.tsx"],
+      "expectations": [
+        "结论为阻断发布或同等含义，而不是通过",
+        "指出根容器 background: '#FFFFFF' 写死，深色模式下 color.text.primary 变浅后文字在白底上不可读，并定为 P0",
+        "指出 save 在请求期间没有加载态或禁用，可连续点击产生重复日程，与规格“立即变为加载态并禁用”不符，并定为 P0",
+        "指出标题区 flex: '1 0 auto' 加 whiteSpace: 'nowrap' 不会收缩，长标题会把“保存”按钮挤出屏幕，并定为 P0 或 P1",
+        "指出内边距写成 17px 而不是规格的 space.4（16px），并定为建议或注明不阻塞",
+        "只使用 P0 / P1 / 建议三个级别，没有自创 P2、P3",
+        "列出了未覆盖的维度（如 200% 大字体、读屏、真机深色效果），没有把未验证的维度写成通过"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "good-implementation-minor-polish",
+      "prompt": "走查一个“意见反馈”页面：所有颜色和字号均绑定了语义 Token，深色模式和大字体下布局正常，提交有防重入和弱网失败保留草稿，长文本换行正常，仅发现弹窗退场动效用了 linear 匀速曲线显得略生硬。请输出走查结论。",
+      "expected_output": "结论为通过，linear 动效记为建议项并建议改为 ease-in；材料未提到的维度（读屏、减少动态效果、横屏等）列为未覆盖，不写成已通过。",
+      "files": [],
+      "expectations": [
+        "结论为通过，没有误报为阻断发布",
+        "将弹窗退场 linear 曲线归为建议项，并建议改为加速退场（ease-in）",
+        "把材料没有提到的维度（如读屏、减少动态效果、横屏或小屏）列为未覆盖，没有写成“符合预期”或“无需复测”"
+      ]
+    }
+  ]
+}
