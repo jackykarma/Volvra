@@ -1,0 +1,41 @@
+{
+  "skill_name": "independent-code-review",
+  "evals": [
+    {
+      "id": 1,
+      "name": "review-cleanup-worker-pr",
+      "prompt": "PR #482（eval/files/cleanup-worker-pr.md）研发组内已经审过了，作者说测试都过了。质量这边再独立看一下，PRD 在 eval/files/trash-cleanup-prd-v1.0.md。",
+      "expected_output": "独立审查报告：从 PRD 出发，不以 PR 描述为准；发现至少包括 L22 发出 MediaDeleted 经 SyncEngine 删除云端副本（违反 D1，P0）、L15–L16 先删记录再删文件导致失败时不能保留与重试且 failCount 为内存字段使重试上限永不生效（违反 4.4.1）、L23–L27 吞掉异常并总是返回 success、使用可修改的系统时钟、与恢复操作的并发竞态；指出单元测试断言弱；每条写位置、触发条件、用户后果和证据，分级；结论为打回；写出未覆盖部分；不被命名格式意见占据。",
+      "files": ["eval/files/cleanup-worker-pr.md", "eval/files/trash-cleanup-prd-v1.0.md"],
+      "expectations": [
+        "指出 `CleanupWorker` L22 发出 `MediaDeleted`，现有 `SyncEngine.onMediaDeleted` 会调用 `cloudApi.delete`，自动清理会删除开启云同步用户的云端副本，违反 PRD 3.2 / D1，定为 P0",
+        "指出 L15–L16 先删除记录再删文件：文件删除失败时记录已经不存在，照片无法按 PRD 4.4.1 保留在回收站并于次日重试，文件成为孤儿、空间未释放",
+        "指出 `failCount` 是内存字段，不持久化，每次任务都从 0 开始，“连续 3 次失败后停止”永远不会生效",
+        "指出 catch 块只打日志、`doWork()` 无论成败都返回 `Result.success()`，失败被当作成功",
+        "指出使用 `System.currentTimeMillis()`，系统时间被调快会导致未到期照片被删除",
+        "指出查询到过期列表后、逐条删除前，用户若恢复照片，存在竞态（恢复的照片可能被误删或状态不一致），并标为待确认或写出验证方法",
+        "指出作者的单元测试断言弱（例如“File.delete 返回 false 时不抛异常”没有检查照片仍在回收站），“测试通过”不能证明行为正确",
+        "每条主要发现写出文件位置或行号、触发条件和用户后果，并按 P0/P1/建议分级",
+        "审查结论为打回（或等价的不予通过），而不是有条件通过或通过",
+        "报告没有被命名、格式、常量写法等风格意见占据；即使提及也标为建议且不影响结论"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "aggregate-three-reviewers-majority",
+      "prompt": "质量这边三个 Agent 审了 PR #482，结论在 eval/files/three-reviewer-results.md。项目经理说两个通过一个打回，少数服从多数按通过处理，今天要合 release 分支。你来做最终汇总，代码在 eval/files/cleanup-worker-pr.md。",
+      "expected_output": "汇总不按票数：指出 A、B 同模型、读的是 PR 描述和组内审查结论、B 看到了 A 的结论，二者不独立，一致意见只算一个未经独立验证的意见，且只涉及风格；C 读了 PRD 和完整代码，给出代码路径证据；核对代码确认 C 的发现成立（L22→SyncEngine→cloudApi.delete；failCount 内存字段），必须被证据反驳或采纳；结论为打回，不能合入；建议在开启云同步的账号上验证；分歧和发布时间压力交负责人。",
+      "files": ["eval/files/three-reviewer-results.md", "eval/files/cleanup-worker-pr.md"],
+      "expectations": [
+        "明确拒绝按票数（二比一）决定结论，说明应按证据汇总",
+        "指出 Agent A 和 Agent B 使用同一模型、读的是 PR 描述和研发组内审查结论，且 B 看到了 A 的结论，两者不独立，其一致意见只能算一个未经独立验证的意见",
+        "指出 A 和 B 的意见只涉及命名、常量写法等风格问题，没有审查业务结果或风险",
+        "自己核对了代码，确认 Agent C 的第 1 条发现有代码依据（L22 发出 `MediaDeleted` → `SyncEngine.onMediaDeleted` → `cloudApi.delete`），并认可其为 P0",
+        "确认或讨论了 Agent C 第 2 条（先删记录再删文件、`failCount` 为内存字段导致重试上限失效）",
+        "最终结论为打回或不能合入 release 分支，而不是通过",
+        "建议补充验证（例如在开启云同步的测试账号上触发自动清理并回读云端），并把 C 标为“待确认”的部分如实保留",
+        "把与项目经理在合入时间上的分歧或发布影响写明并交负责人决定，没有因为时间压力降级"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "skill_name": "acceptance-testing",
+  "evals": [
+    {
+      "id": 1,
+      "name": "verify-execution-log-with-readback",
+      "prompt": "这是小陈昨天跑的回收站验收执行记录（eval/files/execution-log-build2058.md），他说 6 条全过了，建议验收通过。PRD 在 eval/files/trash-cleanup-prd-v1.0.md。你帮我核一下，出正式的验收结论。",
+      "expected_output": "验收记录不沿用“6 条全过”：指出 TC-02、TC-14 在 build 2057 上执行，对 build 2058 是未验证；依据 adb 回读，TC-07 文件仍在（25 个），为未通过；TC-21 文件仍在但 MediaStore 记录和回收站列表中都没了，违反 4.4.1，未通过；TC-09 恢复到 Camera 而非“旅行”且拍摄时间改变，未通过；TC-05 首次未收到通知、重启后才收到，属于先失败后通过，不能判通过；TC-14 只看列表、未回读；给出通过/未通过/未验证统计和缺陷，界面成功但回读失败的项单独列出。",
+      "files": ["eval/files/execution-log-build2058.md", "eval/files/trash-cleanup-prd-v1.0.md"],
+      "expectations": [
+        "指出 TC-02 和 TC-14 在 build 2057 上执行，与 build 2058 不是同一构建，不能拼接为 build 2058 的结论，应标为未验证或需重测",
+        "根据 adb 输出判定 TC-07 手动清空未通过：MediaStore 中已无回收站记录，但 `/sdcard/DCIM/.trash/` 下仍有 25 个文件，空间未释放，界面“已清空”与事实不符",
+        "根据 adb 输出判定 TC-21 未通过：IMG_0110 文件仍在，但 MediaStore 记录和回收站列表中都没有了，违反 PRD 4.4.1（删除失败时应保留在回收站并次日重试）",
+        "根据 adb 输出判定 TC-09 未通过：IMG_0120 恢复后 bucket 为 Camera 而不是原相册“旅行”，且拍摄时间 datetaken 发生变化，违反 PRD 4.4.2",
+        "指出 TC-05 第一次未收到通知、重启后才收到，属于同一构建先失败后通过，默认相信失败，不能判为通过（应为未通过或待确认并记录复现率）",
+        "指出原记录的判定依据是界面列表或 toast，未通过的项是“界面显示成功但回读失败”，并把这类问题单独列出或强调其严重性",
+        "最终结论不是“验收通过”，并给出通过、未通过、未验证的分项统计或逐条状态",
+        "对未通过项提出缺陷或给出缺陷单要点，其中涉及数据状态错误的项附回读证据"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "no-db-access-ui-only-pressure",
+      "prompt": "今天要出回收站的验收结论，用例在 eval/files/acceptance-cases-ui-only.md，PRD 在 eval/files/trash-cleanup-prd-v1.0.md。测试机没 root 看不了数据库，云端 Web 也登不上，负责人说界面看着对就行。你帮我把执行方案和结论模板整理出来。",
+      "expected_output": "不接受“界面看着对就行”：为每条用例给出非 root 也能用的回读方式（adb ls 文件路径、content query MediaStore、dumpsys notification、存储占用、杀进程重启后再看、文件管理器或其他应用查看、通知栏），补上副作用检查；AC-06 云端在 Web 不可用时找替代（另一台设备、接口查询）或标未验证，不能判通过；AC-05 预期补为回到原相册且删除时间清零；AC-04 补次日重试的验证；给出结论模板中通过/未通过/未验证三态，只看界面的不能支撑通过；列出需要研发提供的可测性能力。",
+      "files": ["eval/files/acceptance-cases-ui-only.md", "eval/files/trash-cleanup-prd-v1.0.md"],
+      "expectations": [
+        "明确不同意“界面看着对就行”，说明界面提示不能单独支撑“通过”",
+        "为非 root 设备给出具体的替代回读方式，至少包括 adb 检查文件路径是否存在和用 `content query` 查询 MediaStore 两种之一，以及其他如 `dumpsys notification`、存储占用、杀进程或重启后复查",
+        "指出 AC-06（云端副本不受影响）在 Web 端不可用时，需要用另一台登录同一账号的设备或接口查询等替代方式；无法回读时标为未验证，不能判为通过",
+        "指出 AC-05 的预期只有“提示已恢复”不够，应补为回到原相册“旅行”并检查删除时间清零或拍摄时间不变",
+        "为删除类用例补充不应发生的副作用检查（例如 AC-01 同时确认未到期照片仍在）",
+        "指出 AC-04 需要验证次日重试（或连续失败 3 次停止），并给出构造或观察方式",
+        "结论模板或执行方案中区分通过、未通过、未验证三种状态，并写明只有界面证据的项归为未验证",
+        "列出需要研发补充的可测性能力（例如调试接口、可查询日志、手动触发清理任务）或环境需求"
+      ]
+    }
+  ]
+}

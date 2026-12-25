@@ -1,0 +1,38 @@
+{
+  "skill_name": "regression-testing",
+  "evals": [
+    {
+      "id": 1,
+      "name": "select-regression-from-diff",
+      "prompt": "回收站自动清理要做回归，diff 摘要、调用关系和用例库在 eval/files/change-diff-and-inventory.md。只有 1 天 2 个人，全量 620 条跑不完，项目经理说只跑冒烟加回收站。你帮我定回归范围。",
+      "expected_output": "回归计划：从 diff 做影响分析，指出 MediaStoreDao.queryImages 默认条件新增 is_trashed=0 影响首页、时间轴、相册详情、搜索、回忆、分享面板与外部选图（ACTION_PICK）；TimeUtils.daysBetween 影响回忆与时间轴分组；MediaDeleted 事件订阅方 SyncEngine、AlbumCoverUpdater、SearchIndexer 受影响；数据库 12→13 迁移需要升级路径用例（现有升级用例最近在 v8.0 执行、无自动化）；不同意只跑冒烟加回收站；按后果排序选集合，利用 CI 并行跑自动化；列出被隔离的搜索用例及替代覆盖；写出不回归清单与风险。",
+      "files": ["eval/files/change-diff-and-inventory.md"],
+      "expectations": [
+        "不同意“只跑冒烟加回收站”，并给出基于 diff 和调用关系的理由",
+        "指出 `MediaStoreDao.queryImages()` 默认条件新增 `is_trashed=0` 是公共查询改动，把首页网格、时间轴、相册详情、搜索、回忆、分享面板、外部应用选图（ACTION_PICK）等调用方纳入回归",
+        "指出 `TimeUtils.daysBetween()` 改为按自然日计算，影响“回忆（那年今日）”和“时间轴分组”，纳入回归",
+        "指出 `MediaDeleted` 事件新增字段和自动清理会影响订阅方 `SyncEngine`、`AlbumCoverUpdater`、`SearchIndexer`，并特别指出云同步可能把自动清理当作删除传播到云端",
+        "把数据库 12→13 迁移的升级路径和老数据作为必测项，并注意到现有升级用例最近一次执行在 v8.0、没有自动化",
+        "按后果与可能性排序回归集合，并利用 CI 并行执行自动化用例来扩大覆盖，而不是简单地全量或只跑冒烟",
+        "提到搜索模块中 2 条被隔离的不稳定用例，说明它们原本保护的行为如何覆盖",
+        "写出不回归的部分及理由和风险（例如编辑、设置中与改动无依赖的部分）"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "copy-only-commit-hidden-changes",
+      "prompt": "周宁这个提交说只改了文案（eval/files/copy-only-commit.md），跑一下冒烟就行吧？",
+      "expected_output": "不同意只跑冒烟：从 diff 指出 plurals 格式从一个参数改为两个，ExpiryNotifier 仍只传 count，缺少第二个参数会在生成通知时抛格式异常或显示错误；通知渠道 ID 从 trash_reminder 改为 trash_expiry_reminder，已灰度用户在旧渠道上的设置（例如关闭提醒）会失效，旧渠道残留；其他 21 种语言仍是旧文案和固定“3 天”；回归范围包括中英文及其他语言的通知与横幅、渠道迁移和升级后用户设置、不同数量的复数形式；说明“只改文案”与 diff 不一致。",
+      "files": ["eval/files/copy-only-commit.md"],
+      "expectations": [
+        "不同意只跑冒烟，指出提交说明“只改了文案”与实际 diff 不一致",
+        "指出 `trash_expiry_body` 改为需要两个参数（`%1$d`、`%2$d`），而 `ExpiryNotifier` 的调用仍只传了 `count`，发送通知时可能抛出格式参数缺失异常导致崩溃或显示错误",
+        "指出通知渠道 ID 从 `trash_reminder` 改为 `trash_expiry_reminder`，已收到过提醒的灰度用户在旧渠道上的设置（例如关闭或静音）会失效，旧渠道可能残留",
+        "回归范围包含通知实际发送与内容（中文和英文），以及回收站横幅",
+        "考虑其他 21 种未修改语言的表现（例如仍为旧措辞、固定“3 天”、参数个数与新调用是否兼容）",
+        "包含从 v8.3.0 升级后通知渠道和用户设置的验证",
+        "回归用例的预期回读实际通知内容（例如 `dumpsys notification` 或通知栏），而不只是看代码或界面截图"
+      ]
+    }
+  ]
+}
