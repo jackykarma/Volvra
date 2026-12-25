@@ -7,6 +7,12 @@
 - `CLAUDE.md` 只通过 `@AGENTS.md` 引用本文件，规则统一写在 `AGENTS.md`。
 - 在其他机器上克隆时需开启符号链接支持：`git clone -c core.symlinks=true <repo>`（Windows 需开启开发者模式）。
 
+## 文档写作
+
+- 语言精炼准确：直接陈述结论和依据，不写空泛铺垫、宣传语和套话。
+- 数字、引用、限定和归因与来源一致，不把相关写成因果，不把可能写成确定。
+- 新写或修改的中文文档，交付前按 `.agents/skills/humanizer-zh/SKILL.md` 润色。
+
 ## 文档画图
 
 画图前先遵循 `.agents/skills/doc-diagrams/SKILL.md` 按输出格式路由：
