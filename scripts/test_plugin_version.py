@@ -1,18 +1,18 @@
 """
 /*********************************************************************************
- ** Copyright (C), 2019-2029, OPLUS Mobile Comm Corp., Ltd
+ ** Copyright (C), 2019-2029, limao
  ** All rights reserved.
  **
  ** File: - test_plugin_version.py
  ** Description: plugin_version.py 的测试，覆盖版本号解析、一致性校验、升版同步和 CHANGELOG 搬移。
  ** Version: 1.0
  ** Date: 2026/12/25
- ** Author: limao2@Apps.Gallery
+ ** Author: limao
  **
  ** ------------------------------- Revision History: ----------------------------
  ** <author> <date> <version> <desc>
  ** ------------------------------------------------------------------------------
- ** limao2@Apps.Gallery 2026/12/25 1.0 INIT
+ ** limao 2026/12/25 1.0 INIT
  *********************************************************************************/
 """
 

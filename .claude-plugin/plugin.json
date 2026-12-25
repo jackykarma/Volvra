@@ -2,7 +2,7 @@
   "name": "volvra",
   "version": "0.1.0",
   "description": "需求交付多团队协作：产品、体验、工程、质量四个团队 Owner 及其技能，加需求自动工作流总控与门禁脚本",
-  "author": { "name": "OPLUS Apps.Gallery" },
+  "author": { "name": "limao" },
   "keywords": ["prd", "ux", "engineering", "quality", "workflow"],
   "agents": [
     "./teams/product-design/volvra-product-owner.md",

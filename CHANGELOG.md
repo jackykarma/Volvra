@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### 修复
+
+- Cursor、Claude Code 插件清单的 `author` 改为 `limao`，并统一脚本与示例文件头中的版权方和作者
+
 ## [0.1.0] - 2026-12-25
 
 ### 新增

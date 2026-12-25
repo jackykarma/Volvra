@@ -1,18 +1,18 @@
 """
 /*********************************************************************************
- ** Copyright (C), 2019-2029, OPLUS Mobile Comm Corp., Ltd
+ ** Copyright (C), 2019-2029, limao
  ** All rights reserved.
  **
  ** File: - plugin_version.py
  ** Description: 插件版本管理脚本。以 VERSION 为唯一来源，校验各宿主插件清单与 CHANGELOG 的一致性，并执行升版。
  ** Version: 1.0
  ** Date: 2026/12/25
- ** Author: limao2@Apps.Gallery
+ ** Author: limao
  **
  ** ------------------------------- Revision History: ----------------------------
  ** <author> <date> <version> <desc>
  ** ------------------------------------------------------------------------------
- ** limao2@Apps.Gallery 2026/12/25 1.0 INIT
+ ** limao 2026/12/25 1.0 INIT
  *********************************************************************************/
 """
 

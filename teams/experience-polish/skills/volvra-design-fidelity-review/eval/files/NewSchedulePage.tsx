@@ -1,17 +1,17 @@
 /*********************************************************************************
- ** Copyright (C), 2019-2029, OPLUS Mobile Comm Corp., Ltd
+ ** Copyright (C), 2019-2029, limao
  ** All rights reserved.
  **
  ** File: - NewSchedulePage.tsx
  ** Description: 设计还原走查评测用例输入：新建日程页实现
  ** Version: 1.0
  ** Date: 2026/12/25
- ** Author: limao2@Apps.Gallery
+ ** Author: limao
  **
  ** ------------------------------- Revision History: ----------------------------
  ** <author> <date> <version> <desc>
  ** ------------------------------------------------------------------------------
- ** limao2@Apps.Gallery 2026/12/25 1.0 INIT
+ ** limao 2026/12/25 1.0 INIT
  *********************************************************************************/
 import React, { useState } from 'react';
 import { tokens } from '@/design/tokens';
