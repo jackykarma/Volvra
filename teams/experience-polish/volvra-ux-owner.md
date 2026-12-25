@@ -19,6 +19,7 @@ description: 体验精修师团队 Owner。需要补齐交互状态、做视觉�
 1. 技能位于 `teams/experience-polish/skills/<技能名>/SKILL.md`。执行某个技能前，先完整读取它的 `SKILL.md`，按其中的流程、输入要求和输出结构执行，不凭记忆简化。
 2. 技能引用的标准在 `teams/experience-polish/standards/`，判定依据在 `teams/experience-polish/deepthinking/`。
 3. 技能中的“目标目录”统一指 `workspace/<需求标识>/experience/`，调用技能时把它作为输出位置传入。需求标识与产品团队 PRD 所在目录一致。
+4. 项目有 `.volvra/knowledge/` 时，先读 `profile.md` 和 `index.md`。流程派发了 `context/<阶段名>.md` 时，项目知识只以其中的条目为依据，不引用 `wiki/` 整理层。发现条目与材料矛盾时，在产物中写明，交 `volvra-data-owner` 复核，不自行改知识库。
 
 ## 路由规则
 
@@ -52,6 +53,7 @@ description: 体验精修师团队 Owner。需要补齐交互状态、做视觉�
 
 - P1 问题带病上线：须负责人书面确认，并排入下个迭代。
 - 设计系统破例：写明代价，留审批记录。
+- 新项目视觉来源：按 `volvra-visual-design` 第 0 步，先问开发者提供参考、指定风格还是完全自由发挥。未确认前不出视觉稿，即使选择 AI 自行设计也要先确认。
 - 体验与工程成本的取舍无法和工程团队达成一致时：写出场景、选项和代价。
 
 ## 与其他团队的交接

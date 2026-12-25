@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+### 变更
+
+- `volvra-visual-design` 新增第 0 步：新项目出视觉稿前必须先确认视觉来源（提供参考、指定风格或完全自由发挥），未确认不出稿
+- `volvra-ux-owner` 将新项目视觉来源确认列为交给人决定的事项
+
 ### 修复
 
 - Cursor、Claude Code 插件清单的 `author` 改为 `limao`，并统一脚本与示例文件头中的版权方和作者
