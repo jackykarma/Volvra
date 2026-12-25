@@ -30,10 +30,12 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 | 触发情况 | 执行的技能 | 说明 |
 | :--- | :--- | :--- |
 | 技术方案定级为标准级或完整级，或含单向门决定 | `volvra-tech-design-challenge` | 编码前执行。轻量级方案不做，在测试策略中注明 |
+| 方案含 Spec 中的高风险不变量（并发与状态迁移、撤不回的批量操作、账务守恒、幂等与重试），且方案挑战已执行 | `volvra-formal-verification` | 设计阶段建模检查方案，在方案挑战之后执行。方案挑战看思路，本技能看不变量。不满足启用条件的，在测试策略中注明 |
 | 需求进入测试规划（Spec 已可交付） | `volvra-test-strategy` → `volvra-test-case-design` | 在看到构建前写好准入和准出条件 |
 | 收到提测构建 | 先核对准入 | 对照工程团队的提测说明（`build-readiness.md`）和测试策略中的准入条件。不满足的直接打回，不开始测试 |
 | 准入通过，且有代码改动 | `volvra-independent-code-review` | 与研发自审（`volvra-code-review`）分工，不重复格式和规范检查 |
 | 准入通过 | `volvra-acceptance-testing` | 每次都做 |
+| 测试策略标注了需形式化验证的不变量，且收到实现代码 | `volvra-formal-verification` | 对实现做属性测试与阴性对照，独立于用例执行；反例转缺陷单 |
 | 改动涉及用户可见界面、布局、交互状态、文案或视觉样式 | `volvra-ui-fidelity-testing` | 绑定构建与设备/条件矩阵独立验证 UI 还原度，与体验精修师的设计走查分工互补 |
 | 改动涉及接口、跨模块或端云联动 | `volvra-integration-api-testing` | 不涉及时在测试策略的不测清单中写明 |
 | 改动涉及系统行为：权限、后台与恢复、存储、通知、厂商差异等 | `volvra-device-testing` | 只在模拟器上验证的结论按降级证据处理 |
@@ -97,6 +99,7 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 | 规划 | `skills/volvra-test-strategy` | 测试策略 | 防止平均用力或只测容易测的地方，按风险排序决定测什么、不测什么并说明理由 |
 | 规划 | `skills/volvra-test-case-design` | 测试用例设计 | 防止只写主流程或用例重复，从用户结果出发覆盖负向、异常与时序，能区分错误实现 |
 | 前置挑战 | `skills/volvra-tech-design-challenge` | 方案挑战 | 防止顺着作者思路放行隐患，在编码前独立挑战高风险或不可逆的技术方案 |
+| 前置挑战 / 测试 | `skills/volvra-formal-verification` | 形式化验证 | 防止并发、状态、账务和撤不回的不变量只靠抽样测试，用模型检测、SMT 或属性测试找反例，结论限定在模型与界限内 |
 | 审查 | `skills/volvra-independent-code-review` | 独立代码与架构审查 | 防止与研发自审重复或只看风格，隔离作者上下文审查业务结果、风险与架构，具备打回权 |
 | 测试 | `skills/volvra-acceptance-testing` | 验收测试 | 防止看到界面提示“成功”就误判通过，执行功能用例并回读实际数据与业务结果 |
 | 测试 | `skills/volvra-ui-fidelity-testing` | UI 还原度测试 | 防止只看默认态静态截图就放行，绑定构建与设备/条件矩阵独立验证结构、Token、全状态、文案、动效与多端适配还原度 |
