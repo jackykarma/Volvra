@@ -5,7 +5,7 @@
  **
  ** File: - flow.py
  ** Description: 需求自动工作流的状态与门禁脚本。决定下一阶段，校验回执和产物，记录流程状态，固定知识库版本并检查上下文包。
- ** Version: 1.1
+ ** Version: 1.2
  ** Date: 2026/12/25
  ** Author: limao
  **
@@ -14,6 +14,7 @@
  ** ------------------------------------------------------------------------------
  ** limao 2026/12/25 1.0 INIT
  ** limao 2026/12/25 1.1 接入项目知识库：固定知识库版本、存量项目画像警告、上下文包门禁、经验沉淀阶段
+ ** limao 2026/12/25 1.2 入口检查项目知识库、测试环境与工程基线（阻断项与提示项），新增只读命令 preflight
  *********************************************************************************/
 """
 
@@ -41,6 +42,10 @@ EMPTY_CELLS = ("", "-", "—")
 KNOWLEDGE_DIR = ".volvra/knowledge"
 KB_SCRIPT = SCRIPT_DIR.parent.parent / "knowledge-data" / "scripts" / "kb.py"
 RESTRICTED_OWNER = "volvra-qa-owner"
+TEST_ENV_OK = ("已验证", "不适用")
+BUILD_OK = ("已验证",)
+PROFILE_BUILD_SECTION = "二"
+PROFILE_TEST_SECTION = "八"
 
 
 class FlowError(Exception):
@@ -107,7 +112,8 @@ def write_json(path, data):
 
 
 def section_text(text, number):
-    match = re.search(rf"^## {number}\.[^\n]*\n", text, re.M)
+    """取出 `## <number>.` 或 `## <number>、` 开头的章节正文，直到下一个二级标题。"""
+    match = re.search(rf"^## {number}[.、][^\n]*\n", text, re.M)
     if not match:
         return ""
     rest = text[match.end():]
@@ -266,33 +272,74 @@ class Flow:
             errors.append(f"PRD 评审结论为“{value}”，不能进入流程")
         return errors
 
-    def knowledge_warnings(self, existing_code):
-        """存量项目缺少生效的项目画像时给出警告，不阻断入口。"""
-        if not existing_code:
-            return []
-        path = self.root / KNOWLEDGE_DIR / "profile.md"
-        if not path.is_file():
-            return ["存量项目没有项目画像，建议先执行 volvra-project-onboarding"]
-        text = read_text(path)
+    def project_checks(self):
+        """检查目标项目的知识库、测试环境和工程基线。返回 (阻断项, 提示项)，每条都附带处理办法。"""
+        blocks = []
+        warnings = []
+        profile_path = self.root / KNOWLEDGE_DIR / "profile.md"
+        if not profile_path.is_file():
+            blocks.append(
+                f"知识库：缺少项目画像 {KNOWLEDGE_DIR}/profile.md。处理：运行 "
+                "python teams/knowledge-data/scripts/kb.py --root <项目根目录> init，"
+                "再请 volvra-data-owner 完成新项目初始化或存量项目接入"
+            )
+            return blocks, warnings
+        text = read_text(profile_path)
         status = re.search(r"^status:\s*(\S+)", text, re.M)
         base = re.search(r"^base_commit:\s*(\S+)", text, re.M)
-        warnings = []
         if not status or status.group(1) != "active":
-            warnings.append("项目画像尚未经负责人确认生效")
+            blocks.append(
+                "知识库：项目画像尚未经负责人确认生效。处理：负责人确认后，由 volvra-data-owner "
+                "把 status 改为 active，profile_version 记为 1"
+            )
         if not base or not self.git.commit_exists(base.group(1)):
-            warnings.append("项目画像的 base_commit 在仓库中找不到")
-        return warnings
+            blocks.append("知识库：项目画像的 base_commit 在仓库中找不到。处理：以骨架提交或接入基线重新登记 base_commit")
+        if not self.git.last_commit(KNOWLEDGE_DIR):
+            blocks.append(f"知识库：{KNOWLEDGE_DIR}/ 尚未提交，无法固定知识库版本。处理：确认画像后提交该目录")
+
+        test_rows = table_column(section_text(text, PROFILE_TEST_SECTION), "类别")
+        if not test_rows:
+            blocks.append(
+                "测试环境：画像第八节“测试工具与环境”未登记。处理：登记项目约定的测试工具和校验命令，"
+                "在基线提交上实测后填入；没有测试工具的，类别填“不适用”并写明理由"
+            )
+        else:
+            unverified = [name for name, category in test_rows if category not in TEST_ENV_OK]
+            if unverified:
+                blocks.append(
+                    f"测试环境：以下工具或环境未实测通过：{'、'.join(unverified)}。处理：在基线提交上运行校验命令"
+                    "（如 uv run artemis doctor），结果写入第八节并把类别改为“已验证”；缺设备、账号或需要宿主机变更的，交负责人确认"
+                )
+
+        build_rows = table_column(section_text(text, PROFILE_BUILD_SECTION), "类别")
+        if not build_rows:
+            warnings.append("工程：画像第二节“构建与检查”未登记。处理：在基线提交上运行构建、测试和静态检查，并填入结果")
+        else:
+            unknown = [name for name, category in build_rows if category not in BUILD_OK]
+            if unknown:
+                warnings.append(f"工程：以下检查未在基线上验证：{'、'.join(unknown)}。提测结论会受影响")
+        return blocks, warnings
+
+    def preflight(self, rid=None):
+        """只读检查启动前的条件。给出需求标识时同时检查 PRD 与评审。返回 (阻断项, 提示项)。"""
+        errors = []
+        if rid is not None:
+            self.check_id(rid)
+            errors = self.check_entry(rid)
+        blocks, warnings = self.project_checks()
+        return errors + blocks, warnings
 
     def start(self, rid, has_ui, existing_code):
         self.check_id(rid)
         if self.state_path(rid).exists():
             raise FlowError(f"需求 {rid} 已经启动过")
         errors = self.check_entry(rid)
+        blocks, warnings = self.project_checks()
+        errors = errors + blocks
         if errors:
             return errors
         self.git.ensure_branch(f"artifact/{rid}")
         flags = {"has_ui": has_ui, "existing_code": existing_code, "tech_grade": None}
-        warnings = self.knowledge_warnings(existing_code)
         state = {
             "requirement_id": rid,
             "status": "running",
@@ -737,6 +784,9 @@ def build_parser():
     parser.add_argument("--root", type=Path, default=None, help="业务工程根目录（默认当前工作目录）")
     sub = parser.add_subparsers(dest="command", required=True)
 
+    preflight = sub.add_parser("preflight", help="只读检查知识库、测试环境和工程基线，列出阻断项与提示项")
+    preflight.add_argument("requirement", nargs="?", help="需求标识，给出时同时检查 PRD 与评审")
+
     start = sub.add_parser("start", help="执行入口门禁并创建流程状态")
     start.add_argument("requirement")
     ui = start.add_mutually_exclusive_group(required=True)
@@ -767,6 +817,10 @@ def build_parser():
 
 def dispatch(flow, args):
     rid = args.requirement
+    if args.command == "preflight":
+        errors, warnings = flow.preflight(rid)
+        print_json({"ok": not errors, "errors": errors, "warnings": warnings})
+        return 0 if not errors else 1
     if args.command == "start":
         errors = flow.start(rid, args.ui, args.existing_code)
         if errors:

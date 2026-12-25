@@ -5,7 +5,7 @@
  **
  ** File: - test_flow.py
  ** Description: flow.py 的门禁与状态流转测试，覆盖入口门禁、回执校验、结论一致性、构建绑定、条款覆盖、回环上限、暂停恢复和知识库接入。
- ** Version: 1.1
+ ** Version: 1.2
  ** Date: 2026/12/25
  ** Author: limao
  **
@@ -14,6 +14,7 @@
  ** ------------------------------------------------------------------------------
  ** limao 2026/12/25 1.0 INIT
  ** limao 2026/12/25 1.1 新增知识库版本固定、画像警告、上下文包门禁和经验沉淀阶段的测试
+ ** limao 2026/12/25 1.2 新增知识库、测试环境、工程基线入口检查及 preflight 的测试
  *********************************************************************************/
 """
 
@@ -84,6 +85,30 @@ HAPPY = {
 K1 = "7c1d2e3" + "2" * 33
 
 
+def profile_text(status="active", base=C1, test="已验证", build="已验证"):
+    """生成项目画像，test 和 build 分别是测试环境与构建检查行的类别。"""
+    return f"""---
+status: {status}
+base_commit: {base}
+profile_version: 1
+confirmed_by: 负责人
+confirmed_at: 2026-12-25
+---
+
+# 项目画像
+
+## 二、构建与检查
+| 用途 | 命令 | 在基线提交上的结果 | 类别 |
+| :--- | :--- | :--- | :--- |
+| 构建 | ./gradlew assembleDebug | 通过 | {build} |
+
+## 八、测试工具与环境
+| 工具或环境 | 用途 | 版本与安装方式 | 校验命令 | 前置条件（账号、网络、设备、密钥） | 在基线提交上的结果 | 类别 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Artemis | Android 真机测试 | 1.0 / uv | uv run artemis doctor | ADB 设备 | 通过 | {test} |
+"""
+
+
 class FakeGit:
     def __init__(self, commits, knowledge_commit=None):
         self.commits = set(commits)
@@ -104,15 +129,21 @@ class FlowTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
-        self.git = FakeGit([C1, C2])
+        self.git = FakeGit([C1, C2], knowledge_commit=C1)
         self.flow = flow.Flow(self.root, flow.load_json(flow.DEFAULT_CONFIG), self.git)
         self.req = self.root / "workspace" / RID
         self.req.mkdir(parents=True)
         self.write("prd.md", PRD)
         self.write("volvra-prd-review.md", REVIEW_OK)
+        self.write_profile(profile_text())
 
     def tearDown(self):
         self.tmp.cleanup()
+
+    def write_profile(self, text):
+        path = self.root / flow.KNOWLEDGE_DIR / "profile.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
 
     def write(self, rel, text):
         path = self.req / rel
@@ -218,26 +249,50 @@ class FlowTest(unittest.TestCase):
         self.assertTrue(ok, errors)
         self.assertEqual(state["status"], "awaiting-decision")
 
-    def test_without_knowledge_base_no_context_pack(self):
+    def test_missing_profile_blocks_start(self):
+        (self.root / flow.KNOWLEDGE_DIR / "profile.md").unlink()
+        errors = self.flow.start(RID, False, False)
+        self.assertTrue(any("缺少项目画像" in e and "kb.py" in e for e in errors))
+        self.assertFalse(self.flow.state_path(RID).exists())
+        self.assertEqual(self.git.branches, [])
+
+    def test_candidate_profile_blocks_start(self):
+        self.write_profile(profile_text(status="candidate", base="none"))
+        errors = self.flow.start(RID, False, True)
+        self.assertTrue(any("尚未经负责人确认" in e for e in errors))
+        self.assertTrue(any("base_commit" in e for e in errors))
+
+    def test_uncommitted_knowledge_blocks_start(self):
+        self.git.knowledge_commit = None
+        errors = self.flow.start(RID, False, False)
+        self.assertTrue(any("尚未提交" in e for e in errors))
+
+    def test_unverified_test_env_blocks_start(self):
+        self.write_profile(profile_text(test="未知"))
+        errors = self.flow.start(RID, False, False)
+        self.assertTrue(any("测试环境" in e and "Artemis" in e for e in errors))
+        self.assertFalse(self.flow.state_path(RID).exists())
+
+    def test_not_applicable_test_env_passes(self):
+        self.write_profile(profile_text(test="不适用"))
         self.start()
-        state = self.state()
-        self.assertIsNone(state["knowledge_commit"])
-        self.assertEqual(state["warnings"], [])
-        action = self.action()
-        self.assertNotIn("knowledge", action)
-        self.assertNotIn("context/tech-design.md", action["inputs"])
 
-    def test_existing_code_without_profile_warns(self):
-        self.start(existing=True)
-        self.assertTrue(any("项目画像" in w for w in self.state()["warnings"]))
-        self.assertIn("警告", self.flow.report(RID))
+    def test_unverified_build_only_warns(self):
+        self.write_profile(profile_text(build="推断"))
+        errors = self.flow.start(RID, False, False)
+        self.assertEqual(errors, [])
+        self.assertTrue(any("工程" in w for w in self.state()["warnings"]))
 
-        profile = self.root / flow.KNOWLEDGE_DIR / "profile.md"
-        profile.parent.mkdir(parents=True)
-        profile.write_text(f"---\nstatus: active\nbase_commit: {C1}\n---\n", encoding="utf-8")
-        self.assertEqual(self.flow.knowledge_warnings(True), [])
-        profile.write_text("---\nstatus: candidate\nbase_commit: none\n---\n", encoding="utf-8")
-        self.assertEqual(len(self.flow.knowledge_warnings(True)), 2)
+    def test_preflight_is_read_only_and_reports_all_blocks(self):
+        (self.root / flow.KNOWLEDGE_DIR / "profile.md").unlink()
+        errors, warnings = self.flow.preflight(RID)
+        self.assertTrue(any("缺少项目画像" in e for e in errors))
+        self.assertFalse(self.flow.state_path(RID).exists())
+        self.assertEqual(self.git.branches, [])
+
+    def test_preflight_passes_when_ready(self):
+        self.assertEqual(self.flow.preflight(RID), ([], []))
+        self.assertEqual(self.flow.preflight(None), ([], []))
 
     def test_knowledge_commit_pins_context_pack(self):
         self.git.knowledge_commit = K1

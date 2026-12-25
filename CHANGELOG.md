@@ -4,8 +4,11 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
 ### 新增
 
+- 流程入口新增只读命令 `flow.py preflight [需求标识]`，并在 `start` 前检查项目知识库、测试环境和工程基线。知识库缺失、画像未生效、`base_commit` 不存在、知识库未提交、测试工具未实测为阻断项；工程基线未验证为提示项。每条附处理办法，`start` 与 `preflight` 共用同一套检查
 - 知识工程师团队 Owner `volvra-data-owner`，以及存量项目接入、新项目知识初始化、知识起草、经验沉淀、合入后复核五个技能和条目标准
 - 知识库脚本 `kb.py`（`init`、`check`、`status`、`stale`、`pack`）和 `.volvra/knowledge/` 模板
 - 需求工作流接入项目知识：入口固定知识库版本 `knowledge_commit`，存量项目缺少生效画像时给出警告；各阶段按 `knowledge_domains` 投递上下文包，门禁核对包的版本；准出评估后新增经验沉淀阶段 `knowledge-capture`
@@ -17,6 +20,7 @@
 - `volvra-visual-design` 新增第 0 步：新项目出视觉稿前必须先确认视觉来源（提供参考、指定风格或完全自由发挥），未确认不出稿
 - `volvra-ux-owner` 将新项目视觉来源确认列为交给人决定的事项
 - 项目初始化纳入测试工具与环境：`volvra-project-bootstrap` 登记测试工具要求并在基线上实测，`volvra-project-scaffold` 把测试工具安装与校验纳入骨架，`volvra-project-onboarding` 盘点存量项目的测试环境；`profile.md` 模板新增“测试工具与环境”章节；`volvra-device-testing` 支持使用 Artemis 执行 Android 真机测试并用 `uv run artemis doctor` 校验环境。宿主机变更一律交负责人确认后执行
+- 更新 `docs/html/volvra-user-guide.html`，同步知识工程师团队、`knowledge-capture` 阶段、形式化验证、视觉来源确认、测试工具初始化、Artemis 真机测试及 `kb.py` 命令速查
 
 ### 修复
 

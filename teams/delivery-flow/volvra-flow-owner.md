@@ -21,15 +21,16 @@ description: 需求自动工作流总控。在用户要求把已确认的 PRD �
 
 1. 确认 `workspace/<需求标识>/prd.md` 与 `volvra-prd-review.md` 已存在。
 2. 判断需求是否有用户可见界面，以及是否改动已有代码，结论告诉用户。
-3. 运行：
+3. 需要先看前置条件时，运行 `python teams/delivery-flow/scripts/flow.py preflight <需求标识>`，只读检查，不写任何文件。
+4. 运行：
 
 ```bash
 python teams/delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--existing-code]
 ```
 
-启动失败时，把脚本输出的错误原样告诉用户（通常是 PRD 没有确认、评审未通过或条款编号缺失），然后停止。
+启动失败时，把脚本输出的错误原样告诉用户，每条都带有处理办法。错误分两类：PRD 与评审的问题，以及项目知识库或测试环境的问题（画像缺失、未确认生效、测试工具未实测）。然后停止，不要替用户补写画像或改动测试环境。
 
-启动成功后，输出中的 `warnings` 不阻断流程，但要原样告诉用户。常见的是存量项目还没有生效的项目画像，建议先由 `volvra-data-owner` 执行存量项目接入。项目有 `.volvra/knowledge/` 时，脚本会把当时的知识库提交记为 `knowledge_commit`，整个需求都使用这个版本。
+启动成功后，输出中的 `warnings` 不阻断流程，但要原样告诉用户。常见的是工程基线（构建、测试、静态检查）未在基线上验证。项目有 `.volvra/knowledge/` 时，脚本会把当时的知识库提交记为 `knowledge_commit`，整个需求都使用这个版本。
 
 ## 循环
 

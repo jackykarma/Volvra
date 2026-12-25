@@ -1,10 +1,19 @@
 {
   "name": "volvra",
   "displayName": "Volvra",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "需求交付多团队协作：产品、体验、工程、质量、知识五个团队 Owner 及其技能，加需求自动工作流总控、门禁脚本和项目知识库脚本",
-  "author": { "name": "limao" },
-  "keywords": ["prd", "ux", "engineering", "quality", "workflow", "knowledge"],
+  "author": {
+    "name": "limao"
+  },
+  "keywords": [
+    "prd",
+    "ux",
+    "engineering",
+    "quality",
+    "workflow",
+    "knowledge"
+  ],
   "agents": [
     "./teams/product-design/volvra-product-owner.md",
     "./teams/experience-polish/volvra-ux-owner.md",
