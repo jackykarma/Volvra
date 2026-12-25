@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-25
+
 ### 修复
 
 - 修复安装到 Codex 后找不到技能和 Owner、Cursor 可能识别不了链接形式 Owner 的问题：新增 `scripts/install_plugin.py`，按已提交的文件安装并展开符号链接；Codex 安装副本汇总 `skills/` 并在清单中声明 `skills`，Owner 的 TOML 入口装到 `~/.codex/agents/` 并改用插件目录的绝对路径；安装副本中的技能和 Owner 定义加上相对路径的解析说明
