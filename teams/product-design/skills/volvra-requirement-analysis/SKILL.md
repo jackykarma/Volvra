@@ -69,7 +69,7 @@ description: 需求分析。把老板、运营、客户或会议里提出的需�
 1. 回看第 1 步的原话清单，每一条都在分析中出现过，状态与原话的确定程度一致。
 2. 分析中的每个结论都能追溯到原话，或者标明了“推断”。
 3. 中文正文按 `.agents/skills/humanizer-zh/SKILL.md` 润色，原话引文保持原样。
-4. 交付时告诉用户：文件位置、目标是否清楚、最需要先问的两三个问题，以及建议的下一步（`volvra-value-assessment`、`volvra-brainstorm` 或回到需求方澄清）。
+4. 交付时告诉用户：文件位置、目标是否清楚、最需要先问的两三个问题，以及建议的下一步（`volvra-value-assessment`、`volvra-brainstorm`，或用 `volvra-requirement-clarification` 逐个问清待澄清问题）。
 
 ## 常见误区
 

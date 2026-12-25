@@ -100,6 +100,7 @@
 | :--- | :--- | :--- |
 | `volvra-opportunity-discovery` | A 组 | 凭空编造，或把个别意见当普遍需求 |
 | `volvra-requirement-analysis` | B 组 | 把用户给的方案当目标，或在转述中改写原意 |
+| `volvra-requirement-clarification` | B3、B4；问到的内容以 Spec 质量标准 A–F 组为准 | 带着空白写 PRD，或替需求方补产品决定 |
 | `volvra-brainstorm` | C 组 | 方案同质化，或被第一个想法锚定 |
 | `volvra-value-assessment` | D 组、F1–F3 | 盲目乐观，混淆事实和假设 |
 | `volvra-product-planning` | E 组、F3–F4 | 功能堆砌，边界和节奏不清 |

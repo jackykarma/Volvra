@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "id_pattern": "REQ-[0-9]{8}-[a-z0-9]+(?:-[a-z0-9]+)*-[0-9A-Za-z]+",
+  "max_gate_retries": 2,
+  "entry": {
+    "artifacts": ["prd.md", "volvra-prd-review.md"],
+    "prd_review": {
+      "file": "volvra-prd-review.md",
+      "pattern": "结论\\**\\s*[：:]\\**\\s*(.+)",
+      "pass": ["可交付", "修改后交付"],
+      "fail": ["不可交付"]
+    }
+  },
+  "order": [
+    "ux-design",
+    "tech-design",
+    "design-challenge",
+    "test-planning",
+    "implementation",
+    "verification",
+    "ux-review",
+    "product-acceptance",
+    "release-gate"
+  ],
+  "stages": {
+    "ux-design": {
+      "owner": "volvra-ux-owner",
+      "skills": ["volvra-interaction-design", "volvra-ux-writing", "volvra-visual-design", "volvra-accessibility-adaptation"],
+      "when": { "flag": "has_ui", "equals": true },
+      "artifacts": ["experience/interaction-spec.md", "experience/ux-copy.md", "experience/a11y-adaptation-report.md"],
+      "isolation": false,
+      "max_loops": 2
+    },
+    "tech-design": {
+      "owner": "volvra-dev-owner",
+      "skills": ["volvra-codebase-investigation", "volvra-tech-design", "volvra-api-design"],
+      "artifacts": ["engineering/volvra-tech-design.md"],
+      "artifacts_when": { "existing_code": ["engineering/investigation.md"] },
+      "isolation": false,
+      "max_loops": 2
+    },
+    "design-challenge": {
+      "owner": "volvra-qa-owner",
+      "skills": ["volvra-tech-design-challenge"],
+      "when": { "flag": "tech_grade", "in": ["standard", "full"] },
+      "artifacts": ["quality/design-challenge.md"],
+      "isolation": true,
+      "conclusions": [
+        {
+          "file": "quality/design-challenge.md",
+          "pattern": "方案结论\\**\\s*[：:]\\**\\s*(.+)",
+          "pass": ["通过", "有条件通过"],
+          "fail": ["需修改后重新挑战"]
+        }
+      ],
+      "on_fail": "tech-design",
+      "max_loops": 2
+    },
+    "test-planning": {
+      "owner": "volvra-qa-owner",
+      "skills": ["volvra-test-strategy", "volvra-test-case-design"],
+      "artifacts": ["quality/volvra-test-strategy.md", "quality/test-cases.md"],
+      "isolation": false,
+      "conclusions": [
+        {
+          "file": "quality/volvra-test-strategy.md",
+          "pattern": "结论\\**\\s*[：:]\\**\\s*(.+)",
+          "pass": ["可交出", "修改后交出"],
+          "fail": ["不可交出"]
+        }
+      ],
+      "max_loops": 2
+    },
+    "implementation": {
+      "owner": "volvra-dev-owner",
+      "skills": ["volvra-feature-development", "volvra-unit-testing", "volvra-code-review", "volvra-merge-check", "volvra-build-self-check"],
+      "artifacts": ["engineering/build-readiness.md", "engineering/volvra-code-review.md"],
+      "commit_required": true,
+      "mention_build": ["engineering/build-readiness.md"],
+      "isolation": false,
+      "max_loops": 2
+    },
+    "verification": {
+      "owner": "volvra-qa-owner",
+      "skills": [
+        "volvra-independent-code-review",
+        "volvra-acceptance-testing",
+        "volvra-ui-fidelity-testing",
+        "volvra-integration-api-testing",
+        "volvra-device-testing",
+        "volvra-exploratory-testing",
+        "volvra-regression-testing",
+        "volvra-defect-reporting",
+        "volvra-defect-retest"
+      ],
+      "artifacts": ["quality/volvra-code-review.md", "quality/acceptance-test.md"],
+      "isolation": true,
+      "conclusions": [
+        {
+          "file": "quality/volvra-code-review.md",
+          "pattern": "审查结论\\**\\s*[：:]\\**\\s*(.+)",
+          "pass": ["通过", "有条件通过"],
+          "fail": ["打回"]
+        },
+        {
+          "file": "quality/acceptance-test.md",
+          "pattern": "结论\\**\\s*[：:]\\**\\s*(.+)",
+          "pass": ["可交出", "修改后交出"],
+          "fail": ["不可交出"]
+        }
+      ],
+      "commit_required": true,
+      "commit_must_equal_build": true,
+      "mention_build": ["quality/acceptance-test.md"],
+      "clause_check": { "file": "quality/acceptance-test.md", "prd_section": "9" },
+      "on_fail": "fix",
+      "max_loops": 3
+    },
+    "fix": {
+      "owner": "volvra-dev-owner",
+      "skills": ["volvra-bug-fixing", "volvra-build-self-check"],
+      "artifacts": ["engineering/build-readiness.md"],
+      "commit_required": true,
+      "commit_must_differ_from_build": true,
+      "mention_build": ["engineering/build-readiness.md"],
+      "next": "verification",
+      "isolation": false,
+      "max_loops": 2
+    },
+    "ux-review": {
+      "owner": "volvra-ux-owner",
+      "skills": ["volvra-design-fidelity-review", "volvra-usability-walkthrough"],
+      "when": { "flag": "has_ui", "equals": true },
+      "artifacts": ["experience/volvra-design-fidelity-review.md", "experience/usability-walkthrough-report.md"],
+      "isolation": true,
+      "conclusions": [
+        {
+          "file": "experience/volvra-design-fidelity-review.md",
+          "pattern": "验收结论\\**\\s*[：:]\\**\\s*(.+)",
+          "pass": ["通过", "修复 P1 后建议发布"],
+          "fail": ["阻断发布"]
+        },
+        {
+          "file": "experience/usability-walkthrough-report.md",
+          "pattern": "发布结论\\**\\s*[：:]\\**\\s*(.+)",
+          "pass": ["可发布", "修复 P1 后建议发布"],
+          "fail": ["阻断发布"]
+        }
+      ],
+      "on_fail": "fix",
+      "max_loops": 3
+    },
+    "product-acceptance": {
+      "owner": "volvra-product-owner",
+      "skills": ["volvra-product-acceptance"],
+      "artifacts": ["acceptance.md"],
+      "mention_build": ["acceptance.md"],
+      "isolation": false,
+      "max_loops": 2
+    },
+    "release-gate": {
+      "owner": "volvra-qa-owner",
+      "skills": ["volvra-release-gate"],
+      "artifacts": ["quality/volvra-release-gate.md"],
+      "mention_build": ["quality/volvra-release-gate.md"],
+      "conclusions": [
+        {
+          "file": "quality/volvra-release-gate.md",
+          "pattern": "(?:准出建议|结论)\\**\\s*[：:]\\**\\s*(.+)",
+          "pass": ["建议放行", "建议有条件放行"],
+          "fail": ["建议不放行"]
+        }
+      ],
+      "terminal": true,
+      "isolation": false,
+      "max_loops": 2
+    }
+  }
+}

@@ -1,0 +1,377 @@
+"""
+/*********************************************************************************
+ ** Copyright (C), 2019-2029, OPLUS Mobile Comm Corp., Ltd
+ ** All rights reserved.
+ **
+ ** File: - test_flow.py
+ ** Description: flow.py 的门禁与状态流转测试，覆盖入口门禁、回执校验、结论一致性、构建绑定、条款覆盖、回环上限和暂停恢复。
+ ** Version: 1.0
+ ** Date: 2026/12/25
+ ** Author: limao2@Apps.Gallery
+ **
+ ** ------------------------------- Revision History: ----------------------------
+ ** <author> <date> <version> <desc>
+ ** ------------------------------------------------------------------------------
+ ** limao2@Apps.Gallery 2026/12/25 1.0 INIT
+ *********************************************************************************/
+"""
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import flow  # noqa: E402
+
+RID = "REQ-20261225-trash-auto-cleanup-1024"
+C1 = "3f2a9c1" + "0" * 33
+C2 = "9b8e7d6" + "1" * 33
+
+PRD = """# 垃圾箱自动清理 PRD
+
+> 版本：v1.0 ｜ 状态：已确认 ｜ 日期：2026/12/25
+
+## 1. 背景与目标
+
+## 8. 待决事项与假设
+| 编号 | 问题 | 可选方案 | 当前假设 | 建议负责人 | 决定时点 | 选错的代价 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Q1 | 保留天数 | 7 天 / 30 天 | 30 天 | 产品 | 评审前 | 误删 |
+
+## 9. 验收要点
+- 4.1.1 超过保留期的照片进入清理
+- 4.1.2 未超期的照片保留
+
+## 附录：原意核对
+"""
+
+REVIEW_OK = "# 评审\n\n- 结论：可交付\n"
+
+HAPPY = {
+    "ux-design": {
+        "experience/interaction-spec.md": "交互规格",
+        "experience/ux-copy.md": "文案表",
+        "experience/a11y-adaptation-report.md": "无障碍报告",
+    },
+    "tech-design": {"engineering/volvra-tech-design.md": "技术方案"},
+    "design-challenge": {"quality/design-challenge.md": "方案结论：通过"},
+    "test-planning": {
+        "quality/volvra-test-strategy.md": "结论：可交出",
+        "quality/test-cases.md": "用例",
+    },
+    "implementation": {
+        "engineering/build-readiness.md": "提测构建 {c7}",
+        "engineering/volvra-code-review.md": "自审",
+    },
+    "verification": {
+        "quality/volvra-code-review.md": "审查结论：通过",
+        "quality/acceptance-test.md": "结论：可交出\n- 4.1.1 通过 回读\n- 4.1.2 通过 回读 {c7}",
+    },
+    "ux-review": {
+        "experience/volvra-design-fidelity-review.md": "验收结论：通过",
+        "experience/usability-walkthrough-report.md": "发布结论：可发布",
+    },
+    "product-acceptance": {"acceptance.md": "验收绑定 {c7}"},
+    "release-gate": {"quality/volvra-release-gate.md": "准出建议：建议放行 绑定 {c7}"},
+    "fix": {"engineering/build-readiness.md": "修复构建 {c7}"},
+}
+
+
+class FakeGit:
+    def __init__(self, commits):
+        self.commits = set(commits)
+        self.branches = []
+
+    def commit_exists(self, sha):
+        return sha in self.commits
+
+    def ensure_branch(self, name):
+        self.branches.append(name)
+
+
+class FlowTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.git = FakeGit([C1, C2])
+        self.flow = flow.Flow(self.root, flow.load_json(flow.DEFAULT_CONFIG), self.git)
+        self.req = self.root / "workspace" / RID
+        self.req.mkdir(parents=True)
+        self.write("prd.md", PRD)
+        self.write("volvra-prd-review.md", REVIEW_OK)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, rel, text):
+        path = self.req / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def start(self, ui=False, existing=False):
+        errors = self.flow.start(RID, ui, existing)
+        self.assertEqual(errors, [])
+
+    def action(self):
+        return self.flow.next_action(RID)
+
+    def advance(self, stage, verdict="pass", files=None, commit=None, **extra):
+        action = self.action()
+        self.assertEqual(action["stage"], stage)
+        cfg = self.flow.stages[stage]
+        if commit is None and cfg.get("commit_required"):
+            commit = C1
+        if commit:
+            extra["commit"] = commit
+        if cfg.get("isolation") and "isolation" not in extra:
+            extra["isolation"] = "isolated"
+        files = HAPPY.get(stage, {}) if files is None else files
+        for rel, text in files.items():
+            self.write(rel, text.replace("{c7}", (commit or C1)[:7]))
+        receipt = {
+            "stage": stage,
+            "attempt": action["attempt"],
+            "owner": cfg["owner"],
+            "verdict": verdict,
+            "artifacts": list(files),
+            "skipped": [],
+            "human_decisions": [],
+            "blocking_issues": [],
+        }
+        receipt.update(extra)
+        path = self.req / action["receipt"]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        flow.write_json(path, receipt)
+        return self.flow.complete(RID, stage)
+
+    def state(self):
+        return self.flow.load_state(RID)
+
+    def test_start_rejects_bad_requirement_id(self):
+        with self.assertRaises(flow.FlowError):
+            self.flow.start("trash-auto-cleanup", False, False)
+
+    def test_start_blocked_by_unconfirmed_prd_or_failed_review(self):
+        self.write("prd.md", PRD.replace("状态：已确认", "状态：草稿"))
+        errors = self.flow.start(RID, False, False)
+        self.assertTrue(any("已确认" in e for e in errors))
+        self.assertFalse(self.flow.state_path(RID).exists())
+
+        self.write("prd.md", PRD)
+        self.write("volvra-prd-review.md", "- 结论：不可交付\n")
+        errors = self.flow.start(RID, False, False)
+        self.assertTrue(any("不能进入流程" in e for e in errors))
+
+    def test_start_creates_branch_and_first_stage(self):
+        self.start(ui=True)
+        self.assertEqual(self.git.branches, [f"artifact/{RID}"])
+        self.assertEqual(self.action()["stage"], "ux-design")
+
+    def test_no_ui_skips_ux_stages(self):
+        self.start(ui=False)
+        self.assertEqual(self.action()["stage"], "tech-design")
+
+    def test_happy_path_ends_awaiting_decision(self):
+        self.start()
+        self.assertTrue(self.advance("tech-design", tech_grade="standard")[0])
+        self.assertEqual(self.action()["stage"], "design-challenge")
+        for stage in ("design-challenge", "test-planning", "implementation", "verification", "product-acceptance"):
+            ok, errors, _ = self.advance(stage)
+            self.assertTrue(ok, (stage, errors))
+        ok, errors, state = self.advance("release-gate")
+        self.assertTrue(ok, errors)
+        self.assertEqual(state["status"], "awaiting-decision")
+        self.assertEqual(state["build_commit"], C1)
+
+    def test_light_grade_skips_design_challenge(self):
+        self.start()
+        self.advance("tech-design", tech_grade="light")
+        self.assertEqual(self.action()["stage"], "test-planning")
+
+    def test_missing_receipt_is_rejected_and_counted(self):
+        self.start()
+        ok, errors, state = self.flow.complete(RID, "tech-design")
+        self.assertFalse(ok)
+        self.assertTrue(any("缺少回执" in e for e in errors))
+        self.assertEqual(state["attempts"]["tech-design"], 1)
+        self.assertEqual(self.action()["attempt"], 2)
+
+    def test_repeated_gate_failure_pauses_flow(self):
+        self.start()
+        for _ in range(3):
+            self.flow.complete(RID, "tech-design")
+        self.assertEqual(self.state()["status"], "paused")
+
+    def test_conclusion_must_match_verdict(self):
+        self.start()
+        self.advance("tech-design", tech_grade="standard")
+        ok, errors, _ = self.advance(
+            "design-challenge",
+            verdict="pass",
+            files={"quality/design-challenge.md": "方案结论：需修改后重新挑战"},
+        )
+        self.assertFalse(ok)
+        self.assertTrue(any("推出 fail" in e for e in errors))
+
+    def test_failed_challenge_routes_back_to_tech_design(self):
+        self.start()
+        self.advance("tech-design", tech_grade="standard")
+        ok, _, _ = self.advance(
+            "design-challenge",
+            verdict="fail",
+            files={"quality/design-challenge.md": "方案结论：需修改后重新挑战"},
+        )
+        self.assertTrue(ok)
+        self.assertEqual(self.action()["stage"], "tech-design")
+
+    def test_template_placeholder_conclusion_is_rejected(self):
+        self.start()
+        self.advance("tech-design", tech_grade="standard")
+        ok, errors, _ = self.advance(
+            "design-challenge",
+            files={"quality/design-challenge.md": "方案结论：通过 / 有条件通过 / 需修改后重新挑战"},
+        )
+        self.assertFalse(ok)
+        self.assertTrue(any("模板选项" in e for e in errors))
+
+    def test_verification_requires_every_clause_result(self):
+        self.start()
+        self.advance("tech-design", tech_grade="light")
+        self.advance("test-planning")
+        self.advance("implementation")
+        files = dict(HAPPY["verification"])
+        files["quality/acceptance-test.md"] = "结论：可交出\n- 4.1.1 通过 回读 {c7}\n"
+        ok, errors, _ = self.advance("verification", files=files)
+        self.assertFalse(ok)
+        self.assertTrue(any("4.1.2" in e for e in errors))
+
+    def test_open_p0_forces_non_pass_verdict(self):
+        self.start()
+        self.advance("tech-design", tech_grade="light")
+        self.advance("test-planning")
+        self.advance("implementation")
+        blocking = [{"id": "D-003", "severity": "P0", "source": "quality/defects.md", "open": True}]
+        ok, errors, _ = self.advance("verification", blocking_issues=blocking)
+        self.assertFalse(ok)
+        self.assertTrue(any("不能为 pass" in e for e in errors))
+
+    def test_commit_must_exist_in_repository(self):
+        self.start()
+        self.advance("tech-design", tech_grade="light")
+        self.advance("test-planning")
+        ok, errors, _ = self.advance("implementation", commit="deadbeef" + "0" * 32)
+        self.assertFalse(ok)
+        self.assertTrue(any("不存在" in e for e in errors))
+
+    def test_fix_must_produce_new_commit_then_returns_to_verification(self):
+        self.start()
+        self.advance("tech-design", tech_grade="light")
+        self.advance("test-planning")
+        self.advance("implementation")
+        failing = {
+            "quality/volvra-code-review.md": "审查结论：通过",
+            "quality/acceptance-test.md": "结论：不可交出\n- 4.1.1 未通过 回读\n- 4.1.2 通过 回读 {c7}",
+        }
+        ok, _, _ = self.advance("verification", verdict="fail", files=failing)
+        self.assertTrue(ok)
+        self.assertEqual(self.action()["stage"], "fix")
+
+        ok, errors, _ = self.advance("fix", commit=C1)
+        self.assertFalse(ok)
+        self.assertTrue(any("新提交" in e for e in errors))
+
+        ok, errors, state = self.advance("fix", commit=C2)
+        self.assertTrue(ok, errors)
+        self.assertEqual(state["build_commit"], C2)
+        self.assertEqual(self.action()["stage"], "verification")
+
+    def test_verification_must_test_the_current_build(self):
+        self.start()
+        self.advance("tech-design", tech_grade="light")
+        self.advance("test-planning")
+        self.advance("implementation", commit=C1)
+        ok, errors, _ = self.advance("verification", commit=C2)
+        self.assertFalse(ok)
+        self.assertTrue(any("不一致" in e for e in errors))
+
+    def test_degraded_isolation_needs_visible_note(self):
+        self.start()
+        self.advance("tech-design", tech_grade="light")
+        self.advance("test-planning")
+        self.advance("implementation")
+        ok, errors, _ = self.advance("verification", isolation="degraded")
+        self.assertFalse(ok)
+        self.assertTrue(any(flow.DEGRADED_NOTE in e for e in errors))
+
+        files = dict(HAPPY["verification"])
+        files["quality/volvra-code-review.md"] = f"{flow.DEGRADED_NOTE}\n审查结论：通过"
+        ok, errors, _ = self.advance("verification", files=files, isolation="degraded")
+        self.assertTrue(ok, errors)
+
+    def test_human_decision_pauses_after_advancing(self):
+        self.start()
+        self.advance("tech-design", tech_grade="light")
+        self.advance("test-planning")
+        decisions = [{"summary": "新增第三方依赖 X", "brief": "brief.md"}]
+        ok, _, state = self.advance("implementation", human_decisions=decisions)
+        self.assertTrue(ok)
+        self.assertEqual(state["status"], "paused")
+        self.assertEqual(state["stage"], "verification")
+
+        decision_file = self.root / "decision.txt"
+        decision_file.write_text("同意依赖 X", encoding="utf-8")
+        resumed = self.flow.resume(RID, decision_file.read_text(encoding="utf-8"))
+        self.assertEqual(resumed["status"], "running")
+        self.assertTrue((self.flow.flow_dir(RID) / "decisions.md").is_file())
+
+    def test_needs_human_pauses_without_advancing(self):
+        self.start()
+        self.advance("tech-design", tech_grade="light")
+        ok, _, state = self.advance("test-planning", verdict="needs-human", files={})
+        self.assertTrue(ok)
+        self.assertEqual(state["status"], "paused")
+        self.assertEqual(state["stage"], "test-planning")
+        self.flow.resume(RID, "")
+        self.assertEqual(self.action()["stage"], "test-planning")
+
+    def test_full_grade_pauses_for_human(self):
+        self.start()
+        decisions = [{"summary": "选择新存储格式"}]
+        ok, _, state = self.advance("tech-design", tech_grade="full", human_decisions=decisions)
+        self.assertTrue(ok)
+        self.assertEqual(state["status"], "paused")
+        self.assertEqual(state["stage"], "design-challenge")
+
+    def test_full_grade_without_decisions_is_rejected(self):
+        self.start()
+        ok, errors, _ = self.advance("tech-design", tech_grade="full")
+        self.assertFalse(ok)
+        self.assertTrue(any("完整级" in e for e in errors))
+
+    def test_loop_limit_pauses_flow(self):
+        self.start()
+        failing = {"quality/design-challenge.md": "方案结论：需修改后重新挑战"}
+        for _ in range(2):
+            self.advance("tech-design", tech_grade="standard")
+            self.advance("design-challenge", verdict="fail", files=failing)
+        self.advance("tech-design", tech_grade="standard")
+        ok, _, state = self.advance("design-challenge", verdict="fail", files=failing)
+        self.assertTrue(ok)
+        self.assertEqual(state["status"], "paused")
+        self.assertIn("回环超过", state["pause"]["reason"])
+
+    def test_product_acceptance_must_bind_current_build(self):
+        self.start()
+        self.advance("tech-design", tech_grade="light")
+        self.advance("test-planning")
+        self.advance("implementation", commit=C1)
+        self.advance("verification", commit=C1)
+        ok, errors, _ = self.advance("product-acceptance", files={"acceptance.md": "没有构建号"})
+        self.assertFalse(ok)
+        self.assertTrue(any("没有绑定构建" in e for e in errors))
+
+
+if __name__ == "__main__":
+    unittest.main()
