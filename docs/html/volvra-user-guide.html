@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<!--
+/*********************************************************************************
+ ** Copyright (C), 2019-2029, OPLUS Mobile Comm Corp., Ltd
+ ** All rights reserved.
+ **
+ ** File: - volvra-user-guide.html
+ ** Description: Volvra 安装与使用指南
+ ** Version: 1.0
+ ** Date: 2026/12/25
+ ** Author: limao2@Apps.Gallery
+ **
+ ** ------------------------------- Revision History: ----------------------------
+ ** <author> <date> <version> <desc>
+ ** ------------------------------------------------------------------------------
+ ** limao2@Apps.Gallery 2026/12/25 1.0 INIT
+ *********************************************************************************/
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Volvra 使用指南</title>
+<style>
+  :root {
+    --bg: #F5F6F8;
+    --surface: #FFFFFF;
+    --ink: #17202B;
+    --ink-2: #47525F;
+    --ink-3: #77818D;
+    --line: #E1E5EA;
+    --line-2: #C9D0D8;
+    --code-bg: #18212C;
+    --code-ink: #E4E9EF;
+
+    --product: #3559A8;
+    --product-tint: #EAF0FB;
+    --ux: #A23E78;
+    --ux-tint: #F8EBF3;
+    --eng: #23785A;
+    --eng-tint: #E7F4EE;
+    --qa: #B05F17;
+    --qa-tint: #FBF0E4;
+    --gate: #5B6673;
+    --gate-tint: #EDEFF2;
+
+    --sans: "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", -apple-system, "Segoe UI", sans-serif;
+    --mono: "JetBrains Mono", "Cascadia Mono", "Cascadia Code", Consolas, "SFMono-Regular", monospace;
+
+    --r-sm: 4px;
+    --r-md: 8px;
+    --r-lg: 14px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.8;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a { color: var(--product); text-decoration: none; }
+  a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  :focus-visible { outline: 2px solid var(--product); outline-offset: 3px; border-radius: 2px; }
+
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 40px; }
+
+  /* 顶栏 */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: rgba(245, 246, 248, 0.92);
+    backdrop-filter: saturate(160%) blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar .wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; letter-spacing: -0.01em; }
+  .brand-mark { display: grid; grid-template-columns: repeat(4, 5px); gap: 2px; }
+  .brand-mark i { display: block; width: 5px; height: 18px; border-radius: 1px; }
+  .brand-ver {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-3);
+    border: 1px solid var(--line-2);
+    padding: 0 6px;
+    border-radius: var(--r-sm);
+    line-height: 20px;
+  }
+  .topnav { display: flex; gap: 24px; font-size: 14px; }
+  .topnav a { color: var(--ink-2); }
+  .topnav a:hover { color: var(--ink); text-decoration: none; }
+
+  /* 首屏 */
+  .hero { padding: 72px 0 48px; }
+  .hero h1 {
+    margin: 0;
+    font-size: clamp(34px, 4.6vw, 54px);
+    line-height: 1.18;
+    letter-spacing: -0.03em;
+    font-weight: 800;
+  }
+  @media (min-width: 961px) {
+    .hero h1 .keep { white-space: nowrap; }
+  }
+  .hero-lead {
+    margin: 20px 0 0;
+    max-width: 40em;
+    font-size: 18px;
+    color: var(--ink-2);
+    line-height: 1.75;
+  }
+  .hero-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 36px;
+    margin: 32px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 14px;
+    color: var(--ink-2);
+  }
+  .hero-facts b {
+    display: block;
+    font-size: 26px;
+    line-height: 1.2;
+    color: var(--ink);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 泳道图：全页唯一的视觉焦点 */
+  .track {
+    margin: 48px 0 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    box-shadow: 0 1px 2px rgba(23, 32, 43, 0.04), 0 12px 32px -12px rgba(23, 32, 43, 0.12);
+    overflow: hidden;
+  }
+  .track-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--line);
+    font-size: 14px;
+  }
+  .track-head strong { font-size: 15px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--ink-2); font-size: 13px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 18px; height: 10px; border-radius: 2px; display: inline-block; }
+  .track-body { overflow-x: auto; padding: 8px 8px 4px; }
+  .track-body svg { display: block; width: 100%; min-width: 900px; height: auto; }
+  .track-note {
+    padding: 12px 24px 16px;
+    font-size: 13px;
+    color: var(--ink-3);
+    border-top: 1px dashed var(--line);
+  }
+
+  /* 正文 + 右侧目录 */
+  .body-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 200px;
+    gap: 72px;
+    padding: 64px 0 120px;
+  }
+  .content { max-width: 740px; }
+  .toc { position: sticky; top: 88px; align-self: start; font-size: 14px; }
+  .toc-title { color: var(--ink-3); font-size: 13px; margin-bottom: 10px; }
+  .toc ol { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); }
+  .toc a {
+    display: block;
+    padding: 5px 0 5px 14px;
+    margin-left: -1px;
+    border-left: 2px solid transparent;
+    color: var(--ink-2);
+    line-height: 1.5;
+  }
+  .toc a:hover { color: var(--ink); text-decoration: none; }
+  .toc a.active { color: var(--ink); font-weight: 600; border-left-color: var(--ink); }
+
+  section { scroll-margin-top: 80px; }
+  section + section { margin-top: 72px; }
+
+  h2 {
+    margin: 0 0 20px;
+    font-size: 28px;
+    line-height: 1.3;
+    letter-spacing: -0.02em;
+    font-weight: 750;
+  }
+  h3 { margin: 36px 0 12px; font-size: 18px; line-height: 1.45; font-weight: 650; }
+  p { margin: 0 0 16px; }
+  ul, ol { margin: 0 0 18px; padding-left: 22px; }
+  li { margin-bottom: 8px; }
+  li::marker { color: var(--ink-3); }
+  strong { font-weight: 650; }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.86em;
+    background: var(--gate-tint);
+    padding: 1px 6px;
+    border-radius: var(--r-sm);
+    word-break: break-word;
+  }
+
+  /* 代码块 */
+  .code {
+    margin: 12px 0 22px;
+    background: var(--code-bg);
+    border-radius: var(--r-md);
+    overflow: hidden;
+  }
+  .code-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 7px 10px 7px 16px;
+    font-size: 12px;
+    color: #8E9AA8;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  }
+  .copy {
+    appearance: none;
+    border: 0;
+    background: rgba(255, 255, 255, 0.08);
+    color: #D5DDE6;
+    font: 500 12px/1 var(--sans);
+    padding: 6px 10px;
+    border-radius: var(--r-sm);
+    cursor: pointer;
+  }
+  .copy:hover { background: rgba(255, 255, 255, 0.16); }
+  .code pre {
+    margin: 0;
+    padding: 14px 16px 16px;
+    overflow-x: auto;
+    font: 13.5px/1.7 var(--mono);
+    color: var(--code-ink);
+  }
+  .code pre code { background: none; padding: 0; font-size: inherit; }
+  .code .c { color: #7F8C9B; }
+
+  /* 安装步骤：真实的顺序，使用编号 */
+  .steps { list-style: none; padding: 0; margin: 24px 0 8px; counter-reset: s; }
+  .steps > li { position: relative; padding: 0 0 8px 48px; margin: 0; }
+  .steps > li::before {
+    counter-increment: s;
+    content: counter(s);
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 1.5px solid var(--ink);
+    display: grid;
+    place-items: center;
+    font: 600 14px/1 var(--mono);
+    background: var(--bg);
+  }
+  .steps > li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: 14.5px;
+    top: 34px;
+    bottom: 4px;
+    width: 1px;
+    background: var(--line-2);
+  }
+  .step-title { font-weight: 650; font-size: 17px; line-height: 30px; margin-bottom: 4px; }
+
+  /* 提示 */
+  .note {
+    margin: 20px 0 24px;
+    padding: 14px 18px;
+    border-radius: var(--r-md);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    font-size: 15px;
+  }
+  .note p:last-child { margin-bottom: 0; }
+  .note-title { font-weight: 650; margin-bottom: 2px; }
+  .note.warn { background: var(--qa-tint); border-color: #EED5B9; }
+  .note.warn .note-title { color: #8A4A10; }
+
+  /* 平台选项卡 */
+  .tabs { margin: 20px 0 8px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+  .tablist { display: flex; gap: 4px; padding: 6px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  .tab {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    font: 500 14px/1 var(--sans);
+    color: var(--ink-2);
+    padding: 9px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .tab:hover { background: var(--bg); color: var(--ink); }
+  .tab[aria-selected="true"] { background: var(--ink); color: #FFFFFF; }
+  .panel { padding: 18px 20px 6px; }
+  .panel[hidden] { display: none; }
+  .kv { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-bottom: 12px; font-size: 14px; color: var(--ink-2); }
+  .kv b { color: var(--ink); font-weight: 600; margin-right: 6px; }
+  .pill { display: inline-block; font-size: 12px; line-height: 20px; padding: 0 8px; border-radius: 10px; font-weight: 600; }
+  .pill.ok { background: var(--eng-tint); color: var(--eng); }
+  .pill.tbd { background: var(--qa-tint); color: var(--qa); }
+
+  /* 团队角色 */
+  .roles { margin: 24px 0 8px; border-top: 1px solid var(--line); }
+  .role {
+    display: grid;
+    grid-template-columns: 168px minmax(0, 1fr);
+    gap: 24px;
+    padding: 22px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .role-name { font-weight: 700; font-size: 17px; line-height: 1.4; }
+  .role-name::before {
+    content: "";
+    display: block;
+    width: 28px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--c);
+    margin-bottom: 10px;
+  }
+  .role-id { display: block; margin-top: 6px; font: 12px/1.4 var(--mono); color: var(--ink-3); word-break: break-all; }
+  .role p { margin-bottom: 10px; }
+  .skills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .skills span {
+    font-size: 12.5px;
+    line-height: 22px;
+    padding: 0 8px;
+    border-radius: var(--r-sm);
+    background: var(--t);
+    color: var(--c);
+  }
+
+  /* 对话示例 */
+  .prompt {
+    margin: 12px 0 18px;
+    padding: 14px 18px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--c, var(--ink));
+    border-radius: 0 var(--r-md) var(--r-md) 0;
+  }
+  .prompt-who { font-size: 12.5px; color: var(--c, var(--ink-3)); font-weight: 600; margin-bottom: 2px; }
+  .prompt-text { font-size: 15.5px; }
+
+  /* 表格 */
+  .table { margin: 16px 0 24px; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  th, td { text-align: left; padding: 11px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; font-size: 13px; color: var(--ink-2); background: #FAFBFC; }
+  tr:last-child td { border-bottom: 0; }
+  td:first-child { white-space: nowrap; }
+  td code { background: none; padding: 0; font-size: 13.5px; }
+
+  /* 常见问题 */
+  details { border-bottom: 1px solid var(--line); }
+  details:first-of-type { border-top: 1px solid var(--line); }
+  summary {
+    cursor: pointer;
+    list-style: none;
+    padding: 16px 32px 16px 0;
+    font-weight: 600;
+    position: relative;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::after {
+    content: "+";
+    position: absolute;
+    right: 4px;
+    top: 13px;
+    font: 400 22px/1 var(--mono);
+    color: var(--ink-3);
+  }
+  details[open] summary::after { content: "−"; }
+  details > div { padding: 0 0 12px; color: var(--ink-2); }
+
+  footer { border-top: 1px solid var(--line); padding: 28px 0 40px; font-size: 13px; color: var(--ink-3); }
+
+  @media (max-width: 960px) {
+    .wrap { padding: 0 20px; }
+    .topnav { display: none; }
+    .hero { padding: 44px 0 32px; }
+    .hero-lead { font-size: 16.5px; }
+    .body-grid { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 48px; }
+    .toc { display: none; }
+    .role { grid-template-columns: 1fr; gap: 10px; }
+    h2 { font-size: 24px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+  }
+
+  @media print {
+    body { background: #FFFFFF; }
+    .topbar, .toc, .copy { display: none !important; }
+    .body-grid { display: block; padding: 24px 0; }
+    .track { box-shadow: none; }
+    .track-body svg { min-width: 0; }
+    .code { background: #F3F5F7; border: 1px solid var(--line); }
+    .code pre { color: var(--ink); white-space: pre-wrap; }
+    .panel[hidden] { display: block; }
+    details > div { display: block; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <i style="background:var(--product)"></i><i style="background:var(--ux)"></i><i style="background:var(--eng)"></i><i style="background:var(--qa)"></i>
+      </span>
+      Volvra
+      <span class="brand-ver">v0.1.0</span>
+    </div>
+    <nav class="topnav" aria-label="主要章节">
+      <a href="#install">安装</a>
+      <a href="#roles">团队角色</a>
+      <a href="#flow">自动工作流</a>
+      <a href="#commands">命令</a>
+      <a href="#faq">常见问题</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="hero">
+      <h1>让一份确认过的 PRD，<br><span class="keep">自己走完设计、开发、测试和验收</span></h1>
+      <p class="hero-lead">
+        Volvra 是一个 Agent 插件，提供产品、体验、工程、质量四个团队 Owner。你可以单独找某个团队做事，也可以把 PRD 交给总控，按阶段自动推进到准出建议。每一步能否往下走，由脚本检查产物文件决定；需要拍板的事，流程会停下来交给你。
+      </p>
+      <ul class="hero-facts">
+        <li><b>4 + 1</b>团队 Owner 与总控</li>
+        <li><b>46</b>项团队技能</li>
+        <li><b>12</b>个流程阶段</li>
+        <li><b>4</b>个支持的宿主</li>
+      </ul>
+
+      <figure class="track" id="track" aria-labelledby="track-title">
+        <div class="track-head">
+          <strong id="track-title">一个需求在各团队之间的流转</strong>
+          <div class="legend">
+            <span><i style="background:var(--gate-tint);border:1.5px solid var(--gate)"></i>脚本与人</span>
+            <span><i style="background:var(--product-tint);border:1.5px solid var(--product)"></i>产品</span>
+            <span><i style="background:var(--ux-tint);border:1.5px solid var(--ux)"></i>体验</span>
+            <span><i style="background:var(--eng-tint);border:1.5px solid var(--eng)"></i>工程</span>
+            <span><i style="background:var(--qa-tint);border:1.5px solid var(--qa)"></i>质量</span>
+            <span><i style="background:#FFFFFF;border:1.5px dashed var(--ink-3)"></i>按条件执行</span>
+          </div>
+        </div>
+        <div class="track-body">
+          <svg viewBox="0 0 1100 318" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="需求自动工作流泳道图：入口门禁、体验设计、技术方案、方案挑战、测试规划、实现与提测、独立验证、缺陷修复、体验走查、产品验收、准出评估、人工放行" font-family="HarmonyOS Sans SC, PingFang SC, Microsoft YaHei UI, Microsoft YaHei, sans-serif">
+            <defs>
+              <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M0 1 L10 5 L0 9 z" fill="#77818D"/>
+              </marker>
+              <marker id="ah-back" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M0 1 L10 5 L0 9 z" fill="#C0392B"/>
+              </marker>
+            </defs>
+
+            <!-- 泳道底色：每道高 56，起点 y=10 -->
+            <rect x="0" y="10"  width="1100" height="56" fill="#F7F8FA"/>
+            <rect x="0" y="122" width="1100" height="56" fill="#FBF8FA"/>
+            <rect x="0" y="234" width="1100" height="56" fill="#FCF9F5"/>
+            <g stroke="#E1E5EA" stroke-width="1">
+              <line x1="0" y1="66"  x2="1100" y2="66"/>
+              <line x1="0" y1="122" x2="1100" y2="122"/>
+              <line x1="0" y1="178" x2="1100" y2="178"/>
+              <line x1="0" y1="234" x2="1100" y2="234"/>
+              <line x1="84" y1="10" x2="84" y2="290"/>
+            </g>
+
+            <!-- 泳道标签 -->
+            <g font-size="13" font-weight="700">
+              <text x="16" y="43"  fill="#5B6673">脚本 / 人</text>
+              <text x="16" y="99"  fill="#3559A8">产品</text>
+              <text x="16" y="155" fill="#A23E78">体验</text>
+              <text x="16" y="211" fill="#23785A">工程</text>
+              <text x="16" y="267" fill="#B05F17">质量</text>
+            </g>
+
+            <!-- 主路径连线（列中心 x = 136 + 92k，盒宽 80） -->
+            <g fill="none" stroke="#77818D" stroke-width="1.4" marker-end="url(#ah)">
+              <path d="M176 38 H182 V150 H186"/>
+              <path d="M268 150 H274 V206 H278"/>
+              <path d="M360 206 H366 V262 H370"/>
+              <path d="M452 262 H462"/>
+              <path d="M544 262 H550 V206 H554"/>
+              <path d="M636 206 H642 V262 H646"/>
+              <path d="M728 262 H734 V150 H738"/>
+              <path d="M820 150 H826 V94 H830"/>
+              <path d="M912 94 H918 V262 H922"/>
+              <path d="M1004 262 H1010 V38 H1014" stroke="#17202B" stroke-width="1.6"/>
+            </g>
+
+            <!-- 打回路径 -->
+            <g fill="none" stroke="#C0392B" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#ah-back)">
+              <path d="M402 244 V214 H362"/>
+              <path d="M676 244 V226"/>
+              <path d="M780 168 V180 H700 V186"/>
+            </g>
+            <g fill="none" stroke="#77818D" stroke-width="1.3" marker-end="url(#ah)">
+              <path d="M700 224 V242"/>
+            </g>
+            <g font-size="11" fill="#C0392B">
+              <text x="408" y="234">不通过</text>
+              <text x="706" y="238">有缺陷</text>
+              <text x="786" y="190">走查不通过</text>
+            </g>
+
+            <!-- 阶段盒子 -->
+            <g font-size="13" font-weight="600" text-anchor="middle">
+              <!-- entry -->
+              <rect x="96" y="20" width="80" height="36" rx="6" fill="#EDEFF2" stroke="#5B6673" stroke-width="1.4"/>
+              <text x="136" y="43" fill="#17202B">入口门禁</text>
+              <!-- ux-design -->
+              <rect x="188" y="132" width="80" height="36" rx="6" fill="#FFFFFF" stroke="#A23E78" stroke-width="1.4" stroke-dasharray="4 3"/>
+              <text x="228" y="155" fill="#7C2C5A">体验设计</text>
+              <!-- tech-design -->
+              <rect x="280" y="188" width="80" height="36" rx="6" fill="#E7F4EE" stroke="#23785A" stroke-width="1.4"/>
+              <text x="320" y="211" fill="#18573F">技术方案</text>
+              <!-- design-challenge -->
+              <rect x="372" y="244" width="80" height="36" rx="6" fill="#FFFFFF" stroke="#B05F17" stroke-width="1.4" stroke-dasharray="4 3"/>
+              <text x="412" y="267" fill="#86460F">方案挑战</text>
+              <!-- test-planning -->
+              <rect x="464" y="244" width="80" height="36" rx="6" fill="#FBF0E4" stroke="#B05F17" stroke-width="1.4"/>
+              <text x="504" y="267" fill="#86460F">测试规划</text>
+              <!-- implementation -->
+              <rect x="556" y="188" width="80" height="36" rx="6" fill="#E7F4EE" stroke="#23785A" stroke-width="1.4"/>
+              <text x="596" y="211" fill="#18573F">实现提测</text>
+              <!-- fix -->
+              <rect x="648" y="188" width="80" height="36" rx="6" fill="#FFFFFF" stroke="#23785A" stroke-width="1.4" stroke-dasharray="4 3"/>
+              <text x="688" y="211" fill="#18573F">缺陷修复</text>
+              <!-- verification -->
+              <rect x="648" y="244" width="80" height="36" rx="6" fill="#FBF0E4" stroke="#B05F17" stroke-width="1.4"/>
+              <text x="688" y="267" fill="#86460F">独立验证</text>
+              <!-- ux-review -->
+              <rect x="740" y="132" width="80" height="36" rx="6" fill="#FFFFFF" stroke="#A23E78" stroke-width="1.4" stroke-dasharray="4 3"/>
+              <text x="780" y="155" fill="#7C2C5A">体验走查</text>
+              <!-- product-acceptance -->
+              <rect x="832" y="76" width="80" height="36" rx="6" fill="#EAF0FB" stroke="#3559A8" stroke-width="1.4"/>
+              <text x="872" y="99" fill="#26437F">产品验收</text>
+              <!-- release-gate -->
+              <rect x="924" y="244" width="80" height="36" rx="6" fill="#FBF0E4" stroke="#B05F17" stroke-width="1.4"/>
+              <text x="964" y="267" fill="#86460F">准出评估</text>
+              <!-- done -->
+              <rect x="1016" y="20" width="76" height="36" rx="6" fill="#17202B"/>
+              <text x="1054" y="43" fill="#FFFFFF">人工放行</text>
+            </g>
+
+            <!-- 底部阶段 ID -->
+            <g font-family="Cascadia Mono, Consolas, monospace" font-size="9.5" fill="#97A0AA" text-anchor="middle">
+              <text x="136"  y="308">entry</text>
+              <text x="228"  y="308">ux-design</text>
+              <text x="320"  y="308">tech-design</text>
+              <text x="412"  y="308">design-chall.</text>
+              <text x="504"  y="308">test-planning</text>
+              <text x="596"  y="308">implement.</text>
+              <text x="688"  y="308">verify / fix</text>
+              <text x="780"  y="308">ux-review</text>
+              <text x="872"  y="308">product-acc.</text>
+              <text x="964"  y="308">release-gate</text>
+              <text x="1054" y="308">done</text>
+            </g>
+          </svg>
+        </div>
+        <figcaption class="track-note">
+          虚线框是按条件执行的阶段：体验设计和体验走查只在需求有界面时执行，方案挑战只在技术方案定级为标准级或完整级时执行。红色虚线是打回路径，方案挑战最多打回 2 次，验证与修复最多循环 3 次，超过上限就暂停交人。
+        </figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="body-grid">
+      <article class="content">
+
+        <section id="install">
+          <h2>安装</h2>
+          <p>需要准备两样东西：</p>
+          <ul>
+            <li><strong>Python 3.10 或更高版本</strong>：用来运行工作流门禁脚本和版本校验脚本。脚本只用标准库，不需要 <code>pip install</code>。</li>
+            <li><strong>支持符号链接的 Git</strong>：各宿主读取 Owner 和技能的目录（如 <code>.claude/agents</code>、<code>.claude/skills</code>）都是符号链接。Windows 上需要先在“设置 &gt; 系统 &gt; 开发者选项”里打开开发者模式。</li>
+          </ul>
+
+          <ol class="steps">
+            <li>
+              <div class="step-title">克隆仓库</div>
+              <p>克隆时打开符号链接支持，否则链接目录会变成普通文本文件，宿主读不到 Owner 和技能。</p>
+              <div class="code">
+                <div class="code-bar"><span>终端</span><button class="copy" type="button">复制</button></div>
+                <pre><code>git clone -c core.symlinks=true &lt;仓库地址&gt; Volvra
+cd Volvra</code></pre>
+              </div>
+            </li>
+            <li>
+              <div class="step-title">校验插件清单</div>
+              <p>检查根目录 <code>VERSION</code> 与三份宿主清单的版本号、路径是否一致。</p>
+              <div class="code">
+                <div class="code-bar"><span>终端</span><button class="copy" type="button">复制</button></div>
+                <pre><code>python scripts/plugin_version.py check</code></pre>
+              </div>
+            </li>
+            <li>
+              <div class="step-title">运行门禁脚本测试</div>
+              <p>确认本机 Python 能正常运行工作流状态机和门禁规则。</p>
+              <div class="code">
+                <div class="code-bar"><span>终端</span><button class="copy" type="button">复制</button></div>
+                <pre><code>python -m unittest discover -s teams/delivery-flow/scripts</code></pre>
+              </div>
+            </li>
+          </ol>
+          <p>两条命令都以退出码 0 结束，就说明环境准备好了。</p>
+
+          <h3 id="platforms">接入你的宿主</h3>
+          <p>仓库根目录已经带了各宿主需要的清单和入口目录，选择你用的工具：</p>
+
+          <div class="tabs">
+            <div class="tablist" role="tablist" aria-label="宿主">
+              <button class="tab" role="tab" id="t-cursor" aria-controls="p-cursor" aria-selected="true">Cursor</button>
+              <button class="tab" role="tab" id="t-claude" aria-controls="p-claude" aria-selected="false" tabindex="-1">Claude Code</button>
+              <button class="tab" role="tab" id="t-codex" aria-controls="p-codex" aria-selected="false" tabindex="-1">Codex</button>
+              <button class="tab" role="tab" id="t-wb" aria-controls="p-wb" aria-selected="false" tabindex="-1">WorkBuddy</button>
+            </div>
+            <div class="panel" role="tabpanel" id="p-cursor" aria-labelledby="t-cursor">
+              <div class="kv"><span><b>插件清单</b><code>.cursor-plugin/plugin.json</code></span><span><b>子 Agent</b><span class="pill ok">支持</span></span></div>
+              <p>在 Cursor 中打开仓库即可。Owner 从 <code>.claude/agents/</code> 读取，技能从 <code>.agents/skills/</code> 和 <code>teams/*/skills/</code> 读取。</p>
+            </div>
+            <div class="panel" role="tabpanel" id="p-claude" aria-labelledby="t-claude" hidden>
+              <div class="kv"><span><b>插件清单</b><code>.claude-plugin/plugin.json</code></span><span><b>子 Agent</b><span class="pill ok">支持</span></span></div>
+              <p>在仓库目录启动 Claude Code。它读取 <code>.claude/agents/</code>、<code>.claude/skills/</code> 和 <code>CLAUDE.md</code>，后者引用 <code>AGENTS.md</code> 中的规则。</p>
+            </div>
+            <div class="panel" role="tabpanel" id="p-codex" aria-labelledby="t-codex" hidden>
+              <div class="kv"><span><b>插件清单</b><code>.codex-plugin/plugin.json</code></span><span><b>子 Agent</b><span class="pill tbd">待验证</span></span></div>
+              <p>Codex 通过 <code>.codex/agents/*.toml</code> 找到 Owner，直接读取 <code>.agents/skills/</code>。如果当前版本不能派生子 Agent，总控会在同一会话里串行执行各阶段，门禁照常检查。</p>
+            </div>
+            <div class="panel" role="tabpanel" id="p-wb" aria-labelledby="t-wb" hidden>
+              <div class="kv"><span><b>入口目录</b><code>.codebuddy/agents/</code>、<code>.workbuddy/skills/</code></span><span><b>子 Agent</b><span class="pill tbd">待验证</span></span></div>
+              <p>WorkBuddy 从这两个链接目录加载 Owner 和技能。不能派生子 Agent 时，处理方式与 Codex 相同。</p>
+            </div>
+          </div>
+        </section>
+
+        <section id="roles">
+          <h2>团队角色</h2>
+          <p>每个团队 Owner 会根据你的请求，从本团队的技能里挑合适的执行。你只需要说清要做什么，不必记技能名。</p>
+
+          <div class="roles">
+            <div class="role" style="--c:var(--product);--t:var(--product-tint)">
+              <div class="role-name">产品设计<span class="role-id">volvra-product-owner</span></div>
+              <div>
+                <p>把想法整理成可交付的 PRD：分析和澄清需求、发散方案、评估价值、出 H5 原型，上线前做产品验收。需要拍板的产品决定，整理成决策简报交给你。</p>
+                <div class="skills"><span>需求分析</span><span>需求澄清</span><span>方案发散</span><span>价值评估</span><span>影响分析</span><span>H5 原型</span><span>PRD 编写</span><span>PRD 评审</span><span>变更评估</span><span>决策简报</span><span>产品验收</span><span>另 2 项</span></div>
+              </div>
+            </div>
+            <div class="role" style="--c:var(--ux);--t:var(--ux-tint)">
+              <div class="role-name">体验精修<span class="role-id">volvra-ux-owner</span></div>
+              <div>
+                <p>补齐交互状态、视觉规格和界面文案，处理无障碍与多端适配；开发完成后走查设计还原度和可用性。不改产品范围，也不改工程架构。</p>
+                <div class="skills"><span>交互设计</span><span>视觉设计</span><span>设计系统</span><span>动效</span><span>界面文案</span><span>无障碍适配</span><span>还原走查</span><span>可用性走查</span></div>
+              </div>
+            </div>
+            <div class="role" style="--c:var(--eng);--t:var(--eng-tint)">
+              <div class="role-name">产品化工程<span class="role-id">volvra-dev-owner</span></div>
+              <div>
+                <p>调查存量代码、写技术方案和接口设计，实现功能、修缺陷、重构、做性能优化，提测前自检。单向门技术决定交给你确认。</p>
+                <div class="skills"><span>代码调查</span><span>技术方案</span><span>接口设计</span><span>功能开发</span><span>单元测试</span><span>缺陷修复</span><span>重构</span><span>性能优化</span><span>代码评审</span><span>提测自检</span><span>合入检查</span><span>项目脚手架</span></div>
+              </div>
+            </div>
+            <div class="role" style="--c:var(--qa);--t:var(--qa-tint)">
+              <div class="role-name">质量<span class="role-id">volvra-qa-owner</span></div>
+              <div>
+                <p>独立于实现者：挑战技术方案、制定测试策略、审查代码、按 PRD 条款做验收测试，最后给出准出建议。不修改被测代码。</p>
+                <div class="skills"><span>方案挑战</span><span>测试策略</span><span>用例设计</span><span>独立代码审查</span><span>验收测试</span><span>集成测试</span><span>回归测试</span><span>UI 还原测试</span><span>探索测试</span><span>真机测试</span><span>缺陷报告</span><span>缺陷复验</span><span>准出评估</span></div>
+              </div>
+            </div>
+            <div class="role" style="--c:var(--ink);--t:var(--gate-tint)">
+              <div class="role-name">流程总控<span class="role-id">volvra-flow-owner</span></div>
+              <div>
+                <p>只做调度：问脚本下一步做什么，派对应团队去做，再把结果交给脚本检查。它不写代码、不写测试，也不判断阶段是否通过。</p>
+              </div>
+            </div>
+          </div>
+
+          <h3>单独找某个团队</h3>
+          <p>需求还在早期，或者只想完成其中一步时，直接在对话里点名对应的 Owner：</p>
+          <div class="prompt" style="--c:var(--product)">
+            <div class="prompt-who">产品设计</div>
+            <div class="prompt-text">请 volvra-product-owner 帮我澄清“回收站 30 天自动清理”这个需求，补齐边界条件后写 PRD，再做一次评审。</div>
+          </div>
+          <div class="prompt" style="--c:var(--eng)">
+            <div class="prompt-who">产品化工程</div>
+            <div class="prompt-text">请 volvra-dev-owner 调查回收站模块现在的清理逻辑，写一份技术方案。</div>
+          </div>
+          <div class="prompt" style="--c:var(--qa)">
+            <div class="prompt-who">质量</div>
+            <div class="prompt-text">请 volvra-qa-owner 对当前分支的改动做一次独立代码审查。</div>
+          </div>
+        </section>
+
+        <section id="flow">
+          <h2>自动工作流</h2>
+          <p>PRD 确认后，可以交给 <code>volvra-flow-owner</code>，按<a href="#track">页首的流转图</a>自动推进。所有产物都写在 <code>workspace/&lt;需求标识&gt;/</code> 下，代码提交在 <code>artifact/&lt;需求标识&gt;</code> 分支上，不会自动合入主干。</p>
+
+          <h3>1. 准备入口材料</h3>
+          <p>需求标识的格式是 <code>REQ-&lt;yyyyMMdd&gt;-&lt;英文名&gt;-&lt;需求ID&gt;</code>，例如 <code>REQ-20261225-trash-auto-cleanup-1024</code>。启动前，需求目录里要有两个文件：</p>
+          <ul>
+            <li><code>prd.md</code>：头部状态为“已确认”；第 9 节“验收要点”至少引用一条条款编号；第 8 节每条待决事项都填了“当前假设”。</li>
+            <li><code>volvra-prd-review.md</code>：评审结论为“可交付”或“修改后交付”。</li>
+          </ul>
+
+          <h3>2. 启动</h3>
+          <p>在会话里告诉总控需求标识，并说明有没有界面、是否改动已有代码：</p>
+          <div class="prompt">
+            <div class="prompt-who">流程总控</div>
+            <div class="prompt-text">请 volvra-flow-owner 启动 REQ-20261225-trash-auto-cleanup-1024 的自动工作流。这个需求有界面，会改动已有代码。</div>
+          </div>
+          <p>总控会运行 <code>flow.py start</code> 创建状态文件和需求分支，然后循环执行：问脚本下一阶段，派对应团队的子 Agent 去做，再用 <code>flow.py complete</code> 检查回执和产物。检查不通过时，总控把脚本给出的原因交给同一阶段重做。</p>
+
+          <h3>3. 处理暂停</h3>
+          <div class="note warn">
+            <div class="note-title">以下情况流程会暂停，等你决定</div>
+            <p>技术方案定级为完整级；出现单向门决定、新增第三方依赖、修改已确认的规格；体验或工程团队发现 PRD 有规则缺口；严重度有争议；重试次数超过上限。</p>
+          </div>
+          <p>总控会告诉你暂停原因和决策简报的位置。你在对话里给出决定后，它运行 <code>flow.py resume</code> 继续。</p>
+
+          <h3>4. 放行</h3>
+          <p>所有阶段完成后，状态变为 <code>awaiting-decision</code>。准出建议在 <code>quality/volvra-release-gate.md</code>，结论是“建议放行”“建议有条件放行”“建议不放行”之一；产品验收结论在 <code>acceptance.md</code>。是否放行、是否合入主干，由你决定。</p>
+        </section>
+
+        <section id="commands">
+          <h2>命令速查</h2>
+          <p>这些命令平时由总控调用。想自己查进度或手动恢复时，在仓库根目录运行 <code>python teams/delivery-flow/scripts/flow.py &lt;命令&gt;</code>。</p>
+          <div class="table">
+            <table>
+              <thead><tr><th>命令</th><th>作用</th></tr></thead>
+              <tbody>
+                <tr><td><code>start &lt;ID&gt; --ui|--no-ui [--existing-code]</code></td><td>检查入口材料，创建状态文件和需求分支</td></tr>
+                <tr><td><code>next &lt;ID&gt;</code></td><td>输出下一阶段的执行者、技能、输入、必须产出和回执路径</td></tr>
+                <tr><td><code>complete &lt;ID&gt; &lt;阶段&gt;</code></td><td>检查回执和产物，推进、打回或暂停；不通过时返回非零退出码</td></tr>
+                <tr><td><code>status &lt;ID&gt;</code></td><td>查看当前阶段、状态和历史</td></tr>
+                <tr><td><code>pause &lt;ID&gt; --reason &lt;原因&gt;</code></td><td>主动暂停</td></tr>
+                <tr><td><code>resume &lt;ID&gt; --decision &lt;文件&gt;</code></td><td>记录你的决定，恢复流程</td></tr>
+                <tr><td><code>abort &lt;ID&gt; --reason &lt;原因&gt;</code></td><td>终止流程</td></tr>
+                <tr><td><code>report &lt;ID&gt;</code></td><td>汇总各阶段结论、跳过的技能、人工决定和隔离降级</td></tr>
+                <tr><td><code>metrics &lt;ID&gt;</code></td><td>输出耗时、打回次数、一次通过率等指标</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="faq">
+          <h2>常见问题</h2>
+          <details>
+            <summary>Windows 上克隆后，宿主找不到 Owner 或技能</summary>
+            <div><p>多半是克隆时没开符号链接，<code>.claude/agents</code> 等目录变成了普通文件。打开开发者模式后，用 <code>git clone -c core.symlinks=true</code> 重新克隆。</p></div>
+          </details>
+          <details>
+            <summary>启动时入口门禁报错</summary>
+            <div><p>按报错逐项检查：需求标识是否为 <code>REQ-</code> 格式；<code>prd.md</code> 是否已确认、第 9 节是否引用了条款编号、第 8 节假设是否填写；评审结论是否为“可交付”或“修改后交付”。补齐后重新启动。</p></div>
+          </details>
+          <details>
+            <summary>没有真机，真机测试会卡住流程吗</summary>
+            <div><p>不会。质量 Owner 会在回执里说明跳过原因，把这项标为“未验证”，准出评估会把它列为缺口，由你判断是否接受。</p></div>
+          </details>
+          <details>
+            <summary>想新增或修改技能，该改哪里</summary>
+            <div><p>通用技能改 <code>.agents/skills/</code>，团队技能改 <code>teams/&lt;团队&gt;/skills/</code>，Owner 定义改 <code>teams/&lt;团队&gt;/&lt;name&gt;.md</code>。不要在 <code>.claude/</code>、<code>.workbuddy/</code> 这些链接目录下单独放文件。提交前运行 <code>python scripts/plugin_version.py check</code>。</p></div>
+          </details>
+        </section>
+      </article>
+
+      <aside class="toc" aria-label="本页目录">
+        <div class="toc-title">本页内容</div>
+        <ol>
+          <li><a href="#install">安装</a></li>
+          <li><a href="#platforms">接入你的宿主</a></li>
+          <li><a href="#roles">团队角色</a></li>
+          <li><a href="#flow">自动工作流</a></li>
+          <li><a href="#commands">命令速查</a></li>
+          <li><a href="#faq">常见问题</a></li>
+        </ol>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">Volvra 0.1.0，版本号以仓库根目录的 VERSION 文件为准</div>
+</footer>
+
+<script>
+  (function () {
+    // 复制代码块
+    document.querySelectorAll('.code').forEach(function (block) {
+      var btn = block.querySelector('.copy');
+      var code = block.querySelector('pre');
+      if (!btn || !code) return;
+      btn.addEventListener('click', function () {
+        if (!navigator.clipboard) return;
+        navigator.clipboard.writeText(code.innerText).then(function () {
+          btn.textContent = '已复制';
+          setTimeout(function () { btn.textContent = '复制'; }, 1500);
+        });
+      });
+    });
+
+    // 宿主选项卡，支持方向键切换
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
+    function select(tab) {
+      tabs.forEach(function (t) {
+        var on = t === tab;
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        t.tabIndex = on ? 0 : -1;
+        document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+      });
+    }
+    tabs.forEach(function (tab, i) {
+      tab.addEventListener('click', function () { select(tab); });
+      tab.addEventListener('keydown', function (e) {
+        var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (!d) return;
+        var next = tabs[(i + d + tabs.length) % tabs.length];
+        select(next);
+        next.focus();
+      });
+    });
+
+    // 目录高亮
+    var links = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
+    var targets = links.map(function (a) { return document.querySelector(a.getAttribute('href')); });
+    function onScroll() {
+      var current = 0;
+      targets.forEach(function (el, i) {
+        if (el && el.getBoundingClientRect().top < 140) current = i;
+      });
+      links.forEach(function (a, i) { a.classList.toggle('active', i === current); });
+    }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  })();
+</script>
+</body>
+</html>
