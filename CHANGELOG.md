@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-25
+
 ### 修复
 
 - 修复在其他项目（如 AiGallery）中找不到 Volvra 子代理的问题：`scripts/install_plugin.py` 把 Owner 装到 Cursor 用户级子代理目录 `~/.cursor/agents/`，所有项目都能用 `/subagent-volvra-*` 调用；安装副本的 Cursor 清单去掉 `agents`，避免与用户级子代理重复注册
