@@ -15,6 +15,14 @@
 - 新增 Owner 时，在 `.agents/agents/` 下加链接，在 `.codex/agents/` 下加 TOML 入口，不要在链接目录下单独放文件。
 - 需求自动工作流总控 `volvra-flow-owner` 定义在 `teams/delivery-flow/volvra-flow-owner.md`，只做调度，不属于任何产出团队。它的阶段配置是 `teams/delivery-flow/stages.json`，门禁脚本是 `teams/delivery-flow/scripts/flow.py`，脚本测试用 `python -m unittest discover -s teams/delivery-flow/scripts`。
 
+## 插件版本
+
+- 本仓以插件对外提供，宿主清单为 `.cursor-plugin/plugin.json`、`.claude-plugin/plugin.json`、`.codex-plugin/plugin.json`。版本号以根目录 `VERSION` 为唯一来源，遵循语义化版本 `MAJOR.MINOR.PATCH`，不要手改清单里的 `version`。
+- 判断升哪一位：`stages.json` 结构、`flow.py` 回执或产物格式、Owner 的 `name` 等不兼容改动升 MAJOR；新增技能、团队或阶段等向后兼容的能力升 MINOR；修缺陷、调整提示词或文档升 PATCH。
+- 每次影响插件使用者的改动，在 `CHANGELOG.md` 的 `[Unreleased]` 下记一条。发版时执行 `python scripts/plugin_version.py bump <major|minor|patch>`，它同步 `VERSION`、三份清单和 `CHANGELOG.md`；提交后打 tag `v<版本号>`。
+- 新增 Owner 或团队技能目录时，同步更新 Cursor 和 Claude Code 清单里的 `agents`、`skills` 路径。
+- 提交前用 `python scripts/plugin_version.py check` 校验一致性，脚本测试用 `python -m unittest discover -s scripts`。
+
 ## 文档写作
 
 - 语言精炼准确：直接陈述结论和依据，不写空泛铺垫、宣传语和套话。

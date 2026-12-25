@@ -1,3 +1,6 @@
 # 技能评测运行产物
 **/eval/workspace/
 teams/*/skills/*-workspace/
+
+# Python 缓存
+__pycache__/
