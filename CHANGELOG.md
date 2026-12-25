@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-25
+
 ### 变更
 
 - 有用户可见界面的需求必须产出可交互 H5 原型：`flow.py start --ui` 与 `preflight --ui` 在入口检查产品原型 `prototype/index.html`、`prototype/prototype-brief.md`（配置项 `stages.json` 的 `entry.ui_artifacts`）；`ux-design` 阶段的必须产出加入 `experience/interaction-prototype.html`。`volvra-product-owner`、`volvra-h5-prototype`、`volvra-prd-writing`、`volvra-ux-owner`、`volvra-interaction-design` 同步写明：原型与 PRD 同步产出和修订，静态设计稿不能代替可交互原型，交互稿以产品原型为底稿
