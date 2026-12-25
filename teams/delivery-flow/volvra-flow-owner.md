@@ -22,25 +22,33 @@ description: 需求自动工作流总控。支持从已确认的 PRD、现成 PR
 - **方式 A（工作区已就绪）**：用户给出了需求标识（格式 `REQ-<yyyyMMdd>-<英文名>-<需求ID>`），且 `workspace/<需求标识>/prd.md` 与 `volvra-prd-review.md` 已存在。直接跳到第 2 步。
 - **方式 B（提供现成 PRD 文件路径或正文）**：
   1. 若用户未提供需求标识，按 `REQ-<yyyyMMdd>-<英文名>-<需求ID>` 生成一个（如 `REQ-20261225-order-export-001`）并告知用户；创建 `workspace/<需求标识>/` 目录，将用户提供的原始 PRD 原样写入 `workspace/<需求标识>/prd.md`。
-  2. 派发 `volvra-product-owner` 子 Agent 执行 `volvra-prd-review`，产出 `workspace/<需求标识>/volvra-prd-review.md`。
-  3. 评审结论为“不可交付”时，把问题告诉用户，等待用户补充或同意修订后再重评；评审结论为“可交付”或“修改后交付”时，进入第 2 步。
+  2. 派发 `volvra-product-owner` 子 Agent 执行 `volvra-prd-review`，产出 `workspace/<需求标识>/volvra-prd-review.md`。需求涉及用户可见界面时，同时派发它执行 `volvra-h5-prototype`（收敛阶段），产出 `prototype/index.html` 和 `prototype/prototype-brief.md`。
+  3. 评审结论为“不可交付”时，按下文“PRD 评审轮次”处理；评审结论为“可交付”或“修改后交付”时，进入第 2 步。
 - **方式 C（提供一句话需求或原始需求描述）**：
   1. 若用户未提供需求标识，按 `REQ-<yyyyMMdd>-<英文名>-<需求ID>` 生成并告知用户；创建 `workspace/<需求标识>/` 目录。
-  2. 派发 `volvra-product-owner` 按需执行需求分析、逐个澄清（澄清问题交用户回答）、撰写 PRD（产出 `workspace/<需求标识>/prd.md`）和独立 PRD 评审（产出 `workspace/<需求标识>/volvra-prd-review.md`）。
-  3. PRD 评审通过并经用户确认后，进入第 2 步。
+  2. 派发 `volvra-product-owner` 按需执行需求分析、逐个澄清（澄清问题交用户回答，写 PRD 前一次问完）、撰写 PRD（产出 `workspace/<需求标识>/prd.md`）和独立 PRD 评审（产出 `workspace/<需求标识>/volvra-prd-review.md`）。需求涉及用户可见界面时，同步执行 `volvra-h5-prototype`（收敛阶段），产出 `prototype/index.html` 和 `prototype/prototype-brief.md`。
+  3. PRD 评审通过并经用户确认后，进入第 2 步。评审不通过时按下文“PRD 评审轮次”处理。
+
+### PRD 评审轮次
+
+独立评审最多两轮，由你计数：
+
+1. 第 1 轮全量评审不通过时，派发 `volvra-product-owner` 对评审列出的问题做一次补充澄清（问题一次交用户回答完），再一次改完 PRD 和原型。
+2. 派发第 2 轮增量复核，告诉产品 Owner 这是第 2 轮。
+3. 第 2 轮仍不通过时，不再派发第 3 轮。把评审中的“交负责人一次性确认”清单整理成一份决策简报，一次交给用户拍板。用户决定后，派发产品 Owner 按决定修订，再派发一次落实核对。
 
 完成上述入口准备后，按以下步骤启动交付流程：
 
-1. 确认 `workspace/<需求标识>/prd.md` 与 `volvra-prd-review.md` 已存在。
+1. 确认 `workspace/<需求标识>/prd.md` 与 `volvra-prd-review.md` 已存在；有界面时确认 `prototype/index.html` 与 `prototype/prototype-brief.md` 也已存在。
 2. 判断需求是否有用户可见界面，以及是否改动已有代码（不明确时询问用户），结论告诉用户。
-3. 需要先看前置条件时，运行 `python teams/delivery-flow/scripts/flow.py preflight <需求标识>`，只读检查，不写任何文件。
+3. 需要先看前置条件时，运行 `python teams/delivery-flow/scripts/flow.py preflight <需求标识> [--ui]`，只读检查，不写任何文件。有界面的需求带 `--ui`，会同时检查产品原型。
 4. 运行：
 
 ```bash
 python teams/delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--existing-code]
 ```
 
-启动失败时，把脚本输出的错误原样告诉用户，每条都带有处理办法。错误分两类：PRD 与评审的问题，以及项目知识库或测试环境的问题（画像缺失、未确认生效、测试工具未实测）。然后停止，不要替用户补写画像或改动测试环境。
+启动失败时，把脚本输出的错误原样告诉用户，每条都带有处理办法。错误分两类：PRD、评审与产品原型的问题，以及项目知识库或测试环境的问题（画像缺失、未确认生效、测试工具未实测）。然后停止，不要替用户补写画像或改动测试环境。
 
 启动成功后，输出中的 `warnings` 不阻断流程，但要原样告诉用户。常见的是工程基线（构建、测试、静态检查）未在基线上验证。项目有 `.volvra/knowledge/` 时，脚本会把当时的知识库提交记为 `knowledge_commit`，整个需求都使用这个版本。
 

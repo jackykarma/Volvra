@@ -4,6 +4,7 @@
   "max_gate_retries": 2,
   "entry": {
     "artifacts": ["prd.md", "volvra-prd-review.md"],
+    "ui_artifacts": ["prototype/index.html", "prototype/prototype-brief.md"],
     "prd_review": {
       "file": "volvra-prd-review.md",
       "pattern": "结论\\**\\s*[：:]\\**\\s*(.+)",
@@ -29,7 +30,7 @@
       "skills": ["volvra-interaction-design", "volvra-ux-writing", "volvra-visual-design", "volvra-accessibility-adaptation"],
       "knowledge_domains": ["product", "domain", "ux", "ui"],
       "when": { "flag": "has_ui", "equals": true },
-      "artifacts": ["experience/interaction-spec.md", "experience/ux-copy.md", "experience/a11y-adaptation-report.md"],
+      "artifacts": ["experience/interaction-prototype.html", "experience/interaction-spec.md", "experience/ux-copy.md", "experience/a11y-adaptation-report.md"],
       "isolation": false,
       "max_loops": 2
     },

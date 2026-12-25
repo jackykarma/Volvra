@@ -5,7 +5,7 @@
  **
  ** File: - flow.py
  ** Description: 需求自动工作流的状态与门禁脚本。决定下一阶段，校验回执和产物，记录流程状态，固定知识库版本并检查上下文包。
- ** Version: 1.2
+ ** Version: 1.3
  ** Date: 2026/12/25
  ** Author: limao
  **
@@ -15,6 +15,7 @@
  ** limao 2026/12/25 1.0 INIT
  ** limao 2026/12/25 1.1 接入项目知识库：固定知识库版本、存量项目画像警告、上下文包门禁、经验沉淀阶段
  ** limao 2026/12/25 1.2 入口检查项目知识库、测试环境与工程基线（阻断项与提示项），新增只读命令 preflight
+ ** limao 2026/12/25 1.3 有界面的需求在入口检查产品 H5 原型，preflight 支持 --ui
  *********************************************************************************/
 """
 
@@ -249,13 +250,17 @@ class Flow:
     def receipt_rel(self, stage, attempt):
         return f"flow/receipts/{stage}-{attempt}.json"
 
-    def check_entry(self, rid):
+    def check_entry(self, rid, has_ui=False):
         entry = self.config["entry"]
         req = self.req_dir(rid)
         errors = []
+        if has_ui:
+            for rel in entry.get("ui_artifacts", []):
+                if not (req / rel).is_file():
+                    errors.append(f"有界面的需求缺少产品原型 {rel}。处理：由 volvra-product-owner 执行 volvra-h5-prototype（收敛阶段）")
         prd_path = req / "prd.md"
         if not prd_path.is_file():
-            return ["缺少 prd.md"]
+            return errors + ["缺少 prd.md"]
         prd = read_text(prd_path)
         if not re.search(r"状态\**\s*[：:]\**\s*已确认", "\n".join(prd.splitlines()[:15])):
             errors.append("PRD 头部状态不是“已确认”")
@@ -320,12 +325,12 @@ class Flow:
                 warnings.append(f"工程：以下检查未在基线上验证：{'、'.join(unknown)}。提测结论会受影响")
         return blocks, warnings
 
-    def preflight(self, rid=None):
-        """只读检查启动前的条件。给出需求标识时同时检查 PRD 与评审。返回 (阻断项, 提示项)。"""
+    def preflight(self, rid=None, has_ui=False):
+        """只读检查启动前的条件。给出需求标识时同时检查 PRD 与评审，has_ui 时还检查产品原型。返回 (阻断项, 提示项)。"""
         errors = []
         if rid is not None:
             self.check_id(rid)
-            errors = self.check_entry(rid)
+            errors = self.check_entry(rid, has_ui)
         blocks, warnings = self.project_checks()
         return errors + blocks, warnings
 
@@ -333,7 +338,7 @@ class Flow:
         self.check_id(rid)
         if self.state_path(rid).exists():
             raise FlowError(f"需求 {rid} 已经启动过")
-        errors = self.check_entry(rid)
+        errors = self.check_entry(rid, has_ui)
         blocks, warnings = self.project_checks()
         errors = errors + blocks
         if errors:
@@ -786,6 +791,7 @@ def build_parser():
 
     preflight = sub.add_parser("preflight", help="只读检查知识库、测试环境和工程基线，列出阻断项与提示项")
     preflight.add_argument("requirement", nargs="?", help="需求标识，给出时同时检查 PRD 与评审")
+    preflight.add_argument("--ui", action="store_true", help="需求有用户可见界面，同时检查产品原型")
 
     start = sub.add_parser("start", help="执行入口门禁并创建流程状态")
     start.add_argument("requirement")
@@ -818,7 +824,7 @@ def build_parser():
 def dispatch(flow, args):
     rid = args.requirement
     if args.command == "preflight":
-        errors, warnings = flow.preflight(rid)
+        errors, warnings = flow.preflight(rid, args.ui)
         print_json({"ok": not errors, "errors": errors, "warnings": warnings})
         return 0 if not errors else 1
     if args.command == "start":

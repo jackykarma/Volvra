@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+### 变更
+
+- 有用户可见界面的需求必须产出可交互 H5 原型：`flow.py start --ui` 与 `preflight --ui` 在入口检查产品原型 `prototype/index.html`、`prototype/prototype-brief.md`（配置项 `stages.json` 的 `entry.ui_artifacts`）；`ux-design` 阶段的必须产出加入 `experience/interaction-prototype.html`。`volvra-product-owner`、`volvra-h5-prototype`、`volvra-prd-writing`、`volvra-ux-owner`、`volvra-interaction-design` 同步写明：原型与 PRD 同步产出和修订，静态设计稿不能代替可交互原型，交互稿以产品原型为底稿
+- PRD 独立评审限定最多两轮：`volvra-prd-review` 新增“评审轮次”，第 1 轮全量评审要一次列全阻塞，第 2 轮只做增量复核且只对限定范围判阻塞，仍不通过时附“交负责人一次性确认”清单，拍板后只做落实核对；`volvra-requirement-clarification` 要求写 PRD 前一次问完，并新增“评审后补充澄清”；`volvra-prd-writing` 新增“按评审意见修订”，禁止修订时用〔撰写者决定〕代替产品决定；`volvra-flow-owner` 新增“PRD 评审轮次”调度规则
+
 ## [0.3.1] - 2026-12-25
 
 ### 变更

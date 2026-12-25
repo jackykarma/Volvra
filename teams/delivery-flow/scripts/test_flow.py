@@ -5,7 +5,7 @@
  **
  ** File: - test_flow.py
  ** Description: flow.py 的门禁与状态流转测试，覆盖入口门禁、回执校验、结论一致性、构建绑定、条款覆盖、回环上限、暂停恢复和知识库接入。
- ** Version: 1.2
+ ** Version: 1.3
  ** Date: 2026/12/25
  ** Author: limao
  **
@@ -15,6 +15,7 @@
  ** limao 2026/12/25 1.0 INIT
  ** limao 2026/12/25 1.1 新增知识库版本固定、画像警告、上下文包门禁和经验沉淀阶段的测试
  ** limao 2026/12/25 1.2 新增知识库、测试环境、工程基线入口检查及 preflight 的测试
+ ** limao 2026/12/25 1.3 新增有界面需求的产品原型入口检查与 ux-design 交互原型产物的测试
  *********************************************************************************/
 """
 
@@ -54,6 +55,7 @@ REVIEW_OK = "# 评审\n\n- 结论：可交付\n"
 
 HAPPY = {
     "ux-design": {
+        "experience/interaction-prototype.html": "<html>交互稿</html>",
         "experience/interaction-spec.md": "交互规格",
         "experience/ux-copy.md": "文案表",
         "experience/a11y-adaptation-report.md": "无障碍报告",
@@ -207,10 +209,35 @@ class FlowTest(unittest.TestCase):
         errors = self.flow.start(RID, False, False)
         self.assertTrue(any("不能进入流程" in e for e in errors))
 
+    def write_prototype(self):
+        self.write("prototype/index.html", "<html>原型</html>")
+        self.write("prototype/prototype-brief.md", "原型说明")
+
     def test_start_creates_branch_and_first_stage(self):
+        self.write_prototype()
         self.start(ui=True)
         self.assertEqual(self.git.branches, [f"artifact/{RID}"])
         self.assertEqual(self.action()["stage"], "ux-design")
+
+    def test_ui_start_blocked_without_prototype(self):
+        errors = self.flow.start(RID, True, False)
+        self.assertTrue(any("prototype/index.html" in e for e in errors))
+        self.assertTrue(any("prototype/prototype-brief.md" in e for e in errors))
+        self.assertFalse(self.flow.state_path(RID).exists())
+        errors, _ = self.flow.preflight(RID, True)
+        self.assertTrue(any("产品原型" in e for e in errors))
+
+    def test_no_ui_start_does_not_require_prototype(self):
+        self.start(ui=False)
+
+    def test_ux_design_requires_interaction_prototype(self):
+        self.write_prototype()
+        self.start(ui=True)
+        files = dict(HAPPY["ux-design"])
+        del files["experience/interaction-prototype.html"]
+        ok, errors, _ = self.advance("ux-design", files=files)
+        self.assertFalse(ok)
+        self.assertTrue(any("interaction-prototype.html" in e for e in errors))
 
     def test_no_ui_skips_ux_stages(self):
         self.start(ui=False)

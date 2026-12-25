@@ -41,8 +41,8 @@
 
 | 阶段 | 执行者 | 执行的技能 | 执行条件 | 必须产出 | 通过条件 | 隔离 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `entry` 入口门禁 | 脚本 | 无 | 总是 | `prd.md`、`volvra-prd-review.md` | 见第 6 节入口门禁 | — |
-| `ux-design` 体验设计 | 体验 Owner | 交互设计、界面文案、视觉设计、无障碍；按需加动效和设计系统 | `has_ui` 为真 | `experience/interaction-spec.md`、`experience/ux-copy.md`、`experience/a11y-adaptation-report.md` | 回执为通过，且没有退回产品的规则缺口 | 否 |
+| `entry` 入口门禁 | 脚本 | 无 | 总是 | `prd.md`、`volvra-prd-review.md`；`has_ui` 为真时加 `prototype/index.html`、`prototype/prototype-brief.md` | 见第 6 节入口门禁 | — |
+| `ux-design` 体验设计 | 体验 Owner | 交互设计、界面文案、视觉设计、无障碍；按需加动效和设计系统 | `has_ui` 为真 | `experience/interaction-prototype.html`、`experience/interaction-spec.md`、`experience/ux-copy.md`、`experience/a11y-adaptation-report.md` | 回执为通过，且没有退回产品的规则缺口 | 否 |
 | `tech-design` 技术方案 | 工程 Owner | 存量代码调查、技术方案；涉及接口时加接口设计 | 总是 | `engineering/volvra-tech-design.md`；改存量代码时加 `engineering/investigation.md` | 回执写明方案定级；完整级或含单向门决定时转为暂停 | 否 |
 | `design-challenge` 方案挑战 | 质量 Owner | 方案挑战 | 定级为标准级或完整级 | `quality/design-challenge.md` | 结论为“通过”或“有条件通过” | 是 |
 | `test-planning` 测试规划 | 质量 Owner | 测试策略、测试用例设计 | 总是 | `quality/volvra-test-strategy.md`、`quality/test-cases.md` | 结论为“可交出”或“修改后交出” | 否 |
@@ -127,7 +127,7 @@
 
 | 阶段 | 检查内容 |
 | :--- | :--- |
-| `entry` | PRD 头部状态为“已确认”；PRD 评审结论为“可交付”或“修改后交付”；第 9 节“验收要点”至少引用一条条款编号；第 8 节每条待决事项的“当前假设”非空 |
+| `entry` | PRD 头部状态为“已确认”；PRD 评审结论为“可交付”或“修改后交付”；`has_ui` 为真时产品 H5 原型（`prototype/index.html`、`prototype/prototype-brief.md`）存在；第 9 节“验收要点”至少引用一条条款编号；第 8 节每条待决事项的“当前假设”非空 |
 | `tech-design` | 回执写明定级（轻量、标准或完整）；定级为完整时，`human_decisions` 不能为空 |
 | `implementation`、`fix` | 回执中的提交号可以用 `git cat-file -e` 找到；`build-readiness.md` 中写的提交号与回执一致 |
 | `verification` | 回执提交号与状态文件中的 `build_commit` 一致；PRD 第 9 节引用的每个条款编号，在 `acceptance-test.md` 中都有“通过、未通过、未验证”之一的结果；存在未关闭的 P0，或者存在阻塞准出的 P1 时，`verdict` 必须为 `fail` |
