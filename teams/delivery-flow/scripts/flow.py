@@ -33,6 +33,7 @@ DECISIONS_NAME = "decisions.md"
 VERDICTS = ("pass", "fail", "needs-human")
 ISOLATION_VALUES = ("isolated", "degraded")
 TECH_GRADES = ("light", "standard", "full")
+VISUAL_SOURCES = ("h5", "external", "skip")
 DEGRADED_NOTE = "未完全隔离上下文，可信度受限"
 SEVERITIES = ("P0", "P1", "建议")
 CLAUSE_PATTERN = re.compile(r"\b\d+\.\d+\.\d+\b")
@@ -243,7 +244,9 @@ class Flow:
     def required_artifacts(cfg, flags):
         paths = list(cfg.get("artifacts", []))
         for flag, extra in cfg.get("artifacts_when", {}).items():
-            if flags.get(flag):
+            if isinstance(extra, dict):
+                paths.extend(extra.get(flags.get(flag), []))
+            elif flags.get(flag):
                 paths.extend(extra)
         return paths
 
@@ -334,10 +337,16 @@ class Flow:
         blocks, warnings = self.project_checks()
         return errors + blocks, warnings
 
-    def start(self, rid, has_ui, existing_code):
+    def start(self, rid, has_ui, existing_code, visual_source=None):
         self.check_id(rid)
         if self.state_path(rid).exists():
             raise FlowError(f"需求 {rid} 已经启动过")
+        if not has_ui and visual_source is not None:
+            raise FlowError("--visual-source 仅在 --ui 时有效")
+        if has_ui:
+            visual_source = visual_source or "h5"
+            if visual_source not in VISUAL_SOURCES:
+                raise FlowError(f"visual_source 必须是 {' / '.join(VISUAL_SOURCES)} 之一")
         errors = self.check_entry(rid, has_ui)
         blocks, warnings = self.project_checks()
         errors = errors + blocks
@@ -345,6 +354,8 @@ class Flow:
             return errors
         self.git.ensure_branch(f"artifact/{rid}")
         flags = {"has_ui": has_ui, "existing_code": existing_code, "tech_grade": None}
+        if has_ui:
+            flags["visual_source"] = visual_source
         state = {
             "requirement_id": rid,
             "status": "running",
@@ -415,6 +426,8 @@ class Flow:
         }
         if knowledge:
             action["knowledge"] = knowledge
+        if stage == "ux-design" and state["flags"].get("visual_source"):
+            action["visual_source"] = state["flags"]["visual_source"]
         return action
 
     def inputs(self, state):
@@ -799,6 +812,12 @@ def build_parser():
     ui.add_argument("--ui", action="store_true", help="需求有用户可见界面")
     ui.add_argument("--no-ui", action="store_true", help="需求没有用户可见界面")
     start.add_argument("--existing-code", action="store_true", help="改动已有代码")
+    start.add_argument(
+        "--visual-source",
+        choices=VISUAL_SOURCES,
+        default=None,
+        help="视觉来源（仅 --ui 时有效）：h5（AI 出 H5 视觉稿与规格，默认）、external（设计师已有稿件或用外部工具，仅出规格）、skip（纯文案等无需视觉设计）",
+    )
 
     for name, help_text in (("next", "输出下一阶段"), ("status", "输出当前状态"), ("report", "输出流程汇总"), ("metrics", "输出需求指标（JSON）")):
         sub.add_parser(name, help=help_text).add_argument("requirement")
@@ -828,7 +847,7 @@ def dispatch(flow, args):
         print_json({"ok": not errors, "errors": errors, "warnings": warnings})
         return 0 if not errors else 1
     if args.command == "start":
-        errors = flow.start(rid, args.ui, args.existing_code)
+        errors = flow.start(rid, args.ui, args.existing_code, args.visual_source)
         if errors:
             print_json({"ok": False, "errors": errors})
             return 1

@@ -31,6 +31,13 @@
       "knowledge_domains": ["product", "domain", "ux", "ui"],
       "when": { "flag": "has_ui", "equals": true },
       "artifacts": ["experience/interaction-prototype.html", "experience/interaction-spec.md", "experience/ux-copy.md", "experience/a11y-adaptation-report.md"],
+      "artifacts_when": {
+        "visual_source": {
+          "h5": ["experience/visual-design.html", "experience/visual-spec.md"],
+          "external": ["experience/visual-spec.md"],
+          "skip": []
+        }
+      },
       "isolation": false,
       "max_loops": 2
     },

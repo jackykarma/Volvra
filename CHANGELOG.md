@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-25
+
+### 修复
+
+- 修复有界面需求在 `ux-design` 阶段未产出视觉设计稿仍被门禁放行的问题：`flow.py start --ui` 新增 `--visual-source h5|external|skip`（默认 `h5`），`stages.json` 按 `visual_source` 将 `experience/visual-design.html` 和 `experience/visual-spec.md` 纳入 `ux-design` 必需产物校验；同步更新 `volvra-flow-owner`（进入 `ux-design` 前确认视觉来源）与 `volvra-ux-owner`（按 `visual_source` 执行，不得擅自跳过视觉设计）
+
 ## [0.4.3] - 2026-12-25
 
 ### 修复

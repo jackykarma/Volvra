@@ -575,6 +575,59 @@ class FlowTest(unittest.TestCase):
         self.assertFalse(ok)
         self.assertTrue(any("没有绑定构建" in e for e in errors))
 
+    def test_ui_default_visual_source_requires_h5_and_spec(self):
+        self.write_prototype()
+        self.assertEqual(self.flow.start(RID, True, False), [])
+        action = self.flow.next_action(RID)
+        self.assertEqual(action["stage"], "ux-design")
+        self.assertEqual(action["visual_source"], "h5")
+        self.assertIn("experience/visual-design.html", action["artifacts"])
+        self.assertIn("experience/visual-spec.md", action["artifacts"])
+        for rel in (
+            "experience/interaction-prototype.html",
+            "experience/interaction-spec.md",
+            "experience/ux-copy.md",
+            "experience/a11y-adaptation-report.md",
+        ):
+            self.write(rel, "内容")
+        self.write(
+            "flow/receipts/ux-design-1.json",
+            flow.json.dumps({
+                "stage": "ux-design",
+                "attempt": 1,
+                "owner": "volvra-ux-owner",
+                "verdict": "pass",
+                "artifacts": ["experience/interaction-prototype.html"],
+                "skipped": [],
+                "human_decisions": [],
+                "blocking_issues": [],
+            }),
+        )
+        ok, errors, _ = self.flow.complete(RID, "ux-design")
+        self.assertFalse(ok)
+        self.assertTrue(any("visual-design.html" in e for e in errors))
+        self.assertTrue(any("visual-spec.md" in e for e in errors))
+
+    def test_ui_external_visual_source_only_requires_spec(self):
+        self.write_prototype()
+        self.assertEqual(self.flow.start(RID, True, False, visual_source="external"), [])
+        action = self.flow.next_action(RID)
+        self.assertEqual(action["visual_source"], "external")
+        self.assertNotIn("experience/visual-design.html", action["artifacts"])
+        self.assertIn("experience/visual-spec.md", action["artifacts"])
+
+    def test_ui_skip_visual_source_requires_no_visual_artifacts(self):
+        self.write_prototype()
+        self.assertEqual(self.flow.start(RID, True, False, visual_source="skip"), [])
+        action = self.flow.next_action(RID)
+        self.assertEqual(action["visual_source"], "skip")
+        self.assertNotIn("experience/visual-design.html", action["artifacts"])
+        self.assertNotIn("experience/visual-spec.md", action["artifacts"])
+
+    def test_no_ui_rejects_visual_source(self):
+        with self.assertRaises(flow.FlowError):
+            self.flow.start(RID, False, False, visual_source="h5")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -40,12 +40,12 @@ description: 需求自动工作流总控。支持从已确认的 PRD、现成 PR
 完成上述入口准备后，按以下步骤启动交付流程：
 
 1. 确认 `workspace/<需求标识>/prd.md` 与 `volvra-prd-review.md` 已存在；有界面时确认 `prototype/index.html` 与 `prototype/prototype-brief.md` 也已存在。
-2. 判断需求是否有用户可见界面，以及是否改动已有代码（不明确时询问用户），结论告诉用户。
+2. 判断需求是否有用户可见界面，以及是否改动已有代码（不明确时询问用户），结论告诉用户。需求有用户可见界面时，同时在进入 `ux-design` 前询问用户确认视觉来源（`h5`：由 AI 产出 H5 视觉稿和规格，默认；`external`：设计师已提供 Figma/Pencil/截图或使用外部设计工具出稿，仅产出 `visual-spec.md` 记录位置与采用说明；`skip`：纯文案改动等无需视觉设计）。
 3. 需要先看前置条件时，运行 `python teams/delivery-flow/scripts/flow.py preflight <需求标识> [--ui]`，只读检查，不写任何文件。有界面的需求带 `--ui`，会同时检查产品原型。
 4. 运行：
 
 ```bash
-python teams/delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--existing-code]
+python teams/delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--existing-code] [--visual-source h5|external|skip]
 ```
 
 启动失败时，把脚本输出的错误原样告诉用户，每条都带有处理办法。错误分两类：PRD、评审与产品原型的问题，以及项目知识库或测试环境的问题（画像缺失、未确认生效、测试工具未实测）。然后停止，不要替用户补写画像或改动测试环境。
@@ -65,6 +65,7 @@ python teams/delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--
    - 必须产出 `artifacts`。
    - 回执路径 `receipt`，以及它需要的字段（见下文）。
    - `isolation` 为 `true` 时，说明本阶段要求隔离上下文，不转述作者的推理。
+   - `visual_source`：有界面需求进入 `ux-design` 时一并告知 `volvra-ux-owner`（`h5` / `external` / `skip`）。
    - `build_commit`：验证、验收类阶段要绑定的构建。
 4. 子 Agent 完成后，运行 `python teams/delivery-flow/scripts/flow.py complete <需求标识> <阶段名>`。
    - 退出码为 0：阶段推进，回到第 1 步。

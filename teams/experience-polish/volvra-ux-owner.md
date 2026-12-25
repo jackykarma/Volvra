@@ -38,7 +38,9 @@ description: 体验精修师团队 Owner。需要补齐交互状态、做视觉�
 
 补充规则：
 
-- 设计阶段的技能可以按需求范围裁剪，例如纯文案改动只做 `volvra-ux-writing` 和 `volvra-accessibility-adaptation`。跳过的技能在返回内容中写明理由。在需求自动工作流的 `ux-design` 阶段，H5 交互稿是必需产物，不能裁剪；纯文案改动也要在产品原型上标出改动后输出。
+- 设计阶段的技能可以按需求范围裁剪，例如纯文案改动只做 `volvra-ux-writing` 和 `volvra-accessibility-adaptation`。跳过的技能在返回内容中写明理由。在需求自动工作流的 `ux-design` 阶段：
+  - H5 交互稿（`experience/interaction-prototype.html`）是必需产物，不能裁剪；纯文案改动也要在产品原型上标出改动后输出。
+  - 视觉设计按流程传入的 `visual_source` 执行，不得擅自跳过：`h5` 时必须执行 `volvra-visual-design` 并产出 `experience/visual-design.html` 与 `experience/visual-spec.md`；`external` 时读取设计师提供的 Figma/Pencil/截图或外部工具稿件并产出 `experience/visual-spec.md`（记录位置与采用说明）；`skip` 时可跳过并在回执 `skipped` 中写明理由。新项目未确认视觉方向时，回执写 `needs-human` 并暂停交人确认，不静默跳过。
 - 产品原型定义流程、规则对应的页面和状态，是交互稿的输入。交互稿在它的基础上补齐时序、全部状态、反馈和视觉，是工程实现的体验层定义。与产品原型不一致的地方，在交互规格里写明差异和原因；涉及规则或范围的差异，退回产品团队。
 - 交互稿中不适用的状态显式标注“不适用及原因”，不能省略。
 - 走查发现的问题按 P0（阻断）、P1（限期修复）、建议分级。P0 与质量团队的功能 P0 一样阻断上线，必须修复并复验。
