@@ -7,6 +7,13 @@
 - `CLAUDE.md` 只通过 `@AGENTS.md` 引用本文件，规则统一写在 `AGENTS.md`。
 - 在其他机器上克隆时需开启符号链接支持：`git clone -c core.symlinks=true <repo>`（Windows 需开启开发者模式）。
 
+## Agents 目录
+
+- 各团队 Owner 是 agent，定义只写在 `teams/<团队>/OWNER.md`，由 Owner 按路由规则调用本团队 `teams/<团队>/skills/` 下的技能。
+- `.agents/agents/<name>.md` 是指向各 `OWNER.md` 的符号链接；`.claude/agents`（Claude Code 和 Cursor 读取）与 `.codebuddy/agents`（WorkBuddy 读取）都是指向 `../.agents/agents` 的符号链接。
+- Codex 只支持 TOML 格式，`.codex/agents/<name>.toml` 只放 `name`、`description` 和一条“先读取对应 `OWNER.md`”的指令。修改 `OWNER.md` 的 `name` 或 `description` 时同步修改这里。
+- 新增 Owner 时，在 `.agents/agents/` 下加链接，在 `.codex/agents/` 下加 TOML 入口，不要在链接目录下单独放文件。
+
 ## 文档写作
 
 - 语言精炼准确：直接陈述结论和依据，不写空泛铺垫、宣传语和套话。

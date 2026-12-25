@@ -2,7 +2,7 @@
 
 要回答的问题：什么样的机会判断和产品规划算合格？
 
-判定依据和研究来源见 [01 篇](../deepthinking/01-value-and-responsibility.md)、[02 篇](../deepthinking/02-opportunity-and-planning.md)和 [03 篇](../deepthinking/03-decision-boundary.md)。本标准供 `opportunity-discovery`、`requirement-analysis`、`brainstorm`、`value-assessment`、`product-planning` 自检和评审使用。
+判定依据和研究来源见 [01 篇](../deepthinking/01-value-and-responsibility.md)、[02 篇](../deepthinking/02-opportunity-and-planning.md)和 [03 篇](../deepthinking/03-decision-boundary.md)。本标准供 `volvra-opportunity-discovery`、`volvra-requirement-analysis`、`volvra-brainstorm`、`volvra-value-assessment`、`volvra-product-planning` 自检和评审使用。
 
 ## 一、定义
 
@@ -98,13 +98,13 @@
 
 | 技能 | 主要适用的检查项 | 防止的问题 |
 | :--- | :--- | :--- |
-| `opportunity-discovery` | A 组 | 凭空编造，或把个别意见当普遍需求 |
-| `requirement-analysis` | B 组 | 把用户给的方案当目标，或在转述中改写原意 |
-| `brainstorm` | C 组 | 方案同质化，或被第一个想法锚定 |
-| `value-assessment` | D 组、F1–F3 | 盲目乐观，混淆事实和假设 |
-| `product-planning` | E 组、F3–F4 | 功能堆砌，边界和节奏不清 |
+| `volvra-opportunity-discovery` | A 组 | 凭空编造，或把个别意见当普遍需求 |
+| `volvra-requirement-analysis` | B 组 | 把用户给的方案当目标，或在转述中改写原意 |
+| `volvra-brainstorm` | C 组 | 方案同质化，或被第一个想法锚定 |
+| `volvra-value-assessment` | D 组、F1–F3 | 盲目乐观，混淆事实和假设 |
+| `volvra-product-planning` | E 组、F3–F4 | 功能堆砌，边界和节奏不清 |
 
-各技能交付前还要满足第二节的门槛。涉及第二节第 3 条所列的决定时，交 `decision-brief` 整理选项和代价，由负责人拍板。
+各技能交付前还要满足第二节的门槛。涉及第二节第 3 条所列的决定时，交 `volvra-decision-brief` 整理选项和代价，由负责人拍板。
 
 ## 五、评审结论格式
 

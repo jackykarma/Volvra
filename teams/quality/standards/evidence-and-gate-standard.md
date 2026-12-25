@@ -2,7 +2,7 @@
 
 要回答的问题：什么样的证据能支撑准出？
 
-判定依据和研究来源见 [01 篇](../deepthinking/01-what-quality-team-promises.md)、[05 篇](../deepthinking/05-trustworthy-evidence.md)、[06 篇](../deepthinking/06-who-checks-quality.md)，以及产品设计团队 [06 篇](../../product-design/deepthinking/06-feedback-and-release.md)。本标准供验收测试（`acceptance-testing`）、集成与接口测试（`integration-api-testing`）、真机测试（`device-testing`）、准出评估（`release-gate`）自检与评审使用。
+判定依据和研究来源见 [01 篇](../deepthinking/01-what-quality-team-promises.md)、[05 篇](../deepthinking/05-trustworthy-evidence.md)、[06 篇](../deepthinking/06-who-checks-quality.md)，以及产品设计团队 [06 篇](../../product-design/deepthinking/06-feedback-and-release.md)。本标准供验收测试（`volvra-acceptance-testing`）、集成与接口测试（`volvra-integration-api-testing`）、真机测试（`volvra-device-testing`）、准出评估（`volvra-release-gate`）自检与评审使用。
 
 ## 一、定义
 
@@ -65,10 +65,10 @@
 
 | 技能 | 负责的检查项 | 产出 |
 | :--- | :--- | :--- |
-| `acceptance-testing` | A 组、B 组；C2 的证据 | 验收执行记录：逐条承诺的执行、回读证据、通过、未通过、未验证 |
-| `integration-api-testing` | A 组、B 组 | 接口与集成测试记录：契约核对、状态码、重试与幂等、跨端一致性的回读证据 |
-| `device-testing` | A 组（特别是 A8）、B 组 | 设备矩阵与执行记录：每台设备的证据、未覆盖组合 |
-| `release-gate` | C 组；汇总 A、B 组的结论 | 准出报告：版本差异、承诺验证状态、缺口、已知缺陷、剩余风险、建议与反证 |
+| `volvra-acceptance-testing` | A 组、B 组；C2 的证据 | 验收执行记录：逐条承诺的执行、回读证据、通过、未通过、未验证 |
+| `volvra-integration-api-testing` | A 组、B 组 | 接口与集成测试记录：契约核对、状态码、重试与幂等、跨端一致性的回读证据 |
+| `volvra-device-testing` | A 组（特别是 A8）、B 组 | 设备矩阵与执行记录：每台设备的证据、未覆盖组合 |
+| `volvra-release-gate` | C 组；汇总 A、B 组的结论 | 准出报告：版本差异、承诺验证状态、缺口、已知缺陷、剩余风险、建议与反证 |
 
 四个技能的结论都只有三种：
 

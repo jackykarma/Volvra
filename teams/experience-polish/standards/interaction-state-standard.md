@@ -2,7 +2,7 @@
 
 要回答的问题：什么样的交互状态设计算完整？
 
-判定依据见 [02 篇](../deepthinking/02-what-makes-good-interaction.md)。本标准供 `interaction-design`、`ux-writing`、`design-fidelity-review` 使用。
+判定依据见 [02 篇](../deepthinking/02-what-makes-good-interaction.md)。本标准供 `volvra-interaction-design`、`volvra-ux-writing`、`volvra-design-fidelity-review` 使用。
 
 ## 一、定义
 

@@ -2,7 +2,7 @@
 
 要回答的问题：什么样的 Build 可以交付试用？
 
-判定依据见 [01 篇](../deepthinking/01-what-makes-good-engineering.md)第四节。本标准供提测自检（`build-self-check`）使用，规定工程团队交给质量团队和试用者之前必须完成的事。它是质量团队开始测试的前提，不替代质量团队的测试和准出评估（`release-gate`）。
+判定依据见 [01 篇](../deepthinking/01-what-makes-good-engineering.md)第四节。本标准供提测自检（`volvra-build-self-check`）使用，规定工程团队交给质量团队和试用者之前必须完成的事。它是质量团队开始测试的前提，不替代质量团队的测试和准出评估（`volvra-release-gate`）。
 
 ## 一、定义
 

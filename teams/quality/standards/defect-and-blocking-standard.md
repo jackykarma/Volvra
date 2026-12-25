@@ -2,7 +2,7 @@
 
 要回答的问题：什么样的缺陷应该打回？
 
-判定依据和研究来源见 [01 篇](../deepthinking/01-what-quality-team-promises.md)、[05 篇](../deepthinking/05-trustworthy-evidence.md)，以及产品设计团队 [06 篇](../../product-design/deepthinking/06-feedback-and-release.md)。本标准供缺陷报告与分级（`defect-reporting`）、缺陷复验（`defect-retest`）以及所有会产生缺陷的测试和审查技能使用。
+判定依据和研究来源见 [01 篇](../deepthinking/01-what-quality-team-promises.md)、[05 篇](../deepthinking/05-trustworthy-evidence.md)，以及产品设计团队 [06 篇](../../product-design/deepthinking/06-feedback-and-release.md)。本标准供缺陷报告与分级（`volvra-defect-reporting`）、缺陷复验（`volvra-defect-retest`）以及所有会产生缺陷的测试和审查技能使用。
 
 ## 一、定义
 
@@ -77,8 +77,8 @@
 
 | 技能 | 负责的检查项 | 产出 |
 | :--- | :--- | :--- |
-| `defect-reporting` | 第二节定级；A 组、B 组 | 缺陷单：版本、步骤、实际与期望、证据、复现率、影响面、严重度、打回判断 |
-| `defect-retest` | C 组；A8 中的合并 | 复验记录：原始反例、变体、对照、回归、先失败后通过的处理、关单或重开结论 |
+| `volvra-defect-reporting` | 第二节定级；A 组、B 组 | 缺陷单：版本、步骤、实际与期望、证据、复现率、影响面、严重度、打回判断 |
+| `volvra-defect-retest` | C 组；A8 中的合并 | 复验记录：原始反例、变体、对照、回归、先失败后通过的处理、关单或重开结论 |
 
 两个技能的结论都只有三种：
 

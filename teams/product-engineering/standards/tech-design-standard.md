@@ -2,7 +2,7 @@
 
 要回答的问题：什么样的技术方案算合格？
 
-判定依据和研究来源见 [03 篇](../deepthinking/03-what-makes-a-good-tech-design.md)和 [04 篇](../deepthinking/04-tech-decision-boundary.md)。本标准供撰写自检（`tech-design`、`api-design`）、工程评审，以及质量团队的方案挑战（`tech-design-challenge`）使用。
+判定依据和研究来源见 [03 篇](../deepthinking/03-what-makes-a-good-tech-design.md)和 [04 篇](../deepthinking/04-tech-decision-boundary.md)。本标准供撰写自检（`volvra-tech-design`、`volvra-api-design`）、工程评审，以及质量团队的方案挑战（`volvra-tech-design-challenge`）使用。
 
 ## 一、定义
 
@@ -91,7 +91,7 @@
 
 作者通读不算检验。标准级和完整级至少使用第 1、2 项之一：
 
-1. **独立挑战**：由没有参与方案编写的人，或隔离了作者上下文的 AI，只读方案，针对每个关键决定提出最强的反对理由和反例。质量团队的 `tech-design-challenge` 属于这一类。
+1. **独立挑战**：由没有参与方案编写的人，或隔离了作者上下文的 AI，只读方案，针对每个关键决定提出最强的反对理由和反例。质量团队的 `volvra-tech-design-challenge` 属于这一类。
 2. **核对事实**：抽查 A2 中的事实描述，打开代码逐条核对。抽查发现一处不符，就全部核对。
 3. **备选胜出测试**：对每个备选问“在什么条件下应该选它”，答不出的记为凑数。
 4. **事前验尸**：假设方案上线三个月后失败，让参与者各自写下原因，再排序核实。产出的是待核实的风险清单，不是结论。

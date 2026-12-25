@@ -2,7 +2,7 @@
 
 要回答的问题：什么样的动效与反馈算克制且有效？
 
-判定依据见 [02 篇](../deepthinking/02-what-makes-good-interaction.md) 与 [05 篇](../deepthinking/05-design-fidelity.md)。本标准供 `motion-design`、`interaction-design`、`design-fidelity-review` 使用。
+判定依据见 [02 篇](../deepthinking/02-what-makes-good-interaction.md) 与 [05 篇](../deepthinking/05-design-fidelity.md)。本标准供 `volvra-motion-design`、`volvra-interaction-design`、`volvra-design-fidelity-review` 使用。
 
 ## 一、定义
 

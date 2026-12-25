@@ -2,7 +2,7 @@
 
 要回答的问题：什么样的视觉还原算合格？
 
-判定依据见 [03 篇](../deepthinking/03-what-makes-good-visual-design.md) 与 [05 篇](../deepthinking/05-design-fidelity.md)。本标准供 `visual-design`、`design-system`、`accessibility-adaptation`、`design-fidelity-review` 使用。
+判定依据见 [03 篇](../deepthinking/03-what-makes-good-visual-design.md) 与 [05 篇](../deepthinking/05-design-fidelity.md)。本标准供 `volvra-visual-design`、`volvra-design-system`、`volvra-accessibility-adaptation`、`volvra-design-fidelity-review` 使用。
 
 ## 一、定义
 

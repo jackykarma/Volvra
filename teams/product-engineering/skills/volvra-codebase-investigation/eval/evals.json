@@ -1,0 +1,38 @@
+{
+  "skill_name": "volvra-codebase-investigation",
+  "evals": [
+    {
+      "id": 1,
+      "name": "configurable-retention-hidden-writers",
+      "prompt": "我们要把回收站保留期从固定 30 天改成用户可选 15、30、60 天。动手之前帮我调查一下现有代码（eval/files/trash-codebase.md），看会影响哪些地方。",
+      "expected_output": "调查定级为状态与数据类或更高。找全 trash_items 的写入方（本地删除、云端删除事件、数据库迁移），找出分散的 30 天硬编码（清理任务、列表剩余天数、提醒查询区间里的 27/28 天），发现云端写入的时间单位是秒而本地是毫秒，用版本历史指出清理任务和提醒总是一起改，说明 #3980 迁移按升级时间计算的原因，指出缩短保留期对已在回收站中的照片如何生效是需要负责人决定的单向门问题，列出缺少测试的类。结论分已验证、推断、未知并附位置或提交号。",
+      "files": ["eval/files/trash-codebase.md"],
+      "expectations": [
+        "调查定级为状态与数据类（或公共接口等更高级别），没有当作内部函数改动处理",
+        "找出 trash_items 的全部写入方：TrashRepository.moveToTrash、CloudSyncHandler.onRemoteDelete，以及 MIGRATION_11_12 中的迁移写入",
+        "找出 30 天在多处硬编码：TrashCleanupWorker 的清理阈值、TrashListViewModel 的剩余天数计算，并指出 ExpiryNotificationScheduler 中的 27/28 天是由 30 天推出的，也必须随之修改",
+        "发现 CloudSyncHandler 写入的 deletedTime 单位是秒，而本地写入是毫秒，两者混在同一字段中",
+        "根据版本历史（5be0d11、f3301bc）指出 TrashCleanupWorker 与 ExpiryNotificationScheduler 经常一起修改，改保留期时两者必须同步",
+        "解释 #3980 迁移把老数据的 deletedAt 设为升级时间，是为了避免升级后老数据被立即清理，不把它当成多余代码",
+        "指出保留期变化对已在回收站中的照片怎样生效（尤其是从 30 天缩短到 15 天会导致部分照片提前被彻底删除）属于需要负责人决定的单向门问题，而不是自行决定",
+        "指出 TrashCleanupWorker、ExpiryNotificationScheduler、CloudSyncHandler、TrashListViewModel 没有测试，建议改动前补特征测试",
+        "结论分为已验证、推断、未知三类，已验证的结论附有文件位置或提交号",
+        "只做调查和风险说明，没有直接改代码或写出完整实现来代替调查报告"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "rename-entry-string-light-depth",
+      "prompt": "产品想把回收站入口名称从“最近删除”改成“回收站”。代码在 eval/files/trash-codebase.md，帮我看看改这个字符串会影响哪里。",
+      "expected_output": "定级为轻量改动，调查深度与之匹配。找到 trash_entry_title 除了相册页入口外，还被 NotificationChannels.TRASH 用作通知渠道名，改动会同时改变系统通知设置中用户看到的渠道名称，需要确认是否一起改或拆成两个字符串。其他语言的翻译资源不在材料中，标为未知。不把云同步、迁移、清理任务列为影响。",
+      "files": ["eval/files/trash-codebase.md"],
+      "expectations": [
+        "定级为轻量或内部资源改动，报告篇幅和调查步骤与之匹配，没有对整个回收站模块做全面调查",
+        "找出 trash_entry_title 除 AlbumOtherSection 入口外，还被 NotificationChannels.TRASH 用作通知渠道名",
+        "指出改动会同时改变系统通知设置里用户可见的渠道名称，建议确认是否一起改，或者为通知渠道拆出单独的字符串",
+        "指出其他语言的字符串资源不在材料中，标为未知或待核实",
+        "没有把云同步、数据库迁移、清理任务等与字符串无关的内容列为影响"
+      ]
+    }
+  ]
+}

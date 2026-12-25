@@ -2,7 +2,7 @@
 
 要回答的问题：什么样的审查算独立？
 
-判定依据和研究来源见 [03 篇](../deepthinking/03-shift-left-and-independence.md)、[04 篇](../deepthinking/04-beyond-passing-tests.md) 和 [06 篇](../deepthinking/06-who-checks-quality.md)。本标准供方案挑战（`tech-design-challenge`）、独立代码与架构审查（`independent-code-review`）、探索性测试（`exploratory-testing`）自检与评审使用。
+判定依据和研究来源见 [03 篇](../deepthinking/03-shift-left-and-independence.md)、[04 篇](../deepthinking/04-beyond-passing-tests.md) 和 [06 篇](../deepthinking/06-who-checks-quality.md)。本标准供方案挑战（`volvra-tech-design-challenge`）、独立代码与架构审查（`volvra-independent-code-review`）、探索性测试（`volvra-exploratory-testing`）自检与评审使用。
 
 ## 一、定义
 
@@ -34,7 +34,7 @@
 | B2 | 不只看 diff：沿调用方、共享模块、共享数据的所有读写方展开 | 阻塞 | 改动本身正确，但破坏了另一个调用方的前提，没有发现 |
 | B3 | 核对实现是否兑现技术方案和 Spec 中的约定（事务边界、重试策略、降级方案、条款中的例子） | 阻塞 | 方案写了“先移入隔离区再删除”，实现直接删除，没有发现 |
 | B4 | 方案挑战覆盖撤不回的部分：对每个撤不回的决定，用预演失败的方式列出失败路径，并检查有没有保护（隔离、确认、恢复窗口、灰度、开关） | 阻塞 | 只评价方案“是否合理”，没有列出失败路径 |
-| B5 | 与研发自审（`code-review`）分工，不重复其已覆盖的格式和规范检查；发现研发自审遗漏的高风险问题时注明 | 建议 | 和研发自审结论高度重合 |
+| B5 | 与研发自审（`volvra-code-review`）分工，不重复其已覆盖的格式和规范检查；发现研发自审遗漏的高风险问题时注明 | 建议 | 和研发自审结论高度重合 |
 
 ### C. 发现的质量
 
@@ -68,9 +68,9 @@
 
 | 技能 | 负责的检查项 | 产出 |
 | :--- | :--- | :--- |
-| `tech-design-challenge` | A 组、B3、B4、C 组 | 方案挑战记录：自己的风险清单、撤不回决定的失败路径、发现与分级、交负责人的问题 |
-| `independent-code-review` | A 组、B 组、C 组、D 组 | 审查报告：审查范围、发现与分级、打回结论、未覆盖部分、多方汇总 |
-| `exploratory-testing` | A1、A2、C1、C2、C5 | 探索记录：章程、会话记录、发现、未覆盖部分 |
+| `volvra-tech-design-challenge` | A 组、B3、B4、C 组 | 方案挑战记录：自己的风险清单、撤不回决定的失败路径、发现与分级、交负责人的问题 |
+| `volvra-independent-code-review` | A 组、B 组、C 组、D 组 | 审查报告：审查范围、发现与分级、打回结论、未覆盖部分、多方汇总 |
+| `volvra-exploratory-testing` | A1、A2、C1、C2、C5 | 探索记录：章程、会话记录、发现、未覆盖部分 |
 
 三个技能的结论都只有三种：
 

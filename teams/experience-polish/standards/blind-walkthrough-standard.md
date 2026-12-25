@@ -2,7 +2,7 @@
 
 要回答的问题：什么样的走查算独立且有效？
 
-判定依据见 [06 篇](../deepthinking/06-blind-walkthrough-and-boundary.md)。本标准供 `usability-walkthrough` 与 `design-fidelity-review` 使用。
+判定依据见 [06 篇](../deepthinking/06-blind-walkthrough-and-boundary.md)。本标准供 `volvra-usability-walkthrough` 与 `volvra-design-fidelity-review` 使用。
 
 ## 一、定义
 

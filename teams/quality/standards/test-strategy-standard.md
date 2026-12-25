@@ -2,7 +2,7 @@
 
 要回答的问题：什么样的测试策略算覆盖了用户真正要的结果？
 
-判定依据和研究来源见 [01 篇](../deepthinking/01-what-quality-team-promises.md)、[02 篇](../deepthinking/02-verifying-user-outcomes.md) 和 [04 篇](../deepthinking/04-beyond-passing-tests.md)。本标准供测试策略（`test-strategy`）、测试用例设计（`test-case-design`）、回归测试（`regression-testing`）自检与评审使用。
+判定依据和研究来源见 [01 篇](../deepthinking/01-what-quality-team-promises.md)、[02 篇](../deepthinking/02-verifying-user-outcomes.md) 和 [04 篇](../deepthinking/04-beyond-passing-tests.md)。本标准供测试策略（`volvra-test-strategy`）、测试用例设计（`volvra-test-case-design`）、回归测试（`volvra-regression-testing`）自检与评审使用。
 
 ## 一、定义
 
@@ -68,9 +68,9 @@
 
 | 技能 | 负责的检查项 | 产出 |
 | :--- | :--- | :--- |
-| `test-strategy` | A 组 | 测试策略：用户结果、事实来源、风险排序、层级分配、设备矩阵、不测清单、准入准出条件 |
-| `test-case-design` | B 组 | 用例集：追溯关系、预期与回读、错误实现对照、负向异常时序用例 |
-| `regression-testing` | C 组；B2、B3 用于回归用例 | 回归计划：影响分析、回归集合、不回归清单、执行结果 |
+| `volvra-test-strategy` | A 组 | 测试策略：用户结果、事实来源、风险排序、层级分配、设备矩阵、不测清单、准入准出条件 |
+| `volvra-test-case-design` | B 组 | 用例集：追溯关系、预期与回读、错误实现对照、负向异常时序用例 |
+| `volvra-regression-testing` | C 组；B2、B3 用于回归用例 | 回归计划：影响分析、回归集合、不回归清单、执行结果 |
 
 三个技能的结论都只有三种：
 

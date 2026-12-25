@@ -2,7 +2,7 @@
 
 要回答的问题：什么样的修复与合入算合格？
 
-判定依据和研究来源见 [02 篇](../deepthinking/02-understanding-legacy-codebase.md)和 [05 篇](../deepthinking/05-patch-vs-refactor.md)。本标准供缺陷修复（`bug-fixing`）、重构（`refactoring`）和合入检查（`merge-check`）使用。缺陷的分级和是否打回由质量团队的缺陷与打回标准决定，本标准只管工程侧怎样修、怎样合。
+判定依据和研究来源见 [02 篇](../deepthinking/02-understanding-legacy-codebase.md)和 [05 篇](../deepthinking/05-patch-vs-refactor.md)。本标准供缺陷修复（`volvra-bug-fixing`）、重构（`volvra-refactoring`）和合入检查（`volvra-merge-check`）使用。缺陷的分级和是否打回由质量团队的缺陷与打回标准决定，本标准只管工程侧怎样修、怎样合。
 
 ## 一、定义
 

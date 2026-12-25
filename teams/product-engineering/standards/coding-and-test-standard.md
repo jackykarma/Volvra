@@ -2,7 +2,7 @@
 
 要回答的问题：什么样的编码与测试算合格？
 
-判定依据和研究来源见 [01 篇](../deepthinking/01-what-makes-good-engineering.md)、[05 篇](../deepthinking/05-patch-vs-refactor.md)和 [06 篇](../deepthinking/06-greenfield-vs-existing.md)。本标准供实现（`feature-development`、`unit-testing`）和提测前评审（`code-review`）使用。
+判定依据和研究来源见 [01 篇](../deepthinking/01-what-makes-good-engineering.md)、[05 篇](../deepthinking/05-patch-vs-refactor.md)和 [06 篇](../deepthinking/06-greenfield-vs-existing.md)。本标准供实现（`volvra-feature-development`、`volvra-unit-testing`）和提测前评审（`volvra-code-review`）使用。
 
 ## 一、定义
 
