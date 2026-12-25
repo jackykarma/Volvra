@@ -34,6 +34,7 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 | 收到提测构建 | 先核对准入 | 对照工程团队的提测说明（`build-readiness.md`）和测试策略中的准入条件。不满足的直接打回，不开始测试 |
 | 准入通过，且有代码改动 | `volvra-independent-code-review` | 与研发自审（`volvra-code-review`）分工，不重复格式和规范检查 |
 | 准入通过 | `volvra-acceptance-testing` | 每次都做 |
+| 改动涉及用户可见界面、布局、交互状态、文案或视觉样式 | `volvra-ui-fidelity-testing` | 绑定构建与设备/条件矩阵独立验证 UI 还原度，与体验精修师的设计走查分工互补 |
 | 改动涉及接口、跨模块或端云联动 | `volvra-integration-api-testing` | 不涉及时在测试策略的不测清单中写明 |
 | 改动涉及系统行为：权限、后台与恢复、存储、通知、厂商差异等 | `volvra-device-testing` | 只在模拟器上验证的结论按降级证据处理 |
 | 测试策略中留有探索预算 | `volvra-exploratory-testing` | 在用例执行之外进行 |
@@ -72,6 +73,7 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 | 方向 | 内容 |
 | :--- | :--- |
 | 从产品团队接收 | PRD / Spec（`workspace/<需求标识>/prd.md`）、准出条件、产品验收结论（`acceptance.md`） |
+| 从体验精修师团队接收 | 设计稿、交互稿、UX 文案表、Design Token 规范、动效规格，以及设计还原走查结论（作为 UI 还原度测试基线与参考） |
 | 从工程团队接收 | 技术方案（方案挑战用）、提测构建与提测说明、修复构建与修复说明 |
 | 交给工程团队 | 方案挑战结论、独立审查报告、缺陷单、打回通知 |
 | 交给产品团队 | 测试中发现的 Spec 缺口（符合 Spec 但结果不是用户想要的），按产品团队的分诊处理，不在质量侧定级 |
@@ -97,6 +99,7 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 | 前置挑战 | `skills/volvra-tech-design-challenge` | 方案挑战 | 防止顺着作者思路放行隐患，在编码前独立挑战高风险或不可逆的技术方案 |
 | 审查 | `skills/volvra-independent-code-review` | 独立代码与架构审查 | 防止与研发自审重复或只看风格，隔离作者上下文审查业务结果、风险与架构，具备打回权 |
 | 测试 | `skills/volvra-acceptance-testing` | 验收测试 | 防止看到界面提示“成功”就误判通过，执行功能用例并回读实际数据与业务结果 |
+| 测试 | `skills/volvra-ui-fidelity-testing` | UI 还原度测试 | 防止只看默认态静态截图就放行，绑定构建与设备/条件矩阵独立验证结构、Token、全状态、文案、动效与多端适配还原度 |
 | 测试 | `skills/volvra-integration-api-testing` | 集成与接口测试 | 防止跨模块或端云联动出现契约与数据不一致，验证接口字段、状态码、重试与幂等 |
 | 测试 | `skills/volvra-device-testing` | 真机测试 | 防止模拟器掩盖真实环境问题，按机型/系统/网络矩阵实机验证权限、后台恢复与中断并附证据 |
 | 测试 | `skills/volvra-exploratory-testing` | 探索性测试 | 防止用例全通过仍漏掉未知缺陷，在现成用例之外独立探索没人想到的边界问题 |
