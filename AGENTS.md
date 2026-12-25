@@ -1,0 +1,71 @@
+# Agent 规则
+
+## Skills 目录
+
+- 项目级 skills 统一放在 `.agents/skills/`，Cursor 和 Codex 直接读取该目录。
+- `.workbuddy/skills` 和 `.claude/skills` 都是指向 `../.agents/skills` 的符号链接，分别供 WorkBuddy 和 Claude Code 读取。新增或修改 skill 只改 `.agents/skills/`，不要在链接目录下单独放文件。
+- `CLAUDE.md` 只通过 `@AGENTS.md` 引用本文件，规则统一写在 `AGENTS.md`。
+- 在其他机器上克隆时需开启符号链接支持：`git clone -c core.symlinks=true <repo>`（Windows 需开启开发者模式）。
+
+## 文档画图
+
+画图前先遵循 `.agents/skills/doc-diagrams/SKILL.md` 按输出格式路由：
+
+- **HTML 文档中的图**：不使用 `archify`，直接在 HTML 中用内联 SVG、Canvas 或 HTML/CSS 绘制。
+- **Markdown 文档中的图**（架构图、流程图、时序图、状态机、数据流、ERD 等）：统一用 `archify` 绘制，不手写 ASCII 图，也不直接写 Mermaid。
+
+- Skill 位置：`.agents/skills/archify/SKILL.md`，画图前先读取并遵循。
+- 产物目录：`docs/diagrams/<diagram-slug>/`，保存 `candidate.json`（源数据）、`<diagram-slug>.html`（交互版）和 `<diagram-slug>.svg`（静态版）。改图时修改 `candidate.json` 后重新生成，不另建目录。
+- 生成命令：`node .agents/skills/archify/bin/archify.mjs finalize <type> <candidate.json> <output.html>`。
+- 导出 SVG：`node .agents/skills/archify/bin/export-svg.mjs <diagram.html> <image.svg> light`（需要本机 Chrome）。
+- Markdown 中嵌入 SVG，并在图下附交互版链接，使用相对路径：
+
+  ```markdown
+  ![五层架构总览](../diagrams/layers-overview/layers-overview.svg)
+
+  [查看交互版](../diagrams/layers-overview/layers-overview.html)
+  ```
+
+- 图中标签使用简体中文，图的说明文字同样经过 `humanizer-zh` 润色。
+
+## Git 提交规范
+
+每次提交代码（`git commit`）时必须遵守以下 commit message 规范：
+
+### 格式要求
+
+```text
+<type>: <简明中文标题>
+
+修改点：
+- <具体改动 1>
+- <具体改动 2>
+```
+
+### 常用 type
+
+- `feat`：新增功能或能力
+- `fix`：修复缺陷
+- `docs`：仅修改文档或注释
+- `refactor`：重构（既不新增功能也不修复缺陷）
+- `chore`：构建、配置、依赖、脚本等杂项改动
+- `test`：新增或调整测试
+
+### 内容规范
+
+- commit message 必须使用简体中文，标题简洁明确（建议不超过 50 字），不加句号。
+- 标题与正文之间保留一个空行。
+- 正文必须明确列举本次修改点，每条对应一项具体改动，写清改了哪个文件或模块、做了什么。
+- 不能只写"优化代码""修复问题""更新文档"等笼统描述。
+- 修改点用无序列表（`- `）逐条列出，只写实际发生的改动，不添加原改动没有的内容。
+
+示例：
+
+```text
+fix: 修复订单金额计算精度问题
+
+修改点：
+- 调整 `order/PriceCalculator.kt` 中的金额计算，改用 BigDecimal 避免浮点误差
+- 新增 `PriceCalculatorTest` 覆盖小数位进位场景
+- 更新 `docs/contracts/artifacts.md` 中订单金额字段说明
+```
