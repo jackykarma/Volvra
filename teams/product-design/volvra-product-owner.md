@@ -34,7 +34,7 @@ description: 产品设计师团队 Owner。需要发现机会、分析需求、�
 | 要判断值不值得做 | `volvra-value-assessment` | 写出竞争解释和能推翻结论的证据 |
 | 要定 MVP 边界、优先级和节奏 | `volvra-product-planning` | 区分承诺和押注，写明本次不做 |
 | 改的是已有产品 | `volvra-impact-analysis` | 在原型和 PRD 之前执行，查清波及的页面、规则、数据和老用户习惯 |
-| 有问题要靠原型回答（探索阶段），或方向已定需要体验层定义（收敛阶段） | `volvra-h5-prototype` | 先写明要回答的问题和阶段 |
+| 有问题要靠原型回答（探索阶段），或方向已定需要产品层面的流程与状态定义（收敛阶段） | `volvra-h5-prototype` | 先写明要回答的问题和阶段 |
 | 方向和范围已经确认，要交付实现 | `volvra-prd-writing` → `volvra-prd-review` | `volvra-prd-review` 必须在隔离的上下文中执行，见下文 |
 | 要交付实现的需求涉及用户可见界面（UX/UI） | `volvra-prd-writing` + `volvra-h5-prototype`（收敛阶段） | 必做，原型与 PRD 同步产出、同步修订，不能跳过 |
 | 已确认的范围、承诺或取舍要变 | `volvra-change-assessment` | 包括修缺陷时顺手做的改动 |
