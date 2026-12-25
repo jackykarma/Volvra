@@ -91,6 +91,22 @@ class InstallCase(unittest.TestCase):
         if self.linked:
             self.assertEqual(result["annotated"], 4)
 
+    def test_cursor_agents_install_to_user_dir(self):
+        agents_dir = self.home / ".cursor/agents"
+        agents_dir.mkdir(parents=True)
+        (agents_dir / "volvra-removed-owner.md").write_text("旧定义", encoding="utf-8")
+        (agents_dir / "my-agent.md").write_text("用户自己的", encoding="utf-8")
+        result = ip.install_cursor(self.root, self.home, self.files)
+        self.assertEqual(result["agents"], ["volvra-demo-owner.md"])
+        text = (agents_dir / "volvra-demo-owner.md").read_text(encoding="utf-8")
+        self.assertTrue(text.startswith("---\nname: volvra-demo-owner"))
+        self.assertIn(Path(result["dir"]).as_posix(), text)
+        self.assertFalse((agents_dir / "volvra-removed-owner.md").exists())
+        self.assertTrue((agents_dir / "my-agent.md").exists())
+        manifest = json.loads((Path(result["dir"]) / ip.CURSOR_MANIFEST).read_text(encoding="utf-8"))
+        self.assertNotIn("agents", manifest)
+        self.assertEqual(len(manifest["skills"]), 2)
+
     def test_reinstall_replaces_previous_copy(self):
         ip.install_cursor(self.root, self.home, self.files)
         stale = self.home / ".cursor/plugins/local/volvra/stale.txt"

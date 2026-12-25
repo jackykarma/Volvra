@@ -4,8 +4,8 @@
  ** All rights reserved.
  **
  ** File: - install_plugin.py
- ** Description: 把插件安装到本机 Cursor 和 Codex。按 git 跟踪的文件复制并展开符号链接，为 Codex 汇总技能目录、安装 Owner 的 TOML 入口并注册本地 marketplace。
- ** Version: 1.0
+ ** Description: 把插件安装到本机 Cursor 和 Codex。按 git 跟踪的文件复制并展开符号链接，把 Owner 装到 Cursor 用户级子代理目录，为 Codex 汇总技能目录、安装 Owner 的 TOML 入口并注册本地 marketplace。
+ ** Version: 1.1
  ** Date: 2026/12/25
  ** Author: limao
  **
@@ -13,6 +13,7 @@
  ** <author> <date> <version> <desc>
  ** ------------------------------------------------------------------------------
  ** limao 2026/12/25 1.0 INIT
+ ** limao 2026/12/25 1.1 Owner 改装到 ~/.cursor/agents/，安装副本的 Cursor 清单去掉 agents 避免重复注册
  *********************************************************************************/
 """
 
@@ -203,11 +204,32 @@ def read_version(root):
     return (Path(root) / "VERSION").read_text(encoding="utf-8").strip()
 
 
+def install_cursor_agents(plugin_dir, dst_dir, rel_dir):
+    """把 Owner 定义装到 Cursor 用户级子代理目录，所有项目都能使用。返回安装的名称。"""
+    dst_dir = Path(dst_dir)
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    names = set()
+    for agent in sorted((Path(plugin_dir) / rel_dir).glob("*.md")):
+        shutil.copy2(agent, dst_dir / agent.name)
+        names.add(agent.name)
+    for old in dst_dir.glob(f"{PLUGIN_NAME}-*.md"):
+        if old.name not in names:
+            old.unlink()
+    return sorted(names)
+
+
 def install_cursor(root, home, files):
-    dst = Path(home) / ".cursor" / "plugins" / "local" / PLUGIN_NAME
+    home = Path(home)
+    dst = home / ".cursor" / "plugins" / "local" / PLUGIN_NAME
     materialize(root, dst, files)
     annotated = annotate_tree(dst)
-    return {"dir": str(dst), "annotated": annotated}
+    manifest = load_json(dst / CURSOR_MANIFEST)
+    agents_rel = manifest.pop("agents", None)
+    agents = []
+    if agents_rel:
+        agents = install_cursor_agents(dst, home / ".cursor" / "agents", agents_rel)
+        write_json(dst / CURSOR_MANIFEST, manifest)
+    return {"dir": str(dst), "annotated": annotated, "agents": agents}
 
 
 def install_codex(root, home, files):

@@ -21,7 +21,7 @@
 - 本仓以插件对外提供，宿主清单为 `.cursor-plugin/plugin.json`、`.claude-plugin/plugin.json`、`.codex-plugin/plugin.json`。版本号以根目录 `VERSION` 为唯一来源，遵循语义化版本 `MAJOR.MINOR.PATCH`，不要手改清单里的 `version`。
 - 判断升哪一位：`stages.json` 结构、`flow.py` 回执或产物格式、Owner 的 `name` 等不兼容改动升 MAJOR；新增技能、团队或阶段等向后兼容的能力升 MINOR；修缺陷、调整提示词或文档升 PATCH。
 - 每次影响插件使用者的改动，在 `CHANGELOG.md` 的 `[Unreleased]` 下记一条。发版时执行 `python scripts/plugin_version.py bump <major|minor|patch>`，它同步 `VERSION`、三份清单和 `CHANGELOG.md`；提交后打 tag `v<版本号>`。
-- 每次提交并更新插件版本后，执行 `python scripts/install_plugin.py` 同步安装到本机 Cursor 和 Codex，不要手工复制。脚本只安装已提交的文件，把符号链接展开为实体文件（Cursor 会拒绝指向插件目录外的链接），为 Codex 汇总 `skills/`、在安装副本的清单中声明 `skills`，把 `.codex/agents/` 的 Owner 入口装到 `~/.codex/agents/` 并改用插件目录的绝对路径，同时注册本地 marketplace `volvra-local`。安装后 Cursor 执行 Reload Window，Codex 重启。脚本测试用 `python -m unittest discover -s scripts`。
+- 每次提交并更新插件版本后，执行 `python scripts/install_plugin.py` 同步安装到本机 Cursor 和 Codex，不要手工复制。脚本只安装已提交的文件，把符号链接展开为实体文件（Cursor 会拒绝指向插件目录外的链接），把 Owner 装到 Cursor 用户级子代理目录 `~/.cursor/agents/`（所有项目可用，安装副本的清单不再声明 `agents`，避免重复注册），为 Codex 汇总 `skills/`、在安装副本的清单中声明 `skills`，把 `.codex/agents/` 的 Owner 入口装到 `~/.codex/agents/` 并改用插件目录的绝对路径，同时注册本地 marketplace `volvra-local`。安装后 Cursor 执行 Reload Window，Codex 重启。脚本测试用 `python -m unittest discover -s scripts`。
 - 新增 Owner 或团队技能目录时，同步更新 Cursor 和 Claude Code 清单里的 `agents`、`skills` 路径。
 - 提交前用 `python scripts/plugin_version.py check` 校验一致性，脚本测试用 `python -m unittest discover -s scripts`。
 
