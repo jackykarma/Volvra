@@ -753,10 +753,16 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
 
         <section id="flow">
           <h2>自动工作流</h2>
-          <p>PRD 确认后，可以交给 <code>volvra-flow-owner</code>，按<a href="#track">页首的流转图</a>自动推进。所有产物都写在 <code>workspace/&lt;需求标识&gt;/</code> 下，代码提交在 <code>artifact/&lt;需求标识&gt;</code> 分支上，不会自动合入主干。</p>
+          <p>你可以直接把已确认的工作区、现成 PRD（文件路径或正文）或一句话需求描述交给 <code>volvra-flow-owner</code>，由它按<a href="#track">页首的流转图</a>自动推进。所有产物都写在 <code>workspace/&lt;需求标识&gt;/</code> 下，代码提交在 <code>artifact/&lt;需求标识&gt;</code> 分支上，不会自动合入主干。</p>
 
-          <h3>1. 准备入口材料</h3>
-          <p>需求标识的格式是 <code>REQ-&lt;yyyyMMdd&gt;-&lt;英文名&gt;-&lt;需求ID&gt;</code>，例如 <code>REQ-20261225-trash-auto-cleanup-1024</code>。启动前，需求目录里要有两个文件：</p>
+          <h3>1. 入口方式与门禁材料</h3>
+          <p>不需要手动建目录。<code>volvra-flow-owner</code> 支持三种方式开启流程：</p>
+          <ul>
+            <li><strong>工作区已就绪</strong>：已有 <code>workspace/&lt;需求标识&gt;/prd.md</code> 和 <code>volvra-prd-review.md</code>，直接进入交付阶段。</li>
+            <li><strong>提供现成 PRD（文件路径或正文）</strong>：总控自动生成 <code>REQ-&lt;yyyyMMdd&gt;-&lt;英文名&gt;-&lt;需求ID&gt;</code> 并创建目录、写入 <code>prd.md</code>，先派发 <code>volvra-product-owner</code> 完成 PRD 评审，通过后再启动交付。</li>
+            <li><strong>提供一句话需求</strong>：总控自动生成需求标识并建目录，先派发 <code>volvra-product-owner</code> 走需求分析、逐个澄清、写 PRD 和评审，等你确认后再启动交付。</li>
+          </ul>
+          <p>进入 <code>flow.py start</code> 门禁前，需求目录里需要具备两个文件：</p>
           <ul>
             <li><code>prd.md</code>：头部状态为“已确认”；第 9 节“验收要点”至少引用一条条款编号；第 8 节每条待决事项都填了“当前假设”。</li>
             <li><code>volvra-prd-review.md</code>：评审结论为“可交付”或“修改后交付”。</li>
@@ -764,12 +770,20 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
           <p>如果目标项目接入了 <code>.volvra/knowledge/</code> 知识库，入口会自动固定知识库版本（<code>knowledge_commit</code>），各阶段按知识域投递上下文包；存量项目缺少生效画像时会给出警告，建议先让 <code>volvra-data-owner</code> 完成初始化或接入。</p>
 
           <h3>2. 启动</h3>
-          <p>在会话里告诉总控需求标识，并说明有没有界面、是否改动已有代码：</p>
+          <p>按你的起点，在会话里直接告诉总控即可（例如传一句话需求、现成 PRD 路径，或已就绪的需求标识）：</p>
           <div class="prompt">
-            <div class="prompt-who">流程总控</div>
+            <div class="prompt-who">流程总控 · 一句话需求</div>
+            <div class="prompt-text">请 volvra-flow-owner 启动需求流程：给回收站增加 30 天自动清理功能。</div>
+          </div>
+          <div class="prompt">
+            <div class="prompt-who">流程总控 · 现成 PRD</div>
+            <div class="prompt-text">请 volvra-flow-owner 基于 docs/trash-cleanup-prd.md 启动自动工作流。</div>
+          </div>
+          <div class="prompt">
+            <div class="prompt-who">流程总控 · 工作区已就绪</div>
             <div class="prompt-text">请 volvra-flow-owner 启动 REQ-20261225-trash-auto-cleanup-1024 的自动工作流。这个需求有界面，会改动已有代码。</div>
           </div>
-          <p>总控会运行 <code>flow.py start</code> 创建状态文件和需求分支，然后循环执行：问脚本下一阶段，派对应团队的子 Agent 去做，再用 <code>flow.py complete</code> 检查回执和产物。检查不通过时，总控把脚本给出的原因交给同一阶段重做。</p>
+          <p>入口准备完成后，总控会运行 <code>flow.py start</code> 创建状态文件和需求分支，然后循环执行：问脚本下一阶段，派对应团队的子 Agent 去做，再用 <code>flow.py complete</code> 检查回执和产物。检查不通过时，总控把脚本给出的原因交给同一阶段重做。</p>
 
           <h3>3. 处理暂停</h3>
           <div class="note warn">

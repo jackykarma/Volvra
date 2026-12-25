@@ -4,8 +4,11 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-25
+
 ### 变更
 
+- `volvra-flow-owner` 支持直接通过现成 PRD（文件路径或正文）或一句话需求描述启动流程：自动生成需求标识与工作区目录，并在进入 `flow.py start` 前派发 `volvra-product-owner` 完成澄清、写 PRD 与评审，无需用户手动建目录放文件
 - Cursor 插件清单 `.cursor-plugin/plugin.json` 的 `agents` 改为指向 `./.agents/agents/` 目录，由目录内的 Owner 链接统一加载，新增 Owner 无需再逐个登记路径
 
 ## [0.2.0] - 2026-12-25
