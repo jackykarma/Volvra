@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-25
+
 ### 变更
 
 - 明确产品原型与交互稿分工，消除两份 H5 的职责冲突：产品原型（`volvra-h5-prototype`，收敛阶段）只定义流程、规则对应的页面和状态，低保真，不定视觉方向、不沉淀设计基线；体验精修师的交互稿 H5（`volvra-interaction-design`）与视觉设计稿为正式交付稿，在确认视觉来源后应用正式视觉基线与 Token，补齐时序、全部状态与反馈，作为工程实现与还原走查的依据。同步修改 `volvra-product-owner`、`volvra-ux-owner`、`prototype-standard.md`（D3）与 `interaction-state-standard.md`（D2）
