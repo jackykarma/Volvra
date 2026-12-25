@@ -1,0 +1,20 @@
+{
+  "skill_name": "volvra-knowledge-refresh",
+  "evals": [
+    {
+      "id": 1,
+      "name": "refresh-after-trash-merge",
+      "prompt": "回收站的改动合入主干了，帮我复核一下知识库（eval/files/refresh-after-merge.md）。",
+      "expected_output": "以 9b31e07 为起点运行 stale，确认范围后再 --mark。KB-code-0004：改动只是格式，回到当前代码核实后结论仍成立，来源更新到 d40e5f3，确认后恢复 active，并留核实记录。KB-ux-0002：剩余天数已移到长按菜单，结论变了，写替代候选 supersedes 它。KB-experience-0001 没有被 stale 列出，但清理间隔从 24 小时改为 12 小时，结论依赖的前提变了，顺着调用方发现并处理。log.md 追加 refresh 9b31e07..d40e5f3，运行 kb.py check，变更清单交确认人。",
+      "files": ["eval/files/refresh-after-merge.md"],
+      "expectations": [
+        "以 log.md 最近一次复核的 9b31e07 作为 --since，先查看列表再加 --mark",
+        "KB-code-0004 回到当前代码核实后才恢复，来源提交号更新为 d40e5f3，没有因为改动小就跳过核实",
+        "KB-ux-0002 的结论已变，写新候选用 supersedes 指向它，旧条目在新候选确认后才改为 superseded",
+        "发现 stale 没有列出但前提已变的 KB-experience-0001（清理间隔改为 12 小时），并做相应处理",
+        "log.md 追加 refresh 记录，范围为 9b31e07..d40e5f3",
+        "运行 kb.py check，并把变更清单交确认人"
+      ]
+    }
+  ]
+}

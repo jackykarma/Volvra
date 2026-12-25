@@ -20,12 +20,14 @@
     "verification",
     "ux-review",
     "product-acceptance",
-    "release-gate"
+    "release-gate",
+    "knowledge-capture"
   ],
   "stages": {
     "ux-design": {
       "owner": "volvra-ux-owner",
       "skills": ["volvra-interaction-design", "volvra-ux-writing", "volvra-visual-design", "volvra-accessibility-adaptation"],
+      "knowledge_domains": ["product", "domain", "ux", "ui"],
       "when": { "flag": "has_ui", "equals": true },
       "artifacts": ["experience/interaction-spec.md", "experience/ux-copy.md", "experience/a11y-adaptation-report.md"],
       "isolation": false,
@@ -34,6 +36,7 @@
     "tech-design": {
       "owner": "volvra-dev-owner",
       "skills": ["volvra-codebase-investigation", "volvra-tech-design", "volvra-api-design"],
+      "knowledge_domains": ["architecture", "code", "domain", "experience"],
       "artifacts": ["engineering/volvra-tech-design.md"],
       "artifacts_when": { "existing_code": ["engineering/investigation.md"] },
       "isolation": false,
@@ -42,6 +45,7 @@
     "design-challenge": {
       "owner": "volvra-qa-owner",
       "skills": ["volvra-tech-design-challenge"],
+      "knowledge_domains": ["architecture", "domain", "quality"],
       "when": { "flag": "tech_grade", "in": ["standard", "full"] },
       "artifacts": ["quality/design-challenge.md"],
       "isolation": true,
@@ -59,6 +63,7 @@
     "test-planning": {
       "owner": "volvra-qa-owner",
       "skills": ["volvra-test-strategy", "volvra-test-case-design"],
+      "knowledge_domains": ["domain", "quality", "experience"],
       "artifacts": ["quality/volvra-test-strategy.md", "quality/test-cases.md"],
       "isolation": false,
       "conclusions": [
@@ -74,6 +79,7 @@
     "implementation": {
       "owner": "volvra-dev-owner",
       "skills": ["volvra-feature-development", "volvra-unit-testing", "volvra-code-review", "volvra-merge-check", "volvra-build-self-check"],
+      "knowledge_domains": ["architecture", "code", "experience"],
       "artifacts": ["engineering/build-readiness.md", "engineering/volvra-code-review.md"],
       "commit_required": true,
       "mention_build": ["engineering/build-readiness.md"],
@@ -93,6 +99,7 @@
         "volvra-defect-reporting",
         "volvra-defect-retest"
       ],
+      "knowledge_domains": ["domain", "quality"],
       "artifacts": ["quality/volvra-code-review.md", "quality/acceptance-test.md"],
       "isolation": true,
       "conclusions": [
@@ -119,6 +126,7 @@
     "fix": {
       "owner": "volvra-dev-owner",
       "skills": ["volvra-bug-fixing", "volvra-build-self-check"],
+      "knowledge_domains": ["architecture", "code", "experience"],
       "artifacts": ["engineering/build-readiness.md"],
       "commit_required": true,
       "commit_must_differ_from_build": true,
@@ -130,6 +138,7 @@
     "ux-review": {
       "owner": "volvra-ux-owner",
       "skills": ["volvra-design-fidelity-review", "volvra-usability-walkthrough"],
+      "knowledge_domains": ["ux", "ui"],
       "when": { "flag": "has_ui", "equals": true },
       "artifacts": ["experience/volvra-design-fidelity-review.md", "experience/usability-walkthrough-report.md"],
       "isolation": true,
@@ -153,6 +162,7 @@
     "product-acceptance": {
       "owner": "volvra-product-owner",
       "skills": ["volvra-product-acceptance"],
+      "knowledge_domains": ["product", "domain"],
       "artifacts": ["acceptance.md"],
       "mention_build": ["acceptance.md"],
       "isolation": false,
@@ -161,6 +171,7 @@
     "release-gate": {
       "owner": "volvra-qa-owner",
       "skills": ["volvra-release-gate"],
+      "knowledge_domains": ["quality"],
       "artifacts": ["quality/volvra-release-gate.md"],
       "mention_build": ["quality/volvra-release-gate.md"],
       "conclusions": [
@@ -171,9 +182,17 @@
           "fail": ["建议不放行"]
         }
       ],
-      "terminal": true,
+      "fail_continues": true,
       "isolation": false,
       "max_loops": 2
+    },
+    "knowledge-capture": {
+      "owner": "volvra-data-owner",
+      "skills": ["volvra-knowledge-capture"],
+      "artifacts": ["knowledge/candidates.md"],
+      "terminal": true,
+      "isolation": false,
+      "max_loops": 1
     }
   }
 }

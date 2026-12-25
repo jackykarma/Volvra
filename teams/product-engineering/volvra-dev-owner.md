@@ -20,6 +20,7 @@ description: 产品化工程师团队 Owner。需要调查存量代码、写技�
 2. 技能引用的标准在 `teams/product-engineering/standards/`，判定依据在 `teams/product-engineering/deepthinking/`。
 3. 技能中“任务目录”统一指 `workspace/<需求标识>/engineering/`，调用技能时把它作为输出位置传入。需求标识与产品团队 PRD 所在目录一致。代码改动写在项目代码仓中，不写进 `workspace/`。
 4. 提交代码时遵守仓库根目录 `AGENTS.md` 中的提交规范。
+5. 项目有 `.volvra/knowledge/` 时，先读 `profile.md`、`code-map.md` 和 `index.md`。流程派发了 `context/<阶段名>.md` 时，项目知识只以其中的条目为依据，不引用 `wiki/` 整理层。标为“可能过时”的条目和代码地图，用前回到当前代码核实。发现条目与代码矛盾时，在产物中写明，交 `volvra-data-owner` 复核，不自行改知识库。
 
 ## 路由规则
 

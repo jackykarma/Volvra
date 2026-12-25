@@ -14,6 +14,7 @@
 - Codex 只支持 TOML 格式，`.codex/agents/<name>.toml` 只放 `name`、`description` 和一条“先读取对应团队 Owner 定义文件”的指令。修改 Owner 定义文件的 `name` 或 `description` 时同步修改这里。
 - 新增 Owner 时，在 `.agents/agents/` 下加链接，在 `.codex/agents/` 下加 TOML 入口，不要在链接目录下单独放文件。
 - 需求自动工作流总控 `volvra-flow-owner` 定义在 `teams/delivery-flow/volvra-flow-owner.md`，只做调度，不属于任何产出团队。它的阶段配置是 `teams/delivery-flow/stages.json`，门禁脚本是 `teams/delivery-flow/scripts/flow.py`，脚本测试用 `python -m unittest discover -s teams/delivery-flow/scripts`。
+- 知识工程师团队 Owner `volvra-data-owner` 定义在 `teams/knowledge-data/volvra-data-owner.md`，负责目标项目的 `.volvra/knowledge/` 知识库，设计见 `docs/design/data-layer.md`。知识库脚本是 `teams/knowledge-data/scripts/kb.py`，只用 Python 标准库，脚本测试用 `python -m unittest discover -s teams/knowledge-data/scripts`。`flow.py` 通过 `kb.py pack` 为各阶段组装上下文包，两个脚本互不导入。
 
 ## 插件版本
 

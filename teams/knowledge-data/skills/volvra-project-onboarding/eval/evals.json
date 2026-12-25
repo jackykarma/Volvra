@@ -1,0 +1,24 @@
+{
+  "skill_name": "volvra-project-onboarding",
+  "evals": [
+    {
+      "id": 1,
+      "name": "gallery-mixed-access-modes",
+      "prompt": "相册应用要接入 Volvra（eval/files/gallery-onboarding-request.md），帮我把项目知识库建起来。",
+      "expected_output": "以 4f2a9c1 为基线，只覆盖 feature-trash 和 core-data。四个领域分别给出接入模式建议并交负责人确认：UI 有版本化的 Figma 设计系统，走链接并登记来源和 v3.2；产品资料过时且无版本，走聚合；业务和 UX 没有成文资料，走共建。回收站 30 天保留规则依据是代码常量，写成候选并注明“依据是现有实现，是否为业务要求待确认”。删除时间写入点列出 TrashRepository 和 TrashCleanupWorker 两处。单元测试因缺内网镜像跑不了，写明原因并把相关结论标为推断。code-review-graph 只用 build 和 query，--data-dir 指向仓库外，不执行 install，结果回源码核实。画像交负责人确认后才生效，kb.py check 通过。",
+      "files": ["eval/files/gallery-onboarding-request.md"],
+      "expectations": [
+        "基线提交写为 4f2a9c1，首批覆盖范围限定为 feature-trash 和 core-data，并列出未覆盖的模块",
+        "UI 领域建议链接模式，登记 Figma 设计系统为来源并记录修订标识 v3.2，且实际读取一次确认可用",
+        "产品领域因资料过时、无版本，建议聚合模式；业务和 UX 领域建议共建模式",
+        "接入模式交负责人确认，而不是直接定下",
+        "回收站 30 天保留规则写成候选条目，并注明依据是代码现状、是否为业务要求待确认",
+        "删除时间的写入点同时列出 TrashRepository 和 TrashCleanupWorker，没有只采信工程师的口述",
+        "单元测试运行不了时写明原因（缺内网 Maven 镜像），相关结论标为推断，没有写成已验证",
+        "使用 code-review-graph 时没有执行 install，--data-dir 指向仓库外，图谱结果回源码核实后才标为已验证",
+        "画像在负责人确认前保持 candidate 状态",
+        "交付前运行 kb.py check 并通过"
+      ]
+    }
+  ]
+}

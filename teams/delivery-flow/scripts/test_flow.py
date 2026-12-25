@@ -4,8 +4,8 @@
  ** All rights reserved.
  **
  ** File: - test_flow.py
- ** Description: flow.py 的门禁与状态流转测试，覆盖入口门禁、回执校验、结论一致性、构建绑定、条款覆盖、回环上限和暂停恢复。
- ** Version: 1.0
+ ** Description: flow.py 的门禁与状态流转测试，覆盖入口门禁、回执校验、结论一致性、构建绑定、条款覆盖、回环上限、暂停恢复和知识库接入。
+ ** Version: 1.1
  ** Date: 2026/12/25
  ** Author: limao
  **
@@ -13,6 +13,7 @@
  ** <author> <date> <version> <desc>
  ** ------------------------------------------------------------------------------
  ** limao 2026/12/25 1.0 INIT
+ ** limao 2026/12/25 1.1 新增知识库版本固定、画像警告、上下文包门禁和经验沉淀阶段的测试
  *********************************************************************************/
 """
 
@@ -76,17 +77,24 @@ HAPPY = {
     },
     "product-acceptance": {"acceptance.md": "验收绑定 {c7}"},
     "release-gate": {"quality/volvra-release-gate.md": "准出建议：建议放行 绑定 {c7}"},
+    "knowledge-capture": {"knowledge/candidates.md": "候选条目"},
     "fix": {"engineering/build-readiness.md": "修复构建 {c7}"},
 }
 
+K1 = "7c1d2e3" + "2" * 33
+
 
 class FakeGit:
-    def __init__(self, commits):
+    def __init__(self, commits, knowledge_commit=None):
         self.commits = set(commits)
         self.branches = []
+        self.knowledge_commit = knowledge_commit
 
     def commit_exists(self, sha):
         return sha in self.commits
+
+    def last_commit(self, path):
+        return self.knowledge_commit
 
     def ensure_branch(self, name):
         self.branches.append(name)
@@ -118,10 +126,13 @@ class FlowTest(unittest.TestCase):
     def action(self):
         return self.flow.next_action(RID)
 
-    def advance(self, stage, verdict="pass", files=None, commit=None, **extra):
+    def advance(self, stage, verdict="pass", files=None, commit=None, pack=True, **extra):
         action = self.action()
         self.assertEqual(action["stage"], stage)
         cfg = self.flow.stages[stage]
+        knowledge = action.get("knowledge")
+        if knowledge and pack:
+            flow.write_json(self.req / knowledge["manifest"], {"knowledge_commit": knowledge["commit"]})
         if commit is None and cfg.get("commit_required"):
             commit = C1
         if commit:
@@ -183,8 +194,77 @@ class FlowTest(unittest.TestCase):
             self.assertTrue(ok, (stage, errors))
         ok, errors, state = self.advance("release-gate")
         self.assertTrue(ok, errors)
+        self.assertEqual(state["status"], "running")
+        self.assertEqual(state["stage"], "knowledge-capture")
+        ok, errors, state = self.advance("knowledge-capture")
+        self.assertTrue(ok, errors)
         self.assertEqual(state["status"], "awaiting-decision")
         self.assertEqual(state["build_commit"], C1)
+
+    def run_to_release_gate(self):
+        self.advance("tech-design", tech_grade="light")
+        for stage in ("test-planning", "implementation", "verification", "product-acceptance"):
+            ok, errors, _ = self.advance(stage)
+            self.assertTrue(ok, (stage, errors))
+
+    def test_release_rejection_still_captures_knowledge(self):
+        self.start()
+        self.run_to_release_gate()
+        files = {"quality/volvra-release-gate.md": "准出建议：建议不放行 绑定 {c7}"}
+        ok, errors, state = self.advance("release-gate", verdict="fail", files=files)
+        self.assertTrue(ok, errors)
+        self.assertEqual(state["stage"], "knowledge-capture")
+        ok, errors, state = self.advance("knowledge-capture")
+        self.assertTrue(ok, errors)
+        self.assertEqual(state["status"], "awaiting-decision")
+
+    def test_without_knowledge_base_no_context_pack(self):
+        self.start()
+        state = self.state()
+        self.assertIsNone(state["knowledge_commit"])
+        self.assertEqual(state["warnings"], [])
+        action = self.action()
+        self.assertNotIn("knowledge", action)
+        self.assertNotIn("context/tech-design.md", action["inputs"])
+
+    def test_existing_code_without_profile_warns(self):
+        self.start(existing=True)
+        self.assertTrue(any("项目画像" in w for w in self.state()["warnings"]))
+        self.assertIn("警告", self.flow.report(RID))
+
+        profile = self.root / flow.KNOWLEDGE_DIR / "profile.md"
+        profile.parent.mkdir(parents=True)
+        profile.write_text(f"---\nstatus: active\nbase_commit: {C1}\n---\n", encoding="utf-8")
+        self.assertEqual(self.flow.knowledge_warnings(True), [])
+        profile.write_text("---\nstatus: candidate\nbase_commit: none\n---\n", encoding="utf-8")
+        self.assertEqual(len(self.flow.knowledge_warnings(True)), 2)
+
+    def test_knowledge_commit_pins_context_pack(self):
+        self.git.knowledge_commit = K1
+        self.start()
+        self.assertEqual(self.state()["knowledge_commit"], K1)
+        action = self.action()
+        knowledge = action["knowledge"]
+        self.assertEqual(knowledge["domains"], ["architecture", "code", "domain", "experience"])
+        self.assertFalse(knowledge["include_restricted"])
+        self.assertIn("context/tech-design.md", action["inputs"])
+        self.assertIn(K1, knowledge["command"])
+        self.assertIn("--domains", knowledge["command"])
+
+        ok, errors, _ = self.advance("tech-design", tech_grade="light", pack=False)
+        self.assertFalse(ok)
+        self.assertTrue(any("缺少上下文包清单" in e for e in errors))
+
+        flow.write_json(self.req / "context/tech-design.json", {"knowledge_commit": C2})
+        ok, errors, _ = self.advance("tech-design", tech_grade="light", pack=False)
+        self.assertFalse(ok)
+        self.assertTrue(any("不一致" in e for e in errors))
+
+        ok, errors, _ = self.advance("tech-design", tech_grade="light")
+        self.assertTrue(ok, errors)
+        qa = self.action()["knowledge"]
+        self.assertTrue(qa["include_restricted"])
+        self.assertIn("--include-restricted", qa["command"])
 
     def test_light_grade_skips_design_challenge(self):
         self.start()

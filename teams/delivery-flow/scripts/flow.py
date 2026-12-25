@@ -4,8 +4,8 @@
  ** All rights reserved.
  **
  ** File: - flow.py
- ** Description: 需求自动工作流的状态与门禁脚本。决定下一阶段，校验回执和产物，记录流程状态。
- ** Version: 1.0
+ ** Description: 需求自动工作流的状态与门禁脚本。决定下一阶段，校验回执和产物，记录流程状态，固定知识库版本并检查上下文包。
+ ** Version: 1.1
  ** Date: 2026/12/25
  ** Author: limao
  **
@@ -13,6 +13,7 @@
  ** <author> <date> <version> <desc>
  ** ------------------------------------------------------------------------------
  ** limao 2026/12/25 1.0 INIT
+ ** limao 2026/12/25 1.1 接入项目知识库：固定知识库版本、存量项目画像警告、上下文包门禁、经验沉淀阶段
  *********************************************************************************/
 """
 
@@ -37,6 +38,9 @@ COMMIT_PATTERN = re.compile(r"[0-9a-f]{7,40}")
 RESULT_PATTERN = re.compile(r"通过|未验证")
 PLACEHOLDER_SEPARATOR = " / "
 EMPTY_CELLS = ("", "-", "—")
+KNOWLEDGE_DIR = ".volvra/knowledge"
+KB_SCRIPT = SCRIPT_DIR.parent.parent / "knowledge-data" / "scripts" / "kb.py"
+RESTRICTED_OWNER = "volvra-qa-owner"
 
 
 class FlowError(Exception):
@@ -54,6 +58,12 @@ class GitOps:
 
     def commit_exists(self, sha):
         return self._run("cat-file", "-e", f"{sha}^{{commit}}").returncode == 0
+
+    def last_commit(self, path):
+        """返回最近一次改动 path 的提交号，没有提交过时返回 None。"""
+        result = self._run("log", "-1", "--format=%H", "--", path)
+        sha = result.stdout.strip()
+        return sha if result.returncode == 0 and sha else None
 
     def ensure_branch(self, name):
         if self._run("rev-parse", "--verify", "--quiet", f"refs/heads/{name}").returncode == 0:
@@ -256,6 +266,23 @@ class Flow:
             errors.append(f"PRD 评审结论为“{value}”，不能进入流程")
         return errors
 
+    def knowledge_warnings(self, existing_code):
+        """存量项目缺少生效的项目画像时给出警告，不阻断入口。"""
+        if not existing_code:
+            return []
+        path = self.root / KNOWLEDGE_DIR / "profile.md"
+        if not path.is_file():
+            return ["存量项目没有项目画像，建议先执行 volvra-project-onboarding"]
+        text = read_text(path)
+        status = re.search(r"^status:\s*(\S+)", text, re.M)
+        base = re.search(r"^base_commit:\s*(\S+)", text, re.M)
+        warnings = []
+        if not status or status.group(1) != "active":
+            warnings.append("项目画像尚未经负责人确认生效")
+        if not base or not self.git.commit_exists(base.group(1)):
+            warnings.append("项目画像的 base_commit 在仓库中找不到")
+        return warnings
+
     def start(self, rid, has_ui, existing_code):
         self.check_id(rid)
         if self.state_path(rid).exists():
@@ -265,12 +292,15 @@ class Flow:
             return errors
         self.git.ensure_branch(f"artifact/{rid}")
         flags = {"has_ui": has_ui, "existing_code": existing_code, "tech_grade": None}
+        warnings = self.knowledge_warnings(existing_code)
         state = {
             "requirement_id": rid,
             "status": "running",
             "stage": self.next_stage(flags, None),
             "flags": flags,
             "build_commit": None,
+            "knowledge_commit": self.git.last_commit(KNOWLEDGE_DIR),
+            "warnings": warnings,
             "completed": [],
             "runs": {},
             "attempts": {},
@@ -278,9 +308,31 @@ class Flow:
             "pause": None,
             "history": [],
         }
-        self.append_history(state, {"stage": "entry", "result": "pass"})
+        self.append_history(state, {"stage": "entry", "result": "pass", "warnings": warnings})
         self.save_state(rid, state)
         return []
+
+    def knowledge_task(self, rid, stage, cfg, state):
+        """阶段声明了 knowledge_domains 且需求固定了知识库版本时，返回上下文包的组装命令。"""
+        commit = state.get("knowledge_commit")
+        domains = cfg.get("knowledge_domains")
+        if not commit or not domains:
+            return None
+        include = cfg["owner"] == RESTRICTED_OWNER
+        command = [
+            "python", str(KB_SCRIPT), "--root", str(self.root), "pack", rid, stage,
+            "--commit", commit, "--domains", ",".join(domains),
+        ]
+        if include:
+            command.append("--include-restricted")
+        return {
+            "commit": commit,
+            "domains": domains,
+            "include_restricted": include,
+            "context": f"context/{stage}.md",
+            "manifest": f"context/{stage}.json",
+            "command": command,
+        }
 
     def next_action(self, rid):
         state = self.load_state(rid)
@@ -292,19 +344,26 @@ class Flow:
         stage = state["stage"]
         cfg = self.stages[stage]
         attempt = state["runs"].get(stage, 0) + 1
-        return {
+        inputs = self.inputs(state)
+        knowledge = self.knowledge_task(rid, stage, cfg, state)
+        if knowledge:
+            inputs.append(knowledge["context"])
+        action = {
             **base,
             "action": "run-stage",
             "stage": stage,
             "owner": cfg["owner"],
             "skills": cfg["skills"],
             "isolation": cfg.get("isolation", False),
-            "inputs": self.inputs(state),
+            "inputs": inputs,
             "artifacts": self.required_artifacts(cfg, state["flags"]),
             "receipt": self.receipt_rel(stage, attempt),
             "attempt": attempt,
             "build_commit": state["build_commit"],
         }
+        if knowledge:
+            action["knowledge"] = knowledge
+        return action
 
     def inputs(self, state):
         paths = ["prd.md"]
@@ -362,7 +421,7 @@ class Flow:
         pause_reason = None
         if verdict == "needs-human":
             pause_reason = "子 Agent 报告需要人决定"
-        elif verdict == "fail":
+        elif verdict == "fail" and not cfg.get("fail_continues"):
             state["loops"][stage] = state["loops"].get(stage, 0) + 1
             if cfg.get("terminal"):
                 state["status"] = "awaiting-decision"
@@ -441,6 +500,7 @@ class Flow:
             path = req / rel
             if not path.is_file() or path.stat().st_size == 0:
                 errors.append(f"缺少或为空：{rel}")
+        errors.extend(self.check_context(rid, state, cfg))
         if cfg.get("isolation"):
             isolation = receipt.get("isolation")
             if isolation not in ISOLATION_VALUES:
@@ -450,6 +510,22 @@ class Flow:
                 if first.is_file() and DEGRADED_NOTE not in read_text(first):
                     errors.append(f"隔离降级时，{required[0]} 顶部必须注明“{DEGRADED_NOTE}”")
         return errors
+
+    def check_context(self, rid, state, cfg):
+        """需要上下文包的阶段，确认已按固定的知识库版本组装。"""
+        knowledge = self.knowledge_task(rid, state["stage"], cfg, state)
+        if not knowledge:
+            return []
+        path = self.req_dir(rid) / knowledge["manifest"]
+        if not path.is_file():
+            return [f"缺少上下文包清单 {knowledge['manifest']}，派发前要运行 next 输出中的 knowledge.command"]
+        try:
+            manifest = load_json(path)
+        except json.JSONDecodeError:
+            return [f"{knowledge['manifest']} 不是合法 JSON"]
+        if manifest.get("knowledge_commit") != knowledge["commit"]:
+            return [f"上下文包的知识库版本与需求固定的版本 {knowledge['commit'][:7]} 不一致"]
+        return []
 
     @staticmethod
     def check_blocking(receipt):
@@ -615,6 +691,10 @@ class Flow:
             f"状态：{state['status']}，当前阶段：{state['stage']}",
             f"标志：{json.dumps(state['flags'], ensure_ascii=False)}",
             f"当前构建：{state['build_commit'] or '无'}",
+            f"知识库版本：{state.get('knowledge_commit') or '无'}",
+        ]
+        lines.extend(f"- 警告：{warning}" for warning in state.get("warnings", []))
+        lines += [
             "",
             "## 指标",
             f"- 总耗时：{format_duration(metrics['total_seconds'])}，其中人工等待 {format_duration(metrics['human_wait_seconds'])}（不含当前暂停）",
@@ -692,7 +772,7 @@ def dispatch(flow, args):
         if errors:
             print_json({"ok": False, "errors": errors})
             return 1
-        print_json({"ok": True, "next": flow.next_action(rid)})
+        print_json({"ok": True, "warnings": flow.load_state(rid)["warnings"], "next": flow.next_action(rid)})
         return 0
     if args.command == "next":
         print_json(flow.next_action(rid))

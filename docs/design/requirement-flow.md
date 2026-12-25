@@ -51,7 +51,8 @@
 | `fix` 缺陷修复 | 工程 Owner | 缺陷修复、提测自检 | 验证或体验走查不通过 | 新的 `engineering/build-readiness.md` | 产生新提交号；完成后回到 `verification` | 否 |
 | `ux-review` 体验走查 | 体验 Owner | 设计还原走查、可用性走查 | `has_ui` 为真 | `experience/volvra-design-fidelity-review.md`、`experience/usability-walkthrough-report.md` | 没有 P0；P1 记入准出报告 | 可用性走查需要隔离 |
 | `product-acceptance` 产品验收 | 产品 Owner | 产品验收 | 总是 | `acceptance.md` | 产出绑定当前提交号 | 否 |
-| `release-gate` 准出评估 | 质量 Owner | 准出评估 | 总是 | `quality/volvra-release-gate.md` | 建议为三种之一，评估版本与当前提交号一致 | 否 |
+| `release-gate` 准出评估 | 质量 Owner | 准出评估 | 总是 | `quality/volvra-release-gate.md` | 建议为三种之一，评估版本与当前提交号一致；建议不放行时也进入下一阶段 | 否 |
+| `knowledge-capture` 经验沉淀 | 知识 Owner | 经验沉淀 | 总是 | `knowledge/candidates.md` | 回执为通过 | 否 |
 | `done` 等待放行决定 | 人 | 无 | 总是 | 无 | 人给出放行决定 | — |
 
 补充说明：
@@ -59,6 +60,7 @@
 - `has_ui` 在 `entry` 阶段确定。启动时由用户指定；未指定时由总控 Agent 根据 PRD 判断，并写入状态文件，后续不再变更。
 - 部分技能允许把结论写进合并请求评论。在流程中，所有结论统一写成文件，方便脚本校验。
 - 会话里通常没有真机。真机测试在会话中做不了时，标为“未验证”，由准出评估作为缺口列出，不能写成通过。
+- 目标项目有 `.volvra/knowledge/` 时，`stages.json` 中声明了 `knowledge_domains` 的阶段会收到上下文包 `context/<阶段>.md`。投递规则见 `docs/design/data-layer.md` 第 9 节。
 
 ## 4. 状态文件
 
@@ -71,6 +73,8 @@
   "stage": "verification",
   "flags": { "has_ui": true, "tech_grade": "standard", "existing_code": true },
   "build_commit": "3f2a9c1",
+  "knowledge_commit": "9b31e07",
+  "warnings": [],
   "attempts": { "tech-design": 1, "design-challenge": 1, "verification": 2, "fix": 1 },
   "pause": null,
   "history": [
@@ -80,7 +84,9 @@
 }
 ```
 
-`status` 取值：`running`（运行中）、`paused`（暂停等人）、`awaiting-decision`（准出建议已交出，等放行决定）、`aborted`（人工终止）。
+`status` 取值：`running`（运行中）、`paused`（暂停等人）、`awaiting-decision`（准出建议和经验候选已交出，等放行决定）、`aborted`（人工终止）。
+
+`knowledge_commit` 是启动时 `.volvra/knowledge/` 最近一次提交的提交号，项目没有知识库时为 `null`。`warnings` 记录入口门禁的警告，例如存量项目缺少生效的项目画像。
 
 ## 5. 阶段回执
 
@@ -135,7 +141,7 @@
 | 命令 | 作用 |
 | :--- | :--- |
 | `flow.py start <需求标识> --ui \| --no-ui [--existing-code]` | 校验需求标识格式，执行入口门禁，创建状态文件和需求分支。`--ui` 或 `--no-ui` 必须指定，由总控 Agent 判断后传入 |
-| `flow.py next <需求标识>` | 输出下一阶段的 JSON：执行者、技能、输入文件路径、必须产出、回执路径、是否需要隔离 |
+| `flow.py next <需求标识>` | 输出下一阶段的 JSON：执行者、技能、输入文件路径、必须产出、回执路径、是否需要隔离；需要上下文包时加 `knowledge`，其中的 `command` 由总控在派发前运行 |
 | `flow.py complete <需求标识> <阶段>` | 执行门禁检查，根据结果推进、打回或暂停；检查不通过时返回非零退出码并列出原因 |
 | `flow.py pause <需求标识> --reason <原因>` | 总控 Agent 主动暂停，比如子 Agent 报告无法继续 |
 | `flow.py resume <需求标识> --decision <决定文件>` | 人做出决定后恢复流程，决定记录追加到 `flow/decisions.md` |
@@ -218,7 +224,8 @@
 
 - `teams/delivery-flow/stages.json`：阶段定义、结论行取值、回环上限。
 - `teams/delivery-flow/scripts/flow.py`：状态机和门禁，命令见第 7 节，另有 `abort`。
-- `teams/delivery-flow/scripts/test_flow.py`：23 个门禁测试，运行 `python -m unittest discover -s teams/delivery-flow/scripts`。
+- `teams/delivery-flow/scripts/test_flow.py`：门禁测试，运行 `python -m unittest discover -s teams/delivery-flow/scripts`。
+- 接入项目知识库：入口固定 `knowledge_commit` 并给出画像警告，`next` 输出上下文包命令，`complete` 核对投递清单的版本，`release-gate` 之后新增 `knowledge-capture` 阶段。设计见 `docs/design/data-layer.md`。
 - `teams/delivery-flow/volvra-flow-owner.md`：总控 Agent 定义，已通过符号链接接入 `.agents/agents/`，并新增 `.codex/agents/volvra-flow-owner.toml`。
 - `AGENTS.md`：补充总控的位置说明。
 

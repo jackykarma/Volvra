@@ -6,6 +6,10 @@
 
 ### 新增
 
+- 知识工程师团队 Owner `volvra-data-owner`，以及存量项目接入、新项目知识初始化、知识起草、经验沉淀、合入后复核五个技能和条目标准
+- 知识库脚本 `kb.py`（`init`、`check`、`status`、`stale`、`pack`）和 `.volvra/knowledge/` 模板
+- 需求工作流接入项目知识：入口固定知识库版本 `knowledge_commit`，存量项目缺少生效画像时给出警告；各阶段按 `knowledge_domains` 投递上下文包，门禁核对包的版本；准出评估后新增经验沉淀阶段 `knowledge-capture`
+- `volvra-codebase-investigation` 补充可选的 code-review-graph 用法，各团队 Owner 补充读取项目知识的规则
 - 质量团队新增技能 `volvra-formal-verification`（形式化验证），覆盖高风险不变量的模型检测、SMT 求解与属性测试，并写明结论的界限与阴性对照要求；质量团队 Owner 补充对应的路由规则
 
 ### 变更

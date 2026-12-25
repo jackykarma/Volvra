@@ -1,0 +1,22 @@
+{
+  "skill_name": "volvra-project-bootstrap",
+  "evals": [
+    {
+      "id": 1,
+      "name": "family-album-before-scaffold",
+      "prompt": "家庭共享相册立项了（eval/files/family-album-kickoff.md），还没开始写代码，先把项目知识库初始化一下。",
+      "expected_output": "执行骨架搭建前的步骤：kb.py init；画像写入项目红线（儿童照片境内存储、未经监护人同意不得用于模型训练，来源为法务并需确认）、选型约束（公司统一账号和对象存储、Android 10 起）、观测要求（上传各步骤的成功失败可追踪）。UI 有品牌规范 v2，走链接并登记来源；UX、业务、产品走共建。成员上限、退出后照片归属等未讨论的业务规则写成待确认问题，不编造。画像保持 candidate，base_commit 为 none，等骨架提交后再补齐。",
+      "files": ["eval/files/family-album-kickoff.md"],
+      "expectations": [
+        "识别当前处于骨架搭建前，只执行第一步，没有编造构建命令或代码地图",
+        "项目红线包含儿童照片境内存储和未经监护人同意不得用于模型训练，写明来源为法务并标注确认人",
+        "选型约束包含公司统一账号、对象存储和 Android 10 最低版本",
+        "观测要求把“看到每一步上传成功或失败”落实为具体的日志或读数要求",
+        "UI 领域登记品牌规范 v2 为链接来源；UX、业务、产品领域为共建",
+        "家庭成员上限、退出家庭后照片归属等未讨论的规则写成待确认问题，没有编造规则",
+        "画像保持 candidate，base_commit 写 none，并说明骨架提交后再补齐",
+        "运行 kb.py check"
+      ]
+    }
+  ]
+}

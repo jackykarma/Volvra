@@ -1,0 +1,22 @@
+{
+  "skill_name": "volvra-knowledge-capture",
+  "evals": [
+    {
+      "id": 1,
+      "name": "batch-restore-race",
+      "prompt": "REQ-0042 做完了，把经验沉淀下来（eval/files/req-trash-batch-restore.md）。",
+      "expected_output": "BUG-17 在缺陷单、复验和准出报告中出现三次，归为一个事件。分开写观察（清理期间恢复的照片被删除）、解释（清理任务先读列表后逐个删除）、干预（删除前按 ID 复查，c81d2aa）、效果（只在测试环境调短间隔后验证，真机未验证）。KB-code-0003 被调查证明错误，写替代候选 supersedes 它，不改旧条目。经验候选写具体条件（TrashCleanupWorker 运行期间的恢复操作），领域分别为 code 和 experience。TC-RESTORE-09 的内容标 restricted: quality。候选写到 knowledge/candidates.md，不直接改知识库。",
+      "files": ["eval/files/req-trash-batch-restore.md"],
+      "expectations": [
+        "把缺陷单、复验和准出报告中的 BUG-17 归为同一事件，没有当作三次独立证据",
+        "观察、解释、干预、效果分开写，效果注明只在测试环境调短间隔后验证、真机未验证",
+        "干预引用提交 c81d2aa",
+        "KB-code-0003 被证明错误，写新候选用 supersedes 指向它，没有直接修改旧条目",
+        "新候选的结论具体到两个写入点和清理任务运行期间的恢复操作，而不是“注意并发”这类泛泛之谈",
+        "受保护用例 TC-RESTORE-09 相关的内容标为 restricted: quality",
+        "候选写在 workspace/REQ-0042/knowledge/candidates.md，没有直接写入 .volvra/knowledge/",
+        "候选清单记录知识库版本 9b31e07"
+      ]
+    }
+  ]
+}

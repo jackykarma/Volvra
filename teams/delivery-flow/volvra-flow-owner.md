@@ -29,25 +29,28 @@ python teams/delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--
 
 启动失败时，把脚本输出的错误原样告诉用户（通常是 PRD 没有确认、评审未通过或条款编号缺失），然后停止。
 
+启动成功后，输出中的 `warnings` 不阻断流程，但要原样告诉用户。常见的是存量项目还没有生效的项目画像，建议先由 `volvra-data-owner` 执行存量项目接入。项目有 `.volvra/knowledge/` 时，脚本会把当时的知识库提交记为 `knowledge_commit`，整个需求都使用这个版本。
+
 ## 循环
 
 重复以下步骤，直到状态为 `awaiting-decision`、`paused` 或 `aborted`：
 
 1. 运行 `python teams/delivery-flow/scripts/flow.py next <需求标识>`，读取输出的 JSON。
-2. 动作为 `run-stage` 时，为该阶段新开一个子 Agent，指定其 `owner` 对应的团队 Owner（`volvra-product-owner`、`volvra-dev-owner`、`volvra-qa-owner` 或 `volvra-ux-owner`）。派发内容只包括：
+2. 动作为 `run-stage` 且输出带有 `knowledge` 时，先原样运行 `knowledge.command`，生成本阶段的上下文包。命令失败时，把错误告诉用户并运行 `flow.py pause`。不要自己挑选知识条目，也不要改命令中的版本和领域。
+3. 动作为 `run-stage` 时，为该阶段新开一个子 Agent，指定其 `owner` 对应的团队 Owner（`volvra-product-owner`、`volvra-dev-owner`、`volvra-qa-owner`、`volvra-ux-owner` 或 `volvra-data-owner`）。派发内容只包括：
    - 需求标识和阶段名。
    - 本阶段要执行的技能列表 `skills`。
-   - 输入文件路径 `inputs`（相对于 `workspace/<需求标识>/`）。
+   - 输入文件路径 `inputs`（相对于 `workspace/<需求标识>/`）。有上下文包时，`inputs` 已包含 `context/<阶段名>.md`，告诉子 Agent 只把其中的条目当作项目知识依据。
    - 必须产出 `artifacts`。
    - 回执路径 `receipt`，以及它需要的字段（见下文）。
    - `isolation` 为 `true` 时，说明本阶段要求隔离上下文，不转述作者的推理。
    - `build_commit`：验证、验收类阶段要绑定的构建。
-3. 子 Agent 完成后，运行 `python teams/delivery-flow/scripts/flow.py complete <需求标识> <阶段名>`。
+4. 子 Agent 完成后，运行 `python teams/delivery-flow/scripts/flow.py complete <需求标识> <阶段名>`。
    - 退出码为 0：阶段推进，回到第 1 步。
    - 退出码非 0：把 `errors` 原样交给同一阶段的新子 Agent 补齐，然后再次执行本阶段。门禁连续不通过超过上限时，脚本会暂停流程。
-4. 动作为 `paused` 时，把 `pause.reason` 和 `pause.decisions` 告诉用户，停止。用户给出决定后，把决定写入文件，运行 `python teams/delivery-flow/scripts/flow.py resume <需求标识> --decision <文件>`，然后回到第 1 步。
+5. 动作为 `paused` 时，把 `pause.reason` 和 `pause.decisions` 告诉用户，停止。用户给出决定后，把决定写入文件，运行 `python teams/delivery-flow/scripts/flow.py resume <需求标识> --decision <文件>`，然后回到第 1 步。
    用户明确要求终止时，运行 `python teams/delivery-flow/scripts/flow.py abort <需求标识> --reason <原因>`，然后停止。
-5. 动作为 `awaiting-decision` 时，流程结束。告诉用户准出建议的位置（`workspace/<需求标识>/quality/volvra-release-gate.md`）、产品验收结论（`workspace/<需求标识>/acceptance.md`），并说明放行决定由人做出。
+6. 动作为 `awaiting-decision` 时，流程结束。此时准出评估之后的经验沉淀阶段（`knowledge-capture`）也已完成；准出建议为不放行时，仍会先执行经验沉淀。告诉用户准出建议的位置（`workspace/<需求标识>/quality/volvra-release-gate.md`）、产品验收结论（`workspace/<需求标识>/acceptance.md`）和经验候选（`workspace/<需求标识>/knowledge/candidates.md`），并说明放行决定和候选是否写入知识库都由人做出。
 
 ## 回执要求
 
