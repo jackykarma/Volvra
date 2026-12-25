@@ -67,6 +67,20 @@ def now_text():
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
+def parse_time(text):
+    return datetime.fromisoformat(text)
+
+
+def format_duration(seconds):
+    if seconds is None:
+        return "无"
+    minutes, sec = divmod(int(seconds), 60)
+    hours, minutes = divmod(minutes, 60)
+    if hours:
+        return f"{hours} 时 {minutes} 分"
+    return f"{minutes} 分 {sec} 秒"
+
+
 def read_text(path):
     return path.read_text(encoding="utf-8")
 
@@ -549,16 +563,72 @@ class Flow:
         self.save_state(rid, state)
         return state
 
+    def metrics(self, rid):
+        """汇总耗时、门禁与回环、暂停与人工决定、一次通过率等指标。人工等待只计入已恢复的暂停。"""
+        state = self.load_state(rid)
+        history = state["history"]
+        stage_seconds = {}
+        human_wait = 0.0
+        for prev, cur in zip(history, history[1:]):
+            seconds = (parse_time(cur["at"]) - parse_time(prev["at"])).total_seconds()
+            if cur["result"] == "resumed":
+                human_wait += seconds
+            else:
+                stage_seconds[cur["stage"]] = stage_seconds.get(cur["stage"], 0.0) + seconds
+        total = 0.0
+        if history:
+            total = (parse_time(history[-1]["at"]) - parse_time(history[0]["at"])).total_seconds()
+        results = [entry["result"] for entry in history]
+        resumed = results.count("resumed")
+        failed_stages = {entry["stage"] for entry in history if entry["result"] in ("gate-fail", "fail")}
+        completed = state["completed"]
+        first_pass = [stage for stage in completed if stage not in failed_stages]
+        skipped = 0
+        blocking = 0
+        receipts_dir = self.flow_dir(rid) / "receipts"
+        if receipts_dir.is_dir():
+            for path in receipts_dir.glob("*.json"):
+                receipt = load_json(path)
+                skipped += len(receipt.get("skipped", []))
+                blocking += len(receipt.get("blocking_issues", []))
+        return {
+            "requirement_id": rid,
+            "status": state["status"],
+            "total_seconds": round(total),
+            "human_wait_seconds": round(human_wait),
+            "stage_seconds": {stage: round(seconds) for stage, seconds in stage_seconds.items()},
+            "runs": dict(state["runs"]),
+            "gate_failures": results.count("gate-fail"),
+            "loop_backs": results.count("fail"),
+            "pauses": resumed + (1 if state["status"] == "paused" else 0),
+            "human_decisions": sum(len(entry.get("decisions", [])) for entry in history),
+            "first_pass_rate": round(len(first_pass) / len(completed) * 100, 1) if completed else None,
+            "skipped_skills": skipped,
+            "blocking_issues": blocking,
+        }
+
     def report(self, rid):
         state = self.load_state(rid)
+        metrics = self.metrics(rid)
         lines = [
             f"需求：{rid}",
             f"状态：{state['status']}，当前阶段：{state['stage']}",
             f"标志：{json.dumps(state['flags'], ensure_ascii=False)}",
             f"当前构建：{state['build_commit'] or '无'}",
             "",
-            "## 历史",
+            "## 指标",
+            f"- 总耗时：{format_duration(metrics['total_seconds'])}，其中人工等待 {format_duration(metrics['human_wait_seconds'])}（不含当前暂停）",
         ]
+        for stage, seconds in metrics["stage_seconds"].items():
+            lines.append(f"- 阶段耗时 {stage}：{format_duration(seconds)}")
+        rate = metrics["first_pass_rate"]
+        lines.extend([
+            f"- 门禁不通过 {metrics['gate_failures']} 次，打回 {metrics['loop_backs']} 次，暂停 {metrics['pauses']} 次",
+            f"- 人工决定 {metrics['human_decisions']} 项，阻塞问题记录 {metrics['blocking_issues']} 条，跳过技能 {metrics['skipped_skills']} 项",
+            f"- 一次通过率：{'无' if rate is None else f'{rate}%'}（按已完成阶段计算）",
+            "",
+            "## 历史",
+        ])
         for entry in state["history"]:
             lines.append(f"- {entry['at']} {entry.get('stage')} {entry['result']}")
             for reason in entry.get("reasons", []):
@@ -594,7 +664,7 @@ def build_parser():
     ui.add_argument("--no-ui", action="store_true", help="需求没有用户可见界面")
     start.add_argument("--existing-code", action="store_true", help="改动已有代码")
 
-    for name, help_text in (("next", "输出下一阶段"), ("status", "输出当前状态"), ("report", "输出流程汇总")):
+    for name, help_text in (("next", "输出下一阶段"), ("status", "输出当前状态"), ("report", "输出流程汇总"), ("metrics", "输出需求指标（JSON）")):
         sub.add_parser(name, help=help_text).add_argument("requirement")
 
     complete = sub.add_parser("complete", help="校验当前阶段的回执和产物并推进")
@@ -649,6 +719,9 @@ def dispatch(flow, args):
         return 0
     if args.command == "report":
         print(flow.report(rid))
+        return 0
+    if args.command == "metrics":
+        print_json(flow.metrics(rid))
         return 0
     raise FlowError(f"未知命令：{args.command}")
 

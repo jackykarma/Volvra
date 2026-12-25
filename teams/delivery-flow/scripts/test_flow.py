@@ -20,6 +20,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -361,6 +362,46 @@ class FlowTest(unittest.TestCase):
         self.assertTrue(ok)
         self.assertEqual(state["status"], "paused")
         self.assertIn("回环超过", state["pause"]["reason"])
+
+    def test_metrics_on_clean_run(self):
+        self.start()
+        self.advance("tech-design", tech_grade="light")
+        self.advance("test-planning")
+        metrics = self.flow.metrics(RID)
+        self.assertEqual(metrics["gate_failures"], 0)
+        self.assertEqual(metrics["loop_backs"], 0)
+        self.assertEqual(metrics["pauses"], 0)
+        self.assertEqual(metrics["first_pass_rate"], 100.0)
+        self.assertEqual(metrics["runs"], {"tech-design": 1, "test-planning": 1})
+        self.assertEqual(metrics["human_wait_seconds"], 0)
+
+    def test_metrics_count_gate_failures_and_first_pass_rate(self):
+        self.start()
+        self.flow.complete(RID, "tech-design")
+        self.advance("tech-design", tech_grade="light")
+        self.advance("test-planning")
+        metrics = self.flow.metrics(RID)
+        self.assertEqual(metrics["gate_failures"], 1)
+        self.assertEqual(metrics["first_pass_rate"], 50.0)
+        self.assertEqual(metrics["runs"]["tech-design"], 2)
+
+    def test_metrics_human_wait_only_counts_resumed_pauses(self):
+        times = iter(f"2026-12-25T10:00:{i:02d}+08:00" for i in range(60))
+        with mock.patch.object(flow, "now_text", side_effect=lambda: next(times)):
+            self.start()
+            self.advance("tech-design", tech_grade="light")
+            self.flow.pause(RID, "等待人工确认")
+            self.flow.resume(RID, "")
+            metrics = self.flow.metrics(RID)
+        self.assertEqual(metrics["pauses"], 1)
+        self.assertGreater(metrics["human_wait_seconds"], 0)
+        self.assertGreaterEqual(metrics["total_seconds"], metrics["human_wait_seconds"])
+
+    def test_metrics_counts_human_decisions(self):
+        self.start()
+        decisions = [{"summary": "新增第三方依赖 X", "brief": "brief.md"}]
+        self.advance("tech-design", tech_grade="light", human_decisions=decisions)
+        self.assertEqual(self.flow.metrics(RID)["human_decisions"], 1)
 
     def test_product_acceptance_must_bind_current_build(self):
         self.start()
