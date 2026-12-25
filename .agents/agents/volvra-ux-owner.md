@@ -1,1 +1,1 @@
-../../teams/experience-polish/OWNER.md
+../../teams/experience-polish/volvra-ux-owner.md

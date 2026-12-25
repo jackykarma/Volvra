@@ -9,9 +9,9 @@
 
 ## Agents 目录
 
-- 各团队 Owner 是 agent，定义只写在 `teams/<团队>/OWNER.md`，由 Owner 按路由规则调用本团队 `teams/<团队>/skills/` 下的技能。
-- `.agents/agents/<name>.md` 是指向各 `OWNER.md` 的符号链接；`.claude/agents`（Claude Code 和 Cursor 读取）与 `.codebuddy/agents`（WorkBuddy 读取）都是指向 `../.agents/agents` 的符号链接。
-- Codex 只支持 TOML 格式，`.codex/agents/<name>.toml` 只放 `name`、`description` 和一条“先读取对应 `OWNER.md`”的指令。修改 `OWNER.md` 的 `name` 或 `description` 时同步修改这里。
+- 各团队 Owner 是 agent，定义只写在 `teams/<团队>/<name>.md`，由 Owner 按路由规则调用本团队 `teams/<团队>/skills/` 下的技能。
+- `.agents/agents/<name>.md` 是指向各团队 Owner 定义文件（`teams/<团队>/<name>.md`）的符号链接；`.claude/agents`（Claude Code 和 Cursor 读取）与 `.codebuddy/agents`（WorkBuddy 读取）都是指向 `../.agents/agents` 的符号链接。
+- Codex 只支持 TOML 格式，`.codex/agents/<name>.toml` 只放 `name`、`description` 和一条“先读取对应团队 Owner 定义文件”的指令。修改 Owner 定义文件的 `name` 或 `description` 时同步修改这里。
 - 新增 Owner 时，在 `.agents/agents/` 下加链接，在 `.codex/agents/` 下加 TOML 入口，不要在链接目录下单独放文件。
 
 ## 文档写作

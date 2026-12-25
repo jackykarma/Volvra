@@ -1,1 +1,1 @@
-../../teams/quality/OWNER.md
+../../teams/quality/volvra-qa-owner.md
