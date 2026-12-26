@@ -441,7 +441,7 @@
         <i style="background:var(--product)"></i><i style="background:var(--ux)"></i><i style="background:var(--eng)"></i><i style="background:var(--qa)"></i>
       </span>
       Volvra
-      <span class="brand-ver">v0.2.0</span>
+      <span class="brand-ver">使用指南</span>
     </div>
     <nav class="topnav" aria-label="主要章节">
       <a href="#install">安装</a>
@@ -673,8 +673,11 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
               <p>在仓库目录启动 Claude Code。它读取 <code>.claude/agents/</code>、<code>.claude/skills/</code> 和 <code>CLAUDE.md</code>，后者引用 <code>AGENTS.md</code> 中的规则。</p>
             </div>
             <div class="panel" role="tabpanel" id="p-codex" aria-labelledby="t-codex" hidden>
-              <div class="kv"><span><b>插件清单</b><code>.codex-plugin/plugin.json</code></span><span><b>子 Agent</b><span class="pill tbd">待验证</span></span></div>
-              <p>Codex 通过 <code>.codex/agents/*.toml</code> 找到 Owner，直接读取 <code>.agents/skills/</code>。如果当前版本不能派生子 Agent，总控会在同一会话里串行执行各阶段，门禁照常检查。</p>
+              <div class="kv"><span><b>插件清单</b><code>.codex-plugin/plugin.json</code></span><span><b>Owner 入口</b><span class="pill ok">6 个技能</span></span></div>
+              <p>在 Codex 输入 <code>$volvra-</code>，从候选列表选择与 Owner 同名的技能，再写任务。选中后，Codex 可能自动补上 <code>volvra:</code> 前缀。发送后，技能会启动对应的 Agent。</p>
+              <p>要推进整个需求，选 <code>$volvra-flow-owner</code>。只找一个团队时，按任务选择产品 <code>$volvra-product-owner</code>、工程 <code>$volvra-dev-owner</code>、质量 <code>$volvra-qa-owner</code>、体验 <code>$volvra-ux-owner</code> 或知识 <code>$volvra-data-owner</code>。</p>
+              <p>在仓库内，Codex 从 <code>.agents/skills/</code> 读取入口，从 <code>.codex/agents/</code> 读取 Owner 配置。要在其他项目中使用，请在 Volvra 仓库根目录运行 <code>python scripts/install_plugin.py --target codex</code>，然后重启 Codex。</p>
+              <p>如果宿主无法启动指定 Agent，入口会说明原因。若总控已启动但无法再派生子 Agent，总控会在同一会话里串行执行各阶段，门禁照常检查。</p>
             </div>
             <div class="panel" role="tabpanel" id="p-wb" aria-labelledby="t-wb" hidden>
               <div class="kv"><span><b>入口目录</b><code>.codebuddy/agents/</code>、<code>.workbuddy/skills/</code></span><span><b>子 Agent</b><span class="pill tbd">待验证</span></span></div>
@@ -871,7 +874,7 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
 </main>
 
 <footer>
-  <div class="wrap">Volvra 0.2.0，版本号以仓库根目录的 VERSION 文件为准</div>
+  <div class="wrap">Volvra 版本号以仓库根目录的 VERSION 文件为准</div>
 </footer>
 
 <script>

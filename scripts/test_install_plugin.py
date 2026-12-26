@@ -32,6 +32,25 @@ SKILL = "---\nname: {name}\ndescription: 演示技能\n---\n\n# {name}\n"
 TOML = 'name = "volvra-demo-owner"\ndeveloper_instructions = """\n你的角色定义在仓库文件 teams/demo/volvra-demo-owner.md。先读取。\n"""\n'
 
 
+class OwnerSkillCase(unittest.TestCase):
+    def test_owner_skills_match_registered_agents(self):
+        agents = (ip.ROOT / ip.CODEX_AGENTS).glob("volvra-*-owner.toml")
+        owners = {agent.stem for agent in agents}
+        entries = [
+            path
+            for directory in ip.skill_dirs(ip.ROOT)
+            for path in (ip.ROOT / directory).glob("volvra-*-owner/SKILL.md")
+        ]
+        self.assertTrue(owners)
+        self.assertCountEqual((path.parent.name for path in entries), owners)
+        for path in entries:
+            name = path.parent.name
+            with self.subTest(owner=name):
+                header, _, body = path.read_text(encoding="utf-8").partition("\n---\n")
+                self.assertIn(f"name: {name}", header.splitlines())
+                self.assertIn(f'agent_type="{name}"', body)
+
+
 class InstallCase(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
