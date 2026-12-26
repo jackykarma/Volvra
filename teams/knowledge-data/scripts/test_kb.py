@@ -207,6 +207,46 @@ class KnowledgeTest(unittest.TestCase):
         self.write_kb("profile.md", self.profile("active", "abcdef1"))
         self.assert_error(self.kb.check(), "base_commit abcdef1 在仓库中不存在")
 
+    def test_pack_checks_confirmation_in_snapshot_even_when_working_profile_is_fixed(self):
+        valid = self.profile("active", self.c1)
+        for before, after, error in (
+            ("profile_version: 1", "profile_version: 0", "profile_version"),
+            ("confirmed_by: 张三", "confirmed_by: 无", "confirmed_by"),
+            ("confirmed_at: 2026-12-25", "confirmed_at: 2026-02-30", "confirmed_at"),
+            ("confirmed_by: 张三", "", "confirmed_by"),
+            (self.c1, "abcdef1", "base_commit"),
+        ):
+            with self.subTest(after=after):
+                self.write_kb("profile.md", valid.replace(before, after))
+                self.assert_error(self.kb.check(), error)
+                pin = self.commit("无效画像")
+                self.write_kb("profile.md", valid)
+                with self.assertRaisesRegex(ValueError, error):
+                    self.kb.pack("REQ-1", "tech-design", pin, ["code"], False, 60000)
+                self.assertFalse((self.root / "workspace/REQ-1/context").exists())
+
+    def test_pack_requires_active_snapshot_and_does_not_validate_newer_working_profile(self):
+        with self.assertRaisesRegex(ValueError, "缺少项目画像"):
+            self.kb.pack("REQ-1", "tech-design", self.c1, ["code"], False, 60000)
+        pin = self.commit("生效画像")
+        self.write_kb("profile.md", self.profile("candidate", "none", version=0))
+        self.assertEqual(self.kb.check(), [])
+        candidate = self.commit("待确认画像")
+        with self.assertRaisesRegex(ValueError, "未生效"):
+            self.kb.pack("REQ-1", "tech-design", candidate, ["code"], False, 60000)
+        result = self.kb.pack("REQ-1", "tech-design", pin, ["code"], False, 60000)
+        self.assertTrue(result["profile"])
+        self.assertEqual(result["knowledge_commit"], pin)
+
+    def test_check_profile_command_requires_active_profile_and_valid_base_without_writing_index(self):
+        command = ["--root", str(self.root), "check-profile"]
+        self.assertEqual(kb.main(command), 0)
+        self.write_kb("profile.md", self.profile("active", "abcdef1"))
+        self.assertEqual(kb.main(command), 1)
+        self.write_kb("profile.md", self.profile("candidate", "none", version=0))
+        self.assertEqual(kb.main(command), 1)
+        self.assertFalse((self.kb.kb / "index.json").exists())
+
     def test_wiki_pages_must_be_indexed_and_links_valid(self):
         self.write_kb("wiki/overview.md", "# 综述\n见 [不存在的页](missing.md) 和 [画像](../profile.md)\n")
         self.add_entry("KB-code-0001", "code", [f"app/Trash.kt#L1@{self.c1}"])

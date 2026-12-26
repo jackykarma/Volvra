@@ -46,6 +46,8 @@ def dispatch(action, state):
     if stage in ("implementation", "fix"):
         task["fix_ids"] = pending(bugs, "open", "reopened")
     if stage == "verification":
+        if ledger.get("product_issues"):
+            task["product_issues"] = ledger["product_issues"]
         task["retest_ids"] = pending(bugs, "pending-retest")
         if task["retest_ids"]:
             action["artifacts"].append(RETEST)

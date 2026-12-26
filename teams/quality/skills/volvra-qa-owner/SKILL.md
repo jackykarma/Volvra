@@ -32,6 +32,8 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 
 收到 `quality` 时先读 `docs/design/quality-gates.md`。按其中的格式评审用例、登记缺陷和复验。验证失败需交 `quality/defects.md`，回执 `blocking_issues` 只登记新单。收到 `quality.retest_ids` 时，逐单核对 `quality.defects` 中的原始构建、修复说明和回归用例，提交 `quality/retest.md`。准出核对所有未关闭问题和延期决定。用例评审与关单必须隔离，做不到时提交 `needs-human`。
 
+收到 `quality.product_issues` 时，汇总者对照 `acceptance.md` 在原构建上逐一复核。新缺陷的来源写明产品问题编号。意见不一致时提交 `needs-human` 交负责人决定。独立审查和探索测试只接收各自的任务输入。若 `quality.degraded` 为真，准出报告写明“隔离降级”、影响及补测安排，不能直接建议放行。
+
 收到 `evidence` 时先读 `docs/design/test-evidence.md`。该约定优先于各技能的默认归档路径和判定表格式。
 
 新需求进入验证前，总控按 `docs/design/engineering-quality.md` 核对提测提交和工程检查记录。各验证任务、缺陷复验、汇总和质量交付验收必须与编码者、工程代码评审者隔离。QA 独立审查只读任务派发的输入，先按规格和实际代码推导风险，不能沿用工程自审或工程独审的判断。涉及并发时用可控顺序覆盖交错写入、取消和恢复，按不变量风险决定是否安排形式化验证。
@@ -63,7 +65,7 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 | :--- | :--- | :--- |
 | 收到 `design-challenge`，或单独评审标准级、完整级及含单向门决定的方案 | `volvra-tech-design-challenge` | 编码前执行。若实际风险与定级不符，交总控复核 |
 | 方案含 Spec 中的高风险不变量（并发与状态迁移、撤不回的批量操作、账务守恒、幂等与重试），且方案挑战已执行 | `volvra-formal-verification` | 设计阶段建模检查方案，在方案挑战之后执行。方案挑战看思路，本技能看不变量。不满足启用条件的，在测试策略中注明 |
-| 需求进入测试规划（Spec 已可交付） | `volvra-test-strategy` → `volvra-test-case-design` | 在看到构建前写好准入和准出条件 |
+| `test-planning` 测试规划 | `volvra-test-strategy` → `volvra-test-case-design` | 在看到构建前写好准入和准出条件，用例覆盖 PRD 第 9 节全部有效条款 |
 | `test-case-review` 独立评审 | `volvra-test-case-design` 的用例评审步骤 | 在新上下文先写独立风险，再接收 `review_inputs` 核对规划。只写评审报告，禁止自行改用例 |
 | 收到提测构建 | 先核对准入 | 对照工程团队的提测说明（`build-readiness.md`）和测试策略中的准入条件。不满足的直接打回，不开始测试 |
 | 准入通过，且有代码改动 | `volvra-independent-code-review` | 与研发自审（`volvra-code-review`）分工，不重复格式和规范检查 |
@@ -80,7 +82,7 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 | 任何技能发现问题 | `volvra-defect-reporting` | 每发现一处就记一张单；是否打回按缺陷与打回标准判断 |
 | 收到修复构建 | `volvra-defect-retest` → 按需补 `volvra-regression-testing` | 用原始反例复验，并检查相邻行为 |
 | `quality-review` 独立验收 | `volvra-quality-review` | 复核八个维度，任一阻塞退回质量团队补正 |
-| 计划发布或扩量 | `volvra-release-gate` | 最后执行，汇总以上全部产出 |
+| `release-gate` 准出评估，或计划发布、扩量 | `volvra-release-gate` | 汇总各项结论，核对当前构建和隔离降级记录 |
 
 补充规则：
 

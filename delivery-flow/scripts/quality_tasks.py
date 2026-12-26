@@ -145,7 +145,8 @@ def dispatch(req, action, state):
         q.update(board(req, state))
         active = []
         for key, task in q["tasks"].items():
-            original = [p for p in action["inputs"] if not p.startswith(("quality/", "engineering/"))]
+            original = [p for p in action["inputs"] if p != "acceptance.md"
+                        and not p.startswith(("quality/", "engineering/"))]
             if key == "review":
                 original.append("engineering/volvra-tech-design.md")
             if "red_line" in task:

@@ -1,5 +1,6 @@
 """工程质量协议与回环。一般状态转换用内存 Git，取证和工作区检测使用真实 Git。"""
 import sys
+from unittest.mock import patch
 
 from test_flow import (C1, C2, DEFECT, ENGINEERING_PLAN, FIX, GUARDS, HAPPY, ISSUE, RID, FlowCase, flow)
 
@@ -8,6 +9,7 @@ REVIEW = "engineering/engineering-review.md"
 BUILD = "engineering/build-readiness.md"
 SELF = "engineering/volvra-code-review.md"
 DESIGN = "engineering/code-design.md"
+BRANCH = f"artifact/{RID}"
 BLOCKER = {
     "id": "ENG-01", "level": "blocker", "location": "Cleaner.purge",
     "evidence": "恢复后仍删除原件", "change": "先核对删除标记",
@@ -51,6 +53,111 @@ class EngineeringTest(FlowCase):
         for kind, command in plan["commands"].items():
             self.flow.engineering_check(RID, kind, "PC", command)
         return head
+
+    def commit_sample(self):
+        (self.root / "sample.py").write_text("value = 1\n", encoding="utf-8")
+        self.run_command("git", "add", "sample.py")
+        self.run_command("git", "-c", "user.name=FlowTest", "-c", "user.email=test@example.invalid",
+                         "-c", "commit.gpgsign=false", "commit", "--quiet", "-m",
+                         "test: 验证需求分支\n\n修改点：\n- 添加临时项目的 sample.py")
+        return self.run_command("git", "rev-parse", "HEAD")
+
+    def test_start_switches_before_implementation_and_keeps_original_branch_at_base(self):
+        base = self.init_project()
+        original = self.run_command("git", "branch", "--show-current")
+        self.implement()
+        self.assertEqual(self.run_command("git", "branch", "--show-current"), BRANCH)
+        self.assertEqual(self.action()["target_branch"], BRANCH)
+        head = self.commit_sample()
+        self.accept("implementation", commit=head)
+        self.assertNotEqual(head, base)
+        self.assertEqual(self.run_command("git", "rev-parse", BRANCH), head)
+        self.assertEqual(self.run_command("git", "rev-parse", original), base)
+
+    def test_original_branch_commit_cannot_pass_even_after_switching_back(self):
+        base = self.init_project()
+        original = self.run_command("git", "branch", "--show-current")
+        self.implement()
+        issued = self.action()
+        self.run_command("git", "switch", original)
+        head = self.commit_sample()
+        with patch.object(self, "action", return_value=issued):
+            self.reject("implementation", BRANCH, commit=head)
+        self.assertEqual(self.run_command("git", "rev-parse", BRANCH), base)
+        self.run_command("git", "switch", BRANCH)
+        self.reject("implementation", "完整 HEAD", commit=head)
+        self.assertIsNone(self.state()["build_commit"])
+        self.assertEqual(self.state()["engineering"]["trend"], [])
+
+    def test_start_reuses_same_tip_without_touching_untracked_files(self):
+        self.init_project()
+        self.run_command("git", "branch", BRANCH)
+        note = self.root / "local.txt"
+        note.write_bytes(b"local")
+        self.start()
+        self.assertEqual(self.run_command("git", "branch", "--show-current"), BRANCH)
+        self.assertEqual(note.read_bytes(), b"local")
+
+    def test_start_keeps_divergent_branch_and_current_worktree_intact(self):
+        head = self.init_project()
+        original = self.run_command("git", "branch", "--show-current")
+        other = self.run_command("git", "rev-parse", "HEAD^")
+        self.run_command("git", "branch", BRANCH, other)
+        with self.assertRaisesRegex(flow.FlowError, "git log"):
+            self.start()
+        self.assertEqual(self.run_command("git", "branch", "--show-current"), original)
+        self.assertEqual(self.run_command("git", "rev-parse", "HEAD"), head)
+        self.assertEqual(self.run_command("git", "rev-parse", BRANCH), other)
+        self.assertFalse(self.flow.state_path(RID).exists())
+
+    def test_start_does_not_switch_detached_head_or_move_staged_changes(self):
+        self.init_project()
+        original = self.run_command("git", "branch", "--show-current")
+        self.run_command("git", "switch", "--detach")
+        with self.assertRaisesRegex(flow.FlowError, "游离.*git switch"):
+            self.start()
+        self.assertEqual(self.run_command("git", "branch", "--show-current"), "")
+        self.run_command("git", "switch", original)
+        pending = self.root / "pending.py"
+        pending.write_bytes(b"staged")
+        self.run_command("git", "add", "pending.py")
+        pending.write_bytes(b"unstaged")
+        with self.assertRaisesRegex(flow.FlowError, "未提交.*git status"):
+            self.start()
+        self.assertEqual(self.run_command("git", "branch", "--show-current"), original)
+        self.assertEqual(self.run_command("git", "branch", "--list", BRANCH), "")
+        self.assertEqual(self.run_command("git", "show", ":pending.py"), "staged")
+        self.assertEqual(pending.read_bytes(), b"unstaged")
+        self.assertFalse(self.flow.state_path(RID).exists())
+
+    def test_switch_after_dispatch_blocks_same_commit_without_spending_retry(self):
+        head = self.init_project()
+        original = self.run_command("git", "branch", "--show-current")
+        self.implement()
+        for stage in ("implementation", "engineering-review"):
+            issued = self.action()
+            before = self.state()
+            self.run_command("git", "switch", original)
+            blocked = self.action()
+            self.assertEqual(blocked["action"], "branch-required")
+            self.assertEqual(blocked["target_branch"], BRANCH)
+            self.assertIn(f"git switch {BRANCH}", blocked["reason"])
+            self.assertNotIn("receipt", blocked)
+            ok, errors, unchanged = self.flow.complete(RID, stage)
+            self.assertFalse(ok)
+            self.assertIn("缺少回执", str(errors))
+            self.assertEqual(unchanged, before)
+            with patch.object(self, "action", return_value=issued):
+                self.reject(stage, BRANCH, commit=head)
+            self.assertEqual(self.state(), before)
+            self.assertEqual(self.run_command("git", "branch", "--show-current"), original)
+            self.run_command("git", "switch", BRANCH)
+            self.assertEqual(self.action()["receipt"], issued["receipt"])
+            self.accept(stage, commit=head)
+        self.run_command("git", "switch", "--detach")
+        with self.assertRaisesRegex(flow.FlowError, "游离.*git switch"):
+            self.flow.engineering_check(RID, "unit", "PC", ENGINEERING_PLAN["commands"]["unit"])
+        self.assertEqual(self.state()["engineering"]["results"], {})
 
     def test_design_commands_baseline_and_alternatives(self):
         self.start()
@@ -306,10 +413,18 @@ class EngineeringTest(FlowCase):
         files = {**HAPPY["verification"], "quality/defects.md": DEFECT}
         files["quality/acceptance-test.md"] = "结论：不可交出\n构建 {c7}\n{results}"
         self.accept("verification", "fail", files=files, commit=old, collect=False, blocking_issues=[ISSUE])
+        issued = self.action()
+        self.assertEqual(issued["target_branch"], BRANCH)
         self.run_command("git", "-c", "user.name=FlowTest", "-c", "user.email=test@example.invalid",
                          "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-m",
                          "test: 模拟修复提交\n\n修改点：\n- 生成首次复验版本")
         new = self.run_command("git", "rev-parse", "HEAD")
+        self.run_command("git", "switch", "-c", "other")
+        self.assertEqual(self.action()["action"], "branch-required")
+        with patch.object(self, "action", return_value=issued):
+            self.reject("fix", BRANCH, commit=new, fixes=[FIX])
+        self.assertEqual(self.state()["build_commit"], old)
+        self.run_command("git", "switch", BRANCH)
         self.accept("fix", commit=new, fixes=[FIX])
         self.accept("engineering-review", "fail", commit=new, files=with_issue(True),
                     findings=[BLOCKER], executor="fix-reviewer")

@@ -10,6 +10,8 @@ from quality_gates import fields
 GUIDE = "docs/design/engineering-quality.md"
 AUTHORS = ("implementation", "fix")
 GATES = ("engineering-review", "build-check")
+BUILD_GATES = ("verification", "quality-review", "release-gate")
+BRANCH_STAGES = (*AUTHORS, *GATES, *BUILD_GATES)
 DESIGN = "engineering/code-design.md"
 SIMPLIFY = "engineering/simplification.md"
 SELF = "engineering/volvra-code-review.md"
@@ -160,8 +162,29 @@ def check_evidence(req, state):
     eng["trend"][-1]["checked"] = True
 
 
+class BranchError(ValueError):
+    """工作区不在需求分支，恢复后可沿用原轮次。"""
+
+
+def target_branch(rid):
+    return f"artifact/{rid}"
+
+
+def check_branch(rid, git):
+    target = target_branch(rid)
+    current = git.current_branch()
+    if current != target:
+        raise BranchError(f"当前为 {current or '游离 HEAD'}，请先用 git status 核对并保存改动，"
+                          f"执行 git switch {target}，核对实现提交后重跑 next {rid}")
+    return target
+
+
+def checked_head(state, git):
+    return git.clean_head(check_branch(state["requirement_id"], git))
+
+
 def check_current(state, git):
-    if state["build_commit"] != git.clean_head():
+    if state["build_commit"] != checked_head(state, git):
         raise ValueError("HEAD 已变化，请恢复提测提交或修订后重新实现、评审和提测")
 
 
@@ -189,8 +212,8 @@ def validate(req, state, receipt, git):
         design(req, state, receipt)
     # 评审或构建中发现工作区有变化时，仍可打回原提交。不得在新树上确认旧结果。
     if (stage in (*AUTHORS, *GATES) and receipt["verdict"] == "pass"
-            and receipt["commit"] != git.clean_head()):
-        raise ValueError("工程回执必须绑定当前干净工作区的完整 HEAD")
+            and receipt["commit"] != checked_head(state, git)):
+        raise ValueError("工程回执必须绑定当前需求分支干净工作区的完整 HEAD，请核对提交与回执")
     if stage in AUTHORS:
         author(req, state, receipt)
     elif stage == "engineering-review":
@@ -204,7 +227,7 @@ def validate(req, state, receipt, git):
                 if not match or not metrics.specific(match[1]):
                     raise ValueError(f"提测报告须明确 {key} 通过并附依据")
             check_evidence(req, state)
-    elif stage in ("verification", "quality-review", "release-gate"):
+    elif stage in BUILD_GATES:
         if receipt["verdict"] == "pass":
             check_current(state, git)
             check_evidence(req, state)

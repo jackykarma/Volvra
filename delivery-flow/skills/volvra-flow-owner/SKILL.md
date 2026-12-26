@@ -55,12 +55,13 @@ python delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--auto] 
 - 正式稿优先。完整交互与视觉用 `both`，只有完整视觉用 `visual`，默认复用外部视觉并出规格。只有交互或仅覆盖部分页面用 `interaction` 或 `partial`，补齐 H5 高保真视觉稿。纯文案等确实无需视觉设计的改动可指定 `--visual-source skip`，仍交付交互稿。
 - 无正式稿时，存量项目沿用现有规范、组件和页面。新项目已有偏好则填 `--style`，含参考图路径、案例或自由发挥授权。其余情况由脚本区分全自动自主设计与半自动需求确认后收集风格。无界面不带任何设计参数。
 - 启动失败时保留错误，交相应团队补齐后重试。项目画像、测试环境和工程基线按原门禁检查，不自行确认画像或更改环境。
+- `start` 会创建或切换到 `artifact/<需求标识>`。切换受阻时先核对当前改动和分支差异，不强制切换，不重置已有分支。
 
 启动成功后，输出中的 `warnings` 不阻断流程，但要原样告诉用户。常见的是工程基线（构建、测试、静态检查）未在基线上验证。项目有 `.volvra/knowledge/` 时，脚本会把当时的知识库提交记为 `knowledge_commit`，整个需求都使用这个版本。
 
 ## 循环
 
-1. 运行 `python delivery-flow/scripts/flow.py next <需求标识>`。先看 `action`，只有 `run-stage` 才执行阶段。
+1. 运行 `python delivery-flow/scripts/flow.py next <需求标识>`。只有 `run-stage` 才执行阶段。有 `target_branch` 时一并交给执行者。收到 `branch-required` 时先按 `reason` 核对并恢复分支，重跑 `next`，核对提交后再沿用原轮次。
 2. 若有 `knowledge`，原样执行 `knowledge.command` 生成上下文包。命令失败时按下文暂停。不要改版本、领域或自行挑选知识。仅质量任务可读受限内容，调度时只传文件路径。发现新模块后在 `knowledge.scope` 指定的文件里补充模块、符号或路径，重跑原命令。`missing_required` 非空时停止派发，先补齐必需依据。
 3. 按下文的执行方式完成阶段。无论由谁执行，收到回执后都要运行 `python delivery-flow/scripts/flow.py complete <需求标识> <阶段名>`。请求人工决定的回执也要提交。
 4. 根据脚本返回的 `next` 重复以上步骤，直到暂停或结束。门禁报错且仍为 `run-stage` 时，原样传递 `errors`，按新的 `attempt`、`receipt` 和 `execution` 补齐。校验成功也可能打回或暂停。命令本身失败且没有 `next` 时，报告错误，先排除原因再查状态。
@@ -118,6 +119,8 @@ python delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--auto] 
 - `requirements` 只确认规格、范围、规则、异常和适用的产品原型。`style` 只收集偏好，让用户选参考截图、指定产品、文字描述或 AI 自由发挥，不增加风格草案审批。`ux` 展示可交互设计、视觉稿及关键状态，用户确认后自动进入工程交付。
 - 移动端在同一次 `ux` 确认中展示适用的多屏布局、明暗主题、大字下的关键操作和无障碍验证缺口。H5 视觉稿提供可操作的预览入口，外部稿指向对应画板和补充规格。全自动模式沿用体验团队自检，不另增确认。
 - 用户要求修改或后续发现需改变已确认成果时，先执行 `flow.py revise <需求标识> requirements|ux|tech --reason "<修改意见>"`。收到 `revision-required` 时核对差异，恢复误改或按对应目标修订。无关内容不重复询问。记录答复时只保留本次决定和授权范围，不记录账号凭据或受保护测试内容。
+- 只改设计时选 `ux`，保留需求确认。补交正式稿后用 `--design-input both|visual|interaction|partial` 更新覆盖范围。撤回正式稿时移走 `sources/design/` 下的稿件并指定 `--design-input none`。必要时一并更新 `--visual-source` 和 `--style`。
+- 产品验收打回后，将 `acceptance.md` 和 `quality.product_issues` 交质量汇总者复核。独立审查和探索测试只收各自的任务输入。经验沉淀失败按 `next` 补交或暂停，直到通过才交负责人决定。
   - `requirements` 涉及需求范围、规则或核心产品流程。同步修订规格和原型，将 `revision` 交独立评审者，复核报告必须单列“需求修订：N”。按项目现状、已有来源和风格重新 start。
   - `ux` 只调整设计，保留需求确认。半自动重新展示修订后的设计。两种模式均不得擅自改变人的明确要求。
   - `tech` 用于实现或修复中必须改变关键技术选择的情况。按原编号重新提交技术方案，记录改选理由，重新按风险执行挑战和验证。普通实现调整留在原阶段。

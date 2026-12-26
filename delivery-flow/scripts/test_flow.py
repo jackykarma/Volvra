@@ -250,7 +250,10 @@ class FakeGit:
         self.branches = []
         self.knowledge_commit = knowledge_commit
 
-    def clean_head(self):
+    def current_branch(self):
+        return self.branches[-1] if self.branches else "main"
+
+    def clean_head(self, branch=None):
         return self.head
 
     def commit_exists(self, sha):

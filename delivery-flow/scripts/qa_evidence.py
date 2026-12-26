@@ -65,7 +65,7 @@ def parse_cases(path, clauses, ui, *, strict=False, guarded=False):
         methods = re.findall(r"^-\s*取证[：:][ \t]*(.+)$", body, re.M)
         if len(refs) != 1 or len(methods) != 1:
             raise ValueError(f"{case} 应各有一行「- 追溯」和「- 取证」")
-        ids = sorted(set(re.findall(r"(?<![\d.])\d+\.\d+\.\d+(?!\d|\.\d)", refs[0])))
+        ids = sorted(set(quality_gates.CLAUSE_PATTERN.findall(refs[0])))
         tags = set(re.split(r"[,，、\s]+", methods[0].strip()))
         if not ids or set(ids) - set(clauses):
             raise ValueError(f"{case} 追溯须引用 PRD 第 9 节的有效条款")
@@ -382,8 +382,7 @@ def check_report(req, name, data):
     aliases = {"已验证": "通过", "不通过": "未通过", "失败": "未通过", "不稳定": "未通过"}
     for line in text.replace(expected, "").splitlines():
         line = line.replace("**", "").replace("（不稳定）", "")
-        ids = re.findall(r"TC-\d+|(?<![\d.])\d+\.\d+\.\d+(?!\d|\.\d)", line)
-        for case in [i for i in ids if i.startswith("TC-")] or ids:
+        for case in re.findall(r"TC-\d+", line) or quality_gates.CLAUSE_PATTERN.findall(line):
             for word in re.findall(r"未通过|不通过|通过|未验证|已验证|不稳定|失败(?!后|时|重试)", line):
                 if aliases.get(word, word) != verdicts.get(case):
                     raise ValueError(f"{name} 中的 {case} 判定与执行记录不一致")

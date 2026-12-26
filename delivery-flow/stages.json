@@ -270,6 +270,7 @@
       "artifacts": ["acceptance.md"],
       "mention_build": ["acceptance.md"],
       "isolation": false,
+      "on_fail": "verification",
       "max_loops": 2
     },
     "quality-review": {

@@ -2,11 +2,45 @@
 
 import json
 import sys
+from unittest.mock import patch
 
 from test_flow import FlowCase, RID, flow
 
 
 class KnowledgeFlowTest(FlowCase):
+    def test_invalid_committed_profile_blocks_preflight_and_start_before_branch_creation(self):
+        self.init_project()
+        path = self.root / flow.KNOWLEDGE_DIR / "profile.md"
+        valid = path.read_text(encoding="utf-8")
+        for field, value in (("profile_version", "0"), ("confirmed_by", "无"), ("confirmed_at", "2026-02-30")):
+            with self.subTest(field=field):
+                line = next(line for line in valid.splitlines() if line.startswith(field + ":"))
+                self.write_profile(valid.replace(line, f"{field}: {value}"))
+                self.run_command("git", "add", flow.KNOWLEDGE_DIR)
+                self.run_command("git", "-c", "user.name=FlowTest", "-c", "user.email=test@example.invalid",
+                                 "-c", "commit.gpgsign=false", "commit", "--quiet",
+                                 "-m", f"test: 测试画像生效条件\n\n修改点：\n- 设置无效的 {field}")
+                errors, _ = self.flow.preflight(RID, auto=True)
+                self.assertIn(field, str(errors))
+                self.assertEqual(self.flow.start(RID, False, False, auto=True), errors)
+                self.assertFalse(self.flow.state_path(RID).exists())
+                self.assertEqual(self.run_command("git", "branch", "--list", f"artifact/{RID}"), "")
+
+    def test_preflight_checks_only_profile_and_leaves_index_untouched(self):
+        self.init_project()
+        index = self.root / flow.KNOWLEDGE_DIR / "index.json"
+        self.assertEqual(self.flow.preflight(RID, auto=True), ([], []))
+        self.assertFalse(index.exists())
+        self.start()
+        self.assertFalse(index.exists())
+
+    def test_missing_profile_checker_blocks_start(self):
+        with patch.object(flow, "KB_SCRIPT", self.root / "missing.py"):
+            errors = self.flow.start(RID, False, False, auto=True)
+        self.assertIn("check-profile", str(errors))
+        self.assertFalse(self.flow.state_path(RID).exists())
+        self.assertEqual(self.git.branches, [])
+
     def test_usage_aggregated_only_when_receipt_passes_checks(self):
         self.start()
         wrong = [{"id": "KB-code-0001", "result": "used", "reason": "误报已采用"}]
@@ -33,7 +67,7 @@ class KnowledgeFlowTest(FlowCase):
         def cli(*args):
             return json.loads(self.run_command(sys.executable, str(flow.KB_SCRIPT), *args))
         cli("init")
-        source = self.root / "source.json"
+        source = self.root / "workspace" / "source.json"
         data = {"modes": {"ui": {"mode": "链接", "owner": "设计组"}}, "sources": [{
             "id": "SRC-design", "domain": "ui", "method": "MCP", "location": "figma:trash",
             "owner": "设计组", "anchor": "Trash", "status": "available", "revision": "v1",

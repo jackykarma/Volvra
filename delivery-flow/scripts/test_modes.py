@@ -252,6 +252,49 @@ class ModeTest(FlowCase):
         with self.assertRaises(flow.FlowError):
             self.flow.revise(RID, "ux", "更新来源")
 
+    def test_late_design_keeps_requirements_and_updates_artifacts(self):
+        self.write_prototype()
+        self.assertEqual(self.flow.start(RID, True, False, style="简洁"), [])
+        self.flow.resume(RID, "确认规格", confirm="requirements")
+        self.assertTrue(self.advance("ux-design", files=UX)[0])
+        self.flow.resume(RID, "确认设计", confirm="ux")
+        approval = self.state()["confirmations"]["requirements"]
+        self.write("sources/design/new.md", "正式视觉稿 v2")
+        self.assertEqual(self.action()["target"], "ux")
+        self.flow.revise(RID, "ux", "仅更新配色", design_input="visual")
+        task = self.action()
+        self.assertEqual(task["visual_source"], "external")
+        self.assertEqual(task["design"]["input"], "visual")
+        self.assertIn("sources/design/new.md", task["inputs"])
+        self.assertNotIn("experience/visual-design.html", task["artifacts"])
+        self.assertEqual(self.state()["confirmations"], {"requirements": approval})
+        self.assertTrue(self.advance("ux-design", files={p: UX[p] for p in task["artifacts"]})[0])
+        self.assertEqual(self.action()["pause"]["kind"], "ux")
+        self.flow.resume(RID, "确认新设计", confirm="ux")
+        self.assertEqual(self.action()["stage"], "tech-design")
+        self.assertEqual(self.state()["confirmations"]["requirements"], approval)
+
+    def test_ux_source_revision_is_atomic_and_cannot_hide_business_changes(self):
+        self.write_prototype()
+        self.start(ui=True)
+        before = self.state()
+        with self.assertRaises(flow.FlowError):
+            self.flow.revise(RID, "ux", "没有材料", design_input="both")
+        self.assertEqual(self.state(), before)
+        self.write("sources/design/page.md", "局部稿")
+        with self.assertRaises(flow.FlowError):
+            self.flow.revise(RID, "ux", "不匹配", design_input="partial", visual_source="external")
+        self.assertEqual(self.state(), before)
+        self.flow.revise(RID, "ux", "补齐视觉", design_input="partial")
+        self.assertEqual(self.action()["visual_source"], "h5")
+        (self.req / "sources/design/page.md").unlink()
+        self.flow.revise(RID, "ux", "撤回稿件", design_input="none", style="沿用品牌色")
+        self.assertEqual(self.action()["design"]["style"], "沿用品牌色")
+        self.write("prd.md", PRD + "新规则")
+        with self.assertRaises(flow.FlowError):
+            self.flow.revise(RID, "ux", "范围已变", style="简约")
+        self.assertEqual(self.action()["target"], "requirements")
+
     def test_revision_cannot_reuse_previous_build(self):
         self.write_prototype()
         self.start(ui=True)

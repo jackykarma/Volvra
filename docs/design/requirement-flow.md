@@ -71,7 +71,7 @@
 | `verification` 独立验证 | 质量 Owner | 准入核对、独立代码审查、验收测试，按风险安排专项测试，收到修复后先复验 | 总是 | `quality/volvra-code-review.md`、`quality/acceptance-test.md`，有缺陷时加 `quality/defects.md`，待复验时加 `quality/retest.md` | 见第 6 节验证门禁 | 是 |
 | `fix` 缺陷修复 | 工程 Owner | 修复、回归保护、简化、自审 | 验证或体验走查不通过 | 同实现阶段，另交逐单修复依据 | 产生新提交，重走工程代码评审和提测检查 | 否 |
 | `ux-review` 体验走查 | 体验 Owner | 先盲测可用性，再核对设计还原度 | `has_ui` 为真 | `experience/volvra-design-fidelity-review.md`、`experience/usability-walkthrough-report.md` | 没有 P0，P1 记入准出报告 | 可用性走查需要隔离 |
-| `product-acceptance` 产品验收 | 产品 Owner | 产品验收 | 总是 | `acceptance.md` | 产出绑定当前提交号 | 否 |
+| `product-acceptance` 产品验收 | 产品 Owner | 对照原始需求、澄清和决定记录验收 | 总是 | `acceptance.md` | 绑定当前提交号，阻塞项交质量团队复核 | 否 |
 | `quality-review` 质量交付验收 | 独立质量评审者 | 质量交付验收 | `quality.version=2` | `quality/delivery-review.md` | 逐项复核八个维度，任一阻塞退回验证 | 是 |
 | `release-gate` 准出评估 | 质量 Owner | 准出评估 | 总是 | `quality/volvra-release-gate.md` | 建议为三种之一，评估版本与当前提交号一致；建议不放行时也进入下一阶段 | 否 |
 | `knowledge-capture` 经验沉淀 | 知识 Owner | 经验沉淀 | 总是 | `knowledge/candidates.md` | 回执为通过 | 否 |
@@ -185,7 +185,7 @@ PRD 中每条要求验收的条款都要有明确结果，“未验证”也要�
 | :--- | :--- |
 | `flow.py prepare <需求标识> [--auto]` | 产品分析前固定模式。已有完整材料也可直接 start |
 | `flow.py preflight [需求标识] [--ui] [--auto]` | 只读检查项目和适用的入口材料 |
-| `flow.py start <需求标识> --ui \| --no-ui [--auto] [--existing-code]` | 校验入口并创建需求分支。沿用已保存的模式。设计参数见第 1 节 |
+| `flow.py start <需求标识> --ui \| --no-ui [--auto] [--existing-code]` | 校验入口并切换到需求分支，分支不存在时创建。沿用已保存的模式。设计参数见第 1 节 |
 | `flow.py next <需求标识>` | 返回团队技能名与路径、执行方式、隔离要求、专业技能、输入、产物和回执路径。需要上下文包时带 `knowledge.command` |
 | `flow.py evidence <需求标识> <用例编号> ...` | 在验证阶段执行测试或导入证据。参数和归档要求见[测试取证](test-evidence.md) |
 | `flow.py evidence-report <需求标识>` | 核对原件并重建 `quality/evidence/` 下的清单、判定表和离线报告。准出时脚本再次核验，旧需求不追补 |
@@ -201,7 +201,9 @@ PRD 中每条要求验收的条款都要有明确结果，“未验证”也要�
 | `flow.py metrics <需求标识>` | 输出 JSON 格式的需求指标：总耗时、人工等待、各阶段耗时、门禁不通过与打回次数、暂停次数、人工决定数、一次通过率 |
 | `flow.py quality-feedback <需求标识> --file <反馈.json>` | 登记已核实的上线反馈。`metrics` 与 `report` 展示最新累计快照，保留历史和原准出建议 |
 
-在目标项目根目录运行 `python <Volvra目录>/delivery-flow/scripts/flow.py <命令>`，或在命令前加 `--root <项目根目录>`。`start` 会创建需求分支，其他流程状态保存在 `workspace/<需求标识>/flow/`。脚本不调用宿主的代理接口。
+在目标项目根目录运行 `python <Volvra目录>/delivery-flow/scripts/flow.py <命令>`，或在命令前加 `--root <项目根目录>`。流程状态保存在 `workspace/<需求标识>/flow/`。脚本不调用宿主的代理接口。
+
+`start` 只自动切换到同一提交。若当前 HEAD 游离、`workspace/` 外有未提交的已跟踪改动，或目标分支指向其他提交，先按提示核对并保存工作。工程及验证任务派发的 `target_branch` 是本需求的目标分支。收到 `branch-required` 时检查 `git status` 和提交位置，切回目标分支后重跑 `next`。切错分支不消耗门禁重试次数，提交仍须与回执一致。
 
 ## 8. 主会话如何调度
 
@@ -228,10 +230,14 @@ PRD 中每条要求验收的条款都要有明确结果，“未验证”也要�
 | `revise` 目标 | 后续动作 |
 | --- | --- |
 | `requirements` | 重新进入产品准备，修改规格及适用的原型，重新独立复核。评审文件增加一行“需求修订：N”，N 为当前 `revision`。重新运行 start |
-| `ux` | 保留已确认需求，重新设计、自检。半自动再确认设计。设计来源类型也变更时重新登记输入 |
+| `ux` | 保留已确认需求，重新设计、自检。半自动再确认设计。正式稿覆盖范围变化时加 `--design-input both\|visual\|interaction\|partial\|none`，也可更新 `--visual-source` 和 `--style` |
 | `tech` | 关键技术选择改变时保留产品与体验成果，重新提交方案和修订理由，按定级重跑挑战，避免把新方案的证据记到旧方案 |
 
 修订后仅展示影响范围及变化，原轮次和历史保留。新回执沿用 `next.revision`，不能拿已作废的构建继续验收。
+
+只补交完整视觉稿时，先把稿件或版本说明放进 `sources/design/`，再运行 `flow.py revise <需求标识> ux --design-input visual --reason "补交视觉稿"`。撤回全部正式稿时先移走文件，再指定 `--design-input none`。若业务规则或用户流程也改变，先修订需求。
+
+准出建议为“不放行”时仍继续沉淀经验。`knowledge-capture` 首次失败后可补交一次，连续两次失败则暂停。处理原因后用 `resume` 继续沉淀，已完成的准出评估保留。只有沉淀通过后才进入 `awaiting-decision`。
 
 两种模式都可因缺少环境、账号或授权、关键冲突无法消解、超过重试上限等阻塞暂停。完整级方案先独立完成分析和存档，逐项核对难以撤回的操作是否有授权。授权不足时记录 `human_decisions`，用普通 `resume --decision` 处理。若同时还有固定确认，解决异常后按下一次 `next` 继续。不得用修订跳过授权。
 

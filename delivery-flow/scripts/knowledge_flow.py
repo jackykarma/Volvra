@@ -9,13 +9,17 @@ import sys
 RESULTS = ("used", "error", "missed", "unused")
 
 
-def run(script, root, *args):
+def run(script, root, command, *args, input_text=None):
     try:
-        proc = subprocess.run([sys.executable, str(script), "--root", str(root), *args], cwd=root,
-                              stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", timeout=360)
+        proc = subprocess.run([sys.executable, str(script), "--root", str(root), command, *args], cwd=root,
+                              input=input_text, stdin=subprocess.DEVNULL if input_text is None else None,
+                              capture_output=True, encoding="utf-8", timeout=360)
         result = json.loads(proc.stdout)
-        if isinstance(result, dict) and (not proc.returncode or result.get("status") == "fallback"):
-            return result
+        if isinstance(result, dict):
+            if not proc.returncode or result.get("status") == "fallback":
+                return result
+            if command == "check-profile" and result.get("ok") is False:
+                return result
     except (ValueError, OSError, subprocess.TimeoutExpired):
         pass
     return {"ok": False, "status": "fallback", "reason": "知识库辅助命令未完成，请核实后再使用结果"}

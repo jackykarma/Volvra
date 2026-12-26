@@ -99,7 +99,8 @@ description: 产品验收。针对一个具体的试用版本（构建号），�
 1. 按标准 C 组、D 组逐项自检。阻塞项不通过就继续补，结论按标准第四节标为可交出、修改后交出或不可交出。
 2. 中文正文按 `.agents/skills/humanizer-zh/SKILL.md` 润色。
 3. 交付时告诉用户：文件位置、准出建议、阻塞项和需求偏差的数量、最需要负责人决定的事项。
-4. 全自动和半自动的 `product-acceptance` 按 `docs/design/technical-decisions.md` 填写回执。在 `decision_updates` 中对 `decision_ids` 的每个编号记录本阶段结果、归因、摘要和证据。未验证的填 `unverified`，不能从整体验收结论推断某项技术决策正确。继续交质量团队评估，正式放行由人决定。
+4. 全自动和半自动的 `product-acceptance` 按 `docs/design/technical-decisions.md` 填写回执。在 `decision_updates` 中对 `decision_ids` 的每个编号记录本阶段结果、归因、摘要和证据。未验证的填 `unverified`，不能从整体验收结论推断某项技术决策正确。
+5. 对照派发的需求原件、原意清单、澄清和决定记录核对争议点。报告缺项先补齐。发现实现阻塞时提交 `fail`，在 `blocking_issues` 和 `acceptance.md` 中标明问题编号、严重度、构建和证据，交质量团队复核。需要修改需求或裁定分歧时提交 `needs-human`，由负责人决定。正式放行由人决定。
 
 ## 常见误区
 

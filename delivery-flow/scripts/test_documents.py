@@ -8,6 +8,54 @@ class DocumentTest(FlowCase):
         super().setUp()
         (self.req / "volvra-prd-review.md").rename(self.req / "prd-review.md")
 
+    def test_deleted_content_is_not_a_retired_clause(self):
+        self.write("prd.md", PRD.replace("- 4.1.2 未超期的照片保留",
+                   "- **4.1.2** 原相册已删除时仍可恢复照片\n- 4.1.3：已删除"))
+        self.start()
+        self.assertTrue(self.advance("tech-design", tech_grade="light")[0])
+        files = dict(HAPPY["test-planning"])
+        name = "quality/test-cases.md"
+        files[name] = files[name].replace("、4.1.2", "")
+        ok, errors, _ = self.advance("test-planning", files=files)
+        self.assertFalse(ok)
+        self.assertIn("4.1.2", str(errors))
+        self.assertTrue(self.advance("test-planning")[0])
+        self.assertEqual(self.state()["evidence"]["plan"]["coverage"]["clauses"], 2)
+
+    def test_clause_numbers_near_chinese_words_and_explicit_retirement(self):
+        section = """- 见条款4.1.2和4.1.3，已删除内容可恢复
+- 4.1.4 已删除的照片不显示
+- **4.1.5** （已删除）不再要求用户确认
+| 4.1.6 | 已删除 | 需求变更 |
+- 4.1.7：已删除
+- 4.1.8.2 是四级编号
+- `4.1.9` 【已删除】 改见条款4.1.3
+"""
+        self.assertEqual(flow.prd_clause_ids(section), ["4.1.2", "4.1.3", "4.1.4"])
+        self.write("quality/acceptance-test.md", "4.1.10 通过\n4.1.2 通过")
+        errors = self.flow.check_clauses(RID, self.flow.stages["verification"])
+        self.assertIn("4.1.1", str(errors))
+
+    def test_acceptance_receives_frozen_product_sources_and_decisions(self):
+        self.write("sources/original/request.md", "用户原话")
+        self.write("flow/review/原意清单.md", "恢复照片")
+        self.write("sources/reference/image.png", "参考")
+        self.start_legacy(auto=False)
+        self.flow.resume(RID, "同意本版", confirm="requirements")
+        self.write("sources/unconfirmed.md", "后来放入的材料")
+        for stage in ("tech-design", "test-planning", "test-case-review", "implementation", "verification"):
+            self.assertNotIn("sources/original/request.md", self.action()["inputs"])
+            args = {"tech_grade": "light"} if stage == "tech-design" else {}
+            self.assertTrue(self.advance(stage, **args)[0])
+        self.assertEqual(self.action()["stage"], "product-acceptance")
+        inputs = self.action()["inputs"]
+        for path in ("sources/original/request.md", "flow/review/原意清单.md", "flow/decisions.md"):
+            self.assertEqual(inputs.count(path), 1)
+        self.assertNotIn("sources/reference/image.png", inputs)
+        self.assertNotIn("sources/unconfirmed.md", inputs)
+        self.write("sources/original/request.md", "替换原话")
+        self.assertEqual(self.action()["target"], "requirements")
+
     def test_lost_or_corrupt_object_never_publishes_incomplete_export(self):
         self.start()
         record, = self.flow.document_history(RID)

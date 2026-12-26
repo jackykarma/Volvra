@@ -413,22 +413,27 @@ class Knowledge:
             return None, [f"profile.md：{exc}"]
         return meta, []
 
-    def check_profile(self):
-        meta, errors = self.read_profile()
-        if errors:
-            return errors
+    def check_profile(self, meta=None, *, require_active=False, check_base=True):
+        """检查当前或指定版本的画像。流程校验字段时由自己的 Git 接口核对基线。"""
+        if meta is None:
+            meta, errors = self.read_profile()
+            if errors:
+                return errors
         missing = [key for key in PROFILE_KEYS if key not in meta]
         if missing:
             return [f"profile.md：缺少字段 {', '.join(missing)}"]
+        errors = []
         status = meta["status"]
         if status not in PROFILE_STATUSES:
             errors.append(f"profile.md：status 应为 {' 或 '.join(PROFILE_STATUSES)}")
+        elif require_active and status != "active":
+            errors.append("profile.md：项目画像尚未经负责人确认生效，请确认后将 status 改为 active")
         base = meta["base_commit"]
-        if not is_none(base) and not self.git.commit_exists(base):
+        if not isinstance(base, str) or (is_none(base) and (require_active or status == "active")):
+            errors.append("profile.md：生效的画像必须写明 base_commit")
+        elif check_base and not is_none(base) and not self.git.commit_exists(base):
             errors.append(f"profile.md：base_commit {base} 在仓库中不存在")
         if status == "active":
-            if is_none(base):
-                errors.append("profile.md：生效的画像必须写明 base_commit")
             if not str(meta["profile_version"]).isdigit() or int(meta["profile_version"]) < 1:
                 errors.append("profile.md：生效的画像 profile_version 应为不小于 1 的整数")
             errors.extend(self.check_confirmation("profile.md", meta))
@@ -716,6 +721,8 @@ def build_parser():
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("init", help="建立知识库目录骨架，已存在的文件不覆盖")
     sub.add_parser("check", help="检查格式与引用，通过后生成 index.json")
+    profile = sub.add_parser("check-profile", help="只读检查项目画像是否生效，不生成索引")
+    profile.add_argument("--fields-only", action="store_true", help="从标准输入读取画像，仅检查字段，由调用方核对基线提交")
     sub.add_parser("status", help="输出条目和接入模式的统计")
     kb_intake.register(sub)
     kb_graph.register(sub)
@@ -757,9 +764,17 @@ def dispatch(kb, args):
     if args.command == "init":
         print_json({"ok": True, "created": kb.init()})
         return 0
-    if args.command == "check":
-        errors = kb.check()
-        print_json({"ok": not errors, "errors": errors})
+    if args.command in ("check", "check-profile"):
+        details = {}
+        if args.command == "check":
+            errors = kb.check()
+        elif args.fields_only:
+            meta, _ = parse_front_matter(sys.stdin.buffer.read().decode("utf-8-sig"))
+            errors = kb.check_profile(meta, require_active=True, check_base=False)
+            details["base_commit"] = meta.get("base_commit")
+        else:
+            errors = kb.check_profile(require_active=True)
+        print_json({"ok": not errors, "errors": errors, **details})
         return 0 if not errors else 1
     if args.command == "status":
         print_json(kb.status())

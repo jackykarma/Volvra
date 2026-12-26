@@ -1,5 +1,45 @@
 """验证专业交接、独立验收与准出的一致性。"""
-from test_flow import C1, HAPPY, RID, SPECIALISTS, FlowCase, flow
+from test_flow import C1, C2, DEFECT, FIX, HAPPY, ISSUE, RETEST, RID, SPECIALISTS, FlowCase, flow
+from test_modes import UX
+
+
+class UxDeliveryTest(FlowCase):
+    def degraded_walkthrough(self):
+        self.write_prototype()
+        self.start_legacy(ui=True)
+        self.assertTrue(self.advance("ux-design", files=UX)[0])
+        self.assertTrue(self.advance("tech-design", tech_grade="light")[0])
+        for stage in ("test-planning", "test-case-review", "implementation", "verification"):
+            self.assertTrue(self.advance(stage)[0])
+        files = dict(HAPPY["ux-review"])
+        name = "experience/volvra-design-fidelity-review.md"
+        files[name] = flow.DEGRADED_NOTE + "\n" + files[name]
+        self.assertTrue(self.advance("ux-review", files=files, isolation="degraded")[0])
+        self.assertTrue(self.advance("product-acceptance")[0])
+        self.assertTrue(self.action()["quality"]["degraded"])
+
+    def test_degraded_walkthrough_blocks_unconditional_release(self):
+        self.degraded_walkthrough()
+        self.assertTrue(self.advance("quality-review")[0])
+        self.assertTrue(self.action()["quality"]["degraded"])
+        self.assertFalse(self.advance("release-gate")[0])
+        path = "quality/volvra-release-gate.md"
+        report = HAPPY["release-gate"][path] + "\n隔离降级，体验走查需补测"
+        self.assertFalse(self.advance("release-gate", files={path: report})[0])
+        report = report.replace("建议放行", "建议有条件放行")
+        self.assertTrue(self.advance("release-gate", files={path: report})[0])
+
+    def test_independent_recheck_replaces_previous_degradation(self):
+        self.degraded_walkthrough()
+        name = "quality/delivery-review.md"
+        rejected = HAPPY["quality-review"][name].replace("可信性：通过", "可信性：阻塞").replace(
+            "交付结论：通过", "交付结论：需补正\n- 补正要求：重新隔离走查")
+        self.assertTrue(self.advance("quality-review", "fail", files={name: rejected})[0])
+        self.assertTrue(self.advance("verification", collect=False)[0])
+        for stage in ("ux-review", "product-acceptance", "quality-review"):
+            self.assertTrue(self.advance(stage)[0])
+        self.assertFalse(self.action()["quality"].get("degraded"))
+        self.assertTrue(self.advance("release-gate")[0])
 
 
 class DeliveryTest(FlowCase):
@@ -28,6 +68,70 @@ class DeliveryTest(FlowCase):
         self.assertTrue(self.advance("verification")[0])
         self.assertTrue(self.advance("product-acceptance")[0])
         self.assertEqual(self.action()["stage"], "release-gate")
+
+    def test_product_blocker_goes_to_qa_then_fix_and_retest(self):
+        self.ready()
+        self.assertTrue(self.advance("verification")[0])
+        first = self.state()["quality"]["delivery"]["round"]
+        issue = dict(ISSUE, id="P-1", source="acceptance.md")
+        blocked = {"acceptance.md": "绑定 {c7}\n准出建议：不准出\nP-1 提前清理照片"}
+        self.assertTrue(self.advance("product-acceptance", "fail", files=blocked, blocking_issues=[issue])[0])
+        task = self.action()
+        self.assertEqual(task["stage"], "verification")
+        self.assertNotEqual(task["quality"]["round"], first)
+        self.assertEqual(task["quality"]["product_issues"], [issue])
+        self.assertIn("acceptance.md", task["inputs"])
+        self.assertNotIn("acceptance.md", task["quality"]["tasks"]["review"]["inputs"])
+        self.assertNotIn("verification", self.state()["completed"])
+        self.write("acceptance.md", "事后覆盖")
+        with self.assertRaisesRegex(flow.FlowError, "acceptance.md"):
+            self.action()
+        self.write("acceptance.md", blocked["acceptance.md"].replace("{c7}", C1[:7]))
+        ok, errors, _ = self.advance("verification", collect=False)
+        self.assertFalse(ok)
+        self.assertIn("产品验收有未关闭的阻塞项", str(errors))
+        self.assertEqual(self.action()["quality"]["product_issues"], [issue])
+        files = {**HAPPY["verification"], "quality/defects.md": DEFECT.replace("验收测试", "产品验收 P-1")}
+        self.assertTrue(self.advance("verification", "fail", files=files, collect=False,
+                                     blocking_issues=[ISSUE])[0])
+        self.assertEqual(self.action()["quality"]["fix_ids"], ["BUG-01"])
+        self.assertNotIn("product_issues", self.action()["quality"])
+        self.assertTrue(self.advance("fix", commit=C2, fixes=[FIX])[0])
+        self.assertEqual(self.action()["quality"]["retest_ids"], ["BUG-01"])
+        files = {**HAPPY["verification"], "quality/retest.md": RETEST}
+        self.assertTrue(self.advance("verification", commit=C2, files=files)[0])
+        self.assertEqual(self.action()["stage"], "product-acceptance")
+        self.assertEqual(self.action()["build_commit"], C2)
+        self.assertTrue(self.advance("product-acceptance", files={"acceptance.md": "绑定 " + C2})[0])
+        self.assertEqual(self.action()["stage"], "quality-review")
+
+    def test_product_dispute_requires_a_decision_before_reacceptance(self):
+        self.ready()
+        self.assertTrue(self.advance("verification")[0])
+        self.assertTrue(self.advance("product-acceptance", "fail", blocking_issues=[ISSUE])[0])
+        self.assertTrue(self.advance("verification", "needs-human", collect=False,
+                                     human_decisions=["产品与质量对范围意见不一致"])[0])
+        self.flow.resume(RID, "已核对交付范围和复测结果，争议条款在本版已满足")
+        self.assertEqual(self.action()["quality"]["product_issues"], [ISSUE])
+        self.assertTrue(self.advance("verification", collect=False)[0])
+        self.assertEqual(self.action()["stage"], "product-acceptance")
+
+    def test_failed_capture_retries_pauses_and_can_finish_after_resume(self):
+        self.ready()
+        self.review()
+        self.assertTrue(self.advance("quality-review")[0])
+        self.assertTrue(self.advance("release-gate")[0])
+        self.assertTrue(self.advance("knowledge-capture", "fail")[0])
+        self.assertEqual(self.action()["action"], "run-stage")
+        self.assertEqual(self.action()["attempt"], 2)
+        self.assertTrue(self.advance("knowledge-capture", "fail")[0])
+        self.assertEqual(self.action()["action"], "paused")
+        self.flow.resume(RID, "已补齐候选依据")
+        self.assertEqual(self.action()["stage"], "knowledge-capture")
+        self.assertTrue(self.advance("knowledge-capture")[0])
+        self.assertEqual(self.action()["action"], "awaiting-decision")
+        self.assertIn("knowledge-capture", self.state()["completed"])
+        self.assertEqual(self.state()["runs"]["release-gate"], 1)
 
     def test_task_inputs_triggers_and_stale_dependencies(self):
         self.assertFalse(self.advance("test-planning", specialists={})[0])

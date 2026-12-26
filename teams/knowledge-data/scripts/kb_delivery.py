@@ -19,11 +19,13 @@ def catalog(kb, commit, include_restricted):
     pinned = kb_intake.source_records(files.get(f"{BASE}/sources.md", ""))
     current = lifecycle.records(kb)
     entries, blocked, invalid = {}, set(), 0
-    profile = files.get(f"{BASE}/profile.md", "").strip() or None
-    if profile:
-        image, _ = kb.parse_front_matter(profile)
-        if image.get("status") != "active":
-            raise ValueError("固定版本中的项目画像未生效")
+    profile = files.get(f"{BASE}/profile.md")
+    if not profile:
+        raise ValueError("固定版本中缺少项目画像 profile.md")
+    image, _ = kb.parse_front_matter(profile)
+    errors = kb.check_profile(image, require_active=True)
+    if errors:
+        raise ValueError("固定版本中的项目画像未生效：" + "；".join(errors))
     for path in sorted(files):
         if not path.startswith(f"{BASE}/entries/") or not path.endswith(".md"):
             continue
@@ -59,7 +61,7 @@ def catalog(kb, commit, include_restricted):
             warnings.append("已到复核日")
         entries[eid] = {"id": eid, "path": path, "meta": meta, "body": body.strip(), "required": must,
                         "possibly_stale": warnings}
-    return profile, entries, blocked, invalid
+    return profile.strip(), entries, blocked, invalid
 
 
 def select(entries, domains, context, related, explicit):
