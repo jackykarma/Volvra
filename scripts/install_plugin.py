@@ -77,7 +77,7 @@ def materialize(root, dst, files):
     dst.mkdir(parents=True)
     for rel in files:
         parts = Path(rel).parts
-        if parts[0] in ALIAS_DIRS or SKIP_NAMES.intersection(parts):
+        if parts[0] == "eval" or parts[0] in ALIAS_DIRS or SKIP_NAMES.intersection(parts):
             continue
         src, target = root / rel, dst / rel
         if src.is_symlink() and not src.exists():
@@ -104,12 +104,15 @@ def annotate(text, plugin_dir):
     return f"{note}\n\n{text}"
 
 
-def annotate_tree(plugin_dir):
+def annotate_tree(plugin_dir, *, cursor=False):
     """为每份技能标明插件目录和目标项目目录，返回处理的文件数。"""
     count = 0
     for path in Path(plugin_dir).rglob("SKILL.md"):
         with open(path, encoding="utf-8", newline="") as f:
             text = f.read()
+        # Codex 从 agents/openai.yaml 读取主动调用限制，Cursor 从技能头读取。
+        if cursor and path.parent.name == "volvra-eval":
+            text = text.replace("---", "---\ndisable-model-invocation: true", 1)
         with open(path, "w", encoding="utf-8", newline="") as f:
             f.write(annotate(text, plugin_dir))
         count += 1
@@ -230,7 +233,7 @@ def prepare_plugin(root, plugin_dir, files, manifest_path):
     directories = skill_dirs(root)
     check_owner_sources(Path(root), files, directories)
     materialize(root, plugin_dir, files)
-    annotated = annotate_tree(plugin_dir)
+    annotated = annotate_tree(plugin_dir, cursor=manifest_path == CURSOR_MANIFEST)
     skills = flatten_skills(plugin_dir, directories)
     manifest = load_json(plugin_dir / manifest_path)
     manifest["skills"] = "./skills/"

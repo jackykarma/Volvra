@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### 新增
+
+- 新增 [volvra-eval 技能](teams/quality/skills/volvra-eval/SKILL.md)和[端到端对照评测工具](eval/README.md)，支持在 Codex、Cursor 内分别对照原生执行和 Volvra 全自动流程。技能仅手动调用，单次运行由人在隔离终端确认。控制脚本和题库不随插件安装。
+
 ## [2.1.0] - 2026-12-26
 
 ### 新增

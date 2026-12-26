@@ -1,0 +1,5 @@
+{
+  "track": "delivery",
+  "criteria": ["全部导出", "状态匹配", "CSV 字段与隐私", "空列表", "原文件不变", "原列表兼容"],
+  "grader": "orders"
+}

@@ -31,6 +31,14 @@ SKILL = "---\nname: {name}\ndescription: 演示技能\n---\n\n# {name}\n"
 
 
 class OwnerSkillCase(unittest.TestCase):
+    def test_evaluation_inputs_are_not_given_to_agents(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / "eval").mkdir()
+            (repo / "eval/answers.json").write_text("{}")
+            ip.materialize(repo, repo / "installed", ["eval/answers.json"])
+            self.assertFalse((repo / "installed/eval").exists())
+
     def test_flow_and_team_owners_are_skills_only(self):
         config = ip.load_json(ip.ROOT / "delivery-flow/stages.json")
         owners = {stage["owner"] for stage in config["stages"].values()}
@@ -78,6 +86,7 @@ class OwnerSkillCase(unittest.TestCase):
         files = [ip.CURSOR_MANIFEST, ip.CODEX_MANIFEST, "VERSION", "delivery-flow/stages.json"]
         for folder in ip.skill_dirs(ip.ROOT):
             files.extend(path.relative_to(ip.ROOT).as_posix() for path in (ip.ROOT / folder).glob("*/SKILL.md"))
+        files.append("teams/quality/skills/volvra-eval/agents/openai.yaml")
         with tempfile.TemporaryDirectory() as tmp:
             cursor = ip.install_cursor(ip.ROOT, tmp, files)
             codex = ip.install_codex(ip.ROOT, tmp, files)
@@ -90,6 +99,14 @@ class OwnerSkillCase(unittest.TestCase):
                     self.assertEqual(skills, plugin / "skills")
                     self.assertFalse(list((plugin / ".agents/skills").glob("volvra-*-owner")))
                     self.assertEqual({p.name for p in skills.glob("volvra-*-owner")}, owners)
+                    entry = skills / "volvra-eval"
+                    header = (entry / "SKILL.md").read_text(encoding="utf-8").split("\n---\n", 1)[0]
+                    self.assertIn("name: volvra-eval", header.splitlines())
+                    self.assertEqual("disable-model-invocation: true" in header.splitlines(),
+                                     manifest == ip.CURSOR_MANIFEST)
+                    if manifest == ip.CODEX_MANIFEST:
+                        policy = (entry / "agents/openai.yaml").read_text(encoding="utf-8")
+                        self.assertIn("  allow_implicit_invocation: false", policy.splitlines())
                     for name in ("volvra-code-design", "volvra-code-simplification", "volvra-engineering-code-review"):
                         self.assertTrue((skills / name / "SKILL.md").is_file())
                     for name in owners:

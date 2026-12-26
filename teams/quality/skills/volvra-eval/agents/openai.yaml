@@ -1,0 +1,6 @@
+interface:
+  display_name: "Volvra 对照评测"
+  short_description: "手动安排 Codex 和 Cursor 端到端对照评测，导出单题并汇总结果"
+
+policy:
+  allow_implicit_invocation: false
