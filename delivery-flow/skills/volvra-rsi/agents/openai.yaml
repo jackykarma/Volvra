@@ -1,0 +1,6 @@
+interface:
+  display_name: "Volvra 递归改进"
+  short_description: "从路由检查、技能盲测或端到端评测中找出失败项，逐轮生成并筛选改进补丁"
+
+policy:
+  allow_implicit_invocation: false

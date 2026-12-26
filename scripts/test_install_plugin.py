@@ -87,6 +87,7 @@ class OwnerSkillCase(unittest.TestCase):
         for folder in ip.skill_dirs(ip.ROOT):
             files.extend(path.relative_to(ip.ROOT).as_posix() for path in (ip.ROOT / folder).glob("*/SKILL.md"))
         files.append("teams/quality/skills/volvra-eval/agents/openai.yaml")
+        files.append("delivery-flow/skills/volvra-rsi/agents/openai.yaml")
         with tempfile.TemporaryDirectory() as tmp:
             cursor = ip.install_cursor(ip.ROOT, tmp, files)
             codex = ip.install_codex(ip.ROOT, tmp, files)
@@ -99,14 +100,15 @@ class OwnerSkillCase(unittest.TestCase):
                     self.assertEqual(skills, plugin / "skills")
                     self.assertFalse(list((plugin / ".agents/skills").glob("volvra-*-owner")))
                     self.assertEqual({p.name for p in skills.glob("volvra-*-owner")}, owners)
-                    entry = skills / "volvra-eval"
-                    header = (entry / "SKILL.md").read_text(encoding="utf-8").split("\n---\n", 1)[0]
-                    self.assertIn("name: volvra-eval", header.splitlines())
-                    self.assertEqual("disable-model-invocation: true" in header.splitlines(),
-                                     manifest == ip.CURSOR_MANIFEST)
-                    if manifest == ip.CODEX_MANIFEST:
-                        policy = (entry / "agents/openai.yaml").read_text(encoding="utf-8")
-                        self.assertIn("  allow_implicit_invocation: false", policy.splitlines())
+                    for name in ("volvra-eval", "volvra-rsi"):
+                        entry = skills / name
+                        header = (entry / "SKILL.md").read_text(encoding="utf-8").split("\n---\n", 1)[0]
+                        self.assertIn("name: " + name, header.splitlines())
+                        self.assertEqual("disable-model-invocation: true" in header.splitlines(),
+                                         manifest == ip.CURSOR_MANIFEST)
+                        if manifest == ip.CODEX_MANIFEST:
+                            policy = (entry / "agents/openai.yaml").read_text(encoding="utf-8")
+                            self.assertIn("  allow_implicit_invocation: false", policy.splitlines())
                     for name in ("volvra-code-design", "volvra-code-simplification", "volvra-engineering-code-review"):
                         self.assertTrue((skills / name / "SKILL.md").is_file())
                     for name in owners:

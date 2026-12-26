@@ -118,7 +118,28 @@ def observed_tokens(events):
     return total if seen else None
 
 
-def execute(folder):
+def skill_digest(texts):
+    return hashlib.sha256(json.dumps(texts, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+
+
+def plugin_digest(plugin):
+    """Undo only the two annotations added by scripts/install_plugin.py."""
+    def read(path):
+        text = path.read_text(encoding="utf-8")
+        text = text.replace("---\ndisable-model-invocation: true\n", "---\n", 1)
+        return re.sub(r"\n> 插件安装说明：[^\n]*\n", "", text, count=1)
+
+    entries = {p.parent.name: read(p) for p in (plugin / "skills").glob("volvra-*/SKILL.md")}
+    sources = {}
+    for pattern in ("teams/*/skills/volvra-*/SKILL.md", "delivery-flow/skills/volvra-*/SKILL.md"):
+        for path in plugin.glob(pattern):
+            sources[path.parent.name] = read(path)
+    if "volvra-flow-owner" not in entries or entries != sources:
+        raise ValueError("请指定已安装的 Volvra 根目录，核对汇总技能和原目录内容")
+    return skill_digest(entries)
+
+
+def execute(folder, plugin=None):
     job = json.loads((folder / "job.json").read_text(encoding="utf-8"))
     argv = command(job)
     project = folder / "project"
@@ -128,6 +149,17 @@ def execute(folder):
         raise ValueError("起始文件不一致")
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         raise ValueError("只允许人在交互终端启动")
+    extra = {}
+    if job["arm"] == "volvra-auto" and (job.get("trial") or plugin):
+        if not plugin:
+            raise ValueError("复测候选须用 --plugin 指定隔离环境中的 Volvra 安装目录")
+        version = plugin_digest(plugin)
+        if job.get("trial") and not job["trial"].endswith(version[:16]):
+            raise ValueError("已安装的技能与候选不符")
+        extra["skills_sha256"] = version
+        print(f"Volvra 技能摘要 {version}")
+    elif plugin:
+        raise ValueError("原生组不应安装 Volvra 或指定 --plugin")
     challenge = secrets.token_hex(3)
     print(f"{job['id']}  {job['host']}  {job['model']}  {job['arm']}  {job['seconds']} 秒")
     print("即将调用一次真实 Agent，可能包含子代理并产生费用。没有硬性 token 上限。")
@@ -147,16 +179,18 @@ def execute(folder):
     flow_states = list(project.glob("workspace/*/flow/state.json"))
     save(folder / "result.json", dict(job=job, snapshot=digest(project), cli=version, exit_code=code, status=status,
          seconds=seconds, tokens_observed=observed_tokens(folder / "events.jsonl"),
-         flow_states=len(flow_states)))
+         flow_states=len(flow_states), **extra))
     print(f"已结束 {status}，请封存本任务包。")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--run", action="store_true", help="请求人工确认后启动单个任务")
-    if parser.parse_args().run:
+    parser.add_argument("--plugin", type=Path, help="核对隔离环境中已安装的 Volvra 技能，RSI 流程组使用")
+    args = parser.parse_args()
+    if args.run:
         try:
-            execute(Path(__file__).resolve().parent)
+            execute(Path(__file__).resolve().parent, args.plugin)
         except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
             sys.exit(str(error))
     else:

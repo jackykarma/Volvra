@@ -111,7 +111,7 @@ def annotate_tree(plugin_dir, *, cursor=False):
         with open(path, encoding="utf-8", newline="") as f:
             text = f.read()
         # Codex 从 agents/openai.yaml 读取主动调用限制，Cursor 从技能头读取。
-        if cursor and path.parent.name == "volvra-eval":
+        if cursor and path.parent.name in {"volvra-eval", "volvra-rsi"}:
             text = text.replace("---", "---\ndisable-model-invocation: true", 1)
         with open(path, "w", encoding="utf-8", newline="") as f:
             f.write(annotate(text, plugin_dir))

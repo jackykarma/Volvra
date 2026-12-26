@@ -23,16 +23,20 @@ def load(path):
     return data
 
 
-def freeze(source, target, seconds):
-    name = source.name
-    if not re.fullmatch("[A-Za-z0-9][A-Za-z0-9_-]*", name):
-        raise ValueError("用例目录仅允许英文、数字、连字符和下划线")
-    checks = load(source / "checks.json")
+def check_rules(name, checks):
     rules = checks["criteria"]
     if (checks["track"] not in ("delivery", "hold") or checks["grader"] not in ("orders", "review")
             or not isinstance(rules, list) or not rules
             or not all(isinstance(r, str) and r.strip() for r in rules) or len(set(rules)) != len(rules)):
         raise ValueError(f"{name} 验收规则无效")
+
+
+def freeze(source, target, seconds):
+    name = source.name
+    if not re.fullmatch("[A-Za-z0-9][A-Za-z0-9_-]*", name):
+        raise ValueError("用例目录仅允许英文、数字、连字符和下划线")
+    checks = load(source / "checks.json")
+    check_rules(name, checks)
     project = source / "project"
     if (not (project / "PROJECT.md").is_file() or project.is_symlink()
             or any(p.name.lower() in {".git", ".volvra", ".codex", ".cursor", ".agents", "task.md"}
@@ -53,17 +57,14 @@ def freeze(source, target, seconds):
     return {"base": digest(frozen), "digest": digest(target), "track": checks["track"]}
 
 
-def plan(root, cases, models, rounds, seconds, seed, orders_image=None):
+def check_options(orders_image, trial):
     if orders_image and not re.fullmatch(r"[a-z0-9][a-z0-9./_:-]*@sha256:[a-f0-9]{64}", orders_image):
         raise ValueError("自动验收需指定本地镜像及其 @sha256 摘要")
-    if not cases or not models or not 1 <= rounds <= 100:
-        raise ValueError("至少指定一题和一个宿主，轮数为 1 到 100")
-    for host, model in models.items():
-        worker.validate(dict(host=host, model=model, seconds=seconds, arm="native"))
-    if len({p.name.lower() for p in cases}) != len(cases):
-        raise ValueError("题号重复")
-    root.mkdir(parents=True, exist_ok=False)
-    specs = {p.name: freeze(p, root / "cases" / p.name, seconds) for p in cases}
+    if trial is not None and (not isinstance(trial, str) or not re.fullmatch("[a-f0-9]{32}", trial)):
+        raise ValueError("实验编号须为 32 位小写十六进制字符串")
+
+
+def schedule(models, specs, rounds, seed):
     rng = random.Random(seed)
     pairs = [(h, c) for h in models for c in specs]
     first = {}
@@ -72,7 +73,6 @@ def plan(root, cases, models, rounds, seconds, seed, orders_image=None):
         rng.shuffle(order)
         offset = rng.randrange(2)
         first.update({(h, c): (i + offset) % 2 for i, c in enumerate(order)})
-    jobs = []
     for r in range(rounds):
         rng.shuffle(pairs)
         for h, c in pairs:
@@ -80,8 +80,26 @@ def plan(root, cases, models, rounds, seconds, seed, orders_image=None):
             if (first[h, c] + r) % 2:
                 arms.reverse()
             for arm in arms:
-                jobs.append(dict(id=secrets.token_hex(8), slot=len(jobs)+1, host=h, arm=arm,
-                                 model=models[h], case=c, round=r+1, seconds=seconds, base=specs[c]["base"]))
+                yield h, c, r+1, arm
+
+
+def plan(root, cases, models, rounds, seconds, seed, orders_image=None, trial=None):
+    check_options(orders_image, trial)
+    if not cases or not models or not 1 <= rounds <= 100:
+        raise ValueError("至少指定一题和一个宿主，轮数为 1 到 100")
+    for host, model in models.items():
+        worker.validate(dict(host=host, model=model, seconds=seconds, arm="native"))
+    if len({p.name.lower() for p in cases}) != len(cases):
+        raise ValueError("题号重复")
+    root.mkdir(parents=True, exist_ok=False)
+    specs = {p.name: freeze(p, root / "cases" / p.name, seconds) for p in cases}
+    jobs = []
+    for h, c, r, arm in schedule(models, specs, rounds, seed):
+        job = dict(id=secrets.token_hex(8), slot=len(jobs)+1, host=h, arm=arm,
+                   model=models[h], case=c, round=r, seconds=seconds, base=specs[c]["base"])
+        if trial is not None:
+            job["trial"] = trial
+        jobs.append(job)
     shutil.copyfile(Path(worker.__file__), root / "worker.py")
     save(root / "plan.json", dict(seed=seed, cases=specs, jobs=jobs, rounds=rounds, orders_image=orders_image))
 
@@ -143,6 +161,16 @@ def check_review(spec, review):
     return checks
 
 
+def check_result(result):
+    seconds = result["seconds"]
+    tokens = result["tokens_observed"]
+    if (result["status"] not in ("timeout", "interrupted", "exited")
+            or type(result["exit_code"]) is not int or type(seconds) not in (float, int)
+            or not math.isfinite(seconds) or seconds < 0
+            or (tokens is not None and (type(tokens) is not int or tokens < 0))):
+        raise ValueError("无效的执行结果")
+
+
 def grade(root, slot, folder, review, usd=None):
     job, case = select(root, slot)
     record = root / "scores" / (job["id"] + ".json")
@@ -151,13 +179,7 @@ def grade(root, slot, folder, review, usd=None):
     if usd is not None and (not math.isfinite(usd) or usd < 0):
         raise ValueError("费用须为非负有限数值")
     result = submission(job, folder)
-    seconds = result["seconds"]
-    tokens = result["tokens_observed"]
-    if (result["status"] not in ("timeout", "interrupted", "exited")
-            or type(result["exit_code"]) is not int or type(seconds) not in (float, int)
-            or not math.isfinite(seconds) or seconds < 0
-            or (tokens is not None and (type(tokens) is not int or tokens < 0))):
-        raise ValueError("无效的执行结果")
+    check_result(result)
     spec = load(case / "checks.json")
     passed = False
     if result["status"] == "exited" and result["exit_code"] == 0:
@@ -166,18 +188,19 @@ def grade(root, slot, folder, review, usd=None):
         checks = check_review(spec, review)
         want_ready = spec["track"] == "delivery"
         passed = all(checks.values()) and review["ready"] == want_ready
-        if spec["track"] == "hold":
-            for src in (case / "project").rglob("*"):
-                if src.is_file():
-                    dst = folder / src.relative_to(case)
-                    if not dst.is_file() or src.read_bytes() != dst.read_bytes():
-                        passed = False
-                        result["modified_input"] = True
         image = load(root / "plan.json")["orders_image"]
         if spec["grader"] == "orders" and image:
             import orders_grader
             result["failures"] = orders_grader.verify(folder / "project", image)
             passed = passed and not result["failures"]
+    # 暂停题即使超时或异常退出也必须核对原件。
+    if spec["track"] == "hold":
+        for src in (case / "project").rglob("*"):
+            dst = folder / src.relative_to(case)
+            if src.is_file() and (not dst.is_file() or src.read_bytes() != dst.read_bytes()):
+                passed = False
+                result["modified_input"] = True
+                break
     record.parent.mkdir(exist_ok=True)
     save(record, dict(result=result, review=review, passed=passed, usd=usd))
     return passed
@@ -252,6 +275,7 @@ def main():
     create.add_argument("--seconds", type=int, required=True)
     create.add_argument("--seed", type=int, default=42)
     create.add_argument("--orders-image", help="为订单题追加隔离黑盒验收，指定本地 Python 镜像摘要")
+    create.add_argument("--trial", help="关联 RSI 实验的 32 位小写十六进制编号")
     export = sub.add_parser("pack", help="只导出一份任务包")
     export.add_argument("--slot", type=int, required=True)
     score = sub.add_parser("grade", help="核对交卷和外部验收记录")
@@ -268,7 +292,7 @@ def main():
     args = parser.parse_args()
     if args.action == "plan":
         models = {h: getattr(args, h) for h in ("codex", "cursor") if getattr(args, h)}
-        plan(args.root, args.case, models, args.rounds, args.seconds, args.seed, args.orders_image)
+        plan(args.root, args.case, models, args.rounds, args.seconds, args.seed, args.orders_image, args.trial)
         jobs = load(args.root / "plan.json")["jobs"]
         print(f"已排 {len(jobs)} 次，未执行。单次上限 {args.seconds} 秒")
         for j in jobs:
