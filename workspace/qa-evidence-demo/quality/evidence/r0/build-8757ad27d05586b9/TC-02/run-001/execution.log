@@ -1,0 +1,28 @@
+
+[volvra 2026-12-26T14:21:51+08:00] 开始执行测试
+test_after_failure_does_not_lose_recording (test_evidence_capture.AndroidTest.test_after_failure_does_not_lose_recording) ... ok
+test_cleanup_failure_is_visible (test_evidence_capture.AndroidTest.test_cleanup_failure_is_visible) ... ok
+test_command_waits_for_first_video_bytes (test_evidence_capture.AndroidTest.test_command_waits_for_first_video_bytes) ... ok
+test_early_recording_end_reports_incomplete_video (test_evidence_capture.AndroidTest.test_early_recording_end_reports_incomplete_video) ... ok
+test_invalid_initial_screenshot_prevents_unrecorded_run (test_evidence_capture.AndroidTest.test_invalid_initial_screenshot_prevents_unrecorded_run) ... ok
+test_invalid_video_preserves_screenshots_and_cleans_up (test_evidence_capture.AndroidTest.test_invalid_video_preserves_screenshots_and_cleans_up) ... ok
+test_never_remove_an_existing_remote_directory (test_evidence_capture.AndroidTest.test_never_remove_an_existing_remote_directory) ... ok
+test_recording_brackets_command_and_stops_only_its_own_session (test_evidence_capture.AndroidTest.test_recording_brackets_command_and_stops_only_its_own_session) ... ok
+test_screenshots_only_on_selected_device (test_evidence_capture.AndroidTest.test_screenshots_only_on_selected_device) ... ok
+test_startup_failure_does_not_execute_test (test_evidence_capture.AndroidTest.test_startup_failure_does_not_execute_test) ... ok
+test_stop_timeout_reaps_own_adb_and_still_attempts_download (test_evidence_capture.AndroidTest.test_stop_timeout_reaps_own_adb_and_still_attempts_download) ... ok
+test_timeout_still_captures_both_media_and_cleans_up (test_evidence_capture.AndroidTest.test_timeout_still_captures_both_media_and_cleans_up) ... ok
+test_missing_program_leaves_error_log (test_evidence_capture.CaptureTest.test_missing_program_leaves_error_log) ... ok
+test_no_recording_without_device (test_evidence_capture.CaptureTest.test_no_recording_without_device) ... ok
+test_only_command_receives_absolute_evidence_path_and_inherits_environment (test_evidence_capture.CaptureTest.test_only_command_receives_absolute_evidence_path_and_inherits_environment) ... ok
+test_reusing_run_cannot_overwrite_log (test_evidence_capture.CaptureTest.test_reusing_run_cannot_overwrite_log) ... ok
+test_runs_once_in_current_directory_with_literal_arguments_and_both_streams (test_evidence_capture.CaptureTest.test_runs_once_in_current_directory_with_literal_arguments_and_both_streams) ... ok
+test_silent_success_has_timestamp_and_exit_code (test_evidence_capture.CaptureTest.test_silent_success_has_timestamp_and_exit_code) ... ok
+test_timeout_keeps_partial_output (test_evidence_capture.CaptureTest.test_timeout_keeps_partial_output) ... ok
+
+----------------------------------------------------------------------
+Ran 19 tests in 0.241s
+
+OK
+
+[volvra 2026-12-26T14:21:51+08:00] 退出码 0

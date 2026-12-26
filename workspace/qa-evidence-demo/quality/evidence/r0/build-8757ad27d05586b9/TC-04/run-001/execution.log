@@ -1,0 +1,16 @@
+
+[volvra 2026-12-26T14:21:52+08:00] 开始执行测试
+test_current_verdict_keeps_failed_attempts_and_compares_both_revision_and_build (test_evidence_report.EvidenceReportTest.test_current_verdict_keeps_failed_attempts_and_compares_both_revision_and_build) ... ok
+test_history_only_cases_do_not_count_as_current_results (test_evidence_report.EvidenceReportTest.test_history_only_cases_do_not_count_as_current_results) ... ok
+test_previous_failure_does_not_block_a_passing_build (test_evidence_report.EvidenceReportTest.test_previous_failure_does_not_block_a_passing_build) ... ok
+test_relative_previews_and_links_cover_all_evidence_kinds (test_evidence_report.EvidenceReportTest.test_relative_previews_and_links_cover_all_evidence_kinds) ... ok
+test_search_and_clause_filter_use_case_fields_and_escape_untrusted_text (test_evidence_report.EvidenceReportTest.test_search_and_clause_filter_use_case_fields_and_escape_untrusted_text) ... ok
+test_untrusted_paths_and_active_content_never_become_links_or_previews (test_evidence_report.EvidenceReportTest.test_untrusted_paths_and_active_content_never_become_links_or_previews) ... ok
+test_windows_multiline_summary_survives_text_round_trip (test_evidence_report.EvidenceReportTest.test_windows_multiline_summary_survives_text_round_trip) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.002s
+
+OK
+
+[volvra 2026-12-26T14:21:52+08:00] 退出码 0

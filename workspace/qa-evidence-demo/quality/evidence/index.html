@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none';
+  form-action 'none'; style-src 'sha256-Aav/E9ULr/uRi3koiHr1jPUW8+byOVZWla+MZlWszqI='; script-src 'sha256-it9sho48mZvRzXh4ib2EzfdO3xwCrOPAjyXs0ZCCRZk=';
+  img-src 'self' file:; media-src 'self' file:">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>测试取证模块自检示例 测试证据</title><style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef3f7;color:#102e45;font:15px/1.6 "PingFang SC","Microsoft YaHei",sans-serif;
+  overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.wrap{width:min(1160px,93%);margin:auto}
+header{background:#102e45;color:white}
+header .wrap{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px 20px;padding:30px 0}
+h1,h3,p{margin:0}h1{font-size:28px}
+header b,header p{color:#c8dcf0}header p{grid-column:1/3}
+.verdict{grid-column:3;grid-row:1/3;color:white;font-weight:bold;font-size:21px}
+.verdict span{font-size:15px;font-weight:400}
+code{font:14px/1.6 Consolas,monospace}
+.toolbar,#filters{display:flex;gap:8px;flex-wrap:wrap}
+.toolbar{margin:24px 0 12px}
+button,input,select{border:1px solid #bcceda;border-radius:6px;background:white;font:inherit;color:inherit;
+  padding:7px 13px;min-width:0;max-width:100%}
+input{flex:1}select{flex:0 1 220px}
+button,summary,select{cursor:pointer}
+#filters button{border-color:transparent;background:transparent;font-weight:600}
+#filters [aria-pressed=true]{background:#1454a3;color:white}
+button:hover,#filters button:hover{border-color:#1454a3}
+:focus-visible{outline:3px solid #146bc8;outline-offset:2px}
+#count,.meta,time,.version,.file summary{color:#4a6376;font-size:14px}
+#count{margin:12px 0}
+main{padding-bottom:40px}
+.case{background:white;border:1px solid #cfdee8;border-radius:8px;margin-bottom:12px}
+.case>summary{display:grid;grid-template-columns:14px minmax(80px,auto) 1fr auto auto;align-items:center;
+  padding:16px 20px;gap:14px}
+.case>summary::before{content:"";width:7px;height:7px;border:solid #1454a3;border-width:0 2px 2px 0;transform:rotate(-45deg)}
+.case[open]>summary::before{transform:rotate(45deg)}
+summary:hover{background:#f4f8fb}
+.case>summary b{font-size:17px}
+.clauses{display:flex;flex-wrap:wrap;gap:8px;color:#4a6376}
+.clauses span{background:#eef3f7;padding:1px 7px;border-radius:3px;font-size:14px}
+strong{color:#4a6376}.passed{color:#0d765c}.failed{color:#a72b3e}.unstable{color:#985810}
+.case>.meta{padding:0 20px 14px}
+.columns{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border-top:1px solid #dbe5ed}
+section{min-width:0;padding:16px 20px}
+section+section{background:#f6f9fb;border-left:1px solid #dbe5ed}
+h3{font-size:16px}h3+p{margin-top:4px}
+.version{margin:8px 0}
+.run{border-top:1px solid #dbe5ed}
+.run>summary{padding:10px 0}
+.run strong{margin-right:8px}
+.note{white-space:pre-wrap;margin-bottom:6px}
+.run>.meta{margin-bottom:12px}
+.file{padding:9px 0;display:flex;gap:6px 15px;flex-wrap:wrap;justify-content:space-between}
+a{color:#1454a3;text-underline-offset:3px}
+video,img{display:block;width:100%;max-height:380px;object-fit:contain;background:#eef3f7}
+@media(max-width:740px){
+  header .wrap{display:flex;align-items:start;flex-direction:column;padding:18px 0}
+  input{flex-basis:100%}select{flex:1}
+  #filters{gap:3px}#filters button{padding:7px}
+  .case>summary{grid-template-columns:14px 1fr auto;gap:6px;padding:12px}
+  .case>summary b,.clauses{grid-column:2/-1}
+  .case>summary strong{grid-row:1;grid-column:3}
+  .columns{display:block}section{padding:12px}section+section{border:0}
+}
+</style></head>
+<body><header><div class="wrap">
+<h1>测试证据</h1><b>测试取证模块自检示例</b>
+<p>需求版本 0　当前构建 <code>8757ad27d05586b9</code></p>
+<p class="verdict">全部通过　<span>当前 5 个用例</span></p>
+</div></header>
+<main class="wrap">
+<div class="toolbar">
+<input id="search" type="search" placeholder="搜索用例编号、标题或条款" aria-label="搜索用例编号、标题或条款">
+<select id="clause" aria-label="需求条款"><option value="">全部条款</option><option>1.1.1</option><option>1.1.2</option><option>1.1.3</option><option>1.1.4</option><option>1.1.5</option></select>
+<button type="button" id="reset">重置</button>
+</div>
+<div id="filters" aria-label="筛选用例" role="group">
+<button type="button" value="" aria-pressed="true">全部</button><button type="button" value="failed" aria-pressed="false">失败 0</button><button type="button" value="unstable" aria-pressed="false">不稳定 0</button><button type="button" value="unverified" aria-pressed="false">未验证 0</button><button type="button" value="passed" aria-pressed="false">通过 5</button>
+</div>
+<p id="count" role="status"></p>
+<details class="case" data-status="passed" open><summary><code>TC-01</code> <b>交付门禁与中断恢复</b><span class="clauses"><span>1.1.1</span></span><strong class="passed">通过</strong></summary><p class="meta">所需证据　日志、回读</p><div class="columns"><section><h3>当前构建</h3><p class="version">需求版本 0　<code>8757ad27d05586b9</code></p><details class="run" open><summary><strong class="passed">通过</strong> 第 1 次　<time>2026-12-26T14:21:49+08:00</time></summary><p class="meta">命令执行　交付门禁与中断恢复　1.1.1</p><p class="note">实际运行 test_evidence.py，核对发现与执行的测试数量、错误、失败和跳过项。</p><p class="meta">环境　Windows · Python 3.14.2　退出码 0</p><div class="file"><a href="r0/build-8757ad27d05586b9/TC-01/run-001/execution.log" target="_blank" rel="noopener noreferrer">日志　execution.log</a><details><summary>SHA-256</summary><code>ae6a05e3bc755ce21e74b4c2b5dd8af7bdd0d622fb66a4bfc62e7bf4d98da7e0</code></details></div><div class="file"><a href="r0/build-8757ad27d05586b9/TC-01/run-001/readback.json" target="_blank" rel="noopener noreferrer">回读　readback.json</a><details><summary>SHA-256</summary><code>9ca8bca611c16ee476c5f2254393257697faa4abeae985e679bb60586a87ef0f</code></details></div><div class="file"><a href="r0/build-8757ad27d05586b9/TC-01/run-001/result.json" target="_blank" rel="noopener noreferrer">测试结果　result.json</a><details><summary>SHA-256</summary><code>4e24a58a2a25a8be00257e81da67a42142d374ef6b05fa0a501156a848c641eb</code></details></div></details></section></div></details><details class="case" data-status="passed"><summary><code>TC-02</code> <b>命令执行和 Android 采集模拟</b><span class="clauses"><span>1.1.2</span></span><strong class="passed">通过</strong></summary><p class="meta">所需证据　日志、回读</p><div class="columns"><section><h3>当前构建</h3><p class="version">需求版本 0　<code>8757ad27d05586b9</code></p><details class="run" open><summary><strong class="passed">通过</strong> 第 1 次　<time>2026-12-26T14:21:51+08:00</time></summary><p class="meta">命令执行　命令执行和 Android 采集模拟　1.1.2</p><p class="note">实际运行 test_evidence_capture.py，核对发现与执行的测试数量、错误、失败和跳过项。</p><p class="meta">环境　Windows · Python 3.14.2　退出码 0</p><div class="file"><a href="r0/build-8757ad27d05586b9/TC-02/run-001/execution.log" target="_blank" rel="noopener noreferrer">日志　execution.log</a><details><summary>SHA-256</summary><code>85be3e8e048a59f755642a13c5a6dd9f94206431064624eca906f7abc95b46a0</code></details></div><div class="file"><a href="r0/build-8757ad27d05586b9/TC-02/run-001/readback.json" target="_blank" rel="noopener noreferrer">回读　readback.json</a><details><summary>SHA-256</summary><code>0e2e5c5759f90b254665607f526f147b9f3b42a6206a357b2334698dcfc49992</code></details></div><div class="file"><a href="r0/build-8757ad27d05586b9/TC-02/run-001/result.json" target="_blank" rel="noopener noreferrer">测试结果　result.json</a><details><summary>SHA-256</summary><code>a12209fff0288cef31619fc762ea46794e8a112270841216510663b8fc04db2a</code></details></div></details></section></div></details><details class="case" data-status="passed"><summary><code>TC-03</code> <b>截图与录屏的文件结构</b><span class="clauses"><span>1.1.3</span></span><strong class="passed">通过</strong></summary><p class="meta">所需证据　日志、回读</p><div class="columns"><section><h3>当前构建</h3><p class="version">需求版本 0　<code>8757ad27d05586b9</code></p><details class="run" open><summary><strong class="passed">通过</strong> 第 1 次　<time>2026-12-26T14:21:51+08:00</time></summary><p class="meta">命令执行　截图与录屏的文件结构　1.1.3</p><p class="note">实际运行 test_evidence_media.py，核对发现与执行的测试数量、错误、失败和跳过项。</p><p class="meta">环境　Windows · Python 3.14.2　退出码 0</p><div class="file"><a href="r0/build-8757ad27d05586b9/TC-03/run-001/execution.log" target="_blank" rel="noopener noreferrer">日志　execution.log</a><details><summary>SHA-256</summary><code>ab55124b640096c8d3c1c09bf76e89270f53cdbe4b485e33e81b70424ee6608d</code></details></div><div class="file"><a href="r0/build-8757ad27d05586b9/TC-03/run-001/readback.json" target="_blank" rel="noopener noreferrer">回读　readback.json</a><details><summary>SHA-256</summary><code>4f85a63b8a46e22c01556ab5042ab6516f02073bd3017154127abd20d0e47c09</code></details></div><div class="file"><a href="r0/build-8757ad27d05586b9/TC-03/run-001/result.json" target="_blank" rel="noopener noreferrer">测试结果　result.json</a><details><summary>SHA-256</summary><code>faf4a36e29fa2929ca1cdd7d7bfe1b9606c16003ac240f4f5989561b84178278</code></details></div></details></section></div></details><details class="case" data-status="passed"><summary><code>TC-04</code> <b>离线报告与附件访问</b><span class="clauses"><span>1.1.4</span></span><strong class="passed">通过</strong></summary><p class="meta">所需证据　日志、回读</p><div class="columns"><section><h3>当前构建</h3><p class="version">需求版本 0　<code>8757ad27d05586b9</code></p><details class="run" open><summary><strong class="passed">通过</strong> 第 1 次　<time>2026-12-26T14:21:52+08:00</time></summary><p class="meta">命令执行　离线报告与附件访问　1.1.4</p><p class="note">实际运行 test_evidence_report.py，核对发现与执行的测试数量、错误、失败和跳过项。</p><p class="meta">环境　Windows · Python 3.14.2　退出码 0</p><div class="file"><a href="r0/build-8757ad27d05586b9/TC-04/run-001/execution.log" target="_blank" rel="noopener noreferrer">日志　execution.log</a><details><summary>SHA-256</summary><code>436ba7b627885b284d4709919b6e1b995f9aed1d3525b3018242da962c93986e</code></details></div><div class="file"><a href="r0/build-8757ad27d05586b9/TC-04/run-001/readback.json" target="_blank" rel="noopener noreferrer">回读　readback.json</a><details><summary>SHA-256</summary><code>7d0a26817cf3a153b4604508f1dae544f9cca927424fe0401377427fd82becb8</code></details></div><div class="file"><a href="r0/build-8757ad27d05586b9/TC-04/run-001/result.json" target="_blank" rel="noopener noreferrer">测试结果　result.json</a><details><summary>SHA-256</summary><code>04fd957fa94a24f76065bafbf671f3dce8f27a1f329b312eca73ff1cd10af188</code></details></div></details></section></div></details><details class="case" data-status="passed"><summary><code>TC-05</code> <b>Chrome 离线加载</b><span class="clauses"><span>1.1.5</span></span><strong class="passed">通过</strong></summary><p class="meta">所需证据　日志、截图</p><div class="columns"><section><h3>当前构建</h3><p class="version">需求版本 0　<code>8757ad27d05586b9</code></p><details class="run" open><summary><strong class="passed">通过</strong> 第 1 次　<time>2026-12-26T14:21:52+08:00</time></summary><p class="meta">导入记录　Chrome 离线加载　1.1.5</p><p class="note">离线打开前四组测试的报告，检查页面是否包含全部四个标题，保留首屏截图。</p><p class="meta">环境　Windows · Chrome 无头模式 · 1280 × 900</p><div class="file"><a href="r0/build-8757ad27d05586b9/TC-05/run-001/log-1.log" target="_blank" rel="noopener noreferrer">日志　log-1.log</a><details><summary>SHA-256</summary><code>8b8b9476d997142908e2a2c3abfbd6a98e54fcfb1bbcdf1eea7f4c9e9f4eab85</code></details></div><div class="file"><img loading="lazy" src="r0/build-8757ad27d05586b9/TC-05/run-001/screenshot-1.png" alt="截图　screenshot-1.png"><a href="r0/build-8757ad27d05586b9/TC-05/run-001/screenshot-1.png" target="_blank" rel="noopener noreferrer">截图　screenshot-1.png</a><details><summary>SHA-256</summary><code>4e1d4e171a8c8454e19d1bd68358cece251e364e0c26ef649d1f425cc5cf1891</code></details></div><div class="file"><a href="r0/build-8757ad27d05586b9/TC-05/run-001/result.json" target="_blank" rel="noopener noreferrer">测试结果　result.json</a><details><summary>SHA-256</summary><code>b7a8908ce3f676bdfbefe6805986c0e40d2a5d18d7c0fefffc1defc89bba6463</code></details></div></details></section></div></details></main><script>
+const search = document.querySelector('#search'), clause = document.querySelector('#clause');
+const filters = document.querySelectorAll('#filters button'), rows = document.querySelectorAll('.case');
+function filter(selected = document.querySelector('[aria-pressed="true"]')) {
+  filters.forEach(b => b.setAttribute('aria-pressed', b === selected));
+  const query = search.value.trim().toLowerCase();
+  let count = 0;
+  rows.forEach(row => {
+    const match = (!selected.value || selected.value === row.dataset.status)
+      && row.querySelector('summary').textContent.toLowerCase().includes(query)
+      && (!clause.value || Array.from(row.querySelectorAll('.clauses span')).some(c => c.textContent === clause.value));
+    row.hidden = !match;
+    if (match) count++;
+    else row.querySelectorAll('video').forEach(v => v.pause());
+  });
+  document.querySelector('#count').textContent = !rows.length ? '' : count
+    ? '显示 ' + count + ' 个用例' : '没有匹配的用例，请调整筛选条件。';
+}
+filters.forEach(b => b.onclick = () => filter(b));
+search.oninput = clause.onchange = () => filter();
+document.querySelector('#reset').onclick = () => {
+  search.value = clause.value = '';
+  filter(filters[0]);
+};
+document.addEventListener('toggle', e => {
+  if (!e.target.open) e.target.querySelectorAll('video').forEach(v => v.pause());
+}, true);
+filter();
+</script></body></html>

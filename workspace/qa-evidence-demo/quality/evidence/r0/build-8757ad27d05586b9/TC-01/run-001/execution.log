@@ -1,0 +1,24 @@
+
+[volvra 2026-12-26T14:21:49+08:00] 开始执行测试
+test_build_and_plan_are_fixed_before_execution (test_evidence.EvidenceTest.test_build_and_plan_are_fixed_before_execution) ... ok
+test_command_failure_cannot_be_overwritten_by_retry (test_evidence.EvidenceTest.test_command_failure_cannot_be_overwritten_by_retry) ... ok
+test_extra_clause_and_case_verdicts_cannot_contradict_table (test_evidence.EvidenceTest.test_extra_clause_and_case_verdicts_cannot_contradict_table) ... ok
+test_gap_must_be_reported_and_prevents_unconditional_release (test_evidence.EvidenceTest.test_gap_must_be_reported_and_prevents_unconditional_release) ... ok
+test_incomplete_and_invalid_recording_never_pass (test_evidence.EvidenceTest.test_incomplete_and_invalid_recording_never_pass) ... ok
+test_interrupted_failed_run_blocks_old_pass (test_evidence.EvidenceTest.test_interrupted_failed_run_blocks_old_pass) ... ok
+test_mismatch_overrules_manual_pass_and_short_hash_cannot_bypass_fix (test_evidence.EvidenceTest.test_mismatch_overrules_manual_pass_and_short_hash_cannot_bypass_fix) ... ok
+test_mutations_unregistered_links_and_missing_files (test_evidence.EvidenceTest.test_mutations_unregistered_links_and_missing_files) ... ok
+test_no_evidence_even_if_report_claims_pass (test_evidence.EvidenceTest.test_no_evidence_even_if_report_claims_pass) ... ok
+test_old_state_keeps_original_receipts (test_evidence.EvidenceTest.test_old_state_keeps_original_receipts) ... ok
+test_parallel_writer_cannot_overwrite_prior_state (test_evidence.EvidenceTest.test_parallel_writer_cannot_overwrite_prior_state) ... ok
+test_plan_requires_all_clauses (test_evidence.EvidenceTest.test_plan_requires_all_clauses) ... ok
+test_recovery_never_turns_incomplete_output_into_pass (test_evidence.EvidenceTest.test_recovery_never_turns_incomplete_output_into_pass) ... ok
+test_specialist_report_cannot_contradict_observation (test_evidence.EvidenceTest.test_specialist_report_cannot_contradict_observation) ... ok
+test_unmodified_data_required_through_release (test_evidence.EvidenceTest.test_unmodified_data_required_through_release) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 1.842s
+
+OK
+
+[volvra 2026-12-26T14:21:51+08:00] 退出码 0

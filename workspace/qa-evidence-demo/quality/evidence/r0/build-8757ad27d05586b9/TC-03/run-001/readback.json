@@ -1,0 +1,15 @@
+{
+  "expected": {
+    "cases": 6,
+    "skips": 0,
+    "errors": 0,
+    "failures": 0
+  },
+  "actual": {
+    "cases": 6,
+    "skips": 0,
+    "errors": 0,
+    "failures": 0
+  },
+  "source": "test_evidence_media.py"
+}
