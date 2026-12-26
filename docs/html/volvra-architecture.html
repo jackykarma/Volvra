@@ -1,0 +1,1775 @@
+<!DOCTYPE html>
+<!--
+/*********************************************************************************
+ ** Copyright (C), 2019-2029, limao
+ ** All rights reserved.
+ **
+ ** File: - volvra-architecture.html
+ ** Description: Volvra 架构设计、模块详解与决策索引
+ ** Version: 1.0
+ ** Date: 2026/12/26
+ ** Author: Codex
+ **
+ ** ------------------------------- Revision History: ----------------------------
+ ** <author> <date> <version> <desc>
+ ** ------------------------------------------------------------------------------
+ ** Codex 2026/12/26 1.0 INIT
+ *********************************************************************************/
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Volvra 2.2.1 架构设计说明书。从流程状态、五个团队到工程、质量与知识投递，按问题查阅设计决策与源码。">
+<title>Volvra 架构设计与模块详解</title>
+<style>
+:root {
+  --ink:#152e4b; --slate:#50627a; --blue:#204fbe; --jade:#006e60;
+  --mist:#f3f7fc; --line:#d9e2ef;
+  --mono:"Cascadia Mono","SFMono-Regular",Consolas,monospace;
+  --bar:68px; --rail:252px; --gap:clamp(32px,4.2vw,68px);
+  font:16px/1.78 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--ink); font-variant-numeric:tabular-nums; scroll-padding-top:calc(var(--bar) + 24px);
+}
+* { box-sizing:border-box }
+body,h1,h2,h3,h4,p,ul,ol,dl,dd,figure,pre { margin:0 }
+body { background:#fff; overflow-wrap:anywhere }
+button,input,select { font:inherit; color:inherit }
+button,a,summary,select { -webkit-tap-highlight-color:transparent }
+button,summary,select { cursor:pointer }
+button { padding:0; background:none; border:0 }
+button:disabled { cursor:default }
+a { color:var(--blue); text-underline-offset:.24em; text-decoration-thickness:1px }
+a:hover { color:var(--jade) }
+:focus-visible { outline:3px solid #2475d8; outline-offset:3px }
+::selection { background:#ccddff; color:var(--ink) }
+[hidden],.enhance { display:none!important }
+.js .enhance { display:flex!important }
+.icon { width:19px; height:19px; flex:none; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round }
+.skip { position:fixed; top:-200px; left:10px; z-index:20; padding:10px; background:white }
+.skip:focus { top:10px }
+.mast { position:sticky; top:0; z-index:5; border-bottom:1px solid var(--line); background:#fff }
+.mast-in,.layout { max-width:1456px; margin:auto; padding:0 36px }
+.mast-in,.brand,.tool,.actions,.heading,.filter,.stamp,.jump,.jump a,.folio,.route-detail .bar,.pathline { display:flex; align-items:center }
+.mast-in { height:calc(var(--bar) - 1px); gap:20px }
+.brand { gap:9px; font-size:25px; letter-spacing:-.8px; color:var(--ink); font-weight:700; text-decoration:none; line-height:1 }
+.brand svg { width:34px; height:32px }
+.book-title { font-size:15px; color:var(--slate); padding-left:20px; border-left:1px solid var(--line); line-height:1.35 }
+.actions { margin-left:auto; gap:18px }
+.tool { gap:9px; font-size:14px; line-height:1.4; padding:8px 4px; color:var(--slate); white-space:nowrap }
+.tool:hover { color:var(--blue) }
+.search-btn { border:1px solid var(--line); border-radius:8px; width:210px; background:#f7f9fc; padding:7px 11px }
+kbd { font:13px/1.4 var(--mono); border:1px solid #c9d5e4; color:var(--slate); background:#fff; border-radius:4px; padding:0 6px; margin-left:auto }
+.progress { position:absolute; bottom:-1px; left:0; width:100%; height:2px; background:var(--blue); transform-origin:0 0; transform:scaleX(0) }
+.layout { display:grid; grid-template-columns:var(--rail) minmax(0,1fr); gap:var(--gap) }
+.rail { position:sticky; top:var(--bar); align-self:start; height:calc(100vh - var(--bar)); height:calc(100dvh - var(--bar)); border-right:1px solid var(--line); overflow:auto; scrollbar-width:thin; padding:28px 22px 36px 0; background:white }
+.nav a { text-decoration:none; color:#344c68; display:flex; align-items:center; gap:12px; padding:7px 12px; font-size:14px; line-height:1.55; min-height:36px; border-radius:7px }
+.nav a:hover { color:var(--blue); background:var(--mist) }
+.nav a[aria-current] { background:#eaf1ff; font-weight:650; color:var(--blue) }
+.nav a[aria-current] span { color:var(--blue) }
+.nav .icon { width:17px }
+.nav a span { width:17px; color:#647891; font-size:13px; flex:none }
+.group { margin:20px 12px 6px; color:#566b85; font-weight:650; font-size:12px; letter-spacing:.06em }
+.nav-bottom { margin:24px 12px 0; padding-top:16px; border-top:1px solid var(--line); color:var(--slate); font-size:13px }
+.drawer-close,.menu,.shade { display:none }
+main { min-width:0; padding:38px 0 0; max-width:1030px; width:100%; justify-self:center }
+.hero { display:grid; grid-template-columns:1.02fr 1fr; align-items:center; column-gap:8px; padding:26px 22px 26px clamp(25px,3.2vw,50px); background:#eff5ff; border:1px solid #dee9fa; border-radius:18px; position:relative; overflow:hidden }
+.hero-copy { position:relative; z-index:1; padding:12px 0 }
+.stamp { color:#435d80; font-size:13px; gap:12px; font-weight:500 }
+.stamp b { padding:2px 9px; background:#dae7ff; color:#214ca4; border-radius:5px; font-weight:650 }
+h1 { font-size:clamp(36px,3.45vw,53px); letter-spacing:-.035em; line-height:1.2; font-weight:720; margin:20px 0 16px; color:#112c54 }
+.hero p { color:#395371; font-size:16px; line-height:1.8; max-width:26em }
+.jump { gap:24px; margin-top:24px; flex-wrap:wrap }
+.jump a { gap:7px; text-decoration:none; font-size:14px; font-weight:600 }
+.jump .icon { width:16px }
+.jump .read { background:var(--blue); padding:10px 17px; color:white; border-radius:8px }
+.jump .read:hover { background:#153c97 }
+.plate { width:100%; height:auto; overflow:visible; position:relative }
+.plate text { font-size:15px; fill:#233f66; font-weight:600 }
+.plate .call { stroke:#6488bd; stroke-width:1.2; fill:none }
+.plate .dot { fill:#2f609f; stroke:#f3f7ff; stroke-width:2 }
+h2 { font-size:clamp(26px,2.4vw,35px); line-height:1.34; letter-spacing:-.025em; text-wrap:balance }
+h3 { font-size:21px; line-height:1.52; margin:38px 0 12px; letter-spacing:-.01em }
+h4 { font-size:17px; margin:21px 0 6px }
+.heading { justify-content:space-between; gap:16px; flex-wrap:wrap; margin:46px 0 12px }
+.heading h2 { font-size:26px }
+.hint,figcaption,.guide { color:var(--slate); font-size:14px; line-height:1.75 }
+.controls { display:flex; gap:12px; flex-wrap:wrap }
+.filter { padding:3px; border-radius:8px; background:#eef3f9; gap:2px }
+.filter button { font-size:13px; padding:4px 13px; line-height:1.65; color:var(--slate); border:1px solid transparent; border-radius:6px }
+.filter button:hover { color:var(--blue) }
+.filter button[aria-pressed=true] { background:white; border-color:#d8e2ef; color:var(--blue); font-weight:650; box-shadow:0 1px 3px #152e4b0d }
+.route { margin-top:21px; border:1px solid #d2deed; border-radius:13px; overflow:hidden }
+.route-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); padding:22px 12px 18px }
+.phase { padding:0 12px; min-width:0 }
+.phase + .phase { border-left:1px dashed #cedaeb }
+.phase h4 { margin:0 6px 12px; font-size:15px; display:flex; align-items:center; gap:10px; color:#243d5c }
+.phase h4 svg { margin-left:auto; color:#6481a2; width:17px }
+.phase h4::before { content:""; width:6px; height:14px; border-radius:2px; background:#6f95dc }
+.phase:last-child h4::before { background:#379786 }
+.phase button { display:flex; align-items:baseline; text-align:left; width:100%; font-size:14px; line-height:1.55; gap:10px; border-radius:6px; padding:7px 9px; color:#364f6e }
+.phase button span { color:#627797; font-size:12px; min-width:15px }
+.phase button:hover { background:var(--mist) }
+.phase button[aria-pressed=true] { color:var(--blue); font-weight:650; background:#e6efff }
+.phase button[aria-pressed=true] span { color:inherit }
+.route-detail { padding:20px 24px 23px; border-top:1px solid var(--line); background:#f7faff; font-size:15px }
+.route-detail .bar { flex-wrap:wrap; gap:4px 12px; margin-bottom:8px }
+.route-detail strong { font-size:18px }
+.route-detail code { background:#e4edfb; color:#284c92 }
+.route-detail .who { margin-left:auto; color:var(--slate); font-size:14px }
+.route-detail p+p { margin-top:6px }
+.route-detail b { color:var(--jade); margin-right:.7em; font-size:14px }
+.route-foot { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 16px; margin:13px 1px 0; color:var(--slate); font-size:14px }
+.route-foot button[aria-pressed=true] { background:#e6efff; border-radius:4px; text-decoration:none }
+.route-foot button { color:var(--blue); font-weight:600; text-decoration:underline; text-underline-offset:4px }
+.chapter,.appendix { border-top:1px solid var(--line); margin-top:68px; padding-top:48px }
+.chapter { display:grid; grid-template-columns:minmax(0,1fr) 196px; gap:clamp(32px,4vw,66px); align-items:start }
+.folio { color:var(--blue); gap:14px; font-size:14px; font-weight:650; margin-bottom:11px }
+.folio::after { content:""; display:block; width:36px; height:2px; background:#94b5ff }
+.text { font-size:17px; line-height:1.82; min-width:0; max-width:44em }
+.text p,.text ul,.text ol,.text dl { margin:13px 0 }
+.text p,.text li { color:#2d4661 }
+.text .lead { margin:17px 0 26px; color:#334e6d; font-size:18px; line-height:1.8 }
+.text ul,.text ol { padding-left:1.35em }
+.text li { padding-left:5px; margin:8px 0 }
+li::marker { color:var(--blue); font-weight:600 }
+.text strong { color:var(--ink); font-weight:650 }
+.text h3[id]::before { content:attr(data-no); display:block; font-size:13px; font-weight:650; color:var(--blue); margin-bottom:4px; letter-spacing:.02em }
+.text h3:target { color:var(--blue) }
+.margin { position:sticky; top:calc(var(--bar) + 33px); font-size:13px; padding:0 0 0 18px; line-height:1.65; border-left:2px solid #e1eafa; color:var(--slate) }
+.margin h4 { margin:0 0 10px; font-size:13px; color:var(--ink); font-weight:650 }
+.margin a { text-decoration:none; color:var(--slate); display:block; margin:9px 0 }
+.margin a:hover,.margin a[aria-current] { color:var(--blue) }
+.margin nav { margin-bottom:28px }
+.margin code { background:transparent; padding:0; color:#455c78; font-size:12px; display:block; margin:8px 0; line-height:1.5 }
+code,pre { font-family:var(--mono); font-variant-ligatures:none }
+code { font-size:.88em; padding:.1em .3em; border-radius:4px; color:#234e80; background:#f0f4fb; overflow-wrap:anywhere; box-decoration-break:slice; -webkit-box-decoration-break:slice }
+pre { font-size:14px; line-height:1.75; white-space:pre-wrap; overflow-wrap:anywhere; background:#152e4b; color:#e4f1ff; padding:19px 22px; border-radius:10px; margin-top:18px }
+pre b { color:#81e4d2; font-weight:500 }
+pre+figcaption { margin-top:8px }
+.text figure { margin:24px 0 }
+table { border-collapse:collapse; font-size:15px; line-height:1.7; text-align:left; width:100%; color:#2c425b; margin:20px 0 }
+th,td { padding:12px 13px; vertical-align:top; border-bottom:1px solid var(--line) }
+th { color:var(--ink); font-weight:650; background:#eff5fd }
+td:first-child { font-weight:600; color:#213d62; min-width:6em; width:22% }
+td code,th code { padding:0; background:transparent; font-size:.93em }
+.note { padding:13px 20px 15px; margin:21px 0; border-left:3px solid #308a80; background:#eff8f6; border-radius:0 8px 8px 0; font-size:16px; line-height:1.8 }
+.note strong:first-child { display:block; color:var(--jade); margin-bottom:3px }
+.note code { background:#e2f1ee; color:#105c56 }
+.pathline { flex-wrap:wrap; background:var(--mist); border-radius:10px; gap:6px; padding:18px; justify-content:space-around; font-size:15px; text-align:center; line-height:1.6; font-weight:600 }
+.pathline div { flex:1; min-width:0 }
+.pathline small { display:block; font-weight:400; color:var(--slate); font-size:13px; margin-top:4px }
+.pathline .icon { color:#5984b9; width:18px }
+.pathline + figcaption,.scheme+figcaption { margin-top:9px }
+.scheme { display:block; width:100%; height:auto; background:#f4f8fe; border-radius:12px }
+.scheme text { font-size:16px; fill:var(--ink); font-weight:600 }
+.scheme .small { font-size:14px; fill:#405b7c; font-weight:400 }
+.scheme .white { fill:#fff }
+.case { counter-reset:story; margin-top:24px }
+.case section { padding:0 0 24px 34px; border-left:2px solid var(--line); position:relative; margin-left:11px; counter-increment:story }
+.case section:last-child { border-color:transparent; padding-bottom:0 }
+.case h3 { margin:0 0 4px; font-size:19px }
+.case section:before { content:counter(story); position:absolute; top:0; left:-15px; border-radius:50%; width:28px; line-height:28px; text-align:center; background:#e2edff; color:var(--blue); font-weight:650; font-size:14px }
+.case section:last-child:before { background:#d8f1eb; color:var(--jade) }
+.case p { margin:6px 0 0 }
+.index-list { margin-top:22px; columns:2; column-gap:44px }
+.index-list section { break-inside:avoid; margin-bottom:22px }
+.index-list h3 { margin:0 0 5px; font-size:16px }
+.index-list a { display:flex; gap:12px; font-size:15px; text-decoration:none; padding:5px 0; align-items:baseline }
+.index-list span { font-weight:500; font-size:13px; color:var(--slate); flex:none }
+.appendix p { margin:13px 0; max-width:45em }
+.foot { margin:52px 0 0; border-top:1px solid var(--line); padding:23px 0 42px; color:var(--slate); display:flex; justify-content:space-between; flex-wrap:wrap; font-size:14px; gap:15px }
+dialog { width:min(640px,94vw); max-width:none; max-height:80vh; padding:0; color:var(--ink); background:white; margin:10vh auto 0; border-radius:15px; border:1px solid var(--line); box-shadow:0 14px 55px #132e5444 }
+dialog::backdrop,.shade { background:#14294470 }
+body:has(dialog[open]),body.drawer { overflow:hidden }
+.query { display:flex; align-items:center; padding:14px 18px; gap:12px; border-bottom:1px solid var(--line) }
+.query input { border:none; background:none; flex:1; min-width:0; outline:none; line-height:2; font-size:17px }
+input[type="search"]::-webkit-search-cancel-button { display:none }
+.query:focus-within { box-shadow:inset 0 -2px var(--blue) }
+.query button { display:grid; place-items:center; width:32px; height:32px }
+#found { padding:10px 20px; font-size:13px; color:var(--slate) }
+#results { max-height:54vh; overflow:auto; padding:0 10px 12px }
+#results a { display:block; padding:10px 12px; text-decoration:none; font-size:15px; font-weight:600; border-radius:7px }
+#results a:hover,#results a.chosen { background:var(--mist) }
+#results small { display:block; color:var(--slate); font-weight:400; font-size:13px; line-height:1.65 }
+mark { background:#ffe7aa; color:inherit }
+.print-only { display:none }
+@media screen {
+  html:not(.js) .print-only { display:block }
+  html:not(.js) .screen { display:none }
+}
+@media(max-height:820px) and (min-width:901px) {
+  .rail { padding-top:17px } .group { margin-top:14px; margin-bottom:4px }
+  .nav a { padding-block:5px; min-height:32px } .nav-bottom { margin-top:16px }
+}
+@media(max-width:1240px) {
+  :root { --rail:224px; --gap:32px }
+  .mast-in,.layout { padding-inline:24px } .rail { padding-right:16px }
+  .chapter { grid-template-columns:minmax(0,1fr) 164px; gap:30px }
+  .hero { padding:23px 12px 23px 29px; column-gap:0 }
+  .phase { padding:0 7px }
+  .phase button { padding:7px 6px; gap:6px }
+}
+@media(max-width:1120px) {
+  .chapter { display:block }
+  .margin { position:static; margin-top:26px }
+  .margin nav { display:none }
+  .margin code { display:inline-block; margin:1px 16px 4px 0 }
+  .hero { grid-template-columns:1.08fr 1fr }
+  .hero p { font-size:15px } .jump { gap:15px }
+  .phase h4 { gap:6px; font-size:14px }
+  .phase button { font-size:13px }
+  .plate text { font-size:17px }
+}
+@media(max-width:900px) {
+  :root { --bar:60px }
+  .layout { display:block } .mast-in { gap:15px }
+  .rail { position:static; border:none; padding:20px; height:auto }
+  .js .rail { position:fixed; top:0; bottom:0; left:0; z-index:10; width:min(310px,85vw); height:100dvh; overflow-y:auto; visibility:hidden; padding:8px 18px 32px }
+  .js .drawer .rail { visibility:visible }
+  .js .menu,.drawer .drawer-close,.drawer .shade { display:flex }
+  .shade { position:fixed; inset:0; z-index:9 }
+  .drawer-close { margin-left:auto; padding:12px 8px }
+  .menu .icon { width:22px; height:22px }
+  .search-btn { width:162px }
+  main { padding-top:24px }
+  .text { max-width:none }
+  .stamp { font-size:12px }
+}
+@media(max-width:740px) {
+  :root { --bar:56px }
+  .mast-in,.layout { padding-inline:18px }
+  .mast-in { gap:12px } .brand { font-size:21px; gap:6px }
+  .brand svg { width:27px; height:27px } .book-title { display:none }
+  .actions { gap:13px }
+  .actions .tool { padding:8px; border:none; background:none; width:auto }
+  .actions .icon { width:21px; height:21px }
+  .tool span,kbd { display:none }
+  main { padding-top:18px }
+  .hero { display:flex; flex-direction:column; padding:23px 23px 12px; gap:2px; border-radius:14px; align-items:stretch }
+  .hero-copy { padding:0 }
+  h1 { font-size:clamp(30px,8vw,40px); margin:15px 0 12px; line-height:1.23 }
+  .hero p { max-width:33em }
+  .jump { margin-top:15px; gap:19px }
+  .jump .read { padding:7px 14px }
+  .plate { max-width:355px; align-self:center; margin:10px auto 0; width:100% }
+  .plate text { font-size:18px }
+  .heading { margin:33px 0 11px; gap:14px } .heading h2 { font-size:23px }
+  .controls { gap:8px }
+  .filter button { padding:5px 10px }
+  .route-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px 0; padding:17px 6px }
+  .phase:nth-child(3) { border-left:none }
+  .phase h4 { margin:0 6px 8px }
+  .phase button { font-size:14px; padding-block:8px }
+  .route-detail { padding:15px 17px; font-size:14px }
+  .route-detail .who { width:100% }
+  .chapter,.appendix { margin-top:44px; padding-top:34px }
+  .text { font-size:16px } .text .lead { font-size:17px }
+  h3 { font-size:20px; margin-top:28px }
+  table { font-size:14px; line-height:1.65 }
+  th,td { padding:10px 7px } td:first-child { min-width:4.7em }
+  .note { font-size:15px; padding:12px 15px }
+  .pathline { display:grid; grid-template-columns:1fr; gap:7px; justify-items:center; padding:17px 10px }
+  .pathline small { display:inline; margin:0 0 0 10px }
+  .pathline .icon { transform:rotate(90deg) }
+  .scheme text { font-size:22px } .scheme .small { font-size:20px }
+  .map text { font-size:21px } .map .small { font-size:18px }
+  .index-list { columns:1 }
+  .case section { padding-left:26px }
+  pre { font-size:13px; padding:14px }
+}
+@media screen and (max-width:600px) {
+  .stack,.stack tbody,.stack tr,.stack td { display:block; width:auto; min-width:0; border:0 }
+  .stack thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  .stack tr { padding:0 0 10px; margin:0 0 12px; border-bottom:1px solid var(--line) }
+  .stack td:first-child { padding:7px 10px; width:auto; background:var(--mist); font-size:15px; border-radius:5px }
+  .stack td:first-child br { display:none }
+  .stack td:first-child br + code { margin-left:8px }
+  .stack td:not(:first-child) { padding:6px 8px 3px; font-size:15px }
+  .stack td[data-label]:not(:first-child):before { content:attr(data-label); display:block; font-weight:600; color:var(--jade); font-size:13px }
+}
+@media(max-width:410px) {
+  .filter button { padding-inline:8px }
+  .hero { padding-inline:19px }
+  .phase { padding:0 3px }
+  .phase button { font-size:13px; gap:5px }
+  .phase h4 svg { display:none }
+  .jump { gap:15px }
+  .jump a { font-size:13px }
+}
+@media(max-width:365px) {
+  .mast-in,.layout { padding-inline:12px }
+  .hero { padding-inline:15px }
+  .filter button { padding-inline:5px }
+  .phase button { font-size:12px; gap:3px }
+  .stamp { gap:6px }
+}
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after { transition:none!important; animation:none!important; scroll-behavior:auto!important }
+}
+@page { size:A4; margin:18mm 16mm }
+@media print {
+  :root { --bar:0; font-size:10pt; color:#102943 }
+  body { print-color-adjust:exact; -webkit-print-color-adjust:exact; overflow:visible!important }
+  .skip,.mast,.rail,.shade,.js .enhance,.jump,.margin nav,.controls,.route,.route-foot,.foot a,dialog,.screen { display:none!important }
+  .layout,main,.chapter,.print-only { display:block; margin:0; padding:0; max-width:none }
+  .hero { display:grid; grid-template-columns:1.25fr 1fr; padding:12pt; border-radius:8pt }
+  .hero p,.text,.text .lead,.appendix p,.note { font-size:10.5pt; line-height:1.65 }
+  .text { max-width:none }
+  .hero h1 { font-size:25pt; margin:10pt 0 }
+  .heading { margin:18pt 0 6pt }
+  .chapter,.appendix { break-before:page; border:none; padding:0; margin:0 }
+  .margin { position:static; margin-top:12pt; break-inside:avoid }
+  .margin h4 { margin:4pt 0 }
+  .margin code { display:inline-block; margin:0 9pt 0 0; font-size:8pt }
+  h2 { font-size:22pt } h3 { margin:15pt 0 5pt; font-size:14pt }
+  p,.text p,.text ul,.text ol { margin:6pt 0; orphans:2; widows:2 }
+  h2,h3,h4,.folio { break-after:avoid; break-inside:avoid }
+  #sources { break-before:page; margin-top:0 }
+  .text figure,table { margin:10pt 0 }
+  table,.hint,.guide,figcaption,pre { font-size:9pt }
+  th,td { padding:5pt 7pt }
+  tr,figure,.note,pre,.case section,.hero,.index-list section { break-inside:avoid }
+  .index-list { columns:2; column-gap:20pt }
+  .index-list a,.index-list span { font-size:9pt; padding:1pt 0 }
+  .index-list section { margin-bottom:10pt }
+  .index-list h3 { font-size:11pt }
+  .pathline { display:flex; padding:12px; font-size:10pt }
+  .pathline .icon { transform:none }
+  .pathline small { display:block; margin:0; font-size:8pt }
+  .scheme text { font-size:16px } .scheme .small { font-size:14px }
+  .scheme.map { width:86%; margin:auto }
+}
+/* 总览中的架构图与团队泳道 */
+.atlas { margin:52px 0 0; min-width:0 }
+.atlas .heading { margin:0 0 12px }
+.atlas-intro { color:#344d6a; max-width:44em; margin-bottom:23px; text-wrap:pretty }
+.atlas figcaption { margin-top:14px; max-width:57em }
+.plate-lab rect { fill:#fff7e9; stroke:#bf844d; stroke-width:1.4 }
+.plate-lab text { fill:#86490f; font-size:17px; font-weight:700 }
+.architecture { container:architecture / inline-size; --copper:#884613; --rust-line:#c78850 }
+.architecture-grid { display:grid; grid-template-columns:minmax(0,1fr) 26%; gap:42px; align-items:stretch }
+.strata { container:bands / inline-size; display:flex; flex-direction:column }
+.stratum.process { flex:1 }
+.eval-target { position:relative }
+.eval-bridge { position:absolute; right:-17px; width:17px; top:21%; bottom:21%; border:1.5px dashed var(--rust-line); border-left:0; border-radius:0 7px 7px 0 }
+.eval-bridge::before,.eval-bridge::after { content:""; position:absolute; top:50% }
+.eval-bridge::before { width:16px; left:100%; border-top:2px solid var(--rust-line) }
+.eval-bridge::after { left:calc(100% + 14px); margin-top:-3px; width:0; height:0; border:4px solid transparent; border-right:0; border-left:7px solid var(--rust-line) }
+.lab { display:flex; flex-direction:column; justify-content:space-between; border-radius:12px; border:1px solid #e4c19e; background:#fff8ed; overflow:hidden; color:#553c2b; font-size:14px; line-height:1.65 }
+.lab-scope { display:flex; gap:6px 10px; flex-wrap:wrap; justify-content:space-between; align-items:center; padding:10px 15px; font-weight:650; background:#fae7ce; color:#703805 }
+.lab-scope span { font-weight:500; font-size:13px }
+.lab-cycle { flex:1; display:flex; flex-direction:column; justify-content:space-evenly; padding:4px 15px }
+.lab-unit { padding:11px 0 }
+.lab-unit h3 { display:flex; align-items:center; gap:7px; margin:0 0 7px; font-size:17px; color:var(--copper) }
+.lab-unit h3 svg { width:20px; height:20px }
+.lab-unit p { margin:0; text-wrap:pretty }
+.lab-unit p+p { margin-top:5px }
+.lab-unit b { color:#683b17; font-weight:600 }
+.lab-exchange { display:grid; grid-template-columns:1fr 1fr; padding:9px 0; border-block:1px solid #ecd1b5; font-size:13px; color:var(--copper) }
+.lab-exchange span { display:flex; align-items:center; justify-content:center; gap:5px }
+.lab-exchange span+span { border-left:1px solid #e1bb94 }
+.lab-exchange .upward { transform:rotate(180deg) }
+.lab-exit { padding:10px 15px 11px; border-top:1px solid #ecd1b5; font-size:13px }
+.lab-exit a { display:block; font-weight:600; width:fit-content; color:var(--copper); margin-top:3px }
+@container architecture (max-width:889px) {
+  .architecture-grid { display:block }
+  .eval-bridge { display:none }
+  .lab { margin-top:20px }
+  .lab-scope { justify-content:flex-start; gap:18px }
+  .lab-cycle { display:grid; grid-template-columns:1fr 116px 1fr; gap:18px; align-items:center; padding-inline:20px }
+  .lab-exchange { grid-template-columns:none; gap:9px; border:0 }
+  .lab-exchange span+span { border:0 }
+  .lab-exchange svg { transform:rotate(-90deg) }
+  .lab-exchange .upward { transform:rotate(90deg) }
+  .lab-exit { display:flex; justify-content:space-between; align-items:center; gap:12px }
+  .lab-exit a { margin:0 }
+}
+@container architecture (max-width:615px) {
+  .lab-cycle { display:block; padding-inline:16px }
+  .lab-exchange { grid-template-columns:1fr 1fr; border-block:1px solid #ecd1b5 }
+  .lab-exchange svg { transform:none }
+  .lab-exchange .upward { transform:rotate(180deg) }
+  .lab-exchange span+span { border-left:1px solid #e1bb94 }
+  .lab-exit { display:block }
+  .lab-exit a { margin-top:4px }
+}
+.stratum { display:grid; grid-template-columns:19% 1fr; background:var(--wash); border:1px solid var(--edge); border-radius:12px; overflow:hidden }
+.control { --tone:#204da9; --wash:#eff5ff; --edge:#ccdafa }
+.application { --tone:#48569a; --wash:#f4f5ff; --edge:#d8dbf4 }
+.process { --tone:#086f65; --wash:#ebf7f4; --edge:#c6e4dc }
+.stratum-title { color:white; background:var(--tone); padding:18px 8px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:7px; text-align:center; line-height:1.45 }
+.stratum-title strong { font-size:18px; display:block }
+.stratum-title small { font-size:13px; display:block; margin-top:3px; color:#f2f6ff }
+.tier-symbol { fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; width:27px; height:27px }
+.tier-core { display:grid; align-content:center; min-width:0; padding:0 16px }
+.tier-items { display:grid; grid-auto-columns:1fr; grid-auto-flow:column; text-align:center; align-items:start; padding:20px 0 15px; line-height:1.55 }
+.tier-items div { padding:0 6px; position:relative }
+.tier-items div+div { border-left:1px solid var(--edge) }
+.tier-items dt { color:var(--tone); font-weight:650; font-size:17px }
+.tier-items dd { font-size:14px; margin-top:4px; color:#314b67 }
+.process .tier-items div+div { border:none }
+.process .tier-items div+div::before { position:absolute; content:""; width:9px; height:9px; left:-7px; top:18px; border-right:2px solid var(--tone); border-top:2px solid var(--tone); transform:rotate(45deg) }
+.tier-refs { border-top:1px solid var(--edge); padding:10px 4px 12px; display:flex; align-items:center; justify-content:center; text-align:center; flex-wrap:wrap; gap:4px 24px; font-size:13px; color:var(--slate) }
+.tier-refs code { background:none; color:var(--tone); font-size:13px; padding:0 }
+.interface { margin-left:19%; display:grid; grid-template-columns:1fr 1fr; color:var(--slate); font-size:14px; line-height:1.5 }
+.interface span { display:flex; align-items:center; justify-content:center; gap:8px; padding:10px 5px }
+.interface .icon { color:var(--blue); width:23px; height:23px }
+.interface .upward { transform:rotate(180deg); color:var(--jade) }
+@container bands (max-width:780px) {
+  .stratum-title strong { font-size:16px }
+  .tier-core { padding:0 8px }
+  .process .tier-items dd { font-size:13px; padding:0 4px }
+  .tier-refs { gap:4px 14px }
+  .interface { font-size:13px }
+}
+@container bands (min-width:611px) and (max-width:678px) {
+  .tier-core { padding:0 5px }
+  .tier-refs code { font-size:12px }
+  .tier-items dd { font-size:13px }
+  .stratum-title { padding-inline:4px }
+  .stratum-title strong { font-size:15px }
+  .interface span { padding-inline:0; gap:3px }
+  .process .tier-items dd { padding:0 3px; font-size:12px }
+}
+@container bands (max-width:610px) {
+  .stratum { display:block }
+  .stratum-title { flex-direction:row; padding:10px 14px; gap:10px; justify-content:flex-start }
+  .stratum-title div { flex:1; display:flex; justify-content:space-between; align-items:center }
+  .stratum-title small { margin:0 }
+  .tier-symbol { width:22px; height:22px }
+  .tier-core { padding:0 13px }
+  .tier-items { display:block; text-align:left; padding:6px 0 }
+  .tier-items div { display:flex; gap:8px; align-items:baseline; padding:6px 3px }
+  .tier-items dt { min-width:5.5em; font-size:15px }
+  .tier-items dd,.process .tier-items dd { margin:0; padding:0; font-size:14px }
+  .tier-items div+div { border:none }
+  .process .tier-items div+div::before { display:none }
+  .tier-refs { padding:9px 0; text-align:left; justify-content:flex-start; line-height:1.6; gap:3px 15px }
+  .tier-refs code { font-size:12px }
+  .interface { margin:0; padding:6px 0; display:block }
+  .interface span { justify-content:flex-start; padding:3px 10px }
+  .interface .icon { width:18px; height:18px }
+}
+.loop-picker { gap:7px; flex-wrap:wrap; margin:0 0 15px }
+.loop-picker button { font-size:14px; color:#3c516b; padding:6px 14px; border-radius:7px; border:1px solid var(--line) }
+.loop-picker button:hover { background:var(--mist) }
+.loop-picker button[aria-pressed=true] { color:white; background:var(--blue); border-color:var(--blue) }
+#swim-board { border:1px solid var(--line); border-radius:13px; overflow:hidden }
+.swim-legend { display:flex; align-items:center; gap:10px 28px; flex-wrap:wrap; padding:13px 24px; font-size:13px; color:#3f5570 }
+.swim-legend span { display:flex; align-items:center; gap:9px }
+.swim-legend span::before { content:""; display:block; width:24px; border-top:2px solid #295ab9 }
+.swim-legend span:nth-child(2)::before { border-top:2px dashed #ae4e1a }
+.swim-legend span:nth-child(3)::before { border-color:#007665 }
+.swim-legend span:nth-child(4)::before { border-top:2px dotted #8093af }
+.swim { display:block; width:100%; height:auto; text-anchor:middle }
+.swim text { fill:#163758; font-size:17px; font-weight:600 }
+.lane text { font-size:18px; fill:var(--blue) }
+.lane.data text { fill:#006b5f }
+.lane.data rect+rect { fill:#d5efe8 }
+.step rect { fill:white; stroke:#93afd5; stroke-width:1.4 }
+.step.data rect { fill:#fff; stroke:#58a996 }
+.step.data text { fill:#05695c }
+.step.human rect { fill:#096a5f; stroke:none }
+.step.human text { fill:white }
+.step.repair rect { stroke:#c16c41; fill:#fff6ee }
+.step.repair text { fill:#9a4315 }
+.edge { color:#295ab9 }
+.edge.back { color:#ae4e1a }
+.edge.reuse { color:#007665 }
+.edge path { fill:none; stroke:currentColor; stroke-width:2.25; stroke-linejoin:round }
+.edge.back path { stroke-dasharray:6 4 }
+.edge text,.baseline text { fill:currentColor; font-size:15px; font-weight:500 }
+.baseline { color:#586d88 }
+.baseline text:nth-child(even) { font-weight:650 }
+.mini-flow,.loop-live:empty,.mini-path,.mobile-key { display:none }
+.loop-live { border-top:1px solid var(--line); font-size:15px; line-height:1.72; padding:16px 24px; color:#324a69; background:var(--mist) }
+.loop-live strong { color:var(--ink); display:block; margin-bottom:3px }
+.loop-list h3 { margin:30px 0 8px }
+.loop-list p { max-width:44em; margin-bottom:18px; color:#344d6a }
+.loop-list dl { max-width:54em; border-top:1px solid var(--line) }
+.loop-list dl div { display:grid; grid-template-columns:140px 1fr; gap:25px; padding:15px 4px; border-bottom:1px solid var(--line); font-size:16px }
+.loop-list dt { font-weight:600; display:flex; gap:4px; flex-direction:column }
+.loop-list small { color:var(--slate); font-size:13px; font-weight:400 }
+.loop-list dd { color:#324a69 }
+@media screen {
+  .focused .edge:not(.highlight),.focused .baseline { opacity:.17 }
+  .focused .step:not(.highlight) { opacity:.43 }
+  .focused .step.highlight rect { stroke-width:2.5; stroke:var(--blue); fill:#e5eeff }
+  .focused .step.data.highlight rect,.focused .step.human.highlight rect { stroke:var(--jade); fill:#d9f2eb }
+  .focused .step.human.highlight text { fill:var(--jade) }
+  .focused .step.repair.highlight rect { stroke:#bc5e27; fill:#ffefe2 }
+  .focused .edge.highlight path { stroke-width:2.9 }
+  .focused .edge.highlight text { font-weight:650 }
+}
+@media screen and (max-width:1040px) and (min-width:901px), screen and (max-width:740px) {
+  .swim,.swim-legend { display:none }
+  .mini-flow { padding:8px 18px 19px; display:block }
+  .mini-step { position:relative; display:grid; grid-template-columns:56px 1fr; gap:15px; padding:12px 0; align-items:start; font-size:15px; line-height:1.6 }
+  .mini-step span { color:var(--blue); font-size:13px; padding:3px; border-radius:6px; background:#eaf1ff; text-align:center; position:relative; z-index:1 }
+  .mini-step.data span { color:var(--jade); background:#e4f6ef }
+  .mini-step::before { content:""; position:absolute; left:27px; top:35px; height:calc(100% - 22px); border-left:2px solid #a1bde3 }
+  .mini-step::after { content:""; position:absolute; left:24px; bottom:-9px; width:6px; height:6px; border:solid #618dc6; border-width:0 2px 2px 0; transform:rotate(45deg) }
+  .mini-step.data::before,.mini-step.data::after { display:none }
+  .mini-step small { color:#9a4315; display:block; font-size:13px; margin-top:3px; padding-left:1.5em; position:relative }
+  .mini-step small::before { content:"↶"; position:absolute; left:0; font-weight:700 }
+  .mini-return { font-size:14px; line-height:1.7; background:#eef8f5; color:var(--jade); border-left:3px solid #308a80; padding:10px 13px }
+  .focused .mini-flow,.wide-key { display:none }
+  .mobile-key { display:inline }
+  .focused .mini-path { display:block; list-style:none; padding:12px 18px }
+  .mini-path li { text-align:center; font-weight:600; font-size:15px; color:var(--ink); line-height:1.6; padding:4px 0 }
+  .mini-path li+li::before { content:"↓"; display:block; line-height:1.1; color:var(--blue); margin-bottom:6px }
+  .mini-path li:first-child { color:#9a4315 }
+  .mini-path.reuse li:first-child,.mini-path.reuse li+li::before { color:var(--jade) }
+  .loop-picker { gap:6px }
+  .loop-picker button { padding:6px 9px; font-size:13px }
+  .loop-live { padding:14px 18px }
+  .loop-list dl div { display:block; padding:14px 0; font-size:15px }
+  .loop-list dt { flex-direction:row; align-items:center; gap:14px; margin-bottom:6px }
+}
+@media(max-width:740px) {
+  .atlas { margin-top:40px }
+  .atlas-intro { margin-bottom:17px }
+}
+@media screen and (min-width:901px) and (max-height:960px) {
+  .rail { padding-top:18px }
+  .group { margin:12px 12px 4px }
+  .nav a { min-height:32px; padding-block:5px }
+  .nav-bottom { margin-top:16px; padding-top:12px }
+}
+@media print {
+  .atlas { margin-top:16pt }
+  .hero-copy { padding:0 }
+  .hero { grid-template-columns:1.2fr 1fr; padding:9pt 12pt }
+  .hero .stamp,.hero p { font-size:9.5pt }
+  .hero h1 { margin:6pt 0 }
+  .architecture .stratum-title { padding:8px 4px; gap:4px }
+  .architecture .tier-symbol { width:19px; height:19px }
+  .architecture .tier-items { padding:9px 0 7px }
+  .architecture .tier-refs { padding:5px 0 }
+  .architecture .interface span { padding:4px 3px }
+  .architecture .lab { margin-top:10px; font-size:9pt; line-height:1.5 }
+  .architecture .lab-scope,.architecture .lab-exit { padding:5px 12px; font-size:9pt }
+  .architecture .lab-cycle { padding:0 12px; gap:9px; grid-template-columns:1fr 94px 1fr }
+  .architecture .lab-unit { padding-block:8px }
+  .architecture .lab-unit h3 { margin-bottom:4px; font-size:11pt }
+  .architecture .lab-unit p { font-size:9pt }
+  .architecture .lab-exchange { font-size:8pt }
+  .atlas .heading { margin-bottom:6pt }
+  .atlas-intro { margin:0 0 10pt; max-width:none }
+  .atlas figcaption { margin-top:7pt }
+  .atlas .tier-refs { font-size:9pt; gap:4px 12px }
+  .atlas .tier-refs code { font-size:8pt }
+  .atlas .stratum-title strong { font-size:11pt }
+  .atlas .tier-items dt { font-size:10pt }
+  .atlas .tier-items dd,.atlas .interface { font-size:8pt }
+  #loops,#pipeline { break-before:page; margin:0 }
+  #pipeline .heading { margin-top:0 }
+  .loop-live { display:none }
+  .loop-list { break-before:page }
+  .loop-list dl div { padding:9pt 2pt; font-size:10.5pt; grid-template-columns:88pt auto; gap:12pt; break-inside:avoid }
+}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+<defs>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15.5 15.5 5.5 5.5"/></symbol>
+<symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h1"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+<symbol id="i-index" viewBox="0 0 24 24"><path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M3 12h17m-6-6 6 6-6 6"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v17m-6-6 6 6 6-6"/></symbol>
+</defs></svg>
+<a href="#overview" class="skip">跳到正文</a>
+<header class="mast"><div class="mast-in">
+<button class="menu tool" aria-label="打开目录" aria-expanded="false" aria-controls="rail"><svg aria-hidden="true" class="icon"><use href="#i-menu"/></svg></button>
+<a class="brand" href="#overview" aria-label="Volvra 架构总览"><svg viewBox="0 0 36 32" aria-hidden="true"><path d="M0 3h9l9 16-4.5 8Z" fill="#2872df"/><path d="M15 30 29 3h7L22 30Z" fill="#1849ad"/><path d="M13 3h12l-6 11Z" fill="#008674"/></svg>Volvra</a>
+<div class="book-title">架构设计说明书</div>
+<div class="actions enhance">
+<button class="tool search-btn" aria-label="搜索全文" aria-keyshortcuts="/" aria-haspopup="dialog"><svg aria-hidden="true" class="icon"><use href="#i-search"/></svg><span>搜索全文</span><kbd>/</kbd></button>
+<button class="tool" id="print" aria-label="打印全书"><svg aria-hidden="true" class="icon"><use href="#i-print"/></svg><span>打印</span></button>
+</div></div><div class="progress"></div></header>
+<div class="shade"></div>
+<div class="layout">
+<aside id="rail" class="rail">
+<button class="tool drawer-close" aria-label="关闭目录"><svg aria-hidden="true" class="icon"><use href="#i-close"/></svg></button>
+<nav class="nav" aria-label="全书目录">
+<a href="#overview" aria-current="location"><svg aria-hidden="true" class="icon"><use href="#i-layers"/></svg>架构总览</a>
+<a href="#layers"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h18v4H3zM3 10h18v4H3zM3 17h18v4H3z"/></svg>三层架构</a>
+<a href="#loops"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 11a8 8 0 0 1 14-5l2 3m0-6v6h-6M20 13a8 8 0 0 1-14 5l-2-3m0 6v-6h6"/></svg>团队协作与回路</a>
+<a href="#pipeline"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="5" cy="5" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M8 5h8a3.5 3.5 0 0 1 0 7H8a3.5 3.5 0 0 0 0 7h8"/></svg>交付路径</a>
+<a href="#index"><svg aria-hidden="true" class="icon"><use href="#i-index"/></svg>设计决策索引</a>
+<div class="group">架构与运行</div>
+<a href="#system"><span>01</span>系统边界与团队分工</a>
+<a href="#state"><span>02</span>状态机与阶段回执</a>
+<a href="#history"><span>03</span>文档历史与修订</a>
+<div class="group">从需求到实现</div>
+<a href="#product"><span>04</span>项目接入与产品设计</a>
+<a href="#decisions"><span>05</span>技术方案与红线</a>
+<a href="#engineering"><span>06</span>代码评审与提测</a>
+<div class="group">验证与交付</div>
+<a href="#quality"><span>07</span>用例设计与任务调度</a>
+<a href="#evidence"><span>08</span>取证、修复与复验</a>
+<a href="#release"><span>09</span>独立验收与准出</a>
+<div class="group">知识与演进</div>
+<a href="#knowledge"><span>10</span>项目知识与投递</a>
+<a href="#plugin"><span>11</span>插件、EVAL 与 RSI</a>
+<div class="group">贯穿案例</div>
+<a href="#example"><span>12</span>拦截一次误删</a>
+</nav>
+<div class="nav-bottom">Volvra 2.2.1<br>源码版本 <code>c2bd992</code></div>
+</aside>
+<main>
+<section id="overview" aria-labelledby="title">
+<div class="hero">
+<div class="hero-copy">
+<div class="stamp"><b>v2.2.1</b>12 篇专题　33 项设计决策</div>
+<h1 id="title">Volvra 架构设计<br>与模块详解</h1>
+<p>三层架构支撑五个团队交付需求。EVAL 检验流程与技能，RSI 根据失败项提出改进，再用独立复测结果决定是否保留。</p>
+<div class="jump"><a class="read" href="#layers">查看三层架构 <svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a><a href="#loops">看团队协作回路 <svg aria-hidden="true" class="icon"><use href="#i-next"/></svg></a></div>
+</div>
+<svg class="plate" viewBox="-94 0 558 350" role="img" aria-labelledby="ax-title ax-desc">
+<title id="ax-title">三层交付架构与 EVAL、RSI</title>
+<desc id="ax-desc">编排层调度应用层的团队，Data 工艺层提供项目知识。左侧的 EVAL 和 RSI 在独立实验中评测流程与技能、提出补丁并复测。</desc>
+<defs>
+  <pattern id="mesh" width="42" height="21" patternUnits="userSpaceOnUse">
+    <path d="m0 0 42 21m0-21L0 21" stroke="#d7e5fc" stroke-width=".8" fill="none"/>
+  </pattern>
+  <radialGradient id="fade"><stop offset=".52" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+  <mask id="crop"><ellipse cx="191" cy="180" rx="315" ry="276" fill="url(#fade)"/></mask>
+  <g id="shelf" stroke="#799eda" stroke-linejoin="round">
+    <path d="m22 0 150 74 150-74v12l-150 75L22 12Z" fill="#c4d9fe"/>
+    <path d="M172 74 322 0v12L172 87Z" fill="#96baf3"/>
+    <path d="m22 0 150-74 150 74-150 74Z" fill="#fbfdff"/>
+    <path d="m45 0 127-62 127 62-127 62Z" fill="none" stroke-dasharray="3 4" stroke="#b1c9e9"/>
+  </g>
+  <g id="block" stroke="currentColor" stroke-linejoin="round" stroke-width="1.2">
+    <path d="M-30 0 0 15 30 0v12L0 27-30 12Z" fill="currentColor"/>
+    <path d="M-30 0 0 15v12l-30-15Z" fill="white" fill-opacity=".23"/>
+    <path d="m0-15 30 15L0 15-30 0Z" stroke="white" stroke-width="1.4"/>
+    <path d="m-4 1 6-3 5 2.5-6 3Z" fill="white" stroke="none"/>
+  </g>
+  <g id="joint"><circle r="6" stroke="white" fill="#2d70ed" stroke-width="2"/><circle r="2" fill="white"/></g>
+</defs>
+<rect x="-140" y="-110" width="660" height="590" fill="url(#mesh)" mask="url(#crop)"/>
+<path d="m21 274 151-75 151 75-151 75Z" fill="#acc7ed" opacity=".33"/>
+<use href="#shelf" y="251"/>
+<g fill="#c8dafa" stroke="#81a2d3" stroke-linejoin="round">
+  <path transform="translate(89 250)" d="M-27 0 2-14 34 2 5 16-27 0v3L5 19l29-14V2L5 16Z" fill="#eef6ff"/><path transform="translate(89 244)" d="M-27 0 2-14 34 2 5 16-27 0v3L5 19l29-14V2L5 16Z" fill="#eef6ff"/><path transform="translate(89 238)" d="M-27 0 2-14 34 2 5 16-27 0v3L5 19l29-14V2L5 16Z" fill="#eef6ff"/>
+  <path d="m81 234 23 11m-29-8 23 11" stroke="#4e80cd" stroke-width="2"/>
+  <path d="m144 280 56-28 42 21-56 28Z" fill="#d4e6ff"/>
+  <path d="m144 275 56-28 42 21-56 28Z" fill="white"/>
+  <path d="m165 272 32-16m-25 20 38-19m-30 23 21-10" stroke="#78a1df" stroke-width="2"/>
+</g>
+<g transform="translate(244 234)" stroke="#028779">
+  <path d="M-23 0v19c0 15 46 15 46 0V0Z" fill="#77d6c4"/>
+  <path d="M-23 9c0 15 46 15 46 0" stroke="white" fill="none"/>
+  <ellipse rx="23" ry="10" fill="#c2f2e7"/>
+</g>
+<g stroke="#628bc6" stroke-dasharray="4 5" fill="none">
+  <path d="M22 85v166m300-166v166M172 10v164m0-15v165"/>
+</g>
+<g stroke-linejoin="round">
+  <path d="m22 166 150 74 150-74v14l-150 74-150-74Z" fill="#235ccb" stroke="#1f51ae"/>
+  <path d="M172 240v14l150-74v-14Z" fill="#1946ab"/>
+  <path d="m22 166 150-74 150 74-150 74Z" fill="#3d79e5" stroke="#174fc3"/>
+  <path d="m45 166 127-62 127 62-127 62Z" stroke="#a5c7ff" fill="none" stroke-dasharray="3 4"/>
+  <path d="m86 165 77 38 88-44m-48 24 31 15m-109-14 42-21 39 19" fill="none" stroke="#e8f5ff" stroke-width="2"/>
+  <use href="#joint" x="86" y="165"/><use href="#joint" x="125" y="184"/><use href="#joint" x="163" y="203"/><use href="#joint" x="205" y="182"/><use href="#joint" x="251" y="159"/>
+  <path d="m222 198 12-6 12 6-12 6Z" fill="#70ecd0" stroke="white"/>
+</g>
+<use href="#shelf" y="82"/>
+<g stroke="#638cd4" stroke-width="1.8" fill="none"><path d="m91 82 81-40 81 40-81 40Z M131 62l82 40m-82 0 82-40"/></g>
+<g fill="#4788fa" color="#2358bb">
+  <use href="#block" x="172" y="30"/><use href="#block" x="91" y="70"/>
+  <use href="#block" x="253" y="70"/><use href="#block" x="172" y="110"/>
+  <use href="#block" x="172" y="70" fill="#11b9a0" color="#008171"/>
+</g>
+<path class="call" d="M287 66 323 48h25m-61 134 37-18h24m-61 104 37 18h24"/>
+<circle class="dot" cx="287" cy="66" r="4"/><circle class="dot" cx="287" cy="182" r="4"/><circle class="dot" cx="287" cy="268" r="4"/>
+<text x="356" y="53">编排层</text><text x="356" y="169">应用层</text><text x="356" y="291">Data 工艺层</text>
+<g class="plate-lab" text-anchor="middle">
+  <path d="M19 87H8v83h11M8 128h-22" stroke="#967042" fill="none" stroke-width="1.6" stroke-dasharray="3 3"/>
+  <path d="M-18 128l8-5v10z" fill="#967042"/>
+  <rect x="-87" y="81" width="67" height="36" rx="7"/>
+  <rect x="-87" y="150" width="67" height="36" rx="7"/>
+  <path d="M-66 118v26m-5-5 5 6 5-6m20 10v-26m-5 5 5-6 5 6" fill="none" stroke="#99531d" stroke-width="2"/>
+  <text x="-53" y="105">EVAL</text><text x="-53" y="174">RSI</text>
+</g>
+</svg>
+</div>
+</section>
+<section class="atlas" id="layers" aria-labelledby="layers-title">
+<div class="heading"><h2 id="layers-title">三层架构与 EVAL、RSI</h2></div>
+<p class="atlas-intro">日常交付由编排层、Application 层和 Data 工艺层协作完成。维护者可另行启动 EVAL 和 RSI，检验流程总控和团队技能的改动是否有效。</p>
+<figure class="architecture">
+<div class="architecture-grid">
+<div class="strata">
+  <div class="eval-target">
+  <div class="stratum control">
+    <div class="stratum-title">
+      <svg class="tier-symbol" aria-hidden="true" viewBox="0 0 32 32"><rect x="11" y="2" width="10" height="7" rx="2"/><path d="M16 9v13m-11 0v-7h22v7"/><rect x="1" y="22" width="8" height="7" rx="2"/><rect x="12" y="22" width="8" height="7" rx="2"/><rect x="23" y="22" width="8" height="7" rx="2"/></svg>
+      <div><strong>编排层</strong><small>控制阶段推进</small></div>
+    </div>
+    <div class="tier-core">
+      <dl class="tier-items">
+        <div><dt>主会话总控</dt><dd>收集决定、派发任务</dd></div>
+        <div><dt>阶段定义</dt><dd>声明顺序、条件和产物</dd></div>
+        <div><dt>流程引擎</dt><dd>校验门禁、更新状态</dd></div>
+      </dl>
+      <div class="tier-refs"><code>volvra-flow-owner</code><code>stages.json</code><code>flow.py</code><code>flow/state.json</code></div>
+    </div>
+  </div>
+  <div class="interface">
+    <span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>派发任务、输入和隔离要求</span>
+    <span><svg class="icon upward" aria-hidden="true"><use href="#i-down"/></svg>交回产物、回执和待决事项</span>
+  </div>
+  <div class="stratum application">
+    <div class="stratum-title">
+      <svg class="tier-symbol" aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="9" r="5"/><path d="M7 28v-3a9 9 0 0 1 18 0v3ZM7 6a4.5 4.5 0 0 0 0 9m18-9a4.5 4.5 0 0 1 0 9M6 19q-5 1-5 7h2m23-7q5 1 5 7h-2"/></svg>
+      <div><strong>Application 层</strong><small>团队协作</small></div>
+    </div>
+    <div class="tier-core">
+      <dl class="tier-items">
+        <div><dt>产品</dt><dd>规格与验收</dd></div>
+        <div><dt>体验</dt><dd>设计与走查</dd></div>
+        <div><dt>工程</dt><dd>方案与实现</dd></div>
+        <div><dt>质量</dt><dd>验证与准出</dd></div>
+        <div><dt>知识</dt><dd>接入与沉淀</dd></div>
+      </dl>
+      <div class="tier-refs">各团队通过 Owner 选择专业技能，按本轮任务提交结果。</div>
+    </div>
+  </div>
+  <div class="eval-bridge" aria-hidden="true"></div>
+  </div>
+  <div class="interface">
+    <span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>补充检索范围、反馈和经验候选</span>
+    <span><svg class="icon upward" aria-hidden="true"><use href="#i-down"/></svg>投递上下文包和来源清单</span>
+  </div>
+  <div class="stratum process">
+    <div class="stratum-title">
+      <svg class="tier-symbol" aria-hidden="true" viewBox="0 0 32 32"><ellipse cx="16" cy="7" rx="12" ry="5"/><path d="M4 7v18c0 6.5 24 6.5 24 0V7M4 16c0 6.5 24 6.5 24 0"/></svg>
+      <div><strong>Data 工艺层</strong><small>加工与投递知识</small></div>
+    </div>
+    <div class="tier-core">
+      <dl class="tier-items">
+        <div><dt>接入来源</dt><dd>代码、资料、产物</dd></div>
+        <div><dt>核验候选</dt><dd>查来源与适用范围</dd></div>
+        <div><dt>确认生效</dt><dd>负责人批准后提交</dd></div>
+        <div><dt>按阶段投递</dt><dd>按版本、权限筛选</dd></div>
+      </dl>
+      <div class="tier-refs"><code>.volvra/knowledge/</code><code>kb.py pack</code><code>context/&lt;阶段&gt;.md</code></div>
+    </div>
+  </div>
+</div>
+<div class="lab" id="eval-rsi" aria-label="独立评测与改进">
+  <div class="lab-scope">手动实验<span>流程总控与团队技能</span></div>
+  <div class="lab-cycle">
+    <section class="lab-unit">
+      <h3><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 20h18M6 16v-6m6 6V4m6 12V7"/></svg>EVAL 评测系统</h3>
+      <p><b>端到端对照</b>　同题比较原生组与 Volvra 流程组。</p>
+      <p><b>质量技能盲测</b>　逐题识别漏检、误报与归因错误。</p>
+    </section>
+    <div class="lab-exchange">
+      <span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>逐项结果</span>
+      <span><svg class="icon upward" aria-hidden="true"><use href="#i-down"/></svg>候选复测</span>
+    </div>
+    <section class="lab-unit">
+      <h3><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 11a8 8 0 0 1 14-5l2 3m0-6v6h-6M20 13a8 8 0 0 1-14 5l-2-3m0 6v-6h6"/></svg>RSI 递归改进系统</h3>
+      <p><b>生成候选</b>　针对失败项，给总控或专业技能拟一份补丁。</p>
+      <p><b>逐轮选优</b>　目标有改善且无新增回归，才保留候选。</p>
+    </section>
+  </div>
+  <div class="lab-exit">由维护者复核补丁，决定是否合入。<a href="#d33">查看评测与改进流程</a></div>
+</div>
+</div>
+<figcaption>图 1　总控按阶段调用知识脚本，交付时核对上下文包与知识版本。EVAL 与 RSI 通过独立实验检验总控和技能。日常交付不会触发实验，实验也不会自动更新源码、已安装插件或项目知识库。</figcaption>
+</figure>
+</section>
+<section class="atlas" id="loops" aria-labelledby="loops-title">
+<div class="heading"><h2 id="loops-title">五个团队如何协作与返工</h2></div>
+<p class="atlas-intro">以有界面的标准级或完整级需求为例。<span class="wide-key">蓝色箭头表示交付顺序，橙色虚线指向返工入口，绿色回路说明后续需求如何复用经验。</span><span class="mobile-key">沿箭头看交付顺序，橙色文字说明打回后由谁处理。选择一条回路可查看完整路径。</span></p>
+<figure class="loop-figure">
+<div class="loop-picker enhance" role="group" aria-label="突出显示一条回路">
+<button data-pick="all" aria-pressed="true">全部路径</button>
+<button data-pick="design" aria-pressed="false">方案返工</button>
+<button data-pick="plan" aria-pressed="false">用例补正</button>
+<button data-pick="build" aria-pressed="false">工程返工</button>
+<button data-pick="fix" aria-pressed="false">缺陷修复</button>
+<button data-pick="accept" aria-pressed="false">验收复核</button>
+<button data-pick="reuse" aria-pressed="false">知识复用</button>
+</div>
+<div id="swim-board">
+<div class="swim-legend"><span>正常交付</span><span>打回与返工</span><span>知识复用</span><span>验收依据</span></div>
+<svg class="swim" viewBox="0 0 1000 790" role="img" aria-labelledby="swim-name swim-desc">
+<title id="swim-name">五团队交付流程与反馈回路</title>
+<desc id="swim-desc">产品和体验交付规格与设计，工程提出方案，质量挑战并规划测试。工程实现、评审和提测后，由质量验证、体验走查、产品验收、质量交付验收和准出评估。知识团队沉淀经验。橙色虚线分别返回方案、规划、实现、修复或验证。下方列出每条回路的条件。</desc>
+<defs>
+<marker id="tip-main" markerWidth="6" markerHeight="6" refX="5.5" refY="3" orient="auto"><path fill="#295ab9" d="M0 0 6 3 0 6Z"/></marker>
+<marker id="tip-back" markerWidth="6" markerHeight="6" refX="5.5" refY="3" orient="auto"><path fill="#ae4e1a" d="M0 0 6 3 0 6Z"/></marker>
+<marker id="tip-reuse" markerWidth="6" markerHeight="6" refX="5.5" refY="3" orient="auto"><path fill="#007665" d="M0 0 6 3 0 6Z"/></marker>
+</defs>
+<g class="lane product"><rect x="0" width="200" height="790" fill="#f5f8fd"/><rect x="0" width="200" height="43" fill="#e9f0fc"/><text x="100" y="28">产品团队</text></g>
+<g class="lane ux"><rect x="200" width="200" height="790" fill="#fcfdff"/><rect x="200" width="200" height="43" fill="#e9f0fc"/><text x="300" y="28">体验团队</text></g>
+<g class="lane dev"><rect x="400" width="200" height="790" fill="#f5f8fd"/><rect x="400" width="200" height="43" fill="#e9f0fc"/><text x="500" y="28">工程团队</text></g>
+<g class="lane qa"><rect x="600" width="200" height="790" fill="#fcfdff"/><rect x="600" width="200" height="43" fill="#e9f0fc"/><text x="700" y="28">质量团队</text></g>
+<g class="lane data"><rect x="800" width="200" height="790" fill="#f0f9f6"/><rect x="800" width="200" height="43" fill="#e9f0fc"/><text x="900" y="28">知识团队</text></g>
+<path d="M200 0V790M400 0V790M600 0V790M800 0V790" stroke="#d1ddec" fill="none" stroke-dasharray="4 6"/>
+<g class="baseline">
+  <path d="M100 137V532M300 137V532" stroke="#a4b5cf" stroke-width="1.7" stroke-dasharray="3 6"/>
+  <rect x="26" y="281" width="148" height="78" fill="#f5f8fd"/>
+  <rect x="226" y="281" width="148" height="78" fill="#fcfdff"/>
+  <text x="100" y="313">需求基线</text><text x="100" y="338">回查原件与澄清</text>
+  <text x="300" y="313">设计基线</text><text x="300" y="338">盲测后对照原稿</text>
+</g>
+<g class="edge main" data-track="">
+  <path d="M375 114H421" marker-end="url(#tip-main)"/>
+  <path d="M175 114H221" marker-end="url(#tip-main)"/>
+
+</g>
+<g class="edge main" data-track="design">
+  <path d="M500 136V172" marker-end="url(#tip-main)"/>
+  <path d="M575 198H621" marker-end="url(#tip-main)"/>
+
+</g>
+<g class="edge main" data-track="">
+  <path d="M700 220V253" marker-end="url(#tip-main)"/>
+
+</g>
+<g class="edge main" data-track="plan">
+  <path d="M700 301V335" marker-end="url(#tip-main)"/>
+
+</g>
+<g class="edge main" data-track="">
+  <path d="M625 361H579" marker-end="url(#tip-main)"/>
+
+</g>
+<g class="edge main" data-track="build">
+  <path d="M500 383V425" marker-end="url(#tip-main)"/>
+
+</g>
+<g class="edge main" data-track="build fix">
+  <path d="M575 451H621" marker-end="url(#tip-main)"/>
+
+</g>
+<g class="edge main" data-track="accept">
+  <path d="M225 555H179" marker-end="url(#tip-main)"/>
+  <path d="M100 577V645Q100 657 112 657H621" marker-end="url(#tip-main)"/>
+  <text x="356" y="644">产品验收通过后，独立复核质量交付</text>
+</g>
+<g class="edge main" data-track="">
+  <path d="M700 679V718" marker-end="url(#tip-main)"/>
+  <path d="M775 744H821" marker-end="url(#tip-main)"/>
+
+</g>
+<g class="edge back" data-track="design">
+  <path d="M425 198H406Q395 198 395 187V139Q395 130 405 130H421" marker-end="url(#tip-back)"/>
+  <path d="M700 176V126Q700 114 688 114H579" marker-end="url(#tip-back)"/>
+  <text x="636" y="101">重做方案</text>
+</g>
+<g class="edge back" data-track="plan">
+  <path d="M775 361H785Q796 361 796 350V290Q796 279 785 279H779" marker-end="url(#tip-back)"/>
+  <text x="752" y="326">重新规划</text>
+</g>
+<g class="edge back" data-track="build">
+  <path d="M425 451H404Q394 451 394 441V372Q394 361 405 361H421" marker-end="url(#tip-back)"/>
+  <path d="M394 441V544Q394 555 405 555H421" marker-end="url(#tip-back)"/>
+  <text x="447" y="416">原实现</text>
+  <text x="444" y="523">原修复</text>
+</g>
+<g class="edge back" data-track="fix">
+  <path d="M500 533V477" marker-end="url(#tip-back)"/>
+  <path d="M375 555H421" marker-end="url(#tip-back)"/>
+  <path d="M720 473V543Q720 555 708 555H579" marker-end="url(#tip-back)"/>
+  <text x="640" y="543">确认缺陷</text>
+  <text x="548" y="523">新提交</text>
+</g>
+<path d="M373 501H516" stroke="white" stroke-width="9"/>
+<g class="edge main" data-track="accept fix">
+  <path d="M680 473V489Q680 501 668 501H312Q300 501 300 513V529" marker-end="url(#tip-main)"/>
+  <text x="587" y="490">验证通过</text>
+</g>
+<g class="edge back" data-track="accept">
+  <path d="M175 569H190Q200 569 200 579V593Q200 605 212 605H784Q796 605 796 593V462Q796 451 785 451H779" marker-end="url(#tip-back)"/>
+  <path d="M775 657H785Q796 657 796 646V462Q796 451 785 451H779" marker-end="url(#tip-back)"/>
+  <text x="488" y="595">验收打回，先在原构建复核</text>
+</g>
+<g class="edge reuse" data-track="reuse">
+  <path d="M900 722V652" marker-end="url(#tip-reuse)"/>
+  <path d="M900 604V536" marker-end="url(#tip-reuse)"/>
+  <path d="M900 488V359" marker-end="url(#tip-reuse)"/>
+  <path d="M900 311V198" marker-end="url(#tip-reuse)"/>
+  <path d="M900 150V79Q900 67 888 67H312Q300 67 300 79V88" marker-end="url(#tip-reuse)"/>
+  <text x="604" y="61">后续需求按阶段获取知识</text>
+  <text x="943" y="693">复核</text>
+  <text x="948" y="426">新需求</text>
+</g>
+<g class="step product" data-track="" transform="translate(100 114)"><rect x="-75" y="-22" width="150" height="44" rx="8"/><text y="6">规格与产品原型</text></g>
+<g class="step ux" data-track="" transform="translate(300 114)"><rect x="-75" y="-22" width="150" height="44" rx="8"/><text y="6">交互与视觉</text></g>
+<g class="step dev" data-track="design" transform="translate(500 114)"><rect x="-75" y="-22" width="150" height="44" rx="8"/><text y="6">技术方案</text></g>
+<g class="step dev" data-track="design" transform="translate(500 198)"><rect x="-75" y="-22" width="150" height="44" rx="8"/><text y="6">工程方案评审</text></g>
+<g class="step qa" data-track="design" transform="translate(700 198)"><rect x="-75" y="-22" width="150" height="44" rx="8"/><text y="6">质量方案挑战</text></g>
+<g class="step qa" data-track="plan" transform="translate(700 279)"><rect x="-75" y="-22" width="150" height="44" rx="8"/><text y="6">测试规划</text></g>
+<g class="step qa" data-track="plan" transform="translate(700 361)"><rect x="-75" y="-22" width="150" height="44" rx="8"/><text y="6">独立用例评审</text></g>
+<g class="step dev" data-track="build" transform="translate(500 361)"><rect x="-75" y="-22" width="150" height="44" rx="8"/><text y="6">实现与自审</text></g>
+<g class="step dev" data-track="build fix" transform="translate(500 451)"><rect x="-75" y="-22" width="150" height="44" rx="8"/><text y="6">代码评审与提测</text></g>
+<g class="step qa" data-track="fix accept" transform="translate(700 451)"><rect x="-75" y="-22" width="150" height="44" rx="8"/><text y="6">独立验证</text></g>
+<g class="step ux" data-track="fix accept" transform="translate(300 555)"><rect x="-75" y="-22" width="150" height="44" rx="8"/><text y="6">体验走查</text></g>
+<g class="step product" data-track="accept" transform="translate(100 555)"><rect x="-75" y="-22" width="150" height="44" rx="8"/><text y="6">产品验收</text></g>
+<g class="step qa" data-track="accept" transform="translate(700 657)"><rect x="-75" y="-22" width="150" height="44" rx="8"/><text y="6">质量交付验收</text></g>
+<g class="step qa" data-track="" transform="translate(700 744)"><rect x="-75" y="-22" width="150" height="44" rx="8"/><text y="6">准出评估</text></g>
+<g class="step data" data-track="reuse" transform="translate(900 744)"><rect x="-75" y="-22" width="150" height="44" rx="8"/><text y="6">经验候选</text></g>
+<g class="step dev repair" data-track="build fix" transform="translate(500 555)"><rect x="-75" y="-22" width="150" height="44" rx="8"/><text y="6">缺陷修复</text></g>
+<g class="step human" data-track="reuse" transform="translate(900 626)"><rect x="-75" y="-22" width="150" height="44" rx="8"/><text y="6">负责人确认</text></g>
+<g class="step data" data-track="reuse" transform="translate(900 510)"><rect x="-75" y="-22" width="150" height="44" rx="8"/><text y="6">生效并提交</text></g>
+<g class="step data" data-track="reuse" transform="translate(900 333)"><rect x="-75" y="-22" width="150" height="44" rx="8"/><text y="6">新需求固定版本</text></g>
+<g class="step data" data-track="reuse" transform="translate(900 172)"><rect x="-75" y="-22" width="150" height="44" rx="8"/><text y="6">按阶段投递</text></g>
+</svg>
+<div class="mini-flow">
+<div class="mini-step product" data-track=""><span>产品</span><div><b>规格与产品原型</b></div></div>
+<div class="mini-step ux" data-track=""><span>体验</span><div><b>交互与视觉</b></div></div>
+<div class="mini-step dev" data-track="design"><span>工程</span><div><b>技术方案</b></div></div>
+<div class="mini-step dev" data-track="design"><span>工程</span><div><b>工程方案评审</b><small>打回后重做技术方案</small></div></div>
+<div class="mini-step qa" data-track="design"><span>质量</span><div><b>质量方案挑战</b><small>打回后重做技术方案</small></div></div>
+<div class="mini-step qa" data-track="plan"><span>质量</span><div><b>测试规划</b></div></div>
+<div class="mini-step qa" data-track="plan"><span>质量</span><div><b>独立用例评审</b><small>打回后退回测试规划</small></div></div>
+<div class="mini-step dev" data-track="build"><span>工程</span><div><b>实现与自审</b></div></div>
+<div class="mini-step dev" data-track="build fix"><span>工程</span><div><b>代码评审与提测</b><small>打回后退回原实现或修复</small></div></div>
+<div class="mini-step qa" data-track="fix accept"><span>质量</span><div><b>独立验证</b><small>打回后工程修复，重走评审、提测、验证</small></div></div>
+<div class="mini-step ux" data-track="fix accept"><span>体验</span><div><b>体验走查</b><small>打回后工程修复，重走评审、提测、验证</small></div></div>
+<div class="mini-step product" data-track="accept"><span>产品</span><div><b>产品验收</b><small>打回后质量团队在原构建复核</small></div></div>
+<div class="mini-step qa" data-track="accept"><span>质量</span><div><b>质量交付验收</b><small>打回后质量团队在原构建复核</small></div></div>
+<div class="mini-step qa" data-track=""><span>质量</span><div><b>准出评估</b></div></div>
+<div class="mini-step data" data-track="reuse"><span>知识</span><div><b>经验候选</b></div></div>
+<div class="mini-return" data-track="reuse">负责人确认经验并提交后，新需求按固定版本获取知识。</div>
+</div>
+<ol class="mini-path" aria-label="所选回路的交接顺序"></ol>
+<div class="loop-live" role="status" aria-live="polite" aria-atomic="true"></div>
+</div>
+<figcaption>图 2　总控按阶段交接，上游团队交出的产物经脚本校验后供下游使用。图中合并了代码评审和提测检查。无界面需求跳过体验设计与走查，轻量方案跳过工程方案评审与质量挑战。</figcaption>
+</figure>
+<div class="loop-list">
+<h3>返工回到哪里，何时暂停？</h3>
+<p>每个阶段单独累计有效打回次数。超过对应上限时暂停，交负责人处理。缺件、格式错误等门禁拒绝另计，连续第 3 次拒绝时暂停。</p>
+<dl>
+<div id="return-design"><dt><a href="#d13">方案返工</a><small>两项各 2 次</small></dt><dd>工程方案评审或质量挑战要求修改时，工程重做技术方案，再依次接受两轮独立评审。</dd></div>
+<div id="return-plan"><dt><a href="#d19">用例补正</a><small>2 次</small></dt><dd>独立评审发现覆盖不足，质量团队重新规划并交新版本复审。若漏判红线源自方案，先修订技术方案。</dd></div>
+<div id="return-build"><dt><a href="#d17">工程返工</a><small>两项各 2 次</small></dt><dd>代码评审或提测检查打回时，工程返回本轮的原任务。首次实现退回实现，修复提交退回修复。改动代码后交新提交，重新评审和提测。</dd></div>
+<div id="return-fix"><dt><a href="#d24">缺陷修复</a><small>两项各 3 次</small></dt><dd>独立验证确认阻塞缺陷，或体验走查阻断发布时，工程提交修复。新构建先过工程评审与提测，再由质量团队独立验证、逐单复验。</dd></div>
+<div id="return-accept"><dt><a href="#d25">验收复核</a><small>两项各 2 次</small></dt><dd>产品验收或质量交付验收打回时，质量团队先在同一构建复核、补证。确认实现问题才转缺陷修复。验证通过后重做适用的走查和验收。</dd></div>
+<div id="return-reuse"><dt><a href="#d30">知识复用</a><small>跨需求</small></dt><dd>即使准出建议为不放行，知识团队仍整理经验候选。负责人批准生效并提交后，后续需求可按固定版本、适用范围和权限获取这些依据。</dd></div>
+</dl>
+</div>
+</section>
+<section id="pipeline" aria-labelledby="route-heading">
+<div class="heading" id="route-heading"><h2>一条需求的交付路径</h2>
+<div class="controls enhance">
+<div class="filter" role="group" aria-label="界面类型" id="ui-choice"><button aria-pressed="true">有界面</button><button aria-pressed="false">无界面</button></div>
+<div class="filter" role="group" aria-label="技术方案级别" id="grade-choice"><button aria-pressed="false">轻量</button><button aria-pressed="true">标准</button><button aria-pressed="false">完整</button></div>
+</div></div>
+<p class="hint screen" id="route-info" aria-live="polite">入口检查通过后，按列阅读主流程。修复只在打回时触发。</p>
+<div class="route screen">
+<div class="route-grid">
+<section class="phase"><h4>方案设计<svg aria-hidden="true" class="icon"><use href="#i-next"/></svg></h4>
+<button data-stage="ux-design" aria-pressed="false" aria-controls="route-detail"><span>01</span>体验设计</button>
+<button data-stage="tech-design" aria-pressed="true" aria-controls="route-detail"><span>02</span>技术方案</button>
+<button data-stage="tech-review" aria-pressed="false" aria-controls="route-detail"><span>03</span>工程方案评审</button>
+<button data-stage="design-challenge" aria-pressed="false" aria-controls="route-detail"><span>04</span>质量方案挑战</button>
+</section>
+<section class="phase"><h4>测试准备与实现<svg aria-hidden="true" class="icon"><use href="#i-next"/></svg></h4>
+<button data-stage="test-planning" aria-pressed="false" aria-controls="route-detail"><span>05</span>测试规划</button>
+<button data-stage="test-case-review" aria-pressed="false" aria-controls="route-detail"><span>06</span>独立用例评审</button>
+<button data-stage="implementation" aria-pressed="false" aria-controls="route-detail"><span>07</span>代码实现</button>
+</section>
+<section class="phase"><h4>评审与验证<svg aria-hidden="true" class="icon"><use href="#i-next"/></svg></h4>
+<button data-stage="engineering-review" aria-pressed="false" aria-controls="route-detail"><span>08</span>工程代码评审</button>
+<button data-stage="build-check" aria-pressed="false" aria-controls="route-detail"><span>09</span>提测检查</button>
+<button data-stage="verification" aria-pressed="false" aria-controls="route-detail"><span>10</span>独立验证</button>
+<button data-stage="ux-review" aria-pressed="false" aria-controls="route-detail"><span>11</span>体验走查</button>
+</section>
+<section class="phase"><h4>验收与沉淀</h4>
+<button data-stage="product-acceptance" aria-pressed="false" aria-controls="route-detail"><span>12</span>产品验收</button>
+<button data-stage="quality-review" aria-pressed="false" aria-controls="route-detail"><span>13</span>质量交付验收</button>
+<button data-stage="release-gate" aria-pressed="false" aria-controls="route-detail"><span>14</span>准出评估</button>
+<button data-stage="knowledge-capture" aria-pressed="false" aria-controls="route-detail"><span>15</span>经验沉淀</button>
+</section>
+</div>
+<div class="route-detail" id="route-detail" aria-live="polite" aria-atomic="true"></div>
+</div>
+<div class="route-foot screen"><button data-stage="fix" aria-controls="route-detail" aria-pressed="false">查看修复分支</button><span>独立验证或体验走查打回后，修复提交要重新评审和提测。</span></div>
+<div class="print-only"><p class="hint">下表列出有界面、标准或完整级新需求的主流程。无界面跳过两项体验工作，轻量方案跳过工程方案评审与质量方案挑战。修复按需触发。</p>
+<table class="stack">
+<thead><tr><th scope="col">阶段</th><th scope="col">团队</th><th scope="col">交付与去向</th></tr></thead>
+<tbody><tr><td data-label="阶段">体验设计</td><td data-label="团队">体验</td><td data-label="交付与去向">交互原型、文案、适配报告及适用的视觉稿。半自动在此确认最终设计。</td></tr>
+<tr><td data-label="阶段">技术方案</td><td data-label="团队">工程</td><td data-label="交付与去向">工程方案和代码设计。脚本生成技术决策档案。</td></tr>
+<tr><td data-label="阶段">工程方案评审</td><td data-label="团队">工程</td><td data-label="交付与去向">tech-review.md。需要修改时退回技术方案。</td></tr>
+<tr><td data-label="阶段">质量方案挑战</td><td data-label="团队">质量</td><td data-label="交付与去向">design-challenge.md。打回后重新设计，再做两轮独立评审。</td></tr>
+<tr><td data-label="阶段">测试规划</td><td data-label="团队">质量</td><td data-label="交付与去向">测试策略、用例和专项分工。通过后固定用例版本。</td></tr>
+<tr><td data-label="阶段">独立用例评审</td><td data-label="团队">质量</td><td data-label="交付与去向">用例评审与红线范围报告。覆盖不足退回测试规划。</td></tr>
+<tr><td data-label="阶段">代码实现</td><td data-label="团队">工程</td><td data-label="交付与去向">代码提交、简化记录和工程自审报告。</td></tr>
+<tr><td data-label="阶段">工程代码评审</td><td data-label="团队">工程</td><td data-label="交付与去向">工程评审报告。打回原实现或修复任务，改代码后交新提交。</td></tr>
+<tr><td data-label="阶段">提测检查</td><td data-label="团队">工程</td><td data-label="交付与去向">执行原件和提测说明。打回原实现或修复任务。</td></tr>
+<tr><td data-label="阶段">独立验证</td><td data-label="团队">质量</td><td data-label="交付与去向">质量审查、验收报告和证据清单。确认阻塞缺陷后转入修复。</td></tr>
+<tr><td data-label="阶段">体验走查</td><td data-label="团队">体验</td><td data-label="交付与去向">可用性与还原度报告。阻断发布时转入修复。</td></tr>
+<tr><td data-label="阶段">产品验收</td><td data-label="团队">产品</td><td data-label="交付与去向">acceptance.md。阻塞意见交质量团队在原构建复核。</td></tr>
+<tr><td data-label="阶段">质量交付验收</td><td data-label="团队">质量</td><td data-label="交付与去向">交付验收报告。材料不足退回独立验证。</td></tr>
+<tr><td data-label="阶段">准出评估</td><td data-label="团队">质量</td><td data-label="交付与去向">准出报告。即使建议不放行，也继续沉淀经验。</td></tr>
+<tr><td data-label="阶段">经验沉淀</td><td data-label="团队">知识</td><td data-label="交付与去向">knowledge/candidates.md。通过后等待负责人决定，连续两次失败暂停。</td></tr>
+<tr><td data-label="阶段">缺陷修复</td><td data-label="团队">工程</td><td data-label="交付与去向">提交必须区别于原构建。重走工程代码评审、提测检查和独立验证。</td></tr>
+</tbody></table>
+</div>
+</section>
+<article class="chapter" id="system">
+<div class="text">
+<div class="folio">第 01 篇</div>
+<h2>系统边界与团队分工</h2>
+<p class="lead">同一条需求可能先在主会话里澄清，再交给几个互不共享对话的执行者。换一个会话后，谁知道上一次交到了哪里，又凭什么继续？</p>
+<h3 id="d01" data-no="决策 01">让脚本判断阶段能否推进</h3>
+<p>Volvra 是运行在 Cursor、Codex 等宿主中的交付工作流插件。主会话加载 <code>volvra-flow-owner</code>，负责理解用户意图、准备材料、安排执行和转达问题。它每次从 <code>flow.py next</code> 取得任务，等团队交回成果后调用 <code>complete</code>。只有流程脚本能更新需求状态。</p>
+<figure>
+<svg class="scheme map" viewBox="0 0 610 392" role="img" aria-labelledby="system-title system-desc">
+<title id="system-title">Volvra 的调度与文件交接</title>
+<desc id="system-desc">主会话运行流程脚本，派发团队任务，按流程给出的命令组装上下文。流程脚本读阶段配置并维护状态，团队写产物与回执，知识脚本从固定版本读取知识并生成上下文。流程脚本核对交付文件。</desc>
+<defs><marker id="arr" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0 6 3 0 6Z" fill="#4c72af"/></marker></defs>
+<g stroke="#c1d4eb" fill="white">
+<rect x="200" y="20" width="210" height="55" rx="9" fill="#204fbe" stroke="none"/>
+<rect x="19" y="146" width="164" height="73" rx="9"/>
+<rect x="223" y="146" width="164" height="73" rx="9"/>
+<rect x="427" y="146" width="164" height="73" rx="9"/>
+<rect x="15" y="284" width="580" height="88" rx="9" fill="#e4f4f1" stroke="#a3d5c9"/>
+<path d="M204 302v52M405 302v52" stroke="#9acabd"/>
+</g>
+<g stroke="#4c72af" stroke-width="1.7" fill="none" marker-end="url(#arr)">
+<path d="M200 48H101V142"/><path d="M305 75V142"/><path d="M410 48H509V142"/>
+<path d="M101 219V280"/><path d="M305 219V280"/><path d="M509 219V280"/>
+<path d="M242 284V266H160V222" stroke-dasharray="4 3"/>
+</g>
+<g text-anchor="middle">
+<text x="305" y="54" class="white">主会话总控</text>
+<text x="146" y="113" class="small">查下一步</text><text x="350" y="113" class="small">派任务</text><text x="550" y="113" class="small">按需打包</text>
+<text x="101" y="176">流程脚本</text><text x="101" y="200" class="small">flow.py</text>
+<text x="305" y="176">团队执行者</text><text x="305" y="200" class="small">团队专业技能</text>
+<text x="509" y="176">知识脚本</text><text x="509" y="200" class="small">kb.py</text>
+<text x="63" y="255" class="small">更新</text><text x="203" y="254" class="small">校验</text><text x="343" y="255" class="small">写入</text><text x="551" y="255" class="small">组装</text>
+<text x="108" y="323">需求状态</text><text x="108" y="348" class="small">flow/state.json</text>
+<text x="305" y="323">产物与回执</text><text x="305" y="348" class="small">flow/receipts/ 等</text>
+<text x="501" y="323">上下文包</text><text x="501" y="348" class="small">context/</text>
+</g>
+</svg>
+<figcaption>实线表示调用或写入，虚线表示校验团队交付。底部三个区域都在目标项目的需求目录中。脚本不直接调用宿主的代理接口。</figcaption>
+</figure>
+<p>流程脚本从插件的 <code>delivery-flow/stages.json</code> 读取规则。运行记录则留在目标项目的 <code>workspace/&lt;需求标识&gt;/flow/state.json</code>。知识脚本从项目知识库的固定提交读取内容，按阶段生成上下文和清单，执行者按派发范围读取。这样，升级插件、修订需求和更新知识可以各自留痕。</p>
+<p>这条边界让新会话能从磁盘恢复进度。代价是每一次交接都得形成可核验的记录。只有对话中的一句“测试通过”，下游无法知道测试针对哪个提交，也无法复查附件。总控若发现缺件，应把原始错误交回执行团队。</p>
+<h3 id="d02" data-no="决策 02">用同一份 Owner 技能定义团队职责</h3>
+<p>Owner 是团队的技能入口。它规定职责、选择专业技能、说明交付标准。<code>owner</code> 标识这份技能，<code>owner_skill</code> 给出实际文件路径。安装插件后，主会话和通用子代理都能读同一份定义，避免两套角色说明逐渐分歧。</p>
+<table class="stack">
+<thead><tr><th scope="col">团队与入口</th><th scope="col">接收的问题</th><th scope="col">交给下游的依据</th></tr></thead>
+<tbody><tr><td data-label="团队与入口">产品<br><code>product</code></td><td data-label="接收的问题">用户要达成什么，哪些情况算失败？</td><td data-label="交给下游的依据">原始意图、PRD、适用的产品原型和最终验收结论。</td></tr>
+<tr><td data-label="团队与入口">体验<br><code>ux</code></td><td data-label="接收的问题">用户能否完成任务，出错后能否恢复？</td><td data-label="交给下游的依据">交互、文案、视觉、适配说明及独立走查报告。</td></tr>
+<tr><td data-label="团队与入口">工程<br><code>dev</code></td><td data-label="接收的问题">现有实现有哪些约束，哪种改法值得承担风险？</td><td data-label="交给下游的依据">调查、方案、决策档案的输入、代码提交和提测原件。</td></tr>
+<tr><td data-label="团队与入口">质量<br><code>qa</code></td><td data-label="接收的问题">哪些反例能推翻方案或验收结论？</td><td data-label="交给下游的依据">测试计划、独立审查、证据、缺陷和准出建议。</td></tr>
+<tr><td data-label="团队与入口">知识<br><code>data</code></td><td data-label="接收的问题">哪些项目事实可复用，谁批准过，何时复核？</td><td data-label="交给下游的依据">项目画像、知识条目、上下文包和经验候选。</td></tr>
+</tbody></table>
+<p>入口名按 <code>volvra-&lt;入口&gt;-owner</code> 组成。例如，工程团队对应 <code>volvra-dev-owner</code>。同一个 Owner 可由不同会话加载。工程作者和独立工程评审者就使用相同的职责定义，各自只执行当次指定的专业技能。</p>
+<h3 id="d03" data-no="决策 03">分开指定执行方式与隔离要求</h3>
+<code>execution</code> 回答在哪个会话做。工程、质量默认委派，体验设计、产品验收、经验沉淀通常在主会话执行。<code>isolation</code> 回答哪些信息不能提前知道。要求隔离的阶段优先使用新上下文，即使团队通常在主会话工作。
+<p>盲测若先读了设计稿，执行者就会沿着作者预想的路线操作。总控先交角色、目标、场景与构建，待盲测报告落盘再交稿件。用例评审同样把原始输入与 <code>review_inputs</code> 分开发送。</p>
+<div class="note"><strong>独立性有两道检查</strong>脚本可以查会话标识是否缺失或复用。宿主和总控还要保证执行者确实没有继承前文。强制独立的评审做不到隔离时，交 <code>needs-human</code>。允许降级的任务须披露 <code>degraded</code> 和具体缺口。</div>
+</div>
+<aside class="margin"><nav aria-label="第 1 篇决策"><a href="#d01">让脚本判断阶段能否推进</a><a href="#d02">用同一份 Owner 技能定义团队职责</a><a href="#d03">分开指定执行方式与隔离要求</a></nav><h4>对照源码</h4><code>delivery-flow/skills/volvra-flow-owner/SKILL.md</code><code>delivery-flow/stages.json</code><code>teams/*/skills/volvra-*-owner/SKILL.md</code><code>flow.py</code><code>Flow.next_action</code></aside>
+</article>
+<article class="chapter" id="state">
+<div class="text">
+<div class="folio">第 02 篇</div>
+<h2>状态机与阶段回执</h2>
+<p class="lead">程序读到了回执，能否据此进入下一步？答案取决于回执是否合法、结论是什么，以及这个阶段如何处理失败。</p>
+<h3 id="d04" data-no="决策 04">用配置描述路径，由脚本处理例外</h3>
+<code>stages.json</code> 的 <code>order</code> 列出 15 个候选阶段。<code>Flow.next_stage</code> 顺序查找第一个满足 <code>when</code> 的阶段。<code>artifacts_when</code> 追加条件产物，<code>conclusions</code> 定义报告结论行的读法。跨文件一致性、构建、证据与缺陷检查由 Python 模块处理。
+<p>入口检查 <code>entry</code> 在主流程之前执行。只有独立验证或体验走查打回时才进入 <code>fix</code> 分支。新流程中的修复通过后直接转到工程代码评审。若调整阶段顺序，还要联查失败去向、交接输入和修订后保留的结果。</p>
+<table class="stack">
+<thead><tr><th scope="col">状态或动作</th><th scope="col">产生条件</th><th scope="col">总控如何继续</th></tr></thead>
+<tbody><tr><td data-label="状态或动作"><code>preparing</code></td><td data-label="产生条件">已准备或重开需求。</td><td data-label="总控如何继续">按 <code>prepare</code> 动作补材料，过入口后 <code>start</code>。</td></tr>
+<tr><td data-label="状态或动作"><code>running</code></td><td data-label="产生条件">有待执行的阶段。</td><td data-label="总控如何继续">只在 <code>action=run-stage</code> 时派发。</td></tr>
+<tr><td data-label="状态或动作"><code>paused</code></td><td data-label="产生条件">待确认、授权不足或重试超限。</td><td data-label="总控如何继续">核对 <code>pause.kind</code>，用本次答复恢复。</td></tr>
+<tr><td data-label="状态或动作"><code>awaiting-decision</code></td><td data-label="产生条件">经验沉淀通过。</td><td data-label="总控如何继续">提供准出建议与档案，等负责人决定。</td></tr>
+<tr><td data-label="状态或动作"><code>aborted</code></td><td data-label="产生条件">用户明确终止。</td><td data-label="总控如何继续">保留原因，停止派发。</td></tr>
+</tbody></table>
+<code>branch-required</code> 和 <code>revision-required</code> 是下一步动作。前者提示分支不符，后者列出基线变化。两者都只提示下一步怎么处理，状态字段另行保存。重新查询 <code>next</code> 本身不消耗执行轮次。
+<h3 id="d05" data-no="决策 05">先验证候选状态，再保存本轮结果</h3>
+<p>阶段任务有两种输出。<code>artifacts</code> 列出执行者必须提交的文件，<code>generated_artifacts</code> 列出脚本根据记录生成的文件。执行者用 <code>stage</code>、<code>owner</code>、<code>attempt</code> 和 <code>revision</code> 对准当前任务，回执里列齐前一类文件。跳过的技能要写明原因。</p>
+<code>complete</code> 检查当前阶段、材料基线和交接文件，从 <code>flow/receipts/&lt;阶段&gt;-&lt;尝试号&gt;.json</code> 读取回执。脚本在状态副本上依次核对身份与产物、取证和缺陷、技术决策、红线与工程要求。后面的检查一旦拒绝回执，前面拟登记的缺陷或决定也不会混进有效状态。
+<figure><pre>{
+  "stage": "verification", "attempt": 2, "revision": 0,
+  "owner": "volvra-qa-owner", <b>"verdict": "fail"</b>,
+  "blocking_issues": [{
+    "id": "BUG-001", "severity": "P0", "open": true,
+    "blocks_release": true, "source": "quality/defects.md"
+  }]
+}</pre><figcaption>验证回执节选。实际提交还要按派发填写构建、隔离结果、执行者、产物和其他必填字段。</figcaption></figure>
+<p>脚本先将状态写入临时文件，再替换 <code>state.json</code>。同一需求的取证和状态更新等写操作使用互斥锁。候选状态保护的是流程记录。已运行的测试和已写出的附件仍在磁盘上，门禁拒绝后应核对已归档的记录，再决定是否需要重测。</p>
+<h3 id="d06" data-no="决策 06">为材料错误和业务打回分别计数</h3>
+<table class="stack">
+<thead><tr><th scope="col">返回结果</th><th scope="col">示例</th><th scope="col">状态变化</th></tr></thead>
+<tbody><tr><td data-label="返回结果">门禁拒绝</td><td data-label="示例">报告写“打回”，回执却写 <code>pass</code>。</td><td data-label="状态变化">在原阶段补交，记录 <code>gate-fail</code>。连续第 3 次拒绝时暂停。</td></tr>
+<tr><td data-label="返回结果">有效的 <code>fail</code></td><td data-label="示例">验证确认存在阻塞缺陷，报告与回执一致。</td><td data-label="状态变化">保留失败证据，按 <code>on_fail</code> 转入修复。验证最多回环 3 次。</td></tr>
+<tr><td data-label="返回结果"><code>needs-human</code></td><td data-label="示例">无法取得独立评审环境，或缺少授权。</td><td data-label="状态变化">保留待决事项，暂停在当前阶段，处理后再执行。</td></tr>
+<tr><td data-label="返回结果">有效的 <code>pass</code></td><td data-label="示例">结论与产物一致，各项检查通过。</td><td data-label="状态变化">通常进入下一个适用阶段。还有人工待决项时可以暂停。</td></tr>
+</tbody></table>
+<code>runs</code> 用于生成下一份回执的序号，<code>attempts</code> 统计连续门禁错误，<code>loops</code> 跟踪有效打回。方案挑战与用例评审各允许回环 2 次。分支不符时先恢复目标分支，原回执仍可用，不消耗门禁重试。
+<div class="note"><strong>调度时要读返回动作</strong>准出评估设置了 <code>fail_continues</code>。一份合法的“建议不放行”报告仍会触发经验沉淀。只查看命令退出码，会把“回执已受理”误读为“允许发布”。</div>
+</div>
+<aside class="margin"><nav aria-label="第 2 篇决策"><a href="#d04">用配置描述路径，由脚本处理例外</a><a href="#d05">先验证候选状态，再保存本轮结果</a><a href="#d06">为材料错误和业务打回分别计数</a></nav><h4>对照源码</h4><code>delivery-flow/stages.json</code><code>flow.py</code><code>Flow.applicable</code><code>Flow.next_action</code><code>Flow.complete</code><code>Flow.validate_receipt</code><code>Flow.accept</code><code>Flow.reject</code><code>test_flow.py</code><code>test_modes.py</code></aside>
+</article>
+<article class="chapter" id="history">
+<div class="text">
+<div class="folio">第 03 篇</div>
+<h2>文档历史与修订</h2>
+<p class="lead">产品改过三次原型，工程又重做了一次方案。验收时，怎样找到用户确认的那一版，并证明今天的测试仍然有效？</p>
+<h3 id="d07" data-no="决策 07">固定工作路径，按内容保存历史</h3>
+<p>需求目录 <code>workspace/&lt;需求标识&gt;/</code> 保留一份现行 <code>prd.md</code>。下游按 <code>inputs</code> 读取本轮指定文件，不根据文件名后缀或修改时间猜测版本。澄清问答和 PRD 评审按轮追加，普通阶段报告在指定路径更新。脚本在入口和有效交付时记录文件摘要，确认记录指向对应版本。</p>
+<figure><div class="pathline"><div>当前文件<small>按路径交接</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>内容摘要<small>核对字节</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>历史记录<small>关联阶段和轮次</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>导出副本<small>对照旧稿</small></div></div><figcaption>已交付的报告和原始测试附件分别留存。导出一份报告不会自动带走证据目录。</figcaption></figure>
+<p>只依赖 Git 会漏掉用户确认时还没提交的稿件。若当前提交里有逐字节相同的文件，文档历史直接引用 Git 对象。其余文件按内容去重，压缩保存在 <code>flow/.history/objects/</code>。换行符不同也会保留实际版本。备份时要同时保存需求目录和相关 Git 历史。</p>
+<h3 id="d08" data-no="决策 08">给每种变化单独编号</h3>
+<table class="stack">
+<thead><tr><th scope="col">标识</th><th scope="col">回答的问题</th><th scope="col">误用的后果</th></tr></thead>
+<tbody><tr><td data-label="标识"><code>revision</code></td><td data-label="回答的问题">这次交付基于哪一轮需求、设计和方案？</td><td data-label="误用的后果">旧回执被拿来确认修订后的工作。</td></tr>
+<tr><td data-label="标识"><code>attempt</code></td><td data-label="回答的问题">同一阶段第几次提交回执？</td><td data-label="误用的后果">补件时覆盖失败现场。</td></tr>
+<tr><td data-label="标识"><code>record</code></td><td data-label="回答的问题">基线引用哪次文件记录？</td><td data-label="误用的后果">用工作区最新文件代替用户当时看到的材料。</td></tr>
+<tr><td data-label="标识"><code>build_commit</code></td><td data-label="回答的问题">评审、测试和验收针对哪份代码？</td><td data-label="误用的后果">把旧提交的成功结果记给新实现。</td></tr>
+<tr><td data-label="标识"><code>knowledge_commit</code></td><td data-label="回答的问题">生效画像与知识条目取自哪次提交？</td><td data-label="误用的后果">交付中途悄悄变更需求依据。</td></tr>
+</tbody></table>
+<p>技术决策还有独立的版本序号。档案里的 <code>updates[].revision</code> 指向某一项决定的版本，<code>flow_revision</code> 才对应整条需求的修订号。一次 UX 修订并不意味着所有技术选择都变了。</p>
+<h3 id="d09" data-no="决策 09">从最早受影响的阶段重新交付</h3>
+<p>派发前发现基线变化时，<code>next</code> 在 <code>revision-required</code> 中列出 <code>changed_files</code> 和 <code>affected_stages</code>。误改先用 <code>history</code> 查记录，再用 <code>restore</code> 导出到需求目录之外的新目录，核对后恢复。导出本身不改分支、现行稿或状态。</p>
+<table class="stack">
+<thead><tr><th scope="col">修订目标</th><th scope="col">什么发生了变化</th><th scope="col">保留与重跑</th></tr></thead>
+<tbody><tr><td data-label="修订目标"><code>requirements</code></td><td data-label="什么发生了变化">业务规则、澄清、产品流程或原型。</td><td data-label="保留与重跑">回到准备阶段，重做独立评审和适用的确认。旧记录留档。</td></tr>
+<tr><td data-label="修订目标"><code>ux</code></td><td data-label="什么发生了变化">替换正式稿、变更交互或视觉，产品规则不变。</td><td data-label="保留与重跑">保留需求确认，从体验设计重跑。</td></tr>
+<tr><td data-label="修订目标"><code>tech</code></td><td data-label="什么发生了变化">关键实现取舍被推翻或检查计划改变。</td><td data-label="保留与重跑">保留需求和体验成果，从技术方案重跑，再规划测试。</td></tr>
+</tbody></table>
+<p>修订会递增需求版本，清空当前构建和测试计划。未消解的缺陷交给新一轮实现，原始单据和证据仍可查。普通修订沿用知识提交。要更换知识依据，需经负责人决定并在需求修订时显式使用 <code>--refresh-knowledge</code>。</p>
+<div class="note"><strong>改动范围决定入口</strong>只换按钮颜色可从体验设计重做。若把“清理前允许恢复”改成“任务启动后不可恢复”，用户能否撤销操作这条规则变了，即使只动了按钮，也要重开需求。</div>
+</div>
+<aside class="margin"><nav aria-label="第 3 篇决策"><a href="#d07">固定工作路径，按内容保存历史</a><a href="#d08">给每种变化单独编号</a><a href="#d09">从最早受影响的阶段重新交付</a></nav><h4>对照源码</h4><code>document_history.py</code><code>product_records.py</code><code>flow.py</code><code>Flow.capture_baseline</code><code>Flow.check_handoff</code><code>Flow.revise</code><code>test_documents.py</code><code>docs/design/document-history.md</code></aside>
+</article>
+<article class="chapter" id="product">
+<div class="text">
+<div class="folio">第 04 篇</div>
+<h2>项目接入与产品设计</h2>
+<p class="lead">一份外部视觉稿既不能说明项目能否构建，也未必定义了数据删除失败时用户会看到什么。入口把项目条件、产品意图和设计来源分开核对。</p>
+<h3 id="d10" data-no="决策 10">开工前先确认项目能验证什么</h3>
+<p>新项目没有可运行代码，要求先出实测基线会让接入无从开始。知识团队先登记约束，工程建立最小可运行骨架，知识团队再基于骨架提交实测并补齐画像。存量项目直接调查现有代码、工具和测试环境，保留已确认的约束。</p>
+<table class="stack">
+<thead><tr><th scope="col">入口检查</th><th scope="col">脚本关注的证据</th><th scope="col">条件未满足时</th></tr></thead>
+<tbody><tr><td data-label="入口检查">项目画像</td><td data-label="脚本关注的证据"><code>.volvra/knowledge/profile.md</code> 已生效，版本为正整数，确认人、日期和基线提交可查。</td><td data-label="条件未满足时">缺少已提交的知识库，或画像与固定提交不一致，会阻断启动。</td></tr>
+<tr><td data-label="入口检查">测试环境</td><td data-label="脚本关注的证据">画像第八节登记工具和环境，已验证或明确不适用。</td><td data-label="条件未满足时">缺失、待验证或实际未通过，先补环境或授权。</td></tr>
+<tr><td data-label="入口检查">工程基线</td><td data-label="脚本关注的证据">画像第二节记录构建、测试、静态检查的基线结果。</td><td data-label="条件未满足时">入口给出 <code>warnings</code>，提测时仍要检查当前构建。</td></tr>
+</tbody></table>
+<code>preflight</code> 只读检查，提供需求标识时还检查入口材料。<code>start</code> 通过后才创建或切换到 <code>artifact/&lt;需求标识&gt;</code>，并固定知识版本。HEAD 游离、工作区有冲突或目标分支指向其他提交时，先核对现场，避免重置分支。
+<h3 id="d11" data-no="决策 11">分别保存原始意图、工作稿和确认</h3>
+<p>把用户原话与材料存入 <code>sources/</code>，产品团队在 <code>prd.md</code> 和适用的可操作原型中补齐规则。澄清记录保留原话，条款通过 <code>〔澄清 C-01〕</code> 等编号引用。独立评审者先读原件、封存原意清单，再看工作稿。增量复核接在首轮之后，仍有分歧时集中列出决定，按答复核对落实情况。</p>
+<p>入口读取最后一轮评审记录，只接受“可交付”或“修改后交付”。PRD 第 9 节要引用可验收的条款编号，第 8 节待决事项要有当前假设。脚本能发现空白假设，判断它能否支撑开工仍要看业务后果。</p>
+<p>半自动 <code>semi</code> 接受“待确认”的规格，先确认规格与适用原型，有界面再确认最终体验。全自动 <code>auto</code> 接受“AI 已确认”，由执行者记录假设和依据。两者都可复用“已确认”的规格。<code>prepare</code> 固定模式，恢复时按原模式继续。<code>--auto</code> 只改变常规确认安排，授权、独立评审和质量检查继续生效。</p>
+<p>人工确认绑定当前版本。总控展示 <code>pause.artifacts</code> 指向的成果，将明确答复写入文件，再用 <code>resume --confirm</code> 提交相应类型和决定文件。答复追加到 <code>flow/decisions.md</code>。普通异常恢复不能替代需求或 UX 确认。</p>
+<h3 id="d12" data-no="决策 12">按设计稿覆盖范围补缺</h3>
+<code>--project</code> 判断产品是否有既有设计体系，<code>--existing-code</code> 判断是否涉及已有代码。一个沿用老产品视觉的新模块可以同时需要复用组件和设计新接口。这两个判断不能互相替代。
+<table>
+<thead><tr><th scope="col">可用材料</th><th scope="col">体验团队怎么处理</th></tr></thead>
+<tbody><tr><td>完整视觉或交互与视觉齐全</td><td>正式稿放 <code>sources/design/</code>。默认复用外部视觉，记录采用范围和规格，补缺失交互。</td></tr>
+<tr><td>仅交互或局部稿</td><td>沿用已给部分，补页面和异常状态，交 H5 视觉稿与规格。</td></tr>
+<tr><td>无正式稿</td><td>存量产品从组件和页面提取规范。新产品优先用已有偏好。半自动缺偏好时收集 <code>style</code>，全自动可自主设计。</td></tr>
+<tr><td>无需新视觉</td><td>纯文案等改动可选 <code>visual_source=skip</code>，仍有交互交付。无界面需求才跳过体验设计和走查。</td></tr>
+</tbody></table>
+<div class="note"><strong>原型、设计、实测各回答一个问题</strong>产品原型验证流程和规则。体验稿说明加载、失败、恢复、字号与多屏适配。真机行为要在被测构建上复核。网页里能切换折叠屏预览，不能据此认定真机切屏时清理任务仍能安全恢复。</div>
+</div>
+<aside class="margin"><nav aria-label="第 4 篇决策"><a href="#d10">开工前先确认项目能验证什么</a><a href="#d11">分别保存原始意图、工作稿和确认</a><a href="#d12">按设计稿覆盖范围补缺</a></nav><h4>对照源码</h4><code>flow.py</code><code>Flow.project_checks</code><code>Flow.check_entry</code><code>Flow.schedule_confirmation</code><code>design_plan</code><code>product_records.py</code><code>test_modes.py</code><code>teams/experience-polish/standards/visual-fidelity-standard.md</code></aside>
+</article>
+<article class="chapter" id="decisions">
+<div class="text">
+<div class="folio">第 05 篇</div>
+<h2>技术方案与红线</h2>
+<p class="lead">把清理期限从 30 天改成 7 天，代码可能只差一个常量。已经放进回收站的照片却可能在升级后立即过期。方案应该按哪一种影响定级？</p>
+<h3 id="d13" data-no="决策 13">按后果和可逆性确定方案级别</h3>
+<p>工程先区分 <code>new</code>、<code>existing</code> 和 <code>mixed</code>。新建部分要核实关键假设，存量部分要查明哪些模块读写数据、失败后如何恢复。混合方案同时说明新模块边界与旧系统接入点。再按实际影响取最高级别。</p>
+<table class="stack">
+<thead><tr><th scope="col">定级</th><th scope="col">触发示例</th><th scope="col">设计阶段的额外要求</th></tr></thead>
+<tbody><tr><td data-label="定级">轻量 <code>light</code></td><td data-label="触发示例">可撤回，限于单模块，不改接口或数据，且无更高风险。</td><td data-label="设计阶段的额外要求">说明范围、影响与验证。仍须交代码设计和检查计划。</td></tr>
+<tr><td data-label="定级">标准 <code>standard</code></td><td data-label="触发示例">跨模块、并发、接口变化、关键预研或必验决定。</td><td data-label="设计阶段的额外要求">独立工程评审核对约束与成本，质量团队再从用户后果挑战。</td></tr>
+<tr><td data-label="定级">完整 <code>full</code></td><td data-label="触发示例">任何红线适用，或受影响方难以撤回的决定。</td><td data-label="设计阶段的额外要求">另逐项核对授权、失效保护和验证。方案通过后仍要用本次构建取证。</td></tr>
+</tbody></table>
+<p>质量挑战先从规格独立构造反例，再看工程依据与评审结论。标准级和完整级要求方案作者、工程评审者、质量挑战者使用不同会话。一方打回后，改完方案要重做两轮评审。不能通过降为轻量跳过复核。</p>
+<h3 id="d14" data-no="决策 14">给关键决定保留能推翻它的证据</h3>
+<p>技术方案回执的 <code>technical_decisions</code> 以 <code>TD-001</code> 等编号记录选择。跨需求引用时还要带需求标识。只有确实没有关键取舍且从未登记过决定的轻量方案，才可提交空列表并说明理由。</p>
+<table>
+<thead><tr><th scope="col">决策字段</th><th scope="col">清理任务示例（假设）</th></tr></thead>
+<tbody><tr><td>背景与依据</td><td>规则要求保留已恢复的照片。调查发现扫描和实际清理间可能有时间差，恢复入口也会更新同一条记录。</td></tr>
+<tr><td>选择与备选</td><td>执行前在事务中按版本和删除状态争取清理权。仅用扫描列表可以少读一次，但会漏掉扫描后的恢复。</td></tr>
+<tr><td>成本与重评</td><td>增加条件检查，冲突时跳过这一项。若恢复已成功仍能清理原件，必须重查实现及并发假设。</td></tr>
+<tr><td>验证与可逆性</td><td>人为暂停扫描后的任务，先恢复再继续，检查原件与索引。停用任务能阻止后续清理，无法找回已误删的原件。</td></tr>
+</tbody></table>
+<p>回执还要说明规格引用和决策主体 <code>actor</code>。后续阶段按派发的 <code>decision_ids</code> 提交 <code>decision_updates</code>。执行漏了版本检查，先归因实现，选择本身可记 <code>unverified</code>。按方案正确实现后仍出现反例，才有依据把 <code>refuted</code> 与 <code>cause=decision</code> 一起登记。</p>
+<p>有效的通过和打回都可留下证据。改选时保留原编号并写 <code>revision_reason</code>。脚本先保存状态，再生成 <code>engineering/technical-decisions.json</code> 和同名 Markdown。导出中断后，<code>next</code> 可从状态重建两份文件。</p>
+<h3 id="d15" data-no="决策 15">把红线落实到决定、用例和构建</h3>
+<table>
+<thead><tr><th scope="col">编号与风险</th><th scope="col">需要查证的后果</th></tr></thead>
+<tbody><tr><td>R01 用户数据资产</td><td>原件、历史数据或唯一副本会不会丢失或损坏？</td></tr>
+<tr><td>R02 用户隐私</td><td>哪些个人信息会被读取、推断、留存或共享？</td></tr>
+<tr><td>R03 信息安全</td><td>身份、权限、密钥或隔离边界是否变化？</td></tr>
+<tr><td>R04 法律与合规</td><td>处理活动是否触及适用要求或对外承诺？</td></tr>
+<tr><td>R05 用户自主权</td><td>默认操作、撤回或取消是否真的尊重用户选择？</td></tr>
+<tr><td>R06 资金与权益</td><td>扣款、退款、结算或权益是否可能出错？</td></tr>
+<tr><td>R07 系统与设备</td><td>资源使用会不会影响系统、设备或其他应用？</td></tr>
+<tr><td>R08 AI 与第三方</td><td>模型、SDK 或外部服务能收到什么、代做什么？</td></tr>
+</tbody></table>
+<p>产品把禁止后果写进验收条款。工程通过 <code>design_guards.red_lines</code> 将适用编号关联到保护决定，说明其余项的排除依据。用例评审者独立核对全部八项。每条适用红线分别派发验证，准出前再由独立评审者追溯报告与原件。</p>
+<figure><div class="pathline"><div>风险 R01<small>保留原件</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>决定 TD-001<small>提交前复核</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>用例 TC-01<small>P0 数据回读</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>本次构建<small>独立复核</small></div></div><figcaption>红线和保护决定写在同一条 P0 用例中。R01 须包含 data 取证，验证时实际回读数据。</figcaption></figure>
+<p>工程还要分别判断产品埋点、技术观测和故障应对。可选不做、暂缓、复用或新增。暂缓写重评条件，复用与新增说明成本。产品完成率按用户任务去重，技术失败率可按尝试统计。新增采集需说明采样、隐私与退出条件。故障应对需明确触发、降级和演练办法。</p>
+<div class="note"><strong>决定如何进入必验清单</strong>脚本从红线、实际新增采集和选用的故障应对中汇集必验编号。关键预研要先定判据再交实证。仅在文档里写了“可以回滚”，无法证明断网时能停掉正在写入的任务。</div>
+</div>
+<aside class="margin"><nav aria-label="第 5 篇决策"><a href="#d13">按后果和可逆性确定方案级别</a><a href="#d14">给关键决定保留能推翻它的证据</a><a href="#d15">把红线落实到决定、用例和构建</a></nav><h4>对照源码</h4><code>technical_decisions.py</code><code>red_lines.py</code><code>red_line_review.py</code><code>delivery-flow/red-lines.json</code><code>test_design_guards.py</code><code>test_technical_decisions.py</code><code>docs/design/red-line-review.md</code></aside>
+</article>
+<article class="chapter" id="engineering">
+<div class="text">
+<div class="folio">第 06 篇</div>
+<h2>代码评审与提测</h2>
+<p class="lead">代码作者能证明自己跑过测试，评审者还需要知道测的是哪次提交、覆盖了什么，以及失败的命令有没有被后来的一次成功掩盖。</p>
+<h3 id="d16" data-no="决策 16">写代码之前固定检查口径</h3>
+<code>tech-design</code> 同时交付技术方案和 <code>engineering/code-design.md</code>。前者解释为什么选这条路径，后者说清谁有写权限、依赖方向和具体的验证方法。涉及并发时还要标出共享状态、原子边界、取消与恢复时序。
+<code>engineering_plan</code> 记录指标口径、基线、上限、检查命令和豁免依据。至少选择一项与改动相关的非负数值。构建、静态分析、全量单测、回归或冒烟四项必跑。复杂度、重复和架构检查若缺工具，逐项说明替代检查。
+<table class="stack">
+<thead><tr><th scope="col">假设嵌套上限为 4</th><th scope="col">本次测量</th><th scope="col">判定依据</th></tr></thead>
+<tbody><tr><td data-label="假设嵌套上限为 4">存量基线为 5</td><td data-label="本次测量">5 或 4</td><td data-label="判定依据">允许。超限旧代码可持平或改善，技术债仍需跟踪。</td></tr>
+<tr><td data-label="假设嵌套上限为 4">存量基线为 5</td><td data-label="本次测量">6</td><td data-label="判定依据">拒绝。历史超限不提供继续增加的额度。</td></tr>
+<tr><td data-label="假设嵌套上限为 4">混合项目的新模块</td><td data-label="本次测量">5</td><td data-label="判定依据">拒绝。用 <code>new.</code> 前缀单列，不能继承宿主的旧债。</td></tr>
+</tbody></table>
+<p>绑定 <code>measure_from</code> 后，脚本将命令日志的 <code>VOLVRA_METRICS</code> 与填报值核对。未绑定时由作者给出测量依据，评审者复核。把长函数拆成多个转发函数即使降低了数值，仍要解释职责是否更清楚。</p>
+<h3 id="d17" data-no="决策 17">让作者和独立评审者面对同一份提交</h3>
+<figure><div class="pathline"><div>实现或修复<small>简化与自审</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>代码评审<small>独立复核</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>提测检查<small>命令与自测</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>质量验证<small>用户结果</small></div></div><figcaption>评审、提测和验证都跟随同一份代码。返工改了代码，必须用新提交重走这条路径。</figcaption></figure>
+<code>implementation</code> 和 <code>fix</code> 负责改代码。作者先用测试固定行为，再简化、自审并提交，回执填完整提交号和度量。独立工程评审者另开会话，核对可读性、职责与依赖、简化空间、修改成本、并发与扩展。
+<p>每个新问题有稳定编号。阻塞项写明位置、证据、建议改法、风险和复核办法。可延期的债务还要有负责人和重评条件。后续评审用 <code>resolved</code> 逐项回应。若评审或提测打回修复提交，原单重新打开，工程需更新修复依据。</p>
+<h3 id="d18" data-no="决策 18">在独立副本重做每一项提测检查</h3>
+<code>build-check</code> 先核对主干变化。若处理合入条件会改变代码，先退回作者。对照已登记计划，执行者逐条显式调用 <code>engineering-check</code>。每项从候选提交创建独立的临时 Git 副本，归档命令输出、退出码和结果。检查之间不共享临时产物，所以准备依赖也要写入项目命令。
+<p>工程记录位于 <code>engineering/evidence/r&lt;修订&gt;-&lt;轮次&gt;/&lt;检查项&gt;/&lt;序号&gt;/</code>。环境故障可在同一提交重试，旧记录保留。最近一次失败或中断时不能沿用旧成功。全部通过后还要在目标环境自测，把未验证项和日志位置写进 <code>engineering/build-readiness.md</code>。</p>
+<div class="note"><strong>临时副本的边界</strong>独立副本可以排除工作区里未提交文件的影响。命令仍继承宿主权限和环境，执行者必须核对命令用途和授权范围。脚本也无法从退出码判断测试是否漏掉了目标模块。</div>
+</div>
+<aside class="margin"><nav aria-label="第 6 篇决策"><a href="#d16">写代码之前固定检查口径</a><a href="#d17">让作者和独立评审者面对同一份提交</a><a href="#d18">在独立副本重做每一项提测检查</a></nav><h4>对照源码</h4><code>engineering_quality.py</code><code>engineering_metrics.py</code><code>engineering_evidence.py</code><code>test_engineering_quality.py</code><code>test_engineering_evidence.py</code><code>docs/design/engineering-quality.md</code></aside>
+</article>
+<article class="chapter" id="quality">
+<div class="text">
+<div class="folio">第 07 篇</div>
+<h2>用例设计与任务调度</h2>
+<p class="lead">用例写了“清理到期照片”，实现却从拍摄日开始计时。若测试样本恰好在拍摄当天删除，错误实现也能通过。质量团队怎样在开发前发现这种盲区？</p>
+<h3 id="d19" data-no="决策 19">先写能区分错误实现的用例</h3>
+<p>规划阶段从 PRD 第 9 节取出条款编号，建立多对多追溯关系。每条关键规则至少列两种不同的错误实现，并引用能区分它们的用例。<code>quality/test-cases.md</code> 还需写优先级、取证类型、前置数据、操作步骤，以及应该和不应该发生的结果。</p>
+<table class="stack">
+<thead><tr><th scope="col">可能的错误</th><th scope="col">如何构造样本</th><th scope="col">什么现象能揭露它</th></tr></thead>
+<tbody><tr><td data-label="可能的错误">按拍摄时间计时</td><td data-label="如何构造样本">两张照片都拍摄于一年前，移入回收站的时间不同。</td><td data-label="什么现象能揭露它">尚未到期的照片也被删除。</td></tr>
+<tr><td data-label="可能的错误">把“大于等于”写成“大于”</td><td data-label="如何构造样本">固定时钟，让第一张照片刚满 720 小时。</td><td data-label="什么现象能揭露它">到期照片仍有文件和索引。</td></tr>
+<tr><td data-label="可能的错误">只检查扫描时的状态</td><td data-label="如何构造样本">暂停任务，恢复一张已入选的照片，再继续清理。</td><td data-label="什么现象能揭露它">用户刚恢复的照片消失。</td></tr>
+</tbody></table>
+<p>规划通过后，脚本固定用例版本。独立评审者先记录自己识别的风险，再核对 <code>plan_sha256</code>、用例正文与方案。漏测则退回规划，漏判红线若源于方案还要修订技术设计。测试失败后无法靠删去原用例消除失败。</p>
+<h3 id="d20" data-no="决策 20">在串行阶段里按依赖派发专项</h3>
+<p>主流程先做技术方案，再做测试规划，以便引用已经登记的决定。到了 <code>verification</code>，质量团队可以把没有依赖、环境互不干扰的任务并行派发。需要同一账号、设备、测试数据或可写报告的任务要错开，取证命令也按需求串行执行。</p>
+<figure>
+<svg class="scheme" viewBox="0 0 620 282" role="img" aria-labelledby="dag-title dag-desc">
+<title id="dag-title">含修复单的验证任务依赖示意</title><desc id="dag-desc">代码审查和复验交付后可以执行回归。验收还要等所有其他适用专项完成。</desc>
+<defs><marker id="head" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 6 3 0 6Z" fill="#5982bb"/></marker></defs>
+<g fill="none" stroke="#5982bb" stroke-width="2" marker-end="url(#head)">
+<path d="M178 53H210V100H244"/><path d="M178 139H210V100H244"/>
+<path d="M390 100H452"/><path d="M390 223H526V145"/>
+</g>
+<g stroke="#b8cdec" fill="white">
+<rect x="24" y="22" width="154" height="62" rx="9"/><rect x="24" y="108" width="154" height="62" rx="9"/>
+<rect x="24" y="192" width="366" height="62" rx="9"/>
+<rect x="246" y="69" width="144" height="62" rx="9" fill="#dfeaff"/>
+<rect x="454" y="57" width="144" height="86" rx="9" fill="#2052b6" stroke="none"/>
+</g>
+<g text-anchor="middle">
+<text x="101" y="49">代码审查</text><text class="small" x="101" y="70">实际变更</text>
+<text x="101" y="135">缺陷复验</text><text class="small" x="101" y="156">逐单复测</text>
+<text x="318" y="96">回归测试</text><text class="small" x="318" y="117">相邻行为</text>
+<text x="526" y="96" class="white">验收汇总</text><text x="526" y="119" class="small white">按条款判定</text>
+<text x="207" y="219">其他适用专项</text><text class="small" x="207" y="240">界面、接口、真机、红线、探索等</text>
+</g></svg>
+<figcaption>含修复单的一轮验证。箭头表示等待上游交付。图中合并了并列专项，验收需核对所有适用任务。</figcaption>
+</figure>
+<code>quality.tasks</code> 按编号说明触发条件、输入和产物。<code>review</code> 检查实际改动，<code>formal</code> 和 <code>exploration</code> 取决于规划。界面、接口和真机任务分别看界面标志与取证标签。每条适用红线各有任务。存量项目或修复构建触发回归，存在待验单时还要安排复验。
+<h3 id="d21" data-no="决策 21">让下游回执绑定上游版本</h3>
+<p>每一批完成后重读 <code>next</code>，只派发 <code>quality.ready</code> 中可做或需纠正的任务。执行者先写报告，再取得 <code>binding</code>。其中包括任务编号、验证轮次、构建、报告摘要与上游摘要。上游报告或回执变了，旧的下游回执就不能继续证明本轮交付。</p>
+<div class="note"><strong>已交付的任务也可以失败</strong><code>done</code> 表示报告和回执已经交齐。还要看 <code>result</code> 是通过、失败还是未验证。汇总者统一去重、登记缺陷并提交阶段回执，避免多个执行者同时改写同一张缺陷单。</div>
+</div>
+<aside class="margin"><nav aria-label="第 7 篇决策"><a href="#d19">先写能区分错误实现的用例</a><a href="#d20">在串行阶段里按依赖派发专项</a><a href="#d21">让下游回执绑定上游版本</a></nav><h4>对照源码</h4><code>quality_gates.py</code><code>quality_tasks.py</code><code>red_line_review.py</code><code>test_quality_gates.py</code><code>test_quality_delivery.py</code><code>docs/design/quality-delivery.md</code></aside>
+</article>
+<article class="chapter" id="evidence">
+<div class="text">
+<div class="folio">第 08 篇</div>
+<h2>取证、修复与复验</h2>
+<p class="lead">同一构建第一次误删了照片，第二次没有复现。测试程序最后一次返回成功，质量团队能就此关单吗？</p>
+<h3 id="d22" data-no="决策 22">让证据类型对应要证明的事实</h3>
+<p>一张“清理完成”的截图能证明界面给了反馈，无法证明旧索引已删、未到期的文件还在。规划时要按断言选择证据，多个标签的要求合并计算。所有已执行的用例都要留日志。</p>
+<table class="stack">
+<thead><tr><th scope="col">取证标签</th><th scope="col">日志之外需要什么</th></tr></thead>
+<tbody><tr><td data-label="取证标签"><code>data</code>、<code>api</code></td><td data-label="日志之外需要什么">回读 JSON 中同时记录 <code>expected</code> 与 <code>actual</code>。接口日志保留脱敏请求、响应与重试。</td></tr>
+<tr><td data-label="取证标签"><code>ui</code></td><td data-label="日志之外需要什么">关键状态截图。有界面需求至少规划一条需要截图的用例。</td></tr>
+<tr><td data-label="取证标签"><code>interaction</code>、<code>motion</code>、<code>complex</code>、<code>reproduction</code></td><td data-label="日志之外需要什么">截图和录屏。若交互还改变业务数据，加 <code>data</code> 取得回读结果。</td></tr>
+<tr><td data-label="取证标签"><code>device</code></td><td data-label="日志之外需要什么">真机截图与回读 JSON。缺设备时明确记录未验证。</td></tr>
+</tbody></table>
+<p>验证阶段可用 <code>evidence --exec</code> 运行获准的测试命令，或导入同次执行的记录。两种来源分开登记。归档按需求修订、构建、用例、执行序号分目录，<code>result.json</code> 关联实际环境、来源和附件摘要。只向授权人员提供原件。</p>
+<h3 id="d23" data-no="决策 23">保留失败现场，按构建汇总判定</h3>
+<table>
+<thead><tr><th scope="col">当前构建上的记录</th><th scope="col">单次结果与汇总判定</th></tr></thead>
+<tbody><tr><td>退出非零或回读不符</td><td>本次失败。缺少其他附件也不能把已知失败改成未验证。</td></tr>
+<tr><td>退出为零但缺必要原件</td><td>原本的通过降为未验证。不能凭报告补写通过。</td></tr>
+<tr><td>先失败，最后一次通过</td><td>最后一次 <code>status=passed</code>，汇总 <code>case_status=unstable</code>，仍按未通过处理。</td></tr>
+<tr><td>换成新的修复提交</td><td>在新构建重新执行。旧失败保留供对照，不作为新构建的结果。</td></tr>
+</tbody></table>
+<code>quality/evidence/</code> 下的 <code>manifest.json</code> 索引执行记录，<code>results.md</code> 生成统一判定表，<code>index.html</code> 用于离线查阅。验证与准出都要核对原件、清单和各份报告中的判定。单独复制查阅页会丢失媒体附件。
+<p>采集中断留下未登记目录时，验证阶段可用 <code>evidence-report --recover</code> 保留现场并登记中断。能判明的失败仍算失败，其余记未验证。已登记但损坏的原件需要从备份恢复。媒体结构检查和文件摘要只能发现部分损坏与变化，评审者仍要核对画面、样本和断言。</p>
+<h3 id="d24" data-no="决策 24">工程按单修复，质量按原反例关单</h3>
+<figure><div class="pathline"><div>登记缺陷<small>open</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>提交修复<small>pending-retest</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>独立复验<small>对照两版</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>处置<small>关单或重开</small></div></div><figcaption>质量团队分配稳定编号。变体仍失败时重开原单，独立的新问题另建编号。</figcaption></figure>
+<p>质量在 <code>quality/defects.md</code> 追加新单，登记构建、条款、用例、触发条件和实际后果。每个失败或不稳定用例须关联新阻塞单或本轮重开的单。工程按 <code>quality.fix_ids</code> 逐项写 <code>fixes</code>，包含根因、修改、回归测试标识和修复前后证据。</p>
+<p>质量按 <code>quality.retest_ids</code> 在相同环境对照最后一次确认失败的构建与修复构建，检查原始反例、变体、相邻行为及各来源。只有独立复验、当前构建用例和回归保护均符合要求才可关单。变体仍失败就重开，缺少复验条件时则暂停，请负责人处理。</p>
+<div class="note"><strong>延期有明确边界</strong>P0 必须阻塞。P1 默认阻塞，经负责人明确同意才可登记延期，需写影响、原因、接受人和期限。延期不能覆盖失败记录，准出还要逐项披露。</div>
+</div>
+<aside class="margin"><nav aria-label="第 8 篇决策"><a href="#d22">让证据类型对应要证明的事实</a><a href="#d23">保留失败现场，按构建汇总判定</a><a href="#d24">工程按单修复，质量按原反例关单</a></nav><h4>对照源码</h4><code>qa_evidence.py</code><code>evidence_capture.py</code><code>evidence_media.py</code><code>evidence_report.py</code><code>defect_tracking.py</code><code>test_evidence.py</code><code>docs/design/quality-gates.md</code></aside>
+</article>
+<article class="chapter" id="release">
+<div class="text">
+<div class="folio">第 09 篇</div>
+<h2>独立验收与准出</h2>
+<p class="lead">所有用例都按计划执行了，但测试只查文件，漏查用户仍能在相册里看到的旧索引。谁该发现这个缺口？发现后应补证据，还是立刻改代码？</p>
+<h3 id="d25" data-no="决策 25">产品验收与质量交付验收分别进行</h3>
+<p>体验走查之后，产品团队回到需求基线，对照原件、原意、澄清和决定记录核验用户结果。即使界面和代码都符合设计，如果设计遗漏了已确认的业务规则，产品仍可在 <code>acceptance.md</code> 记录阻塞意见。</p>
+<p>产品打回后，意见随 <code>quality.product_issues</code> 交质量团队，在同一构建复核。确认实现问题才开缺陷单，交工程修复。意见无法统一则交负责人裁定。若要求本身改变，需按影响范围修订。</p>
+<p>产品验收通过后，由未参与本轮交付的评审者检查 <code>quality/delivery-review.md</code> 所要求的八个维度。每项都要有依据，任一阻塞就退回验证。补正后重新完成适用的走查和验收。</p>
+<table>
+<thead><tr><th scope="col">检查维度</th><th scope="col">用清理任务复核</th></tr></thead>
+<tbody><tr><td>完整性、覆盖性</td><td>应交的报告是否齐全？条款是否覆盖到期、未到期和并发恢复？</td></tr>
+<tr><td>正确性、可信性</td><td>断言是否同时检查文件与索引？抽查具体用例，原始回读和重试记录能否支持结论？</td></tr>
+<tr><td>独立性、一致性</td><td>作者、执行者与评审者有没有混用会话？报告和判定表是否针对同一构建？</td></tr>
+<tr><td>可追溯性、风险披露</td><td>从条款能否找到执行原件？欠缺的设备验证及其影响有没有写清？</td></tr>
+</tbody></table>
+<h3 id="d26" data-no="决策 26">把交付完整性与发布风险分别判断</h3>
+<p>报告可以如实写明“缺少设备，无法验证”。独立评审者可以认可这份报告的准确性，但风险仍然存在。<code>release-gate</code> 要重新核对当前修订和构建，尤其看必验决定在最近一次验证中的结果。准出回执不能替验证阶段补填支持证据。</p>
+<table class="stack">
+<thead><tr><th scope="col">检查结果</th><th scope="col">准出限制</th></tr></thead>
+<tbody><tr><td data-label="检查结果">有未关闭、重开或待复验的阻塞缺陷</td><td data-label="准出限制">先回到缺陷处理流程，不能直接完成准出。</td></tr>
+<tr><td data-label="检查结果">P0 或必验用例缺通过证据，必验决定缺 <code>supported</code>，或红线复核阻塞</td><td data-label="准出限制">只能建议不放行。涉及红线又存在未验证专项或隔离降级时也适用。</td></tr>
+<tr><td data-label="检查结果">存在已批准延期的 P1、部分未验证项或允许的隔离降级</td><td data-label="准出限制">不能建议无条件放行。需披露编号、影响、补测或解除条件。全部未验证时只能建议不放行。</td></tr>
+<tr><td data-label="检查结果">没有上述阻塞或缺口</td><td data-label="准出限制">评估者结合实际证据给出建议，最终决定权仍在负责人。</td></tr>
+</tbody></table>
+<code>quality/volvra-release-gate.md</code> 给出“建议放行”“建议有条件放行”或“建议不放行”。三条路径都要交 <code>knowledge/candidates.md</code>。经验沉淀首次失败可补交一次，连续失败则暂停。通过后进入 <code>awaiting-decision</code>，代码仍留在需求分支。
+<h3 id="d27" data-no="决策 27">把上线反馈作为独立的累计快照</h3>
+<p>上线事实需要负责人确认。<code>quality-feedback</code> 按构建、版本和观察窗口登记脱敏的故障注入、抽检与实际缺陷。后续快照保留旧编号并更新进展。<code>status</code> 保留历史，<code>metrics</code> 和 <code>report</code> 用最新累计数据，原来的准出建议不改写。</p>
+<div class="note"><strong>分母决定指标能说明什么</strong>假设上线前确认 8 个缺陷，上线后首次确认 2 个，缺陷逃逸率为 2 / 10。若两个线上缺陷中有 1 个属于未识别风险，且没有已知延期问题影响线上，风险遗漏率为 1 / 2。没有样本时比率为 <code>null</code>，不能据此断言零事故。</div>
+</div>
+<aside class="margin"><nav aria-label="第 9 篇决策"><a href="#d25">产品验收与质量交付验收分别进行</a><a href="#d26">把交付完整性与发布风险分别判断</a><a href="#d27">把上线反馈作为独立的累计快照</a></nav><h4>对照源码</h4><code>quality_tasks.py</code><code>quality_feedback.py</code><code>red_line_review.py</code><code>red_lines.release_gaps</code><code>test_quality_feedback.py</code><code>teams/quality/skills/volvra-quality-review/SKILL.md</code></aside>
+</article>
+<article class="chapter" id="knowledge">
+<div class="text">
+<div class="folio">第 10 篇</div>
+<h2>项目知识与投递</h2>
+<p class="lead">昨天批准的业务规则今天换了版本，另一条外部来源又撤回了授权。需求既要沿用原来的判断依据，又不能继续使用已撤权的内容。</p>
+<h3 id="d28" data-no="决策 28">把项目事实留在目标仓库</h3>
+<p>通用规范随插件发布，项目知识保存在目标仓库的 <code>.volvra/knowledge/</code>，需求本轮使用的副本写入 <code>workspace/&lt;需求标识&gt;/context/</code>。一条需求可以重查当时投递了什么，后来的候选经验也不必自动改变在途工作的依据。</p>
+<table class="stack">
+<thead><tr><th scope="col">层级</th><th scope="col">记录和核对的内容</th><th scope="col">更新责任</th></tr></thead>
+<tbody><tr><td data-label="层级">L0 通用规范</td><td data-label="记录和核对的内容">插件的技能与标准，清单记录插件版本。</td><td data-label="更新责任">插件维护者在升级时复核。</td></tr>
+<tr><td data-label="层级">L1 项目全局</td><td data-label="记录和核对的内容">生效画像、技术栈、资产边界、构建与环境。</td><td data-label="更新责任">项目负责人确认并提交。</td></tr>
+<tr><td data-label="层级">L2 业务场景</td><td data-label="记录和核对的内容">业务条款、产品流程、交互规则及正反例。</td><td data-label="更新责任">产品、业务或体验负责人核实来源。</td></tr>
+<tr><td data-label="层级">L3 模块约定</td><td data-label="记录和核对的内容">接口、依赖、写入边界和决策理由。</td><td data-label="更新责任">工程团队核实，项目负责人确认。</td></tr>
+<tr><td data-label="层级">L4 实现事实</td><td data-label="记录和核对的内容">特定提交的代码、测试和可重建的定位索引。</td><td data-label="更新责任">工程与质量回到实际版本验证。</td></tr>
+</tbody></table>
+<p>宿主按授权试读外部来源，知识脚本接收结构化结果。仅同步来源还不能直接用于交付。缺少依据时保留待查问题。比如代码当前按自然日清理，只能证明它这样运行，业务究竟要求自然日还是连续小时，要回到有效规则核实。</p>
+<h3 id="d29" data-no="决策 29">先检查权限，再检索和组装</h3>
+<p>流程脚本和知识库脚本通过命令与文件交接，彼此不导入。<code>next</code> 根据阶段领域与 Owner 生成 <code>knowledge.command</code>，总控原样运行 <code>kb.py pack</code>。这种接口便于独立测试和复查，但双方都要核对清单字段、版本与正文。</p>
+<figure><div class="pathline"><div>固定提交<small>画像和条目</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>可见集合<small>权限与有效期</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>检索排序<small>模块和关键词</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>上下文包<small>正文与清单</small></div></div><figcaption>只有质量团队负责的阶段可接收受限质量条目。依赖关系与检索词都不能恢复已过滤的内容。</figcaption></figure>
+<ol>
+<li><strong>限定候选。</strong> 从 <code>knowledge_commit</code> 读取画像和已生效条目，同时核对来源当前授权与有效期。L1、标为必需和明确引用的知识编号优先保留。其余条目先按阶段领域筛选。</li>
+<li><strong>按问题排序。</strong> 读取 <code>prd.md</code> 和可选的阶段范围文件，用模块、符号、路径、别名和中文双字词检索。SQLite FTS5 可用时用 BM25，否则按匹配词计分。可选代码图谱提供关联线索，失效时仍能检索正文。</li>
+<li><strong>补齐依赖与冲突。</strong> 脚本在可见集合内递归检查依赖和冲突，避免只投递有利于某一方案的那条规则。按默认 60,000 字符预算整条装入。必需条目缺失或装不下时列入 <code>missing_required</code>，停止派发。</li>
+<li><strong>核对交接。</strong> <code>context/&lt;阶段&gt;.md</code> 放正文，同名 JSON 记录版本、范围、命中原因、遗漏和摘要。发现新模块可更新 <code>&lt;阶段&gt;.scope.json</code> 后重跑原命令，路径只用于匹配。<code>complete</code> 再核对清单、正文和授权变化。</li>
+</ol>
+<h3 id="d30" data-no="决策 30">冻结知识版本，保留撤权和复核通道</h3>
+<p>一般修订沿用固定提交。<code>knowledge_alert</code> 提示已投递依据变化或无法复核，<code>impact</code> 定位受影响的需求和阶段。到复核日会提醒，失效或撤权则停用。工具可替换未被手改的相关缓存正文，已另存的材料和宿主缓存仍需按授权范围处理。</p>
+<p>执行者可在回执中用 <code>knowledge_feedback</code> 登记已用、未用、错误或漏检。必需依据有误会触发暂停。准出后，知识团队接收汇总反馈和经验候选，受限反馈只汇总数量。人工复核并批准生效、提交后，新需求才会使用这批更新。</p>
+<div class="note"><strong>如何检查检索改动</strong>用同一组人工标注样本比较基线和新排序，分别看召回、精确率、漏检和禁投命中。还要对照最终清单确认预算和图谱的影响。某条知识进入上下文包，不能据此推断执行者采纳了它。</div>
+</div>
+<aside class="margin"><nav aria-label="第 10 篇决策"><a href="#d28">把项目事实留在目标仓库</a><a href="#d29">先检查权限，再检索和组装</a><a href="#d30">冻结知识版本，保留撤权和复核通道</a></nav><h4>对照源码</h4><code>knowledge_flow.py</code><code>teams/knowledge-data/scripts/kb.py</code><code>kb_intake.py</code><code>kb_delivery.py</code><code>kb_search.py</code><code>kb_graph.py</code><code>kb_lifecycle.py</code><code>docs/design/knowledge-lifecycle.md</code></aside>
+</article>
+<article class="chapter" id="plugin">
+<div class="text">
+<div class="folio">第 11 篇</div>
+<h2>插件、EVAL 与 RSI</h2>
+<p class="lead">同一份团队规则要在不同宿主里被找到。升级之后，已启动的需求还得继续执行。维护者怎样确认一次改动改善了判断，又没有破坏旧流程？</p>
+<h3 id="d31" data-no="决策 31">源码按责任归属，安装时汇总技能</h3>
+<p>公共技能在 <code>.agents/skills/</code>，总控在 <code>delivery-flow/skills/</code>，团队技能在各自的 <code>teams/&lt;团队&gt;/skills/</code>。WorkBuddy 通过链接读取公共技能。团队 Owner 只在所属团队维护，避免主会话和子代理加载不同副本。</p>
+<p>安装器以 Cursor 源清单中的 <code>skills</code> 路径为准，检查 Git 跟踪的文件能否提供总控及各阶段 Owner，重名会报错。它为 Cursor、Codex 分别汇总 <code>skills/</code> 并保留源目录结构。宿主从汇总目录发现技能，流程脚本仍能从团队目录定位 Owner。</p>
+<figure><div class="pathline"><div>源目录<small>公共与团队技能</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>安装脚本<small>校验与汇总</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>宿主副本<small>发现技能</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>目标项目<small>保存交付状态</small></div></div><figcaption>宿主重载或重启后读取安装副本。插件升级与目标项目中的需求档案分别管理。</figcaption></figure>
+<p>Codex 另注册本地 <code>volvra-local</code> marketplace。安装器迁移带旧安装标记的 Owner 代理，保留用户自建文件。新增技能目录时须同步 Cursor 清单，否则源码里的新文件可能无法被宿主发现。</p>
+<h3 id="d32" data-no="决策 32">让已启动的需求沿用原交付约定</h3>
+<p>项目以根目录 <code>VERSION</code> 为版本来源。<code>plugin_version.py</code> 负责核对和同步两份宿主清单。回执或产物的不兼容变化升主版本，兼容的新能力升次版本，修复与文档调整升补丁版本。</p>
+<p>运行时还要查看每条需求的状态。缺少 <code>mode</code> 的在途需求沿用 <code>legacy</code>。没有 <code>documents</code> 的历史流程继续使用旧快照，未启用 <code>engineering</code> 的工作沿用原提测交接。只有收到 <code>quality.version=2</code> 才按专项任务和独立质量交付验收执行。</p>
+<p>兼容旧流程需要保留相应的代码分支和回归样本，增加了维护成本。好处是恢复工作时可直接沿用旧约定。过去没有记录的人工确认、上下文隔离和测试原件，升级后也不能补造。</p>
+<h3 id="d33" data-no="决策 33">EVAL 与 RSI 如何独立于交付运行</h3>
+<p>换一版总控或技能，同样的任务能否做得更好？EVAL 和 RSI 固定题目、环境和预算，保存各轮证据。质量团队对当前需求的准出建议无法代替这组对照。</p>
+<table class="stack">
+<thead><tr><th scope="col">评估方式</th><th scope="col">能回答的问题</th><th scope="col">限制</th></tr></thead>
+<tbody><tr><td data-label="评估方式">脚本单元测试</td><td data-label="能回答的问题">错误回执是否被拒绝？修订、恢复和版本检查是否按规则执行？</td><td data-label="限制">构造的文件不能证明真实宿主中的会话隔离。</td></tr>
+<tr><td data-label="评估方式">质量技能盲测</td><td data-label="能回答的问题">同样的题目和工具条件下，技能能否识别错误结论和边界情况？</td><td data-label="限制">判断题得分不能代替设备实测或故障注入。</td></tr>
+<tr><td data-label="评估方式">端到端对照评测</td><td data-label="能回答的问题">同一宿主中，原生执行与 Volvra 自动流程的交付结果有何差异？</td><td data-label="限制">控制端与答题端分开。真实委托由人在隔离终端逐次确认。</td></tr>
+<tr><td data-label="评估方式">候选补丁复测</td><td data-label="能回答的问题">某条规则能否修复目标失败，且不引入其他回归？</td><td data-label="限制">实验保留补丁与历史，不自动修改源码或安装版本。</td></tr>
+</tbody></table>
+<h4>EVAL 如何提供证据</h4>
+<p><code>volvra-eval</code> 是端到端对照评测的手动入口。<code>bench.py</code> 在同一宿主内安排原生组和 Volvra 自动流程组。操作者在隔离环境中逐项确认运行 <code>worker.py</code>，随后独立验收、匿名评分。EVAL 报告比较完整的配对。RSI 核对双方的题目和轮次，只用流程组的结果判断总控补丁是否值得保留。</p>
+<p>质量技能另有盲测入口 <code>teams/quality/eval/evaluate.py</code>。它按题评分，RSI 从原始答卷区分漏检、误报和归因错误。维护者可以单独采用任一种评测，也可以同时使用两种。基线和复测须沿用同一组条件。</p>
+<h4>RSI 如何决定下一轮用哪个版本</h4>
+<ol>
+<li><strong>选一个问题。</strong> <code>volvra-rsi</code> 调用 <code>rsi.py</code> 导入基线。<code>rsi_policy.py</code> 从失败项选择一条改进规则，在当前最佳版本上生成候选补丁。</li>
+<li><strong>等待独立复测。</strong> 实测模式进入 <code>awaiting_evidence</code> 后，按 <code>pending.trial</code> 复测本轮候选。<code>advance</code> 核对轮次、评测条件和证据，拒绝复用旧答卷或旧交卷。</li>
+<li><strong>逐项比较。</strong> 至少一个目标从失败转为通过，且没有新增回归，才更新最佳版本。否则从原最佳版本尝试另一条规则。报告保留 <code>history</code> 和最佳累计补丁 <code>best_patch</code>。</li>
+</ol>
+<div class="note"><strong>假设补丁让两道题通过，却引入一次漏检</strong>即使总分上升，RSI 也会拒绝这个候选。实验保留原判据，维护者还要用未参与选优的题目独立复核，再决定是否合入。</div>
+<p>另有离线模式 <code>routes</code>，只检查 Owner 是否列齐阶段和基础技能引用。它可以自动复查这些引用，无法证明真实交付效果。根目录 <code>eval/</code> 的控制脚本和题库保留在源码仓库，实验写入独立目录。<a href="#layers">回到三层架构图</a></p>
+</div>
+<aside class="margin"><nav aria-label="第 11 篇决策"><a href="#d31">源码按责任归属，安装时汇总技能</a><a href="#d32">让已启动的需求沿用原交付约定</a><a href="#d33">EVAL 与 RSI 如何独立于交付运行</a></nav><h4>对照源码</h4><code>scripts/install_plugin.py</code><code>scripts/plugin_version.py</code><code>.cursor-plugin/plugin.json</code><code>.codex-plugin/plugin.json</code><code>teams/quality/eval/evaluate.py</code><code>eval/bench.py</code><code>eval/worker.py</code><code>eval/rsi.py</code><code>eval/rsi_evidence.py</code><code>eval/rsi_bench.py</code><code>eval/rsi_policy.py</code><code>eval/RSI.md</code></aside>
+</article>
+<article class="chapter" id="example">
+<div class="text">
+<div class="folio">第 12 篇</div>
+<h2>拦截一次误删</h2>
+<p class="lead">假设某相册要自动清理移入回收站满 720 小时的照片。用户在清理前成功恢复的照片必须保留。以下编号、构建和观察结果用于解释流程，均为示例。</p>
+<div class="case">
+<section><h3>把“到期”写成可区分的条件</h3>
+<p>产品把起算点定为移入回收站的时刻。条款 4.1.1 要求清理满 720 小时的照片，4.1.2 要求保留未到期和已恢复的照片。到期与否按连续小时计算。PRD 第 9 节引用这两个编号。</p></section>
+<section><h3>查出恢复与清理争用的记录</h3>
+<p>工程发现后台任务先扫描，再逐项写入。用户可能在两步之间恢复照片。只保存扫描列表的成本低，却会把过期的状态带入执行。<code>TD-001</code> 选择在提交清理前按版本和删除状态复核，发生冲突时跳过。原件可能丢失，R01 适用，方案定为完整级。其余红线仍要逐项判断。</p></section>
+<section><h3>用两条用例分开验证时间与并发</h3>
+<p><code>TC-01</code> 固定时钟，A 刚满 720 小时，B 还差 1 秒。清理后重启并回读，预期只剩 B。<code>TC-02</code> 让到期照片 C 入选，暂停任务，恢复 C 并等到成功，再继续清理。预期 C 在原相册可打开，索引与文件一致。两条用例都用隔离的合成样本，标为 P0 并关联 R01、TD-001 和数据回读。</p></section>
+<section><h3>构建 A 通过了时间边界，却误删了 C</h3>
+<p>质量团队立即停止相关危险操作，保留失败日志和回读。调查发现一个旧入口直接使用扫描列表，绕过了复核。<code>BUG-001</code> 记为 P0。验证回执交 <code>fail</code>，此时 <code>TD-001</code> 的结果记为 <code>unverified</code>，原因记为 <code>implementation</code>。</p>
+<pre>{
+  "expected": { "fileReadable": true, "indexed": true },
+  <b>"actual":   { "fileReadable": false, "indexed": false }</b>
+}</pre>
+<p class="hint">TC-02 的示例回读。即使随后在同一构建重试成功，仍要保留不稳定判定。</p></section>
+<section><h3>按原单修复，在构建 B 独立复验</h3>
+<p>工程让旧入口也经过同一处条件检查，添加回归测试并交新提交。独立工程评审和提测检查通过后，质量团队在旧版复现，再对新版重复原反例，补测批量恢复和其他入口，同时重跑 TC-01。只有原件、索引和相邻行为都有依据，才能关单并对本版决定登记支持证据。</p></section>
+<section><h3>从准出报告反查原件</h3>
+<p>评审者从构建 B 的 R01 复核记录找到 TC-02、对应的执行目录和回读，核对本轮验证对 TD-001 的结果，再看 BUG-001 的关单依据。若还有其他红线或必验决定缺证，仅凭这一单通过仍不能建议放行。知识团队可将“在扫描后插入一次恢复”写成候选反例，交负责人复核。</p></section>
+</div>
+<h3>同样是误删，何时该回到设计？</h3>
+<table class="stack">
+<thead><tr><th scope="col">复核发现</th><th scope="col">应该走哪条路径</th></tr></thead>
+<tbody><tr><td data-label="复核发现">旧入口漏掉已确定的版本检查。</td><td data-label="应该走哪条路径">按 <code>BUG-001</code> 进入 <a href="#d24">修复与独立复验</a>，保留原决定。</td></tr>
+<tr><td data-label="复核发现">所有入口都执行了检查，但检查结束到实际删除之间仍可恢复成功。</td><td data-label="应该走哪条路径">若反例证实当前决定不足，登记 <code>refuted</code> 和 <code>cause=decision</code>，通过 <a href="#d14">技术修订</a> 重新评审、规划与验证。</td></tr>
+<tr><td data-label="复核发现">产品改为按第 30 个自然日清理。</td><td data-label="应该走哪条路径">计时语义改变。走 <a href="#d09">需求修订</a>，重新检查原型、边界样本和既有数据的影响。</td></tr>
+</tbody></table>
+</div>
+<aside class="margin"><h4>对照源码</h4><code>docs/design/quality-gates.md</code><code>docs/design/engineering-quality.md</code><code>docs/design/technical-decisions.md</code><code>docs/design/red-line-review.md</code><code>test_red_line_review.py</code></aside>
+</article>
+<section id="index" class="appendix">
+<div class="folio">附录</div><h2>设计决策索引</h2>
+<p class="guide">以下编号用于本书导航。每条需求的 <code>TD-xxx</code> 则追踪某条需求的技术取舍与实测结果。点击标题可回到相应的设计说明。</p>
+<div class="index-list">
+<section><h3>01　系统边界与团队分工</h3><a href="#d01"><span>01</span>让脚本判断阶段能否推进</a><a href="#d02"><span>02</span>用同一份 Owner 技能定义团队职责</a><a href="#d03"><span>03</span>分开指定执行方式与隔离要求</a></section>
+<section><h3>02　状态机与阶段回执</h3><a href="#d04"><span>04</span>用配置描述路径，由脚本处理例外</a><a href="#d05"><span>05</span>先验证候选状态，再保存本轮结果</a><a href="#d06"><span>06</span>为材料错误和业务打回分别计数</a></section>
+<section><h3>03　文档历史与修订</h3><a href="#d07"><span>07</span>固定工作路径，按内容保存历史</a><a href="#d08"><span>08</span>给每种变化单独编号</a><a href="#d09"><span>09</span>从最早受影响的阶段重新交付</a></section>
+<section><h3>04　项目接入与产品设计</h3><a href="#d10"><span>10</span>开工前先确认项目能验证什么</a><a href="#d11"><span>11</span>分别保存原始意图、工作稿和确认</a><a href="#d12"><span>12</span>按设计稿覆盖范围补缺</a></section>
+<section><h3>05　技术方案与红线</h3><a href="#d13"><span>13</span>按后果和可逆性确定方案级别</a><a href="#d14"><span>14</span>给关键决定保留能推翻它的证据</a><a href="#d15"><span>15</span>把红线落实到决定、用例和构建</a></section>
+<section><h3>06　代码评审与提测</h3><a href="#d16"><span>16</span>写代码之前固定检查口径</a><a href="#d17"><span>17</span>让作者和独立评审者面对同一份提交</a><a href="#d18"><span>18</span>在独立副本重做每一项提测检查</a></section>
+<section><h3>07　用例设计与任务调度</h3><a href="#d19"><span>19</span>先写能区分错误实现的用例</a><a href="#d20"><span>20</span>在串行阶段里按依赖派发专项</a><a href="#d21"><span>21</span>让下游回执绑定上游版本</a></section>
+<section><h3>08　取证、修复与复验</h3><a href="#d22"><span>22</span>让证据类型对应要证明的事实</a><a href="#d23"><span>23</span>保留失败现场，按构建汇总判定</a><a href="#d24"><span>24</span>工程按单修复，质量按原反例关单</a></section>
+<section><h3>09　独立验收与准出</h3><a href="#d25"><span>25</span>产品验收与质量交付验收分别进行</a><a href="#d26"><span>26</span>把交付完整性与发布风险分别判断</a><a href="#d27"><span>27</span>把上线反馈作为独立的累计快照</a></section>
+<section><h3>10　项目知识与投递</h3><a href="#d28"><span>28</span>把项目事实留在目标仓库</a><a href="#d29"><span>29</span>先检查权限，再检索和组装</a><a href="#d30"><span>30</span>冻结知识版本，保留撤权和复核通道</a></section>
+<section><h3>11　插件、EVAL 与 RSI</h3><a href="#d31"><span>31</span>源码按责任归属，安装时汇总技能</a><a href="#d32"><span>32</span>让已启动的需求沿用原交付约定</a><a href="#d33"><span>33</span>EVAL 与 RSI 如何独立于交付运行</a></section>
+</div>
+<h3 id="sources">源码与验证入口</h3>
+<p class="guide">本书依据 Volvra 2.2.1 源码及仓库内的设计文档编写。各篇旁列出对应文件或符号，省略路径的流程脚本位于 <code>delivery-flow/scripts/</code>，知识库的 <code>kb*.py</code> 位于 <code>teams/knowledge-data/scripts/</code>。需求内的产物路径均相对目标项目的 <code>workspace/&lt;需求标识&gt;/</code>。</p>
+<table>
+<thead><tr><th scope="col">查阅主题</th><th scope="col">仓库内的位置与核验方法</th></tr></thead>
+<tbody><tr><td>总控与阶段</td><td>从 <code>docs/design/requirement-flow.md</code> 看全程，核对 <code>delivery-flow/stages.json</code> 和 <code>flow.py</code>。各团队的 <code>standards/</code> 说明专业判断依据。</td></tr>
+<tr><td>工程与质量</td><td>从 <code>docs/design/</code> 下的 <code>design-guards.md</code>、<code>test-evidence.md</code>、<code>quality-delivery.md</code> 核对交接。运行 <code>python -m unittest discover -s delivery-flow/scripts</code>。</td></tr>
+<tr><td>数据与知识</td><td>查 <code>docs/design/data-layer.md</code> 和 <code>knowledge-lifecycle.md</code>。运行 <code>python -m unittest discover -s teams/knowledge-data/scripts</code>。</td></tr>
+<tr><td>插件与评测</td><td>运行 <code>python scripts/plugin_version.py check</code> 和 <code>python -m unittest discover -s scripts</code>。对照评测和候选规则取舍见 <code>eval/README.md</code> 与 <code>eval/RSI.md</code>。</td></tr>
+</tbody></table>
+<p class="guide">首页路径图展示本版新需求在各阶段首次通过时的顺序。确认、暂停、修订和专项任务都可能增加实际工作量。对于旧版在途需求，按该需求的 <code>next</code> 返回值判断适用约定。</p>
+</section>
+<footer class="foot"><span>Volvra 架构设计说明书　v2.2.1</span><a href="#overview">返回架构总览</a></footer>
+</main>
+</div>
+<dialog id="search" aria-label="搜索全文">
+<div class="query"><svg aria-hidden="true" class="icon"><use href="#i-search"/></svg><input type="search" aria-label="搜索关键词" id="words" autocomplete="off" placeholder="输入关键词、阶段名或文件名" autofocus><button aria-label="关闭搜索" id="close-search"><svg aria-hidden="true" class="icon"><use href="#i-close"/></svg></button></div>
+<div id="found" role="status"></div><div id="results"></div>
+</dialog>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const all = (s, root = document) => Array.from(root.querySelectorAll(s));
+const pad = n => String(n).padStart(2, '0');
+const stages = [
+  ["ux-design","体验设计","体验","产品原型和正式稿确定了哪些交互？还缺哪些状态？","交互原型、文案、适配报告及适用的视觉稿。半自动在此确认最终设计。","product",false],
+  ["tech-design","技术方案","工程","调查现状、确定范围和方案级别，登记关键决定、红线和工程检查计划。","工程方案和代码设计。脚本生成技术决策档案。","decisions",false],
+  ["tech-review","工程方案评审","工程","独立核对约束、备选、预研结果和改动成本。","tech-review.md。需要修改时退回技术方案。","decisions",true],
+  ["design-challenge","质量方案挑战","质量","先从规格推演风险，再用反例检查当前设计能否保护用户。","design-challenge.md。打回后重新设计，再做两轮独立评审。","decisions",true],
+  ["test-planning","测试规划","质量","把验收条款和必须验证的技术决定映射到用例，预先确定取证方式。","测试策略、用例和专项分工。通过后固定用例版本。","quality",false],
+  ["test-case-review","独立用例评审","质量","先独立列风险，再核对用例摘要、错误实现、八类红线和测试数据。","用例评审与红线范围报告。覆盖不足退回测试规划。","quality",true],
+  ["implementation","代码实现","工程","在需求分支实现行为并补测试，简化代码、自审，提交本轮度量。","代码提交、简化记录和工程自审报告。","engineering",false],
+  ["engineering-review","工程代码评审","工程","新会话独立复核当前提交，按问题编号跟踪阻塞项和技术债。","工程评审报告。打回原实现或修复任务，改代码后交新提交。","engineering",true],
+  ["build-check","提测检查","工程","核对合入条件，在独立副本运行登记的检查，再到目标环境自测。","执行原件和提测说明。打回原实现或修复任务。","engineering",false],
+  ["verification","独立验证","质量","核对构建，在独立任务中审查、取证、回归和复验，再汇总条款结论。","质量审查、验收报告和证据清单。确认阻塞缺陷后转入修复。","evidence",true],
+  ["ux-review","体验走查","体验","先按角色与目标盲测，再看设计稿核对还原度。","可用性与还原度报告。阻断发布时转入修复。","product",true],
+  ["product-acceptance","产品验收","产品","按原件、澄清和人工决定核对用户目标是否实现。","acceptance.md。阻塞意见交质量团队在原构建复核。","release",false],
+  ["quality-review","质量交付验收","质量","由新评审者按八个维度核对本轮质量交付，适用时另查红线证据。","交付验收报告。材料不足退回独立验证。","release",true],
+  ["release-gate","准出评估","质量","复查本次构建、阻塞单、未验证项和保护决策，提出准出建议。","准出报告。即使建议不放行，也继续沉淀经验。","release",false],
+  ["knowledge-capture","经验沉淀","知识","汇总本次取舍、反例、证据缺口和使用反馈，形成待复核的候选经验。","knowledge/candidates.md。通过后等待负责人决定，连续两次失败暂停。","knowledge",false],
+  ["fix","缺陷修复","工程","按缺陷编号复现、定位、补回归测试并提交修复。仅体验打回时可没有质量缺陷单。","提交必须区别于原构建。重走工程代码评审、提测检查和独立验证。","evidence",false]
+];
+const routeNodes = all('[data-stage]');
+const uiOptions = all('#ui-choice button');
+const grades = all('#grade-choice button');
+let selected = 'tech-design';
+function drawRoute() {
+  const ui = uiOptions[0].getAttribute('aria-pressed') === 'true';
+  const grade = grades.findIndex(b => b.getAttribute('aria-pressed') === 'true');
+  const hidden = new Set();
+  if (!ui) ['ux-design','ux-review'].forEach(s => hidden.add(s));
+  if (!grade) ['tech-review','design-challenge'].forEach(s => hidden.add(s));
+  if (hidden.has(selected)) selected = 'tech-design';
+  let count = 0;
+  routeNodes.forEach(b => {
+    const id = b.dataset.stage;
+    b.hidden = hidden.has(id);
+    b.setAttribute('aria-pressed',String(id === selected));
+    if (!b.hidden && id !== 'fix') b.querySelector('span').textContent = pad(++count);
+  });
+  const guide = ['省去两项方案评审，代码仍须独立评审。','依次做工程方案评审和质量挑战。','另核对难以撤回的决定与适用红线，按风险增派验证任务。'];
+  $('#route-info').textContent = '入口通过后，主流程共 ' + count + ' 个阶段。' + guide[grade] + '选择阶段查看交接。';
+  const [id,name,owner,question,output,chapter,independent] = stages.find(s => s[0] === selected);
+  const role = independent ? '独立上下文' : ['工程','质量'].includes(owner) ? '默认委派' : '主会话';
+  $('#route-detail').innerHTML = '<div class="bar"><strong>'+name+'</strong><code>'+id+'</code>'+
+    '<span class="who">'+owner+'团队　'+role+'</span></div><p>'+question+'</p>'+
+    '<p><b>交付与去向</b>'+output+' <a href="#'+chapter+'">阅读本篇</a></p>';
+}
+for (const options of [uiOptions,grades]) {
+  options.forEach(button => button.addEventListener('click',() => {
+    options.forEach(b => b.setAttribute('aria-pressed',String(b === button)));
+    drawRoute();
+  }));
+}
+routeNodes.forEach(button => button.addEventListener('click',() => {
+  selected = button.dataset.stage;
+  drawRoute();
+  const panel = $('#route-detail');
+  if (panel.getBoundingClientRect().bottom > innerHeight || button.dataset.stage === 'fix') {
+    panel.scrollIntoView({block:'nearest'});
+  }
+}));
+drawRoute();
+
+// 图中的可选回路和下方的文字说明共用同一份内容。
+const swimBoard = $('#swim-board');
+const loopButtons = all('[data-pick]');
+const miniPaths = {
+  design:['工程方案评审或质量挑战打回','工程重做技术方案','独立工程评审','质量重新挑战'],
+  plan:['独立用例评审打回','质量团队重做测试规划','独立评审新版用例'],
+  build:['代码评审或提测打回','工程返回原实现或原修复任务','提交新版本','独立代码评审与提测检查'],
+  fix:['独立验证或体验走查打回','工程修复并提交新版本','代码评审与提测','质量独立验证并复验缺陷','体验团队重新走查'],
+  accept:['产品验收或质量交付验收打回','质量团队在原构建复核、补证','验证通过后重新走查','产品验收与质量交付验收'],
+  reuse:['知识团队整理经验候选','负责人确认生效，提交知识库','新需求固定知识版本','按阶段投递给执行团队']
+};
+function chooseLoop(key) {
+  loopButtons.forEach(b => b.setAttribute('aria-pressed',String(b.dataset.pick === key)));
+  swimBoard.classList.toggle('focused',key !== 'all');
+  all('[data-track]',swimBoard).forEach(el => {
+    el.classList.toggle('highlight',el.dataset.track.split(' ').includes(key));
+  });
+  const detail = $('.loop-live');
+  detail.replaceChildren();
+  const path = $('.mini-path');
+  path.classList.toggle('reuse',key === 'reuse');
+  path.replaceChildren(...(miniPaths[key] || []).map(label => {
+    const li = document.createElement('li');
+    li.textContent = label;
+    return li;
+  }));
+  if(key === 'all') return;
+  const item = $('#return-'+key);
+  const title = document.createElement('strong');
+  title.textContent = item.querySelector('dt a').textContent+'（'+item.querySelector('small').textContent+'）';
+  detail.append(title,document.createTextNode(item.querySelector('dd').textContent));
+}
+loopButtons.forEach(b => b.addEventListener('click',()=>chooseLoop(b.dataset.pick)));
+const rail = $('#rail');
+const menu = $('.menu');
+const narrow = matchMedia('(max-width:900px)');
+function drawer(visible,returnFocus = false) {
+  document.body.classList.toggle('drawer',visible);
+  menu.setAttribute('aria-expanded',String(visible));
+  for (const el of [$('main'),$('.mast')]) el.inert = visible;
+  if (visible) {
+    rail.setAttribute('role','dialog');
+    rail.setAttribute('aria-label','全书目录');
+    rail.setAttribute('aria-modal','true');
+    $('.drawer-close').focus({preventScroll:true});
+    rail.scrollTop = 0;
+  } else {
+    ['role','aria-modal','aria-label'].forEach(a => rail.removeAttribute(a));
+    if (returnFocus) menu.focus({preventScroll:true});
+  }
+}
+menu.addEventListener('click',() => drawer(true));
+$('.drawer-close').addEventListener('click',() => drawer(false,true));
+$('.shade').addEventListener('click',() => drawer(false,true));
+rail.addEventListener('click',e => { if(narrow.matches && e.target.closest('a')) drawer(false) });
+narrow.addEventListener('change',() => drawer(false));
+$('#print').addEventListener('click',() => window.print());
+
+const chapters = all('main > [id]');
+const sections = all('.text h3[data-no]');
+let active = '';
+function updateReading() {
+  const progress = Math.max(0, Math.min(1, scrollY / (document.documentElement.scrollHeight - innerHeight || 1)));
+  $('.progress').style.transform = 'scaleX('+progress+')';
+  const line = Math.min(180, innerHeight * .28);
+  let current = chapters[0].id;
+  for (const section of chapters) {
+    if (section.getBoundingClientRect().top <= line) current = section.id;
+    else break;
+  }
+  const part = sections.filter(h => h.closest('article').id === current && h.getBoundingClientRect().top <= line).pop();
+  const key = current + (part ? part.id : '');
+  if (active === key) return;
+  active = key;
+  all('.nav a,.margin a').forEach(a => {
+    if (a.hash === '#' + current || (part && a.hash === '#' + part.id)) a.setAttribute('aria-current','location');
+    else a.removeAttribute('aria-current');
+  });
+  if (!narrow.matches) {
+    const item = $('.nav [aria-current]');
+    if (!item) return;
+    const y = item.offsetTop - rail.scrollTop;
+    if(y < 5) rail.scrollTop = item.offsetTop - 30;
+    if(y > rail.clientHeight - 45) rail.scrollTop = item.offsetTop - rail.clientHeight + 55;
+  }
+}
+let tick = false;
+function schedule() {
+  if (tick) return;
+  tick = true;
+  requestAnimationFrame(() => {tick = false; updateReading()});
+}
+window.addEventListener('scroll',schedule,{passive:true});
+window.addEventListener('resize',schedule);
+window.addEventListener('hashchange',schedule);
+
+const dialog = $('#search'), input = $('#words'), results = $('#results');
+const corpus = [{id:'overview',title:'Volvra 架构设计与模块详解',body:$('.hero p').textContent},
+  {id:'layers',title:'三层架构与 EVAL、RSI',body:searchable($('#layers'))},
+  {id:'eval-rsi',title:'EVAL 评测系统与 RSI 递归改进系统',body:searchable($('#eval-rsi'))},
+  {id:'loops',title:'五个团队的协作流程与反馈回路（Loop）',body:$('#loops .atlas-intro').textContent},
+  {id:'pipeline',title:'一条需求的交付路径',body:'有界面、无界面、轻量、标准、完整级方案'}];
+function clean(s) { return s.replace(/\s+/g,' ').trim() }
+function searchable(el) {
+  const copy=el.cloneNode(true);
+  all('td,th,p,li,div,small,figcaption,br',copy).forEach(e=>e.after(' '));
+  return clean(copy.textContent);
+}
+for(const item of all('.loop-list dl > div')) {
+  corpus.push({id:item.id,title:item.querySelector('a').textContent,body:item.querySelector('dd').textContent});
+}
+for(const article of all('.chapter')) {
+  const title = article.querySelector('h2').textContent;
+  const intro = article.querySelector('.lead').textContent;
+  const files = all('.margin code',article).map(x=>x.textContent).join(' ');
+  const isCase = article.id === 'example';
+  corpus.push({id:article.id,title,body:isCase?searchable(article.querySelector('.text'))+' '+files:intro+' '+files});
+  for (const node of all('h3[data-no]',article)) {
+    let body = '';
+    for(let el=node.nextElementSibling; el && el.tagName !== 'H3'; el=el.nextElementSibling) body += ' '+searchable(el);
+    corpus.push({id:node.id,title:node.dataset.no+'　'+node.textContent,body:clean(body)});
+  }
+}
+for (const [id,name,owner,question,output,chapter] of stages) {
+  corpus.push({id:chapter,title:name+'　'+id,body:owner+'团队　'+question+output});
+}
+corpus.push({id:'sources',title:'源码与验证入口',body:searchable($('#index'))});
+let cursor = -1;
+function showHit(target,str,query) {
+  const at = str.toLowerCase().indexOf(query);
+  if (!query || at < 0) { target.textContent=str; return }
+  const mark = document.createElement('mark');
+  mark.textContent = str.slice(at,at+query.length);
+  target.append(str.slice(0,at),mark,str.slice(at+query.length));
+}
+function searchBook() {
+  const query = input.value.trim().toLowerCase();
+  const hits = query ? corpus.filter(x => (x.title+' '+x.body).toLowerCase().includes(query))
+    .sort((a,b)=>Number(b.title.toLowerCase().includes(query))-Number(a.title.toLowerCase().includes(query)))
+    : corpus.filter(x=> ['state','d15','d23','d29','example'].includes(x.id));
+  $('#found').textContent = query ? (hits.length ? hits.length+' 条结果，按上下键选择，回车前往' : '未找到匹配内容。可试试“回执”“取证”或“TD-001”。') : '常用主题';
+  results.replaceChildren();
+  cursor = -1;
+  for(const hit of hits) {
+    const a=document.createElement('a');
+    a.href='#'+hit.id;
+    showHit(a,hit.title,query);
+    const at = Math.max(0,hit.body.toLowerCase().indexOf(query)-24);
+    const excerpt=(at?'…':'')+hit.body.slice(at,at+Math.max(86,query.length+44))+(hit.body.length>at+Math.max(86,query.length+44)?'…':'');
+    const detail=document.createElement('small');
+    showHit(detail,excerpt,query);
+    a.append(detail);
+    a.addEventListener('click',() => dialog.close());
+    results.append(a);
+  }
+  results.scrollTop=0;
+}
+function openSearch() {
+  if (dialog.open) return;
+  input.value='';
+  searchBook();
+  dialog.showModal();
+  input.focus();
+}
+$('.search-btn').addEventListener('click',openSearch);
+$('#close-search').addEventListener('click',()=>dialog.close());
+dialog.addEventListener('click',e=>{
+  const rect=dialog.getBoundingClientRect();
+  if(e.target===dialog && (e.clientX<rect.left || e.clientX>rect.right || e.clientY<rect.top || e.clientY>rect.bottom)) dialog.close();
+});
+input.addEventListener('input',searchBook);
+input.addEventListener('keydown',e=>{
+  if(e.isComposing) return;
+  const items = all('a',results);
+  if(!items.length) return;
+  if(e.key === 'Enter') {
+    e.preventDefault();
+    items[Math.max(0,cursor)].click();
+  } else if(e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    cursor = e.key === 'ArrowDown' ? (cursor+1)%items.length : (cursor<=0?items.length:cursor)-1;
+    items.forEach((a,i)=>a.classList.toggle('chosen',i===cursor));
+    items[cursor].scrollIntoView({block:'nearest'});
+  }
+});
+document.addEventListener('keydown',e=>{
+  if (dialog.open || e.isComposing) return;
+  if (document.body.classList.contains('drawer')) {
+    if (e.key==='Escape') drawer(false,true);
+    if (e.key==='Tab') {
+      const first=$('.drawer-close'),last=$('.nav a:last-child');
+      if (e.shiftKey && document.activeElement===first) {e.preventDefault(); last.focus()}
+      else if (!e.shiftKey && document.activeElement===last) {e.preventDefault();first.focus()}
+    }
+    return;
+  }
+  if(e.key==='/' && !e.ctrlKey && !e.altKey && !e.metaKey) {e.preventDefault();openSearch()}
+});
+document.documentElement.classList.add('js');
+updateReading();
+</script>
+</body>
+</html>

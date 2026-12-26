@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+### 文档
+
+- [使用指南](docs/html/volvra-user-guide.html#setup)补充新项目初始化、存量项目接入、知识库维护、测试环境验证和启动预检的对话示例与命令。
+- 新增[架构设计说明书](docs/html/volvra-architecture.html)，按篇章说明总体结构、模块职责、关键决策和对应解法。
+
 ## [2.2.1] - 2026-12-26
 
 ### 修复
