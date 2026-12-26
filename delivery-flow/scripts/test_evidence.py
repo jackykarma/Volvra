@@ -82,6 +82,7 @@ class EvidenceTest(FlowCase):
         self.assertFalse(self.verify(table.replace("未验证", "通过"))[0])
         self.assertTrue(self.verify()[0])
         self.advance("product-acceptance")
+        self.assertTrue(self.advance("quality-review")[0])
         self.assertFalse(self.advance("release-gate")[0])
         bold = {"quality/volvra-release-gate.md": "准出建议： **建议放行** 绑定 {c7}\n" + table}
         self.assertFalse(self.advance("release-gate", files=bold)[0])
@@ -92,6 +93,7 @@ class EvidenceTest(FlowCase):
         self.ready()
         self.assertTrue(self.advance("verification")[0])
         self.advance("product-acceptance")
+        self.assertTrue(self.advance("quality-review")[0])
         log, = (self.req / "quality/evidence").rglob("*.log")
         log.write_text("修改过的结果", encoding="utf-8")
         ok, errors, _ = self.advance("release-gate")
@@ -202,6 +204,7 @@ class EvidenceTest(FlowCase):
         del state["evidence"]
         del state["quality"]
         del state["flags"]["case_review"]
+        state["flags"].pop("quality_review", None)
         self.flow.save_state(RID, state)
         self.advance("tech-design", tech_grade="light")
         files = dict(HAPPY["test-planning"], **{"quality/test-cases.md": "原有用例"})

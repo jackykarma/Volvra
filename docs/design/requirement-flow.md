@@ -69,6 +69,7 @@
 | `fix` 缺陷修复 | 工程 Owner | 缺陷修复、提测自检 | 验证或体验走查不通过 | 新的 `engineering/build-readiness.md` | 产生新提交号；完成后回到 `verification` | 否 |
 | `ux-review` 体验走查 | 体验 Owner | 先盲测可用性，再核对设计还原度 | `has_ui` 为真 | `experience/volvra-design-fidelity-review.md`、`experience/usability-walkthrough-report.md` | 没有 P0，P1 记入准出报告 | 可用性走查需要隔离 |
 | `product-acceptance` 产品验收 | 产品 Owner | 产品验收 | 总是 | `acceptance.md` | 产出绑定当前提交号 | 否 |
+| `quality-review` 质量交付验收 | 独立质量评审者 | 质量交付验收 | `quality.version=2` | `quality/delivery-review.md` | 逐项复核八个维度，任一阻塞退回验证 | 是 |
 | `release-gate` 准出评估 | 质量 Owner | 准出评估 | 总是 | `quality/volvra-release-gate.md` | 建议为三种之一，评估版本与当前提交号一致；建议不放行时也进入下一阶段 | 否 |
 | `knowledge-capture` 经验沉淀 | 知识 Owner | 经验沉淀 | 总是 | `knowledge/candidates.md` | 回执为通过 | 否 |
 | `done` 等待放行决定 | 人 | 无 | 总是 | 无 | 人给出放行决定 | — |
@@ -135,6 +136,8 @@
 
 `next` 返回 `quality` 时，按[用例评审与缺陷追踪](quality-gates.md)补齐交接材料。独立评审先看 `inputs`，写完风险再看 `review_inputs`。验证时 `blocking_issues` 只登记新单。工程按 `quality.fix_ids` 逐单提交 `fixes`，质量按 `quality.retest_ids` 逐单给出结论。旧需求沿用原有交接方式。
 
+`quality.version=2` 时，按[质量团队交接与验收](quality-delivery.md)登记专业任务及会话标识。`next` 列出本轮可执行任务，报告和上游摘要均匹配后才能完成交接。产品验收后独立复核，通过后才进入准出评估。
+
 字段说明
 
 - `verdict`：`pass`、`fail` 或 `needs-human`。`fail` 走打回路径，`needs-human` 转为暂停。
@@ -185,6 +188,7 @@ PRD 中每条要求验收的条款都要有明确结果，“未验证”也要�
 | `flow.py history <需求标识> [--path <相对路径>]` | 查询文档记录编号、修订号、交付阶段、轮次、结论和文件摘要 |
 | `flow.py restore <需求标识> <记录编号> --output <新目录> [--path <相对路径>]` | 校验并导出指定记录，保留当前文件与流程状态 |
 | `flow.py metrics <需求标识>` | 输出 JSON 格式的需求指标：总耗时、人工等待、各阶段耗时、门禁不通过与打回次数、暂停次数、人工决定数、一次通过率 |
+| `flow.py quality-feedback <需求标识> --file <反馈.json>` | 登记已核实的上线反馈。`metrics` 与 `report` 展示最新累计快照，保留历史和原准出建议 |
 
 在目标项目根目录运行 `python <Volvra目录>/delivery-flow/scripts/flow.py <命令>`，或在命令前加 `--root <项目根目录>`。`start` 会创建需求分支，其他流程状态保存在 `workspace/<需求标识>/flow/`。脚本不调用宿主的代理接口。
 

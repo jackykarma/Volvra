@@ -98,11 +98,20 @@ class FlowCliTest(FlowCase):
                 receipt.update(tech_grade="full", technical_decisions=[DECISION])
             elif action.get("decision_ids"):
                 receipt["decision_updates"] = [UPDATE]
+            self.submit_tasks(stage, receipt)
             flow.write_json(self.req / action["receipt"], receipt)
             action = self.cli("complete", stage)["next"]
         self.assertEqual(action["action"], "awaiting-decision")
         self.assertEqual(self.cli("metrics")["pauses"], 0)
         self.assertEqual(self.cli("status")["knowledge_commit"], commit)
+        path = self.root / "反馈.json"
+        flow.write_json(path, {"build": commit, "version": "v1", "released_on": "2026-12-25",
+                               "through": "2026-12-26", "records": [
+                                   {"id": "A-01", "kind": "audit", "case": "TC-01", "passed": True,
+                                    "severity": "P1", "skill": "acceptance-testing", "evidence": "抽查第 1 条"}]})
+        feedback = self.cli("quality-feedback", "--file", path)
+        self.assertEqual(feedback["rates"]["audit_failure"]["rate"], 0)
+        self.assertEqual(feedback, self.cli("metrics")["quality"]["feedback"])
 
     def test_default_collects_style_between_requirements_and_ux(self):
         self.init_project()
@@ -137,6 +146,7 @@ class FlowCliTest(FlowCase):
                 receipt["isolation"] = "isolated"
             if action.get("decision_ids"):
                 receipt["decision_updates"] = [UPDATE]
+            self.submit_tasks(stage, receipt)
             flow.write_json(self.req / action["receipt"], receipt)
             action = self.cli("complete", stage)["next"]
 
@@ -164,6 +174,7 @@ class FlowCliTest(FlowCase):
         complete("verification", new, extra_files={"quality/retest.md": RETEST.replace(C1[:7], old)})
         self.assertEqual(action["stage"], "product-acceptance")
         complete("product-acceptance", new)
+        complete("quality-review", new)
         complete("release-gate", new)
         self.assertEqual(self.cli("metrics")["quality"]["defects"], {"closed": 1})
         events = self.cli("status")["quality"]["defects"][ISSUE["id"]]["history"]

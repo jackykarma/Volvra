@@ -34,7 +34,8 @@ def metrics(state):
 
 def dispatch(action, state):
     stage = action["stage"]
-    if stage not in ("test-planning", "test-case-review", "implementation", "verification", "fix", "release-gate"):
+    if stage not in ("test-planning", "test-case-review", "implementation", "verification", "fix",
+                     "quality-review", "release-gate"):
         return
     ledger = state["quality"]
     bugs = ledger["defects"]
@@ -53,7 +54,7 @@ def dispatch(action, state):
             action["inputs"].append(path)
     task["defects"] = {}
     for key, bug in bugs.items():
-        if bug["status"] == "closed" and stage != "release-gate":
+        if bug["status"] == "closed" and stage not in ("quality-review", "release-gate"):
             continue
         last = dict(bug["history"][-1])
         if stage in ("implementation", "fix"):

@@ -71,7 +71,11 @@ python delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--auto] 
 
 收到 `quality` 时，将该字段原样传给本阶段 Owner，按 `docs/design/quality-gates.md` 执行。工程按 `quality.fix_ids` 逐单修复，质量按 `quality.retest_ids` 逐单复验。不能用提测说明代替关单证据。未派发 `quality` 的在途需求沿用原门禁。
 
-`test-case-review` 必须新开不继承设计者对话的通用子代理。第一步只传入 `inputs`、质量 Owner、评审技能、质量约定及阶段回执要求。评审者将独立风险写入 `quality/test-cases-review.md` 后，再给同一评审者 `review_inputs` 和 `plan_sha256`。不能提前提供用例、工程方案或作者解释。评审需修改时交回 `test-planning`，下一轮重新独立评审。用例评审和缺陷关单无法隔离时提交 `needs-human`，不得用 `degraded` 通过。
+`test-case-review` 必须新开不继承设计者对话的通用子代理。第一步只传入 `inputs`、质量 Owner、评审技能、质量约定及阶段回执要求。评审者将独立风险写入 `quality/test-cases-review.md` 后，再给同一评审者 `review_inputs`、`plan_sha256` 和本轮 `quality.specialists`。不能提前提供用例、工程方案或作者解释。评审需修改时交回 `test-planning`，下一轮重新独立评审。用例评审和缺陷关单无法隔离时提交 `needs-human`，不得用 `degraded` 通过。
+
+`quality.version=2` 时按 `docs/design/quality-delivery.md` 组织交接。验证先核对准入并安排用例取证。主会话按 `quality.ready` 为各任务指派不继承对话的通用子代理，只传该任务、指定输入、构建、取证要求和技能路径。没有依赖且资源互不干扰的工作可以并行。取证串行写入，汇总者统一登记缺陷和提交阶段回执。每批完成后重读 `next`，不可跳过等待中的任务。额外派发的专项技能按其约定交给验收任务汇总。
+
+`quality-review` 必须另开未参与交付的独立上下文，加载质量 Owner 和 `volvra-quality-review`。新评审者只读取派发的材料。无法隔离时提交 `needs-human`。退回后由质量团队先补正，若查实实现缺陷，再按缺陷编号交工程修复。向负责人交付时附上 `quality/delivery-review.md`。
 
 - `execution=inline` 时，在主会话中按团队技能执行，写完回执后回到调度。体验设计、产品验收和经验沉淀默认这样执行。
 - `execution=subagent` 时，主会话为本次尝试启动通用子代理。工程、质量默认委派，`isolation=true` 的阶段也一律优先使用新上下文。子代理直接执行任务，不递归派发同一阶段。不要把 `owner` 填成代理类型。

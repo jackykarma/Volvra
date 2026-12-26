@@ -107,12 +107,25 @@ HAPPY = {
         "experience/usability-walkthrough-report.md": "发布结论：可发布",
     },
     "product-acceptance": {"acceptance.md": "验收绑定 {c7}"},
+    "quality-review": {"quality/delivery-review.md": """- 验证轮次：{round}
+- 完整性：通过，专项清单与报告逐项对应
+- 覆盖性：通过，TC-01 对照到期与未到期
+- 正确性：通过，按 4.1.2 核对保留条件
+- 可信性：通过，抽查 TC-01 的原始执行记录或受阻原因
+- 独立性：通过，审查与实现分开派发
+- 一致性：通过，判定表和交付报告一致
+- 可追溯性：通过，4.1.1 可追到 TC-01
+- 风险披露：通过，逐项核对不测范围和延期单
+- 交付结论：通过
+"""},
     "release-gate": {"quality/volvra-release-gate.md": "准出建议：建议放行 绑定 {c7}\n{results}"},
     "knowledge-capture": {"knowledge/candidates.md": "候选条目"},
     "fix": {"engineering/build-readiness.md": "修复构建 {c7}"},
 }
 
 K1 = "7c1d2e3" + "2" * 33
+SPECIALISTS = {"formal": {"required": False, "reason": "无跨进程共享状态"},
+               "exploration": {"required": False, "reason": "本轮无探索预算"}}
 
 ISSUE = {"id": "BUG-01", "severity": "P0", "open": True, "blocks_release": True, "source": "quality/defects.md"}
 DEFECT = """## BUG-01 提前清理照片
@@ -239,11 +252,51 @@ class FlowCase(unittest.TestCase):
         if stage == "verification":
             for path in action.get("evidence", {}).get("reports", []):
                 files.setdefault(path, "专项测试 {c7}\n{results}")
+            for path in ("quality/regression-plan.md", "quality/formal-verification.md",
+                         "quality/exploratory-sessions.md"):
+                if path in action["artifacts"]:
+                    files.setdefault(path, "当前构建 {c7} 已核对保留期边界与重启行为")
+        if stage == "quality-review":
+            files = {p: text.replace("{round}", action["quality"]["round"]) for p, text in files.items()}
         for path, text in files.items():
             if "{results}" in text:
                 table = (self.req / "quality/evidence/results.md").read_text(encoding="utf-8")
                 files[path] = text.replace("{results}", table)
         return files
+
+    def submit_tasks(self, stage, receipt, outcomes=None):
+        if stage == "test-planning":
+            receipt.setdefault("specialists", SPECIALISTS)
+        if stage in ("verification", "quality-review"):
+            receipt.setdefault("executor", stage + "-session")
+        if stage != "verification":
+            return
+        archive = self.req / "quality/evidence/manifest.json"
+        records = flow.load_json(archive).get("cases", []) if archive.is_file() else []
+        cases = {c["id"]: c["status"] for c in records}
+        for _ in range(5):
+            quality = self.action().get("quality", {})
+            tasks = quality.get("tasks", {})
+            changed = False
+            for key, task in tasks.items():
+                statuses = {cases.get(c) for c in task["scope"]} if key in ("ui", "api", "device", "acceptance") else set()
+                result = "unverified" if "unverified" in statuses else "passed"
+                if statuses & {"failed", "unstable"}:
+                    result = "failed"
+                outcome = (outcomes or {}).get(key, result)
+                if key == "acceptance" and receipt["verdict"] == "fail":
+                    outcome = "failed"
+                if not task.get("binding") or task.get("result") == outcome:
+                    continue
+                ids = [i["id"] for i in receipt.get("blocking_issues", []) if isinstance(i, dict) and "id" in i]
+                ids = ids or quality.get("retest_ids", [])
+                flow.write_json(self.req / task["receipt"], {
+                    **task["binding"], "result": outcome, "isolation": "isolated",
+                    "executor": key + "-session",
+                    "summary": "核对到期清理的正反例及结果", "defects": ids if outcome == "failed" else []})
+                changed = True
+            if not changed:
+                break
 
     def advance(self, stage, verdict="pass", files=None, commit=None, pack=True, collect=True, **extra):
         action = self.action()
@@ -280,7 +333,11 @@ class FlowCase(unittest.TestCase):
             receipt["technical_decisions"] = [DECISION]
         elif action.get("decision_ids"):
             receipt["decision_updates"] = [UPDATE]
+        submit = extra.pop("submit", True)
+        outcomes = extra.pop("outcomes", None)
         receipt.update(extra)
+        if submit:
+            self.submit_tasks(stage, receipt, outcomes)
         path = self.req / action["receipt"]
         path.parent.mkdir(parents=True, exist_ok=True)
         flow.write_json(path, receipt)
@@ -359,7 +416,7 @@ class FlowTest(FlowCase):
         self.write_prototype()
         self.assertEqual(self.flow.start(RID, True, False, visual_source="skip", auto=True), [])
         inline = {"ux-design", "product-acceptance", "knowledge-capture"}
-        isolated = {"design-challenge", "test-case-review", "verification", "ux-review"}
+        isolated = {"design-challenge", "test-case-review", "verification", "ux-review", "quality-review"}
         for stage in self.flow.order:
             with self.subTest(stage=stage):
                 action = self.action()
@@ -407,7 +464,7 @@ class FlowTest(FlowCase):
         self.start()
         self.assertTrue(self.advance("tech-design", tech_grade="standard")[0])
         self.assertEqual(self.action()["stage"], "design-challenge")
-        for stage in ("design-challenge", "test-planning", "test-case-review", "implementation", "verification", "product-acceptance"):
+        for stage in ("design-challenge", "test-planning", "test-case-review", "implementation", "verification", "product-acceptance", "quality-review"):
             ok, errors, _ = self.advance(stage)
             self.assertTrue(ok, (stage, errors))
         ok, errors, state = self.advance("release-gate")
@@ -421,7 +478,7 @@ class FlowTest(FlowCase):
 
     def run_to_release_gate(self):
         self.advance("tech-design", tech_grade="light")
-        for stage in ("test-planning", "test-case-review", "implementation", "verification", "product-acceptance"):
+        for stage in ("test-planning", "test-case-review", "implementation", "verification", "product-acceptance", "quality-review"):
             ok, errors, _ = self.advance(stage)
             self.assertTrue(ok, (stage, errors))
 

@@ -67,6 +67,7 @@ class ReviewTest(FlowCase):
         state = self.state()
         state.pop("quality", None)
         state["flags"].pop("case_review", None)
+        state["flags"].pop("quality_review", None)
         self.flow.save_state(RID, state)
         files = dict(HAPPY["test-planning"])
         files["quality/test-cases.md"] = "### TC-01 清理\n- 追溯：4.1.1、4.1.2\n- 取证：data\n"
@@ -257,6 +258,7 @@ class WaiverTest(FlowCase):
         self.flow.resume(RID, "同意延期 BUG-01")
         self.assertTrue(self.advance("verification", files=files, blocking_issues=[issue])[0])
         self.assertTrue(self.advance("product-acceptance")[0])
+        self.assertTrue(self.advance("quality-review")[0])
         self.assertEqual(self.action()["quality"]["defects"]["BUG-01"]["status"], "deferred")
         self.assertFalse(self.advance("release-gate")[0])
         files = {"quality/volvra-release-gate.md": "准出建议：建议有条件放行 BUG-01 绑定 {c7}\n{results}"}

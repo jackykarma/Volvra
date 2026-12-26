@@ -295,7 +295,7 @@ class ModeTest(FlowCase):
     def test_release_update_does_not_replace_unverified_by_stage_verdict(self):
         self.start()
         self.advance("tech-design", tech_grade="light")
-        for stage in ("test-planning", "test-case-review", "implementation", "verification", "product-acceptance", "release-gate"):
+        for stage in ("test-planning", "test-case-review", "implementation", "verification", "product-acceptance", "quality-review", "release-gate"):
             self.assertTrue(self.advance(stage, decision_updates=[UPDATE])[0])
         updates = self.state()["technical_decisions"]["decisions"][0]["updates"]
         self.assertEqual(updates[0]["stage"], "test-planning")
@@ -352,7 +352,7 @@ class ModeTest(FlowCase):
         self.assertTrue(self.advance("fix", commit=C2, fixes=[dict(FIX, id="D-001")])[0])
         passed = {**HAPPY["verification"], "quality/retest.md": RETEST.replace("BUG-01", "D-001")}
         self.assertTrue(self.advance("verification", commit=C2, files=passed)[0])
-        for stage in ("product-acceptance", "release-gate", "knowledge-capture"):
+        for stage in ("product-acceptance", "quality-review", "release-gate", "knowledge-capture"):
             ok, errors, _ = self.advance(stage, commit=C2)
             self.assertTrue(ok, errors)
         archive = flow.load_json(self.req / "engineering/technical-decisions.json")

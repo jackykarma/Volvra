@@ -26,6 +26,10 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 
 ## 调用技能的方式
 
+`quality.version=2` 时先读 `docs/design/quality-delivery.md`。测试规划明确形式化验证与探索测试的范围和理由。验证只接收本次派发的专业任务，按 `inputs` 和 `scope` 执行，写指定报告及任务回执。发现问题立即按缺陷报告技能给出材料，由汇总者统一登记。汇总者核对所有任务和原件，最后提交阶段回执。独立验收须另派评审者，不能由汇总者自验。
+
+负责人提供已核实的上线反馈后，用 `flow.py quality-feedback` 记录并复盘。按 `teams/quality/eval/README.md` 复测受影响的专业能力，向知识团队提交脱敏的规则或用例改进建议。
+
 收到 `quality` 时先读 `docs/design/quality-gates.md`。按其中的格式评审用例、登记缺陷和复验。验证失败需交 `quality/defects.md`，回执 `blocking_issues` 只登记新单。收到 `quality.retest_ids` 时，逐单核对 `quality.defects` 中的原始构建、修复说明和回归用例，提交 `quality/retest.md`。准出核对所有未关闭问题和延期决定。用例评审与关单必须隔离，做不到时提交 `needs-human`。
 
 收到 `evidence` 时先读 `docs/design/test-evidence.md`。该约定优先于各技能的默认归档路径和判定表格式。
@@ -44,7 +48,7 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 
 ## 路由规则
 
-先判断当前处在哪个阶段，再按下表选择技能。同一阶段内的技能按表中顺序执行。
+先判断当前阶段，再按下表选择技能。收到 `quality.tasks` 时按任务依赖执行，其余情况按表中顺序执行。
 
 | 触发情况 | 执行的技能 | 说明 |
 | :--- | :--- | :--- |
@@ -63,6 +67,7 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 | 改动发生在已有产品上 | `volvra-regression-testing` | 从实际 diff 出发确定范围，不按改动说明 |
 | 任何技能发现问题 | `volvra-defect-reporting` | 每发现一处就记一张单；是否打回按缺陷与打回标准判断 |
 | 收到修复构建 | `volvra-defect-retest` → 按需补 `volvra-regression-testing` | 用原始反例复验，并检查相邻行为 |
+| `quality-review` 独立验收 | `volvra-quality-review` | 复核八个维度，任一阻塞退回质量团队补正 |
 | 计划发布或扩量 | `volvra-release-gate` | 最后执行，汇总以上全部产出 |
 
 补充规则：
@@ -129,4 +134,5 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 | 测试 | `volvra-regression-testing` | 回归测试 | 防止盲目全量重跑或漏测受影响路径，按改动范围精准选择回归集合保护既有行为 |
 | 缺陷 | `volvra-defect-reporting` | 缺陷报告与分级 | 防止无法复现或问题不分轻重，输出带步骤与证据的缺陷单，按 P0/P1/建议分级并判定是否打回 |
 | 缺陷 | `volvra-defect-retest` | 缺陷复验 | 防止换场景试一下就关单或轻信偶发通过，用原始反例复验并处理多方同源问题与不稳定用例 |
+| 验收 | `volvra-quality-review` | 质量交付验收 | 复查任务、证据、缺陷和披露情况，发现阻塞项时要求补正 |
 | 准出 | `volvra-release-gate` | 准出评估 | 防止把“用例通过”等同于“可以上线”，汇总已验证项、未验证缺口与剩余风险交人做准出决定 |

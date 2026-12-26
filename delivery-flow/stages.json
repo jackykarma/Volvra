@@ -29,6 +29,7 @@
     "verification",
     "ux-review",
     "product-acceptance",
+    "quality-review",
     "release-gate",
     "knowledge-capture"
   ],
@@ -206,6 +207,18 @@
       "isolation": false,
       "max_loops": 2
     },
+    "quality-review": {
+      "owner": "volvra-qa-owner",
+      "skills": ["volvra-quality-review"],
+      "knowledge_domains": ["domain", "quality"],
+      "when": { "flag": "quality_review", "equals": true },
+      "artifacts": ["quality/delivery-review.md"],
+      "mention_build": ["quality/delivery-review.md"],
+      "evidence_gate": "review",
+      "isolation": true,
+      "on_fail": "verification",
+      "max_loops": 2
+    },
     "release-gate": {
       "owner": "volvra-qa-owner",
       "evidence_gate": "release",
@@ -216,7 +229,8 @@
       "conclusions": [
         {
           "file": "quality/volvra-release-gate.md",
-          "pattern": "(?:准出建议|结论)\\**\\s*[：:]\\**\\s*(.+)",
+          "pattern": "^[ \\t>*-]*(?:准出建议|建议|结论)\\**[ \\t]*[：:]\\**[ \\t]*(.+)$",
+          "unique": true,
           "pass": ["建议放行", "建议有条件放行"],
           "fail": ["建议不放行"]
         }

@@ -36,6 +36,8 @@ import document_history
 import product_records
 import qa_evidence
 import quality_gates
+import quality_tasks
+import quality_feedback
 import technical_decisions
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -234,7 +236,10 @@ def evaluate_conclusion(path, rule, text=None):
     """返回 (pass 或 fail 或 None, 原始取值, 错误信息)。"""
     if not path.is_file():
         return None, None, f"缺少 {path.name}"
-    match = re.search(rule["pattern"], read_text(path) if text is None else text, re.M)
+    matches = re.finditer(rule["pattern"], read_text(path) if text is None else text, re.M)
+    match = next(matches, None)
+    if rule.get("unique") and next(matches, None):
+        return None, None, f"{path.name} 中只能有一行{rule.get('label', '准出建议')}"
     if not match:
         return None, None, f"{path.name} 中找不到结论行"
     value = match.group(1).strip().strip("*").strip()
@@ -482,7 +487,7 @@ class Flow:
             "flags": {}, "confirmations": {}, "baselines": {}, "build_commit": None,
             "documents": {"version": 1, "records": [], "objects": {}},
             "evidence": {"version": 1, "runs": {}},
-            "quality": {"version": 1, "defects": {}},
+            "quality": {"version": 2, "defects": {}},
             "completed": [], "runs": {}, "attempts": {}, "loops": {},
             "pause": None, "history": [],
         }
@@ -499,6 +504,8 @@ class Flow:
         flags = {"has_ui": has_ui, "existing_code": existing_code, "tech_grade": None}
         if "quality" in state:
             flags["case_review"] = True
+            if state["quality"]["version"] >= 2:
+                flags["quality_review"] = True
         if not has_ui and any(v is not None for v in (visual_source, design_input, style)):
             raise FlowError("--visual-source、--design-input 和 --style 仅在 --ui 时有效")
         errors = self.check_entry(rid, has_ui, auto, state)
@@ -703,7 +710,7 @@ class Flow:
             action["review_inputs"] = [p for p in inputs if p.startswith(("quality/", "engineering/"))]
             action["inputs"] = [p for p in inputs if p not in action["review_inputs"]]
         if owner != RESTRICTED_OWNER and "quality" in state:
-            inputs[:] = [p for p in inputs if p not in (quality_gates.REVIEW, qa_evidence.PLAN)]
+            inputs[:] = [p for p in inputs if p not in (quality_gates.REVIEW, quality_tasks.REVIEW, qa_evidence.PLAN)]
         if self.evidence_gate(state, cfg):
             action["evidence"] = {"gate": cfg["evidence_gate"], "guide": "docs/design/test-evidence.md"}
             if stage != "test-planning":
@@ -736,6 +743,8 @@ class Flow:
                 action["decision_field"] = "technical_decisions" if stage == "tech-design" else "decision_updates"
         if "quality" in state:
             defect_tracking.dispatch(action, state)
+            if state["flags"].get("quality_review") and "quality" in action:
+                quality_tasks.dispatch(self.req_dir(rid), action, state)
         return action
 
     def inputs(self, state):
@@ -878,6 +887,7 @@ class Flow:
             paths.extend(qa_evidence.reports(state))
             paths.extend(f"{qa_evidence.ROOT}/{name}" for name in qa_evidence.OUTPUTS)
             paths.extend(defect_tracking.current_reports(state))
+            paths.extend(quality_tasks.documents(state))
         record = document_history.capture(self.req_dir(rid), self.git, state, stage, paths,
                                           verdict, now_text(), generated)
         if verdict == "pass" and stage in ("ux-design", "tech-design"):
@@ -904,7 +914,7 @@ class Flow:
         elif verdict == "fail" and not cfg.get("fail_continues"):
             state["loops"][stage] = state["loops"].get(stage, 0) + 1
             exceeded = state["loops"][stage] > cfg.get("max_loops", 2)
-            retry_target = "quality" in state and stage in ("verification", "test-case-review")
+            retry_target = "quality" in state and stage in ("verification", "test-case-review", "quality-review")
             if cfg.get("terminal"):
                 state["status"] = "awaiting-decision"
             elif exceeded and not retry_target:
@@ -920,6 +930,9 @@ class Flow:
                         state["completed"] = [s for s in state["completed"] if s != "tech-design"]
                     if state["stage"] == "fix":
                         state["completed"] = [s for s in state["completed"] if s not in ("verification", "ux-review")]
+                    if stage == "quality-review":
+                        state["completed"] = [s for s in state["completed"]
+                                              if s not in ("verification", "ux-review", "product-acceptance")]
                     state["feedback"] = self.required_artifacts(cfg, flags)
                     if stage == "verification" and (self.req_dir(rid) / "quality/defects.md").is_file():
                         state["feedback"].append("quality/defects.md")
@@ -1002,6 +1015,8 @@ class Flow:
                     if receipt["verdict"] == "pass":
                         clauses = prd_clause_ids(section_text(read_text(req / "prd.md"), "9"))
                         state["evidence"]["plan"] = qa_evidence.plan(req, state, clauses)
+                        if state["flags"].get("quality_review"):
+                            quality_tasks.plan(state, receipt)
                 else:
                     evidence = qa_evidence.validate(req, state, stage)
                     test_statuses = {case["status"] for case in evidence["cases"]}
@@ -1010,12 +1025,21 @@ class Flow:
         if "quality" in state and not errors:
             try:
                 bugs = state["quality"]["defects"]
+                coordinated = state["flags"].get("quality_review")
                 if stage == "verification":
+                    if coordinated:
+                        delivery = quality_tasks.board(req, state)
                     defect_tracking.verify(self.req_dir(rid), state, receipt, evidence, now_text())
+                    if coordinated:
+                        quality_tasks.finish(state, receipt, delivery, evidence)
                     must_fail = bool(defect_tracking.pending(bugs, "open", "reopened"))
                 elif stage in ("fix", "implementation") and receipt["verdict"] == "pass":
                     defect_tracking.fixes(state, receipt, now_text())
+                elif stage == "quality-review":
+                    quality_tasks.review(req, state, receipt)
                 elif stage == "release-gate":
+                    if coordinated and quality_tasks.check_release(req, state):
+                        test_statuses.add("unverified")
                     if defect_tracking.pending(bugs, "open", "reopened", "pending-retest"):
                         raise ValueError("仍有未消解的阻塞缺陷")
                     deferred = defect_tracking.pending(bugs, "deferred")
@@ -1246,6 +1270,7 @@ class Flow:
             state["evidence"].pop("plan", None)
         if "quality" in state:
             defect_tracking.revise(state, reason, now_text())
+            state["quality"].pop("delivery", None)
         state["flags"]["tech_grade"] = None
         state["baselines"].pop("tech", None)
         if target == "tech":
@@ -1302,6 +1327,18 @@ class Flow:
             ):
                 yield receipt
 
+    @serialized
+    def feedback(self, rid, data):
+        state = self.load_state(rid)
+        if state["status"] != "awaiting-decision" or "delivery" not in state.get("quality", {}):
+            raise FlowError("只接受已完成质量交付验收的需求反馈")
+        try:
+            quality_feedback.append(state, data, state["quality"]["delivery"]["cases"], now_text())
+        except ValueError as exc:
+            raise FlowError(str(exc)) from exc
+        self.save_state(rid, state)
+        return quality_feedback.summary(state)
+
     def metrics(self, rid):
         """汇总耗时、门禁与回环、暂停与人工决定、一次通过率等指标。人工等待只计入已恢复的暂停。"""
         state = self.load_state(rid)
@@ -1327,6 +1364,13 @@ class Flow:
         for receipt in self.report_receipts(rid):
             skipped += len(receipt["skipped"])
             blocking += len(receipt["blocking_issues"])
+        quality = defect_tracking.metrics(state) if "quality" in state else {}
+        if state.get("quality", {}).get("feedback"):
+            quality["feedback"] = quality_feedback.summary(state)
+        if state.get("quality", {}).get("delivery") and "verification" in completed:
+            delivery = state["quality"]["delivery"]
+            quality["tasks"] = {k: t.get("result", "skipped") for k, t in delivery["tasks"].items()}
+            quality["review_returns"] = sum(e["stage"] == "quality-review" and e["result"] == "fail" for e in history)
         return {
             "requirement_id": rid,
             "status": state["status"],
@@ -1343,7 +1387,7 @@ class Flow:
             "first_pass_rate": round(len(first_pass) / len(completed) * 100, 1) if completed else None,
             "skipped_skills": skipped,
             "blocking_issues": blocking,
-            **({"quality": defect_tracking.metrics(state)} if "quality" in state else {}),
+            **({"quality": quality} if quality else {}),
         }
 
     def current_documents(self, state):
@@ -1377,6 +1421,16 @@ class Flow:
         if state.get("evidence", {}).get("runs"):
             lines.append("测试证据：quality/evidence/index.html（历史记录见 manifest.json）")
         quality = metrics.get("quality", {})
+        if tasks := quality.get("tasks"):
+            lines.append("专项任务：" + "、".join(f"{k} {v}" for k, v in tasks.items()))
+            lines.append(f"质量交付退回补正 {quality['review_returns']} 次")
+        if feedback := quality.get("feedback"):
+            lines += ["", f"## 上线反馈 {feedback['version']}（{feedback['released_on']} 至 {feedback['through']}）"]
+            for key, item in feedback["rates"].items():
+                value = "无样本" if item["rate"] is None else f"{item['rate']:.1%}"
+                lines.append(f"- {quality_feedback.LABELS[key]} {value}（{item['numerator']}/{item['denominator']}）")
+            for item in feedback["actions"]:
+                lines.append(f"- {item['id']} {item.get('owner', '')} {item['action']}")
         if plan := quality.get("plan"):
             lines.append(f"用例规划：{plan['clauses']} 条验收条款，{plan['cases']} 条用例，"
                          f"{plan['rules']} 条关键规则，{plan['faults']} 种错误实现")
@@ -1501,6 +1555,10 @@ def build_parser():
     report.add_argument("requirement")
     report.add_argument("--recover", action="store_true", help="保留中断的原件并登记为未验证或失败")
 
+    feedback = sub.add_parser("quality-feedback", help="登记已核实的上线反馈快照，保留历史，不改变放行决定")
+    feedback.add_argument("requirement")
+    feedback.add_argument("--file", type=Path, required=True)
+
     pause = sub.add_parser("pause", help="暂停流程")
     pause.add_argument("requirement")
     pause.add_argument("--reason", required=True)
@@ -1558,6 +1616,9 @@ def dispatch(flow, args):
         return 0 if result["case_status"] == "passed" else 1
     if args.command == "evidence-report":
         print_json({"cases": flow.evidence_report(rid, args.recover), "report": "quality/evidence/index.html"})
+        return 0
+    if args.command == "quality-feedback":
+        print_json(flow.feedback(rid, load_json(args.file)))
         return 0
     if args.command == "complete":
         ok, errors, state = flow.complete(rid, args.stage)
