@@ -10,6 +10,7 @@ from tempfile import NamedTemporaryFile
 from evidence_capture import capture
 from evidence_media import check_media
 from evidence_report import render
+import quality_gates
 
 PLAN = "quality/test-cases.md"
 ROOT = "quality/evidence"
@@ -46,7 +47,7 @@ def local(root, rel):
     return path
 
 
-def parse_cases(path, clauses, ui):
+def parse_cases(path, clauses, ui, *, strict=False):
     text = path.read_text(encoding="utf-8-sig")
     sections = re.split(r"^###\s+(?=TC-)", text, flags=re.M)[1:]
     cases = []
@@ -69,6 +70,8 @@ def parse_cases(path, clauses, ui):
             raise ValueError(f"{case} 追溯须引用 PRD 第 9 节的有效条款")
         if not tags or tags - TAGS.keys():
             raise ValueError(f"{case} 取证类型应选用 {', '.join(TAGS)}")
+        if strict:
+            quality_gates.check_case(case, body)
         required = {"log"}.union(*(TAGS[t] for t in tags))
         cases.append({"id": case, "title": match[2], "clauses": ids, "tags": sorted(tags),
                       "requires": sorted(required)})
@@ -82,7 +85,13 @@ def parse_cases(path, clauses, ui):
 
 def plan(req, state, clauses):
     path = local(req, PLAN)
-    return {"sha256": digest(path), "cases": parse_cases(path, clauses, state["flags"]["has_ui"])}
+    strict = "quality" in state
+    cases = parse_cases(path, clauses, state["flags"]["has_ui"], strict=strict)
+    result = {"sha256": digest(path), "cases": cases}
+    if strict:
+        counts = quality_gates.check_matrix(path.read_text(encoding="utf-8-sig"), {c["id"] for c in cases})
+        result["coverage"] = {"cases": len(cases), "clauses": len(set(clauses)), **counts}
+    return result
 
 
 def check_plan(req, state):
@@ -390,4 +399,4 @@ def validate(req, state, stage):
         check_report(req, path, data)
     if stage == "release-gate":
         check_report(req, RELEASE, data)
-    return {c["status"] for c in data["cases"]}
+    return data

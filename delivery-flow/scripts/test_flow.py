@@ -66,7 +66,33 @@ HAPPY = {
     "design-challenge": {"quality/design-challenge.md": "方案结论：通过"},
     "test-planning": {
         "quality/volvra-test-strategy.md": "结论：可交出",
-        "quality/test-cases.md": "### TC-01 到期清理\n- 追溯：4.1.1、4.1.2\n- 取证：data\n",
+        "quality/test-cases.md": """## 二、错误实现对照
+| 规则 | 可能的错误实现 | 区分用例 |
+| --- | --- | --- |
+| 到期清理 | 按拍摄时间删除 | TC-01 |
+| 到期清理 | 提前一天清理 | TC-01 |
+
+### TC-01 到期清理
+- 追溯：4.1.1、4.1.2
+- 取证：data
+- 优先级：P0
+- 前置条件与数据构造：写入两张一年前拍摄、分别删除了 30 天和 29 天的照片
+- 步骤：清理后重启并查询文件和媒体索引
+- 预期结果（应发生）：30 天的文件及记录消失
+- 预期结果（不应发生）：29 天的文件与索引均保留
+""",
+    },
+    "test-case-review": {
+        "quality/test-cases-review.md": """- 用例版本：{plan}
+- 独立风险：误删未到期的照片
+- 条款与异常分支：TC-01 覆盖 4.1.1 和 4.1.2
+- 错误实现：TC-01 可区分时间字段和提前清理
+- 边界与时序：对照 29 天和 30 天
+- 数据与断言：查询文件和媒体索引
+- 副作用：TC-01 验证未到期记录
+- 重复与缺口：无遗漏
+- 评审结论：通过
+""",
     },
     "implementation": {
         "engineering/build-readiness.md": "提测构建 {c7}",
@@ -87,6 +113,38 @@ HAPPY = {
 }
 
 K1 = "7c1d2e3" + "2" * 33
+
+ISSUE = {"id": "BUG-01", "severity": "P0", "open": True, "blocks_release": True, "source": "quality/defects.md"}
+DEFECT = """## BUG-01 提前清理照片
+- 构建：{c7}
+- 级别：P0
+- 定级理由：丢失原件
+- 关联用例：TC-01
+- 版本与环境：Android 15
+- 前置条件与数据构造：写入删除 29 天的旧照片
+- 复现步骤：执行清理，重启后查询文件
+- 实际结果：原件消失
+- 期望结果：按 4.1.2 保留原件
+- 证据：清理日志及前后快照
+- 复现率与触发条件：旧照片 2/2
+- 影响面：本地未备份的用户
+- 来源：验收测试
+"""
+FIX = {"id": "BUG-01", "root_cause": "使用了拍摄时间", "change": "按删除时间清理",
+       "regression": "test_keeping_recently_deleted", "before": "旧版断言失败", "after": "新版断言通过"}
+RETEST = """## BUG-01 提前清理照片
+- 对照构建：{old}
+- 修复构建：{c7}
+- 复验用例：TC-01
+- 修复前对照：可复现，旧版重启后文件已消失
+- 原始反例：通过，29 天的照片保留
+- 变体：通过，切换时区后仍保留
+- 相邻行为回归：通过，到期的文件已清理
+- 各来源确认：通过，原机型核对
+- 回归保护用例：test_keeping_recently_deleted
+- 证据：重启后文件列表与媒体索引
+- 结论：关单
+""".replace("{old}", C1[:7])
 
 
 def profile_text(status="active", base=C1, test="已验证", build="已验证"):
@@ -174,6 +232,8 @@ class FlowCase(unittest.TestCase):
 
     def stage_files(self, stage, action, files):
         files = dict(files)
+        if stage == "test-case-review":
+            files = {p: text.replace("{plan}", action["plan_sha256"]) for p, text in files.items()}
         if stage == "test-planning" and self.state()["flags"]["has_ui"] and "quality/test-cases.md" in files:
             files["quality/test-cases.md"] = files["quality/test-cases.md"].replace("取证：data\n", "取证：data,ui\n")
         if stage == "verification":
@@ -299,7 +359,7 @@ class FlowTest(FlowCase):
         self.write_prototype()
         self.assertEqual(self.flow.start(RID, True, False, visual_source="skip", auto=True), [])
         inline = {"ux-design", "product-acceptance", "knowledge-capture"}
-        isolated = {"design-challenge", "verification", "ux-review"}
+        isolated = {"design-challenge", "test-case-review", "verification", "ux-review"}
         for stage in self.flow.order:
             with self.subTest(stage=stage):
                 action = self.action()
@@ -347,7 +407,7 @@ class FlowTest(FlowCase):
         self.start()
         self.assertTrue(self.advance("tech-design", tech_grade="standard")[0])
         self.assertEqual(self.action()["stage"], "design-challenge")
-        for stage in ("design-challenge", "test-planning", "implementation", "verification", "product-acceptance"):
+        for stage in ("design-challenge", "test-planning", "test-case-review", "implementation", "verification", "product-acceptance"):
             ok, errors, _ = self.advance(stage)
             self.assertTrue(ok, (stage, errors))
         ok, errors, state = self.advance("release-gate")
@@ -361,7 +421,7 @@ class FlowTest(FlowCase):
 
     def run_to_release_gate(self):
         self.advance("tech-design", tech_grade="light")
-        for stage in ("test-planning", "implementation", "verification", "product-acceptance"):
+        for stage in ("test-planning", "test-case-review", "implementation", "verification", "product-acceptance"):
             ok, errors, _ = self.advance(stage)
             self.assertTrue(ok, (stage, errors))
 
@@ -506,6 +566,7 @@ class FlowTest(FlowCase):
         self.start()
         self.advance("tech-design", tech_grade="light")
         self.advance("test-planning")
+        self.assertTrue(self.advance("test-case-review")[0])
         self.advance("implementation")
         files = dict(HAPPY["verification"])
         files["quality/acceptance-test.md"] = "结论：可交出\n- 4.1.1 通过 回读 {c7}\n"
@@ -517,6 +578,7 @@ class FlowTest(FlowCase):
         self.start()
         self.advance("tech-design", tech_grade="light")
         self.advance("test-planning")
+        self.assertTrue(self.advance("test-case-review")[0])
         self.advance("implementation")
         blocking = [{"id": "D-003", "severity": "P0", "source": "quality/defects.md", "open": True}]
         ok, errors, _ = self.advance("verification", blocking_issues=blocking)
@@ -527,6 +589,7 @@ class FlowTest(FlowCase):
         self.start()
         self.advance("tech-design", tech_grade="light")
         self.advance("test-planning")
+        self.assertTrue(self.advance("test-case-review")[0])
         ok, errors, _ = self.advance("implementation", commit="deadbeef" + "0" * 32)
         self.assertFalse(ok)
         self.assertTrue(any("不存在" in e for e in errors))
@@ -535,14 +598,16 @@ class FlowTest(FlowCase):
         self.start()
         self.advance("tech-design", tech_grade="light")
         self.advance("test-planning")
+        self.assertTrue(self.advance("test-case-review")[0])
         self.advance("implementation")
         failing = {
+            "quality/defects.md": DEFECT,
             "quality/volvra-code-review.md": "审查结论：通过",
             "quality/acceptance-test.md": "结论：不可交出\n构建 {c7}\n{results}",
         }
         self.flow.record_evidence(RID, "TC-01", build=C1, environment="临时项目", summary="超期仍保留",
                                   status="failed", **self.sample_evidence(failed=True))
-        ok, _, _ = self.advance("verification", verdict="fail", files=failing, collect=False)
+        ok, _, _ = self.advance("verification", verdict="fail", files=failing, collect=False, blocking_issues=[ISSUE])
         self.assertTrue(ok)
         self.assertEqual(self.action()["stage"], "fix")
         self.assertEqual(self.action()["execution"], "subagent")
@@ -552,7 +617,7 @@ class FlowTest(FlowCase):
         self.assertFalse(ok)
         self.assertTrue(any("新提交" in e for e in errors))
 
-        ok, errors, state = self.advance("fix", commit=C2)
+        ok, errors, state = self.advance("fix", commit=C2, fixes=[FIX])
         self.assertTrue(ok, errors)
         self.assertEqual(state["build_commit"], C2)
         self.assertEqual(self.action()["stage"], "verification")
@@ -561,6 +626,7 @@ class FlowTest(FlowCase):
         self.start()
         self.advance("tech-design", tech_grade="light")
         self.advance("test-planning")
+        self.assertTrue(self.advance("test-case-review")[0])
         self.advance("implementation", commit=C1)
         ok, errors, _ = self.advance("verification", commit=C2)
         self.assertFalse(ok)
@@ -570,6 +636,7 @@ class FlowTest(FlowCase):
         self.start()
         self.advance("tech-design", tech_grade="light")
         self.advance("test-planning")
+        self.assertTrue(self.advance("test-case-review")[0])
         self.advance("implementation")
         ok, errors, _ = self.advance("verification", isolation="degraded")
         self.assertFalse(ok)
@@ -584,6 +651,7 @@ class FlowTest(FlowCase):
         self.start()
         self.advance("tech-design", tech_grade="light")
         self.advance("test-planning")
+        self.assertTrue(self.advance("test-case-review")[0])
         decisions = [{"summary": "新增第三方依赖 X", "brief": "brief.md"}]
         ok, _, state = self.advance("implementation", human_decisions=decisions)
         self.assertTrue(ok)
@@ -622,6 +690,7 @@ class FlowTest(FlowCase):
                 if stage == "tech-design":
                     self.advance(stage, tech_grade="light")
                     self.advance("test-planning")
+                    self.assertTrue(self.advance("test-case-review")[0])
 
     def test_full_grade_pauses_for_human(self):
         self.start()
@@ -693,6 +762,7 @@ class FlowTest(FlowCase):
         self.start()
         self.advance("tech-design", tech_grade="light")
         self.advance("test-planning")
+        self.assertTrue(self.advance("test-case-review")[0])
         self.advance("implementation", commit=C1)
         self.advance("verification", commit=C1)
         ok, errors, _ = self.advance("product-acceptance", files={"acceptance.md": "没有构建号"})

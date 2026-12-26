@@ -94,6 +94,8 @@ description: 缺陷报告与分级。把测试、审查、探索或用户反馈�
 
 ## 输出结构
 
+流程派发 `quality` 时，按 `docs/design/quality-gates.md` 的单据模板填写。每张单分行写构建、级别、定级理由、关联用例和证据，原始单据保留不改。把新增编号写入 `blocking_issues`，在 `artifacts` 中登记 `quality/defects.md`。失败和不稳定用例须关联阻塞单。复验重开沿用原编号。下方通用模板适用于单独调用。
+
 ```markdown
 # <需求名称> 缺陷报告
 

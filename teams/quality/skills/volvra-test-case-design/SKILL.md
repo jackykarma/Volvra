@@ -101,6 +101,10 @@ description: 测试用例设计。从 Spec 条款和用户结果出发设计用�
 
 ## 输出结构
 
+收到 `quality` 时遵循 `docs/design/quality-gates.md` 的必填字段和示例。规划时每个用例单列优先级、可构造的前置数据、步骤、应发生及不应发生的结果。错误实现对照表按相同规则名分组，每组至少两种错误，引用实际用例编号。
+
+在 `test-case-review` 阶段只做独立评审。先根据 `inputs` 独立推演风险，写入 `quality/test-cases-review.md`，再接收 `review_inputs` 和 `plan_sha256`。逐项检查标准 B 组，列出缺失的异常分支、变量组合、抓不住的错误实现、弱断言及修订建议。使用质量约定中的评审模板，结论填“通过”或“需修改”。不能隔离时提交 `needs-human`。
+
 收到 `evidence.gate=plan` 时，按 `docs/design/test-evidence.md` 在每个用例的「追溯」下增加「取证」行。条款取自 PRD 第 9 节，逐个用例列出适用的全部类型。界面关键状态标 `ui`，关键交互、动效、复杂操作、异常复现分别标 `interaction`、`motion`、`complex`、`reproduction`，涉及数据变更加 `data`，接口和真机分别加 `api`、`device`。规划通过后脚本固定用例文件。
 
 ```markdown

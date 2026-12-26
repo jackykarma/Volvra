@@ -24,6 +24,7 @@
     "tech-design",
     "design-challenge",
     "test-planning",
+    "test-case-review",
     "implementation",
     "verification",
     "ux-review",
@@ -91,6 +92,24 @@
           "fail": ["不可交出"]
         }
       ],
+      "max_loops": 2
+    },
+    "test-case-review": {
+      "owner": "volvra-qa-owner",
+      "skills": ["volvra-test-case-design"],
+      "knowledge_domains": ["domain", "quality"],
+      "when": { "flag": "case_review", "equals": true },
+      "artifacts": ["quality/test-cases-review.md"],
+      "isolation": true,
+      "conclusions": [
+        {
+          "file": "quality/test-cases-review.md",
+          "pattern": "^-?[ \\t]*评审结论[：:][ \\t]*(.+)$",
+          "pass": ["通过"],
+          "fail": ["需修改"]
+        }
+      ],
+      "on_fail": "test-planning",
       "max_loops": 2
     },
     "implementation": {

@@ -1,5 +1,5 @@
 """文档修订、入口与历史恢复。每个用例都在独立临时工程里运行。"""
-from test_flow import C1, C2, HAPPY, PRD, REVIEW_OK, RID, FlowCase, flow
+from test_flow import C1, C2, DEFECT, FIX, HAPPY, ISSUE, PRD, RETEST, REVIEW_OK, RID, FlowCase, flow
 from test_modes import UX
 
 
@@ -111,7 +111,7 @@ class DocumentTest(FlowCase):
         self.start(ui=True)
         self.advance("ux-design", files=UX)
         self.advance("tech-design", tech_grade="light")
-        for stage in ("test-planning", "implementation", "verification"):
+        for stage in ("test-planning", "test-case-review", "implementation", "verification"):
             self.assertTrue(self.advance(stage)[0])
         files = dict(HAPPY["ux-review"])
         files["experience/usability-walkthrough-report.md"] = "发布结论：阻断发布"
@@ -137,6 +137,7 @@ class DocumentTest(FlowCase):
         self.start()
         self.advance("tech-design", tech_grade="light")
         self.advance("test-planning")
+        self.assertTrue(self.advance("test-case-review")[0])
         name = "quality/volvra-test-strategy.md"
         record, = self.flow.document_history(RID, name)
         self.write(name, "换成过期的测试策略")
@@ -267,11 +268,14 @@ class DocumentTest(FlowCase):
         self.start()
         self.advance("tech-design", tech_grade="light")
         self.advance("test-planning")
+        self.assertTrue(self.advance("test-case-review")[0])
         self.advance("implementation")
         failed = dict(HAPPY["verification"], **{"quality/volvra-code-review.md": "审查结论：打回"})
-        self.assertTrue(self.advance("verification", "fail", files=failed)[0])
-        self.assertTrue(self.advance("fix", commit=C2)[0])
-        self.assertTrue(self.advance("verification", commit=C2)[0])
+        failed["quality/defects.md"] = DEFECT
+        self.assertTrue(self.advance("verification", "fail", files=failed, blocking_issues=[ISSUE])[0])
+        self.assertTrue(self.advance("fix", commit=C2, fixes=[FIX])[0])
+        passed = {**HAPPY["verification"], "quality/retest.md": RETEST}
+        self.assertTrue(self.advance("verification", commit=C2, files=passed)[0])
         records = self.flow.document_history(RID, "quality/acceptance-test.md")
         self.assertEqual([(r["result"], r["build_commit"]) for r in records], [("fail", C1), ("pass", C2)])
         self.assertEqual(len(self.state()["evidence"]["runs"]), 2)

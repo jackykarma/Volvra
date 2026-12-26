@@ -3,7 +3,7 @@ import json
 import subprocess
 import sys
 
-from test_flow import DECISION, HAPPY, PRD, RID, UPDATE, FlowCase, flow, profile_text
+from test_flow import C1, DECISION, DEFECT, FIX, HAPPY, ISSUE, PRD, RETEST, RID, UPDATE, FlowCase, flow, profile_text
 from test_modes import UX
 
 
@@ -116,3 +116,55 @@ class FlowCliTest(FlowCase):
         self.assertEqual(action["design"]["style"], "自由发挥")
         self.assertEqual(action["mode"], "semi")
         self.assertEqual(self.cli("revise", "requirements", "--reason", "调整范围")["action"], "prepare")
+
+    def test_cli_tracks_bug_between_real_builds_and_independent_sessions(self):
+        old = self.init_project()
+        action = self.cli("start", "--auto", "--no-ui")["next"]
+
+        def complete(stage, build, verdict="pass", extra_files=None, **changes):
+            nonlocal action
+            self.assertEqual(action["stage"], stage)
+            self.run_command(sys.executable, *action["knowledge"]["command"][1:])
+            files = self.stage_files(stage, action, {**HAPPY[stage], **(extra_files or {})})
+            for path, content in files.items():
+                self.write(path, content.replace("{c7}", build[:7]))
+            receipt = {"stage": stage, "attempt": action["attempt"], "owner": action["owner"],
+                       "verdict": verdict, "artifacts": list(files), "skipped": [], "human_decisions": [],
+                       "blocking_issues": [], **changes}
+            if self.flow.stages[stage].get("commit_required"):
+                receipt["commit"] = build
+            if action["isolation"]:
+                receipt["isolation"] = "isolated"
+            if action.get("decision_ids"):
+                receipt["decision_updates"] = [UPDATE]
+            flow.write_json(self.req / action["receipt"], receipt)
+            action = self.cli("complete", stage)["next"]
+
+        complete("tech-design", old, tech_grade="light", technical_decisions=[DECISION])
+        for stage in ("test-planning", "test-case-review", "implementation"):
+            complete(stage, old)
+        # 导入失败记录的退出码是 1，执行记录仍须留在本次构建。
+        sample = self.sample_evidence(failed=True)
+        result = subprocess.run([sys.executable, str(flow.SCRIPT_DIR / "flow.py"), "evidence", RID,
+                                 "TC-01", "--build", old, "--environment", "PC", "--summary", "回读不符",
+                                 "--status", "failed", "--log", sample["log"], "--readback", sample["readback"]],
+                                cwd=self.root, capture_output=True)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        complete("verification", old, "fail", {"quality/defects.md": DEFECT}, blocking_issues=[ISSUE])
+        self.assertEqual(action["quality"]["fix_ids"], [ISSUE["id"]])
+        self.run_command("git", "-c", "user.name=FlowTest", "-c", "user.email=test@example.invalid",
+                         "-c", "commit.gpgsign=false", "commit", "--allow-empty", "--quiet",
+                         "-m", "test: 模拟缺陷修复构建\n\n修改点：\n- 生成复验用的新提交号")
+        new = self.run_command("git", "rev-parse", "HEAD")
+        complete("fix", new, fixes=[FIX])
+        self.assertIn("quality/defects.md", action["inputs"])
+        sample = self.sample_evidence()
+        self.cli("evidence", "TC-01", "--build", new, "--environment", "PC", "--summary", "回读一致",
+                 "--status", "passed", "--log", sample["log"], "--readback", sample["readback"])
+        complete("verification", new, extra_files={"quality/retest.md": RETEST.replace(C1[:7], old)})
+        self.assertEqual(action["stage"], "product-acceptance")
+        complete("product-acceptance", new)
+        complete("release-gate", new)
+        self.assertEqual(self.cli("metrics")["quality"]["defects"], {"closed": 1})
+        events = self.cli("status")["quality"]["defects"][ISSUE["id"]]["history"]
+        self.assertEqual([e["build"] for e in events], [old, new, new])

@@ -1,7 +1,7 @@
 """双模式入口、材料保护、确认和恢复。"""
 from unittest.mock import patch
 
-from test_flow import C1, C2, DECISION, UPDATE, FlowCase, HAPPY, PRD, RID, flow
+from test_flow import C1, C2, DECISION, DEFECT, FIX, HAPPY, ISSUE, PRD, RETEST, RID, UPDATE, FlowCase, flow
 
 
 UX = {
@@ -66,6 +66,7 @@ class ModeTest(FlowCase):
         self.assertEqual(self.action()["stage"], "tech-design")
         self.assertTrue(self.advance("tech-design", tech_grade="light")[0])
         self.advance("test-planning")
+        self.assertTrue(self.advance("test-case-review")[0])
         self.advance("implementation")
         self.assertNotIn("volvra-ui-fidelity-testing", self.action()["skills"])
 
@@ -147,6 +148,7 @@ class ModeTest(FlowCase):
         self.assertTrue(self.advance("tech-design", tech_grade="light", technical_decisions=[],
                                      no_decision_reason="沿用既有实现，只调整文案")[0])
         self.assertTrue(self.advance("test-planning")[0])
+        self.assertTrue(self.advance("test-case-review")[0])
         self.assertTrue(self.advance("implementation")[0])
         self.assertEqual(self.action()["decision_ids"], [])
 
@@ -156,6 +158,7 @@ class ModeTest(FlowCase):
         self.flow.resume(RID, "只在沙盒执行迁移演练")
         self.advance("design-challenge")
         self.advance("test-planning")
+        self.assertTrue(self.advance("test-case-review")[0])
         self.assertIn("flow/decisions.md", self.action()["inputs"])
 
     def test_exhausted_gate_retries_do_not_bypass_scheduled_confirmations(self):
@@ -254,6 +257,7 @@ class ModeTest(FlowCase):
             self.assertTrue(self.advance("ux-design", files=UX)[0])
             self.assertTrue(self.advance("tech-design", tech_grade="light")[0])
             self.advance("test-planning")
+            self.assertTrue(self.advance("test-case-review")[0])
             if self.state()["revision"] == 0:
                 self.assertTrue(self.advance("implementation")[0])
                 self.flow.revise(RID, "ux", "改变核心交互")
@@ -291,7 +295,7 @@ class ModeTest(FlowCase):
     def test_release_update_does_not_replace_unverified_by_stage_verdict(self):
         self.start()
         self.advance("tech-design", tech_grade="light")
-        for stage in ("test-planning", "implementation", "verification", "product-acceptance", "release-gate"):
+        for stage in ("test-planning", "test-case-review", "implementation", "verification", "product-acceptance", "release-gate"):
             self.assertTrue(self.advance(stage, decision_updates=[UPDATE])[0])
         updates = self.state()["technical_decisions"]["decisions"][0]["updates"]
         self.assertEqual(updates[0]["stage"], "test-planning")
@@ -336,15 +340,19 @@ class ModeTest(FlowCase):
         self.assertIn("quality/design-challenge.md", self.action()["inputs"])
         changed = dict(DECISION, choice="按时间分片", revision_reason="内存限制")
         self.assertTrue(self.advance("tech-design", tech_grade="standard", technical_decisions=[changed])[0])
-        for stage in ("design-challenge", "test-planning", "implementation"):
+        for stage in ("design-challenge", "test-planning", "test-case-review", "implementation"):
             self.assertTrue(self.advance(stage)[0])
         rejected = dict(HAPPY["verification"])
         rejected["quality/volvra-code-review.md"] = "审查结论：打回"
+        rejected["quality/defects.md"] = DEFECT.replace("BUG-01", "D-001")
         self.assertTrue(self.advance("verification", "fail", files=rejected,
+                                     blocking_issues=[dict(ISSUE, id="D-001")],
                                      decision_updates=[dict(UPDATE, defects=["D-001"], cause="implementation")])[0])
         self.assertIn("quality/acceptance-test.md", self.action()["inputs"])
-        self.assertTrue(self.advance("fix", commit=C2)[0])
-        for stage in ("verification", "product-acceptance", "release-gate", "knowledge-capture"):
+        self.assertTrue(self.advance("fix", commit=C2, fixes=[dict(FIX, id="D-001")])[0])
+        passed = {**HAPPY["verification"], "quality/retest.md": RETEST.replace("BUG-01", "D-001")}
+        self.assertTrue(self.advance("verification", commit=C2, files=passed)[0])
+        for stage in ("product-acceptance", "release-gate", "knowledge-capture"):
             ok, errors, _ = self.advance(stage, commit=C2)
             self.assertTrue(ok, errors)
         archive = flow.load_json(self.req / "engineering/technical-decisions.json")

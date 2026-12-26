@@ -2,7 +2,7 @@
 import sys
 from unittest.mock import patch
 
-from test_flow import C1, C2, RID, HAPPY, FlowCase, flow
+from test_flow import C1, C2, DEFECT, FIX, HAPPY, ISSUE, RETEST, RID, FlowCase, flow
 
 
 class EvidenceTest(FlowCase):
@@ -17,6 +17,7 @@ class EvidenceTest(FlowCase):
     def ready(self):
         ok, errors, _ = self.setup_plan()
         self.assertTrue(ok, errors)
+        self.assertTrue(self.advance("test-case-review")[0])
         self.assertTrue(self.advance("implementation")[0])
 
     def record(self, **kwargs):
@@ -29,10 +30,15 @@ class EvidenceTest(FlowCase):
         table = report.read_text(encoding="utf-8") if result is None else result
         files = dict(HAPPY["verification"])
         files["quality/acceptance-test.md"] = "结论：可交出\n构建 {c7}\n" + table
-        return self.advance("verification", verdict, files=files, collect=False, commit=self.state()["build_commit"])
+        if verdict == "fail":
+            files["quality/defects.md"] = DEFECT
+        if "quality/retest.md" in self.action()["artifacts"]:
+            files["quality/retest.md"] = RETEST
+        return self.advance("verification", verdict, files=files, collect=False, commit=self.state()["build_commit"],
+                            blocking_issues=[ISSUE] if verdict == "fail" else [])
 
     def test_plan_requires_all_clauses(self):
-        ok, errors, _ = self.setup_plan("### TC-01 清理\n- 追溯：4.1.1\n- 取证：data\n")
+        ok, errors, _ = self.setup_plan(HAPPY["test-planning"]["quality/test-cases.md"].replace("、4.1.2", ""))
         self.assertFalse(ok)
         self.assertIn("4.1.2", str(errors))
 
@@ -95,6 +101,7 @@ class EvidenceTest(FlowCase):
     def test_incomplete_and_invalid_recording_never_pass(self):
         plan = HAPPY["test-planning"]["quality/test-cases.md"].replace("data", "data,interaction")
         self.assertTrue(self.setup_plan(plan)[0])
+        self.assertTrue(self.advance("test-case-review")[0])
         self.advance("implementation")
         self.assertEqual(self.record(**self.sample_evidence())["status"], "unverified")
         video = self.req / "bad.mp4"
@@ -111,7 +118,7 @@ class EvidenceTest(FlowCase):
         self.assertTrue(self.verify(verdict="fail")[0])
         self.git.commits.add(C1[:7])
         self.assertFalse(self.advance("fix", commit=C1[:7])[0])
-        self.assertTrue(self.advance("fix", commit=C2)[0])
+        self.assertTrue(self.advance("fix", commit=C2, fixes=[FIX])[0])
         self.assertFalse(self.verify()[0])
         self.record(build=C2, **self.sample_evidence())
         self.assertTrue(self.verify()[0])
@@ -139,6 +146,7 @@ class EvidenceTest(FlowCase):
     def test_specialist_report_cannot_contradict_observation(self):
         plan = HAPPY["test-planning"]["quality/test-cases.md"].replace("data", "api")
         self.assertTrue(self.setup_plan(plan)[0])
+        self.assertTrue(self.advance("test-case-review")[0])
         self.advance("implementation")
         self.record(**self.sample_evidence())
         files = {**HAPPY["verification"], "quality/integration-test.md": "{c7}\n{results}\n用例TC-01未通过"}
@@ -192,6 +200,8 @@ class EvidenceTest(FlowCase):
         self.start()
         state = self.state()
         del state["evidence"]
+        del state["quality"]
+        del state["flags"]["case_review"]
         self.flow.save_state(RID, state)
         self.advance("tech-design", tech_grade="light")
         files = dict(HAPPY["test-planning"], **{"quality/test-cases.md": "原有用例"})

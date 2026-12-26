@@ -26,6 +26,8 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 
 ## 调用技能的方式
 
+收到 `quality` 时先读 `docs/design/quality-gates.md`。按其中的格式评审用例、登记缺陷和复验。验证失败需交 `quality/defects.md`，回执 `blocking_issues` 只登记新单。收到 `quality.retest_ids` 时，逐单核对 `quality.defects` 中的原始构建、修复说明和回归用例，提交 `quality/retest.md`。准出核对所有未关闭问题和延期决定。用例评审与关单必须隔离，做不到时提交 `needs-human`。
+
 收到 `evidence` 时先读 `docs/design/test-evidence.md`。该约定优先于各技能的默认归档路径和判定表格式。
 
 - 规划时在 `quality/test-cases.md` 中按条款登记用例和取证类型。不同设备和条件要分别判定时分开编号。
@@ -49,6 +51,7 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 | 技术方案定级为标准级或完整级，或含单向门决定 | `volvra-tech-design-challenge` | 编码前执行。轻量级方案不做，在测试策略中注明 |
 | 方案含 Spec 中的高风险不变量（并发与状态迁移、撤不回的批量操作、账务守恒、幂等与重试），且方案挑战已执行 | `volvra-formal-verification` | 设计阶段建模检查方案，在方案挑战之后执行。方案挑战看思路，本技能看不变量。不满足启用条件的，在测试策略中注明 |
 | 需求进入测试规划（Spec 已可交付） | `volvra-test-strategy` → `volvra-test-case-design` | 在看到构建前写好准入和准出条件 |
+| `test-case-review` 独立评审 | `volvra-test-case-design` 的用例评审步骤 | 在新上下文先写独立风险，再接收 `review_inputs` 核对规划。只写评审报告，禁止自行改用例 |
 | 收到提测构建 | 先核对准入 | 对照工程团队的提测说明（`build-readiness.md`）和测试策略中的准入条件。不满足的直接打回，不开始测试 |
 | 准入通过，且有代码改动 | `volvra-independent-code-review` | 与研发自审（`volvra-code-review`）分工，不重复格式和规范检查 |
 | 准入通过 | `volvra-acceptance-testing` | 每次都做 |

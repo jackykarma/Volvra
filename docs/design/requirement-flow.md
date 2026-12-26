@@ -63,8 +63,9 @@
 | `tech-design` 技术方案 | 工程 Owner | 存量代码调查、技术方案；涉及接口时加接口设计 | 总是 | `engineering/volvra-tech-design.md`；改存量代码时加 `engineering/investigation.md` | 定级并校验关键决策。脚本生成 `engineering/technical-decisions.json` 和同名 Markdown | 否 |
 | `design-challenge` 方案挑战 | 质量 Owner | 方案挑战 | 定级为标准级或完整级 | `quality/design-challenge.md` | 结论为“通过”或“有条件通过” | 是 |
 | `test-planning` 测试规划 | 质量 Owner | 测试策略、测试用例设计 | 总是 | `quality/volvra-test-strategy.md`、`quality/test-cases.md` | 策略可交出或修改后交出。新需求须覆盖验收条款并登记取证类型 | 否 |
+| `test-case-review` 用例评审 | 独立质量评审者 | 测试用例设计中的评审步骤 | 启用 `quality` 的需求 | `quality/test-cases-review.md` | 先独立列风险再核对本版用例，需修改时退回测试规划 | 是 |
 | `implementation` 实现与提测 | 工程 Owner | 功能开发、单元测试、代码评审、合入检查、提测自检 | 总是 | `engineering/build-readiness.md`、`engineering/volvra-code-review.md` | 回执中的提交号存在于仓库，且与提测说明一致 | 否 |
-| `verification` 独立验证 | 质量 Owner | 准入核对、独立代码审查、验收测试；按测试策略加 UI 还原度、集成、回归、探索、真机测试；修复后的轮次先做缺陷复验 | 总是 | `quality/volvra-code-review.md`、`quality/acceptance-test.md`；有缺陷时加 `quality/defects.md` | 见第 6 节验证门禁 | 是 |
+| `verification` 独立验证 | 质量 Owner | 准入核对、独立代码审查、验收测试，按风险安排专项测试，收到修复后先复验 | 总是 | `quality/volvra-code-review.md`、`quality/acceptance-test.md`，有缺陷时加 `quality/defects.md`，待复验时加 `quality/retest.md` | 见第 6 节验证门禁 | 是 |
 | `fix` 缺陷修复 | 工程 Owner | 缺陷修复、提测自检 | 验证或体验走查不通过 | 新的 `engineering/build-readiness.md` | 产生新提交号；完成后回到 `verification` | 否 |
 | `ux-review` 体验走查 | 体验 Owner | 先盲测可用性，再核对设计还原度 | `has_ui` 为真 | `experience/volvra-design-fidelity-review.md`、`experience/usability-walkthrough-report.md` | 没有 P0，P1 记入准出报告 | 可用性走查需要隔离 |
 | `product-acceptance` 产品验收 | 产品 Owner | 产品验收 | 总是 | `acceptance.md` | 产出绑定当前提交号 | 否 |
@@ -122,7 +123,7 @@
   "owner": "volvra-qa-owner",
   "commit": "3f2a9c1",
   "verdict": "fail",
-  "artifacts": ["quality/acceptance-test.md", "quality/volvra-code-review.md", "quality/defects.md", "quality/retest.md"],
+  "artifacts": ["quality/acceptance-test.md", "quality/volvra-code-review.md", "quality/defects.md"],
   "skipped": [{ "skill": "volvra-device-testing", "reason": "会话环境没有真机，列为未验证" }],
   "blocking_issues": [{ "id": "D-003", "severity": "P0", "source": "quality/defects.md", "open": true }],
   "human_decisions": [],
@@ -131,6 +132,8 @@
 ```
 
 技术方案回执交 `technical_decisions`。后续收到 `decision_field=decision_updates` 的阶段按编号追加结果、归因和证据。脚本生成两份可重建的档案，保留原始选择、修订理由、构建和验证历史。未验证的选择不计入成功。字段和完整示例见[技术决策档案](technical-decisions.md)。
+
+`next` 返回 `quality` 时，按[用例评审与缺陷追踪](quality-gates.md)补齐交接材料。独立评审先看 `inputs`，写完风险再看 `review_inputs`。验证时 `blocking_issues` 只登记新单。工程按 `quality.fix_ids` 逐单提交 `fixes`，质量按 `quality.retest_ids` 逐单给出结论。旧需求沿用原有交接方式。
 
 字段说明
 
@@ -217,7 +220,7 @@ PRD 中每条要求验收的条款都要有明确结果，“未验证”也要�
 
 两种模式都可因缺少环境、账号或授权、关键冲突无法消解、超过重试上限等阻塞暂停。完整级方案先独立完成分析和存档，逐项核对难以撤回的操作是否有授权。授权不足时记录 `human_decisions`，用普通 `resume --decision` 处理。若同时还有固定确认，解决异常后按下一次 `next` 继续。不得用修订跳过授权。
 
-无法委派时，优先在独立会话完成要求隔离的任务。交付阶段确实无法隔离时，回执填 `degraded`，在产物顶部注明“未完全隔离上下文，可信度受限”，准出评估将其列为未验证缺口。隔离降级本身不触发暂停。启动前的 PRD 自查不能替代独立评审。
+无法委派时，优先在独立会话完成要求隔离的任务。用例独立评审和缺陷关单无法隔离时提交 `needs-human`。其他允许降级的阶段填 `degraded`，在产物顶部注明“未完全隔离上下文，可信度受限”，准出评估将其列为未验证缺口。启动前的 PRD 自查不能替代独立评审。
 
 ## 10. 平台适配
 
@@ -234,8 +237,8 @@ Cursor 源清单列出公共、总控和团队技能目录。安装脚本先检�
 | 编号 | 问题 | 决定 |
 | :--- | :--- | :--- |
 | 1 | 总控放在哪里 | 主会话加载 `delivery-flow/skills/volvra-flow-owner/SKILL.md` |
-| 2 | 重试上限 | 方案挑战回环 2 次，验证与修复回环 3 次，单阶段门禁补齐 2 次 |
-| 3 | 隔离降级时是否继续 | 继续执行，准出报告中列为未验证缺口 |
+| 2 | 重试上限 | 方案挑战和用例评审各回环 2 次，验证打回修复 3 次，单阶段门禁补齐 2 次 |
+| 3 | 隔离降级时是否继续 | 用例评审和缺陷关单需独立完成，其他允许降级的阶段在准出报告中列为未验证缺口 |
 | 4 | 代码提交位置 | 每个需求一个分支：`artifact/<需求标识>` |
 | 5 | 测试规划与技术方案是否并行 | 初期串行 |
 

@@ -26,13 +26,16 @@ import re
 import shutil
 import subprocess
 import sys
+from copy import deepcopy
 from datetime import datetime
 from functools import wraps
 from pathlib import Path
 
+import defect_tracking
 import document_history
 import product_records
 import qa_evidence
+import quality_gates
 import technical_decisions
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -479,6 +482,7 @@ class Flow:
             "flags": {}, "confirmations": {}, "baselines": {}, "build_commit": None,
             "documents": {"version": 1, "records": [], "objects": {}},
             "evidence": {"version": 1, "runs": {}},
+            "quality": {"version": 1, "defects": {}},
             "completed": [], "runs": {}, "attempts": {}, "loops": {},
             "pause": None, "history": [],
         }
@@ -493,6 +497,8 @@ class Flow:
             raise FlowError("不能用 --auto 修改已固定的半自动模式")
         auto = state["mode"] == "auto"
         flags = {"has_ui": has_ui, "existing_code": existing_code, "tech_grade": None}
+        if "quality" in state:
+            flags["case_review"] = True
         if not has_ui and any(v is not None for v in (visual_source, design_input, style)):
             raise FlowError("--visual-source、--design-input 和 --style 仅在 --ui 时有效")
         errors = self.check_entry(rid, has_ui, auto, state)
@@ -692,6 +698,12 @@ class Flow:
         }
         if knowledge:
             action["knowledge"] = knowledge
+        if stage == "test-case-review":
+            action["plan_sha256"] = state["evidence"]["plan"]["sha256"]
+            action["review_inputs"] = [p for p in inputs if p.startswith(("quality/", "engineering/"))]
+            action["inputs"] = [p for p in inputs if p not in action["review_inputs"]]
+        if owner != RESTRICTED_OWNER and "quality" in state:
+            inputs[:] = [p for p in inputs if p not in (quality_gates.REVIEW, qa_evidence.PLAN)]
         if self.evidence_gate(state, cfg):
             action["evidence"] = {"gate": cfg["evidence_gate"], "guide": "docs/design/test-evidence.md"}
             if stage != "test-planning":
@@ -722,6 +734,8 @@ class Flow:
                 records = state.get("technical_decisions", {}).get("decisions", [])
                 action["decision_ids"] = [item["id"] for item in records]
                 action["decision_field"] = "technical_decisions" if stage == "tech-design" else "decision_updates"
+        if "quality" in state:
+            defect_tracking.dispatch(action, state)
         return action
 
     def inputs(self, state):
@@ -753,6 +767,11 @@ class Flow:
         return versions
 
     def check_handoff(self, state):
+        if "quality" in state:
+            try:
+                defect_tracking.check_handoff(self.req_dir(state["requirement_id"]), state)
+            except ValueError as exc:
+                raise FlowError(str(exc)) from exc
         if "documents" not in state:
             return
         req = self.req_dir(state["requirement_id"])
@@ -822,12 +841,14 @@ class Flow:
             except (json.JSONDecodeError, UnicodeError) as exc:
                 errors = [f"回执不是合法 JSON：{exc}"]
             else:
-                errors = self.validate_receipt(rid, state, stage, cfg, receipt)
+                # 规划、缺陷和技术决策必须一起生效。被拒回执只保留本轮错误和尝试编号。
+                candidate = deepcopy(state)
+                errors = self.validate_receipt(rid, candidate, stage, cfg, receipt)
                 if not errors and "mode" in state:
-                    errors = technical_decisions.update(state, receipt, now_text())
+                    errors = technical_decisions.update(candidate, receipt, now_text())
         if errors:
             return self.reject(rid, state, stage, errors)
-        return self.accept(rid, state, stage, cfg, receipt)
+        return self.accept(rid, candidate, stage, cfg, receipt)
 
     def reject(self, rid, state, stage, errors):
         state["attempts"][stage] = state["attempts"].get(stage, 0) + 1
@@ -856,6 +877,7 @@ class Flow:
         if stage == "verification" and self.evidence_gate(state, cfg):
             paths.extend(qa_evidence.reports(state))
             paths.extend(f"{qa_evidence.ROOT}/{name}" for name in qa_evidence.OUTPUTS)
+            paths.extend(defect_tracking.current_reports(state))
         record = document_history.capture(self.req_dir(rid), self.git, state, stage, paths,
                                           verdict, now_text(), generated)
         if verdict == "pass" and stage in ("ux-design", "tech-design"):
@@ -881,13 +903,18 @@ class Flow:
             pause_reason = "本阶段需要人决定"
         elif verdict == "fail" and not cfg.get("fail_continues"):
             state["loops"][stage] = state["loops"].get(stage, 0) + 1
+            exceeded = state["loops"][stage] > cfg.get("max_loops", 2)
+            retry_target = "quality" in state and stage in ("verification", "test-case-review")
             if cfg.get("terminal"):
                 state["status"] = "awaiting-decision"
-            elif state["loops"][stage] > cfg.get("max_loops", 2):
+            elif exceeded and not retry_target:
                 pause_reason = f"{stage} 回环超过 {cfg.get('max_loops', 2)} 次"
             else:
                 state["stage"] = cfg.get("on_fail", stage)
                 if cfg.get("on_fail"):
+                    if state["stage"] == "test-planning":
+                        state["completed"].remove("test-planning")
+                        state["evidence"].pop("plan", None)
                     if state["stage"] == "tech-design":
                         state["baselines"].pop("tech", None)
                         state["completed"] = [s for s in state["completed"] if s != "tech-design"]
@@ -896,6 +923,10 @@ class Flow:
                     state["feedback"] = self.required_artifacts(cfg, flags)
                     if stage == "verification" and (self.req_dir(rid) / "quality/defects.md").is_file():
                         state["feedback"].append("quality/defects.md")
+                if exceeded:
+                    # 失败回执已登记，恢复后须交回规划或工程，不能再次验证同一版。
+                    pause_reason = f"{stage} 回环超过 {cfg.get('max_loops', 2)} 次"
+                    state["loops"][stage] = 0
         else:
             state["attempts"][stage] = 0
             if stage not in state["completed"]:
@@ -955,7 +986,14 @@ class Flow:
         errors.extend(blocking_errors)
         errors.extend(self.check_build(rid, state, cfg, receipt))
         errors.extend(self.check_clauses(rid, cfg))
+        if stage == "test-case-review" and not errors:
+            try:
+                qa_evidence.check_plan(self.req_dir(rid), state)
+                quality_gates.check_review(self.req_dir(rid), state, receipt)
+            except (ValueError, OSError) as exc:
+                errors.append(str(exc))
         test_statuses = set()
+        evidence = None
         gate = self.evidence_gate(state, cfg)
         if gate and not errors:
             req = self.req_dir(rid)
@@ -965,10 +1003,33 @@ class Flow:
                         clauses = prd_clause_ids(section_text(read_text(req / "prd.md"), "9"))
                         state["evidence"]["plan"] = qa_evidence.plan(req, state, clauses)
                 else:
-                    test_statuses = qa_evidence.validate(req, state, stage)
+                    evidence = qa_evidence.validate(req, state, stage)
+                    test_statuses = {case["status"] for case in evidence["cases"]}
             except (ValueError, OSError) as exc:
                 errors.append(f"测试取证校验失败：{exc}")
-        errors.extend(self.check_conclusions(rid, cfg, receipt, must_fail, test_statuses))
+        if "quality" in state and not errors:
+            try:
+                bugs = state["quality"]["defects"]
+                if stage == "verification":
+                    defect_tracking.verify(self.req_dir(rid), state, receipt, evidence, now_text())
+                    must_fail = bool(defect_tracking.pending(bugs, "open", "reopened"))
+                elif stage in ("fix", "implementation") and receipt["verdict"] == "pass":
+                    defect_tracking.fixes(state, receipt, now_text())
+                elif stage == "release-gate":
+                    if defect_tracking.pending(bugs, "open", "reopened", "pending-retest"):
+                        raise ValueError("仍有未消解的阻塞缺陷")
+                    deferred = defect_tracking.pending(bugs, "deferred")
+                    if deferred and receipt["verdict"] == "pass":
+                        report = self.req_dir(rid) / qa_evidence.RELEASE
+                        _, value, _ = evaluate_conclusion(report, cfg["conclusions"][0])
+                        if value and value.startswith("建议放行"):
+                            raise ValueError("有延期 P1 时不能建议无条件放行")
+                        if set(deferred) - set(re.findall(defect_tracking.ID, read_text(report))):
+                            raise ValueError(f"准出报告需逐项说明延期 P1 {deferred}")
+            except (ValueError, OSError) as exc:
+                errors.append(str(exc))
+        errors.extend(self.check_conclusions(rid, cfg, receipt, must_fail, test_statuses,
+                                             tracked="quality" in state and stage == "verification"))
         if stage == "tech-design":
             if receipt.get("tech_grade") not in TECH_GRADES:
                 errors.append("技术方案回执缺少 tech_grade（light、standard 或 full）")
@@ -1031,7 +1092,7 @@ class Flow:
                 must_fail = True
         return [], must_fail
 
-    def check_conclusions(self, rid, cfg, receipt, must_fail, test_statuses):
+    def check_conclusions(self, rid, cfg, receipt, must_fail, test_statuses, *, tracked=False):
         errors = []
         classes = []
         for rule in cfg.get("conclusions", []):
@@ -1045,7 +1106,8 @@ class Flow:
                         errors.append("有未验证项不能直接建议放行，全部未验证时只能建议不放行")
         verdict = receipt["verdict"]
         if classes and verdict != "needs-human":
-            derived = "fail" if "fail" in classes or {"failed", "unstable"} & test_statuses else "pass"
+            failed = "fail" in classes or {"failed", "unstable"} & test_statuses or (tracked and must_fail)
+            derived = "fail" if failed else "pass"
             if verdict != derived:
                 errors.append(f"回执 verdict 为 {verdict}，但产物结论推出 {derived}")
         if must_fail and verdict == "pass":
@@ -1182,6 +1244,8 @@ class Flow:
                      pause=None, build_commit=None)
         if "evidence" in state:
             state["evidence"].pop("plan", None)
+        if "quality" in state:
+            defect_tracking.revise(state, reason, now_text())
         state["flags"]["tech_grade"] = None
         state["baselines"].pop("tech", None)
         if target == "tech":
@@ -1279,6 +1343,7 @@ class Flow:
             "first_pass_rate": round(len(first_pass) / len(completed) * 100, 1) if completed else None,
             "skipped_skills": skipped,
             "blocking_issues": blocking,
+            **({"quality": defect_tracking.metrics(state)} if "quality" in state else {}),
         }
 
     def current_documents(self, state):
@@ -1311,6 +1376,19 @@ class Flow:
         lines.extend(f"- 警告：{warning}" for warning in state.get("warnings", []))
         if state.get("evidence", {}).get("runs"):
             lines.append("测试证据：quality/evidence/index.html（历史记录见 manifest.json）")
+        quality = metrics.get("quality", {})
+        if plan := quality.get("plan"):
+            lines.append(f"用例规划：{plan['clauses']} 条验收条款，{plan['cases']} 条用例，"
+                         f"{plan['rules']} 条关键规则，{plan['faults']} 种错误实现")
+        if verified := quality.get("verified"):
+            lines.append(f"当前构建验证：通过 {verified.get('passed', 0)}，失败 {verified.get('failed', 0)}，"
+                         f"不稳定 {verified.get('unstable', 0)}，未验证 {verified.get('unverified', 0)}")
+        bugs = state.get("quality", {}).get("defects", {})
+        if bugs:
+            lines += ["", "## 缺陷追踪"]
+            for key, bug in bugs.items():
+                events = "、".join(f"{defect_tracking.LABELS[e['status']]}（{e['build'][:7]}）" for e in bug["history"])
+                lines.append(f"- {key} {bug['severity']} {bug['report']['title']} {events}")
         if "technical_decisions" in state:
             count = len(state["technical_decisions"]["decisions"])
             lines.append(f"技术决策：{count} 项，见 engineering/technical-decisions.md 和 .json")

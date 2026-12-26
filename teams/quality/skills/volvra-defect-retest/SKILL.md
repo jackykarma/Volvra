@@ -103,6 +103,8 @@ description: 缺陷复验。在修复版本上用原始反例复验，修复前�
 
 ## 输出结构
 
+派发 `quality.retest_ids` 时，按 `docs/design/quality-gates.md` 的逐单模板提交本轮 `quality/retest.md`，覆盖每个待验编号。对照构建取 `quality.defects` 对应单的 `last.compare_build`，回归保护用例沿用 `last.regression`。独立核对原始反例、变体、各来源和相邻行为。未修复或部分修复时重开，无法判断时提交 `needs-human`。下方通用模板适用于单独调用。
+
 ```markdown
 # <需求名称> 缺陷复验记录
 
