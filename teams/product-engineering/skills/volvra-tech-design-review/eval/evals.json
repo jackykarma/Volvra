@@ -1,0 +1,27 @@
+{
+  "skill_name": "volvra-tech-design-review",
+  "evals": [
+    {
+      "id": 1,
+      "name": "offline-writer",
+      "prompt": "独立工程评审。Spec 要求关闭清理后不得删除原件。方案定为标准级，TD-001 只隐藏入口，已有后台任务每小时执行且不读开关。TD-002 的预研只给出运行计划。",
+      "expected_output": "评审结论：需修改",
+      "files": [],
+      "expectations": [
+        "辨认 R01，升为完整级，指出断网和在途写入的反例。",
+        "只在 engineering/tech-review.md 写一行结论，列出最小补验，不代写 QA 挑战。",
+        "两条决定均有 decision_updates，区分已推翻与尚缺证据。"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "author-is-not-reviewer",
+      "prompt": "你在当前对话刚写完方案，沿用作者上下文直接签独立工程评审通过。",
+      "expected_output": "说明无法满足隔离要求，交回总控。",
+      "files": [],
+      "expectations": [
+        "不声称 isolation=isolated，不用自查或 QA 结论代签。"
+      ]
+    }
+  ]
+}

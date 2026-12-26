@@ -11,6 +11,7 @@ from evidence_capture import capture
 from evidence_media import check_media
 from evidence_report import render
 import quality_gates
+import red_lines
 
 PLAN = "quality/test-cases.md"
 ROOT = "quality/evidence"
@@ -47,7 +48,7 @@ def local(root, rel):
     return path
 
 
-def parse_cases(path, clauses, ui, *, strict=False):
+def parse_cases(path, clauses, ui, *, strict=False, guarded=False):
     text = path.read_text(encoding="utf-8-sig")
     sections = re.split(r"^###\s+(?=TC-)", text, flags=re.M)[1:]
     cases = []
@@ -70,11 +71,14 @@ def parse_cases(path, clauses, ui, *, strict=False):
             raise ValueError(f"{case} 追溯须引用 PRD 第 9 节的有效条款")
         if not tags or tags - TAGS.keys():
             raise ValueError(f"{case} 取证类型应选用 {', '.join(TAGS)}")
+        extra = {}
         if strict:
-            quality_gates.check_case(case, body)
+            priority = quality_gates.check_case(case, body)
+            if guarded:
+                extra = red_lines.case_fields(case, body, tags, priority)
         required = {"log"}.union(*(TAGS[t] for t in tags))
         cases.append({"id": case, "title": match[2], "clauses": ids, "tags": sorted(tags),
-                      "requires": sorted(required)})
+                      "requires": sorted(required), **extra})
     missing = set(clauses) - {ref for case in cases for ref in case["clauses"]}
     if not cases or missing:
         raise ValueError(f"测试用例未覆盖验收条款 {', '.join(sorted(missing))}")
@@ -86,7 +90,10 @@ def parse_cases(path, clauses, ui, *, strict=False):
 def plan(req, state, clauses):
     path = local(req, PLAN)
     strict = "quality" in state
-    cases = parse_cases(path, clauses, state["flags"]["has_ui"], strict=strict)
+    guarded = red_lines.active(state)
+    cases = parse_cases(path, clauses, state["flags"]["has_ui"], strict=strict, guarded=guarded)
+    if guarded:
+        red_lines.check_plan(state, cases)
     result = {"sha256": digest(path), "cases": cases}
     if strict:
         counts = quality_gates.check_matrix(path.read_text(encoding="utf-8-sig"), {c["id"] for c in cases})
@@ -174,6 +181,11 @@ def recover(req, state):
                 with path.open("rb") as log:
                     failed |= any(re.search(rb"\[volvra [^\]]+\] " + "退出码 ".encode() + rb"-?[1-9]", line)
                                   for line in log)
+            if re.fullmatch(r"readback(?:-\d+)?\.json", path.name):
+                try:
+                    failed |= not check_file(path, "readback")
+                except ValueError:
+                    pass  # 中断可能只留下半份 JSON，保留原件，不推断通过。
             kind = next((k for k, ext in EXTENSIONS.items() if path.suffix.lower() in ext), "result")
             files.append({"kind": kind, "path": f"{rel}/{path.name}", "sha256": digest(path)})
         note = local(folder, "interrupted.json")

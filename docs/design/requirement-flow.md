@@ -37,7 +37,7 @@
 
 [查看交互版](../diagrams/requirement-flow/requirement-flow.html)
 
-图中展示有界面、标准级或完整级方案的交付路径。无界面需求从入口进入技术方案，质量验证后直接做产品验收。轻量方案跳过方案挑战。
+图中展示有界面需求的主要路径。完整阶段及适用条件见下表。无界面需求从入口进入技术方案，质量验证后直接做产品验收。新需求采用标准级或完整级方案时，先进行独立工程评审，再由质量团队独立挑战。轻量方案跳过这两个阶段。
 
 系统由四部分组成：
 
@@ -61,7 +61,8 @@
 | `entry` 入口门禁 | 脚本 | 无 | 总是 | `prd.md`、`prd-review.md`，按需检查分析、澄清和封存的原意。界面需求另交 `prototype/index.html`、`prototype/prototype-brief.md` | 见第 6 节入口门禁 | — |
 | `ux-design` 体验设计 | 体验 Owner | 交互设计、界面文案、视觉设计、无障碍；按需加动效和设计系统 | `has_ui` 为真 | `experience/interaction-prototype.html`、`experience/interaction-spec.md`、`experience/ux-copy.md`、`experience/a11y-adaptation-report.md` | 另按视觉来源交视觉规格及适用的 H5 视觉稿。半自动等待 UX/UI 确认 | 否 |
 | `tech-design` 技术方案 | 工程 Owner | 存量代码调查、技术方案；涉及接口时加接口设计 | 总是 | `engineering/volvra-tech-design.md`；改存量代码时加 `engineering/investigation.md` | 定级并校验关键决策。脚本生成 `engineering/technical-decisions.json` 和同名 Markdown | 否 |
-| `design-challenge` 方案挑战 | 质量 Owner | 方案挑战 | 定级为标准级或完整级 | `quality/design-challenge.md` | 结论为“通过”或“有条件通过” | 是 |
+| `tech-review` 工程评审 | 工程 Owner | 独立工程架构评审 | 启用了 `design_guards` 的标准级或完整级方案 | `engineering/tech-review.md` | 明确通过，按编号核对决定及依据 | 是 |
+| `design-challenge` 方案挑战 | 质量 Owner | 方案挑战 | 定级为标准级或完整级 | `quality/design-challenge.md` | 结论为“通过”或“有条件通过”，无被推翻的当前决定 | 是 |
 | `test-planning` 测试规划 | 质量 Owner | 测试策略、测试用例设计 | 总是 | `quality/volvra-test-strategy.md`、`quality/test-cases.md` | 策略可交出或修改后交出。新需求须覆盖验收条款并登记取证类型 | 否 |
 | `test-case-review` 用例评审 | 独立质量评审者 | 测试用例设计中的评审步骤 | 启用 `quality` 的需求 | `quality/test-cases-review.md` | 先独立列风险再核对本版用例，需修改时退回测试规划 | 是 |
 | `implementation` 实现与提测 | 工程 Owner | 功能开发、单元测试、代码评审、合入检查、提测自检 | 总是 | `engineering/build-readiness.md`、`engineering/volvra-code-review.md` | 回执中的提交号存在于仓库，且与提测说明一致 | 否 |
@@ -145,6 +146,8 @@
 - `isolation`：要求隔离的阶段必须填写，取值为 `isolated` 或 `degraded`。`degraded` 的含义见第 9 节。
 
 ## 6. 门禁规则
+
+新需求派发 `design_guards`，按[技术方案与红线门禁](design-guards.md)判断新建、存量或混合范围。核对红线、技术预研、产品埋点、技术观测和故障应对的必要性与成本。独立工程评审和质量挑战无法隔离时提交 `needs-human`。必验决定须由测试规划覆盖，P0 用例或必验决定缺少当前构建证据时不得有条件放行。
 
 ### 6.1 每个阶段都检查
 

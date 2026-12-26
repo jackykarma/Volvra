@@ -7,9 +7,11 @@ from copy import deepcopy
 from html import escape
 from pathlib import Path
 
+import red_lines
+
 
 UPDATE_STAGES = (
-    "design-challenge", "implementation", "verification", "fix", "ux-review",
+    "tech-review", "design-challenge", "implementation", "verification", "fix", "ux-review",
     "product-acceptance", "knowledge-capture",
 )
 ACTORS = {"ai": "AI 自主决定", "ai-human": "AI 建议，人工确认", "human": "人工指定"}
@@ -175,6 +177,24 @@ def _stamp(entry):
 
 def _markdown(archive):
     lines = [f"# {archive['requirement_id']} 技术决策", "", f"交付模式 {archive['mode']}"]
+    for entry in archive.get("assessments", []):
+        design = entry["design_guards"]
+        lines += ["", f"## 方案评估 · 需求版本 {entry['flow_revision']} · 第 {entry['attempt']} 轮",
+                  "", f"- {red_lines.SCOPES[design['scope']]} · {_inline(design['basis'])}"]
+        for rule, decision in design["red_lines"].items():
+            lines.append(f"- {rule} {red_lines.RULES[rule]['name']} · {decision}")
+        if design.get("excluded_reason"):
+            lines.append(f"- 其他红线不适用依据 · {_inline(design['excluded_reason'])}")
+        labels = {"reason": "依据", "criterion": "判据", "evidence": "证据", "measure": "措施",
+                  "cost": "成本", "decision": "关联决定", "sampling": "采样", "privacy": "隐私边界",
+                  "retire": "退出条件", "revisit": "复评条件", "trigger": "触发条件",
+                  "fallback": "降级与恢复", "drill": "演练"}
+        for key, label in (("spike", "技术预研"), ("product", "产品埋点"),
+                           ("technical", "技术观测"), ("resilience", "故障应对")):
+            item = design[key]
+            mode = ("已验证" if item["required"] else "不需要") if key == "spike" else red_lines.MODES[item["mode"]]
+            lines.extend(["", f"### {label} · {mode}", ""])
+            lines.extend(f"- {title} · {_inline(item[k])}" for k, title in labels.items() if k in item)
     for entry in archive.get("no_decisions", []):
         lines.extend(["", f"{_stamp(entry)} · light", "", f"无关键决策。{_inline(entry['reason'])}"])
     for record in archive["decisions"]:

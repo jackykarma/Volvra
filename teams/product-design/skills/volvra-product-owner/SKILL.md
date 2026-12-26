@@ -35,6 +35,8 @@ description: 产品设计师团队 Owner。需要发现机会、分析需求、�
 
 ## 调用技能的方式
 
+产品准备时按 `delivery-flow/standards/red-lines.md` 逐项识别禁止后果，和 `volvra-product-analytics-design` 一起检查目标及观察成本。原有规格可复用时保留原件，把新增的适用规则写入工作稿。交给工程团队的是用户结果、指标口径和决策用途。技术实现、开关和采集方式由工程比较后决定。
+
 1. 专业技能位于 `teams/product-design/skills/<技能名>/SKILL.md`。执行某个技能前，先完整读取它的 `SKILL.md`，按其中的流程、输入要求和输出结构执行，不凭记忆简化。
 2. 技能引用的标准在 `teams/product-design/standards/`，判定依据在 `teams/product-design/deepthinking/`。
 3. 产出默认写到 `workspace/<需求标识>/`，文件名用技能中规定的默认名。流程内沿用总控给出的需求标识，流程外用英文小写加短横线，同一需求的各团队产出都以它为目录，第一次确定后不再更改。

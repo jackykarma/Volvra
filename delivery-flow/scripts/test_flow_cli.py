@@ -3,7 +3,7 @@ import json
 import subprocess
 import sys
 
-from test_flow import C1, DECISION, DEFECT, FIX, HAPPY, ISSUE, PRD, RETEST, RID, UPDATE, FlowCase, flow, profile_text
+from test_flow import C1, DECISION, DEFECT, FIX, GUARDS, HAPPY, ISSUE, PRD, RETEST, RID, UPDATE, FlowCase, flow, profile_text
 from test_modes import UX
 
 
@@ -95,7 +95,7 @@ class FlowCliTest(FlowCase):
             if self.flow.stages[stage].get("commit_required"):
                 receipt["commit"] = commit
             if stage == "tech-design":
-                receipt.update(tech_grade="full", technical_decisions=[DECISION])
+                receipt.update(tech_grade="full", technical_decisions=[DECISION], design_guards=GUARDS)
             elif action.get("decision_ids"):
                 receipt["decision_updates"] = [UPDATE]
             self.submit_tasks(stage, receipt)
@@ -150,7 +150,7 @@ class FlowCliTest(FlowCase):
             flow.write_json(self.req / action["receipt"], receipt)
             action = self.cli("complete", stage)["next"]
 
-        complete("tech-design", old, tech_grade="light", technical_decisions=[DECISION])
+        complete("tech-design", old, tech_grade="light", technical_decisions=[DECISION], design_guards=GUARDS)
         for stage in ("test-planning", "test-case-review", "implementation"):
             complete(stage, old)
         # 导入失败记录的退出码是 1，执行记录仍须留在本次构建。

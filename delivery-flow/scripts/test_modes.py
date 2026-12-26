@@ -156,6 +156,7 @@ class ModeTest(FlowCase):
         self.start()
         self.advance("tech-design", tech_grade="full", human_decisions=[{"summary": "本地演练"}])
         self.flow.resume(RID, "只在沙盒执行迁移演练")
+        self.assertTrue(self.advance("tech-review")[0])
         self.advance("design-challenge")
         self.advance("test-planning")
         self.assertTrue(self.advance("test-case-review")[0])
@@ -272,6 +273,7 @@ class ModeTest(FlowCase):
         self.advance("ux-design", files=UX)
         self.flow.resume(RID, "确认", confirm="ux")
         self.advance("tech-design", tech_grade="standard")
+        self.assertTrue(self.advance("tech-review")[0])
         self.advance("design-challenge")
         self.advance("test-planning")
         self.flow.revise(RID, "tech", "验证后更换方案")
@@ -280,7 +282,8 @@ class ModeTest(FlowCase):
         self.assertEqual(self.action()["stage"], "tech-design")
         changed = dict(DECISION, choice="分批加载", revision_reason="内存不足")
         self.assertTrue(self.advance("tech-design", tech_grade="standard", technical_decisions=[changed])[0])
-        self.assertEqual(self.action()["stage"], "design-challenge")
+        self.assertEqual(self.action()["stage"], "tech-review")
+        self.assertTrue(self.advance("tech-review")[0])
         self.assertTrue(self.advance("design-challenge")[0])
         record = self.state()["technical_decisions"]["decisions"][0]
         self.assertEqual(record["updates"][-1]["revision"], 1)
@@ -322,12 +325,12 @@ class ModeTest(FlowCase):
         with patch.object(flow.technical_decisions, "export", side_effect=OSError("disk full")):
             with self.assertRaises(OSError):
                 self.advance("tech-design", tech_grade="full")
-        self.assertEqual(self.action()["stage"], "design-challenge")
+        self.assertEqual(self.action()["stage"], "tech-review")
         self.assertEqual(self.action()["decision_ids"], ["TD-001"])
         self.assertIn("engineering/technical-decisions.json", self.action()["inputs"])
         self.assertTrue((self.req / "engineering/technical-decisions.md").exists())
-        self.assertFalse(self.advance("design-challenge", decision_updates=[])[0])
-        self.assertTrue(self.advance("design-challenge")[0])
+        self.assertFalse(self.advance("tech-review", decision_updates=[])[0])
+        self.assertTrue(self.advance("tech-review")[0])
         archive = flow.load_json(self.req / "engineering/technical-decisions.json")
         self.assertEqual(len(archive["decisions"][0]["updates"]), 1)
 
@@ -335,12 +338,13 @@ class ModeTest(FlowCase):
         self.flow.start(RID, False, False)
         self.flow.resume(RID, "确认", confirm="requirements")
         self.assertTrue(self.advance("tech-design", tech_grade="standard")[0])
+        self.assertTrue(self.advance("tech-review")[0])
         rejected = {"quality/design-challenge.md": "方案结论：需修改后重新挑战"}
         self.assertTrue(self.advance("design-challenge", "fail", files=rejected)[0])
         self.assertIn("quality/design-challenge.md", self.action()["inputs"])
         changed = dict(DECISION, choice="按时间分片", revision_reason="内存限制")
         self.assertTrue(self.advance("tech-design", tech_grade="standard", technical_decisions=[changed])[0])
-        for stage in ("design-challenge", "test-planning", "test-case-review", "implementation"):
+        for stage in ("tech-review", "design-challenge", "test-planning", "test-case-review", "implementation"):
             self.assertTrue(self.advance(stage)[0])
         rejected = dict(HAPPY["verification"])
         rejected["quality/volvra-code-review.md"] = "审查结论：打回"

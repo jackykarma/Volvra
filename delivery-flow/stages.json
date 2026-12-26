@@ -22,6 +22,7 @@
   "order": [
     "ux-design",
     "tech-design",
+    "tech-review",
     "design-challenge",
     "test-planning",
     "test-case-review",
@@ -54,10 +55,28 @@
       "owner": "volvra-dev-owner",
       "generated_artifacts": ["engineering/technical-decisions.json", "engineering/technical-decisions.md"],
       "skills": ["volvra-codebase-investigation", "volvra-tech-design", "volvra-api-design"],
+      "design_skills": ["volvra-architecture-design", "volvra-technical-spike", "volvra-data-safety-design", "volvra-privacy-security-design", "volvra-observability-design", "volvra-resilience-design"],
       "knowledge_domains": ["architecture", "code", "domain", "experience"],
       "artifacts": ["engineering/volvra-tech-design.md"],
       "artifacts_when": { "existing_code": ["engineering/investigation.md"] },
       "isolation": false,
+      "max_loops": 2
+    },
+    "tech-review": {
+      "owner": "volvra-dev-owner",
+      "skills": ["volvra-tech-design-review"],
+      "knowledge_domains": ["architecture", "code", "domain"],
+      "when": {"flag": "tech_review", "equals": true},
+      "artifacts": ["engineering/tech-review.md"],
+      "isolation": true,
+      "conclusions": [{
+        "file": "engineering/tech-review.md",
+        "unique": true, "exact": true, "label": "评审结论",
+        "pattern": "^[ \\t>*-]*评审结论\\**[ \\t]*[：:]\\**[ \\t]*(.+)",
+        "pass": ["通过"],
+        "fail": ["需修改"]
+      }],
+      "on_fail": "tech-design",
       "max_loops": 2
     },
     "design-challenge": {
@@ -115,6 +134,7 @@
     },
     "implementation": {
       "owner": "volvra-dev-owner",
+      "scaffold_skill": "volvra-project-scaffold",
       "skills": ["volvra-feature-development", "volvra-unit-testing", "volvra-code-review", "volvra-merge-check", "volvra-build-self-check"],
       "knowledge_domains": ["architecture", "code", "experience"],
       "artifacts": ["engineering/build-readiness.md", "engineering/volvra-code-review.md"],
@@ -125,6 +145,10 @@
     },
     "verification": {
       "owner": "volvra-qa-owner",
+      "guard_skills": {
+        "volvra-data-integrity-testing": ["R01"],
+        "volvra-privacy-security-review": ["R02", "R03", "R04", "R05", "R08"]
+      },
       "evidence_gate": "verify",
       "ui_only_skills": ["volvra-ui-fidelity-testing"],
       "skills": [

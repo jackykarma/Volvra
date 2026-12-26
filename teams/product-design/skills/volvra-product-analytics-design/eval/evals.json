@@ -1,0 +1,19 @@
+{
+  "skill_name": "volvra-product-analytics-design",
+  "evals": [
+    {
+      "id": 1, "name": "reuse",
+      "prompt": "已有导出任务终态事件，新增分享入口，产品想逐张记录文件名来算导出完成率。重试会复用任务号。",
+      "expected_output": "核对旧事件是否覆盖新入口及开始数，按任务去重，禁止上报文件名。",
+      "files": [],
+      "expectations": ["说明分子、分母和时间窗", "探查是否可复用", "核对重试和隐私边界"]
+    },
+    {
+      "id": 2, "name": "no-event",
+      "prompt": "只改帮助页一处错字，运营说每个改动都要新增曝光埋点。",
+      "expected_output": "无可改变的决定时不新增，给出理由。",
+      "files": [],
+      "expectations": ["不虚构转化目标", "不强制引入 SDK"]
+    }
+  ]
+}

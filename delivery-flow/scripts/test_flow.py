@@ -55,6 +55,15 @@ PRD = """# 垃圾箱自动清理 PRD
 
 REVIEW_OK = "# 评审\n\n- 结论：可交付\n"
 
+GUARDS = {
+    "scope": "new", "basis": "本次只显示静态帮助文本，沿用平台控件",
+    "red_lines": {}, "excluded_reason": "不读写用户内容，不接入外部服务，不改变权限",
+    "spike": {"required": False, "reason": "平台现有控件已有验证"},
+    "product": {"mode": "none", "reason": "只做文案纠错，无新增转化假设"},
+    "technical": {"mode": "none", "reason": "不引入新故障路径"},
+    "resilience": {"mode": "none", "reason": "静态文案可随版本回退"},
+}
+
 HAPPY = {
     "ux-design": {
         "experience/interaction-prototype.html": "<html>交互稿</html>",
@@ -63,6 +72,7 @@ HAPPY = {
         "experience/a11y-adaptation-report.md": "无障碍报告",
     },
     "tech-design": {"engineering/volvra-tech-design.md": "技术方案"},
+    "tech-review": {"engineering/tech-review.md": "评审结论：通过"},
     "design-challenge": {"quality/design-challenge.md": "方案结论：通过"},
     "test-planning": {
         "quality/volvra-test-strategy.md": "结论：可交出",
@@ -265,6 +275,8 @@ class FlowCase(unittest.TestCase):
         return files
 
     def submit_tasks(self, stage, receipt, outcomes=None):
+        if stage in ("tech-design", "tech-review", "design-challenge"):
+            receipt.setdefault("executor", stage + "-session")
         if stage == "test-planning":
             receipt.setdefault("specialists", SPECIALISTS)
         if stage in ("verification", "quality-review"):
@@ -331,6 +343,9 @@ class FlowCase(unittest.TestCase):
         }
         if stage == "tech-design":
             receipt["technical_decisions"] = [DECISION]
+            if "design_guards" in action:
+                scope = "existing" if action["design_guards"]["existing_code"] else "new"
+                receipt["design_guards"] = dict(GUARDS, scope=scope)
         elif action.get("decision_ids"):
             receipt["decision_updates"] = [UPDATE]
         submit = extra.pop("submit", True)
@@ -416,7 +431,7 @@ class FlowTest(FlowCase):
         self.write_prototype()
         self.assertEqual(self.flow.start(RID, True, False, visual_source="skip", auto=True), [])
         inline = {"ux-design", "product-acceptance", "knowledge-capture"}
-        isolated = {"design-challenge", "test-case-review", "verification", "ux-review", "quality-review"}
+        isolated = {"tech-review", "design-challenge", "test-case-review", "verification", "ux-review", "quality-review"}
         for stage in self.flow.order:
             with self.subTest(stage=stage):
                 action = self.action()
@@ -448,6 +463,7 @@ class FlowTest(FlowCase):
     def test_isolation_overrides_default_execution_on_retry(self):
         self.start()
         self.advance("tech-design", tech_grade="standard")
+        self.assertTrue(self.advance("tech-review")[0])
         self.flow.config["subagent_owners"] = []
         ok, errors, _ = self.advance("design-challenge", isolation=None)
         self.assertFalse(ok)
@@ -463,8 +479,8 @@ class FlowTest(FlowCase):
     def test_happy_path_ends_awaiting_decision(self):
         self.start()
         self.assertTrue(self.advance("tech-design", tech_grade="standard")[0])
-        self.assertEqual(self.action()["stage"], "design-challenge")
-        for stage in ("design-challenge", "test-planning", "test-case-review", "implementation", "verification", "product-acceptance", "quality-review"):
+        self.assertEqual(self.action()["stage"], "tech-review")
+        for stage in ("tech-review", "design-challenge", "test-planning", "test-case-review", "implementation", "verification", "product-acceptance", "quality-review"):
             ok, errors, _ = self.advance(stage)
             self.assertTrue(ok, (stage, errors))
         ok, errors, state = self.advance("release-gate")
@@ -590,6 +606,7 @@ class FlowTest(FlowCase):
     def test_conclusion_must_match_verdict(self):
         self.start()
         self.advance("tech-design", tech_grade="standard")
+        self.assertTrue(self.advance("tech-review")[0])
         ok, errors, _ = self.advance(
             "design-challenge",
             verdict="pass",
@@ -601,6 +618,7 @@ class FlowTest(FlowCase):
     def test_failed_challenge_routes_back_to_tech_design(self):
         self.start()
         self.advance("tech-design", tech_grade="standard")
+        self.assertTrue(self.advance("tech-review")[0])
         ok, _, _ = self.advance(
             "design-challenge",
             verdict="fail",
@@ -612,6 +630,7 @@ class FlowTest(FlowCase):
     def test_template_placeholder_conclusion_is_rejected(self):
         self.start()
         self.advance("tech-design", tech_grade="standard")
+        self.assertTrue(self.advance("tech-review")[0])
         ok, errors, _ = self.advance(
             "design-challenge",
             files={"quality/design-challenge.md": "方案结论：通过 / 有条件通过 / 需修改后重新挑战"},
@@ -755,21 +774,23 @@ class FlowTest(FlowCase):
         ok, _, state = self.advance("tech-design", tech_grade="full", human_decisions=decisions)
         self.assertTrue(ok)
         self.assertEqual(state["status"], "paused")
-        self.assertEqual(state["stage"], "design-challenge")
+        self.assertEqual(state["stage"], "tech-review")
 
     def test_full_grade_with_no_pending_authorization_goes_to_challenge(self):
         self.start()
         ok, errors, _ = self.advance("tech-design", tech_grade="full")
         self.assertTrue(ok, errors)
-        self.assertEqual(self.action()["stage"], "design-challenge")
+        self.assertEqual(self.action()["stage"], "tech-review")
 
     def test_loop_limit_pauses_flow(self):
         self.start()
         failing = {"quality/design-challenge.md": "方案结论：需修改后重新挑战"}
         for _ in range(2):
             self.advance("tech-design", tech_grade="standard")
+            self.assertTrue(self.advance("tech-review")[0])
             self.advance("design-challenge", verdict="fail", files=failing)
         self.advance("tech-design", tech_grade="standard")
+        self.assertTrue(self.advance("tech-review")[0])
         ok, _, state = self.advance("design-challenge", verdict="fail", files=failing)
         self.assertTrue(ok)
         self.assertEqual(state["status"], "paused")

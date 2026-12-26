@@ -6,11 +6,12 @@
 
 ## 技术方案回执
 
-`tech-design` 在 `technical_decisions` 数组中逐项列出关键选择。正文和回执沿用相同编号。下面用一个假设的封面缓存需求说明完整回执。
+`tech-design` 在 `technical_decisions` 数组中逐项列出关键选择。正文和回执沿用相同编号。下面用假设的封面缓存需求说明决策字段。收到 `design_guards` 的新需求还要在回执顶层加入[方案评估](design-guards.md)，脚本将历次通过的评估保存在档案的 `assessments` 中。
 
 ```json
 {
   "stage": "tech-design",
+  "executor": "design-session-17",
   "attempt": 1,
   "revision": 0,
   "owner": "volvra-dev-owner",
@@ -65,6 +66,7 @@
 
 | 阶段 | `summary` 应说明什么 |
 | --- | --- |
+| `tech-review` | 真实约束、试验和成本能否支持当前取舍，备选在什么条件下更好 |
 | `design-challenge` | 哪个假设受到了挑战，反例是否成立 |
 | `implementation` | 实际采用了什么，与方案不同的地方及原因 |
 | `verification` | 测了什么、观察到什么，问题与决策有何关系 |

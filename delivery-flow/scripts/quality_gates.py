@@ -31,6 +31,7 @@ def check_case(case, body):
         raise ValueError(f"{case} 优先级须为 P0、P1 或 P2")
     if any(value == "无" for value in data.values()):
         raise ValueError(f"{case} 请写明测试操作、应发生和不应发生的结果")
+    return data["优先级"]
 
 
 def check_matrix(text, ids):

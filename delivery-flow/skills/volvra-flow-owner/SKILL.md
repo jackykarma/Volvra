@@ -23,6 +23,8 @@ description: 在主会话启动或继续 Volvra 需求交付。默认半自动�
 
 ### 产品准备
 
+按 `delivery-flow/skills/volvra-redline-assessment/SKILL.md` 组织红线评估，先核对智能体自身的操作边界。将产品指标与埋点用途交产品 Owner 按 `volvra-product-analytics-design` 评估。两种模式都不允许绕过红线。
+
 收到 `action=prepare` 时，从已有材料继续。原话、原始 PRD、规格书、原型或截图可组合提供。把原件保存到 `sources/`，正式稿放 `sources/design/`，参考图和风格案例放 `sources/reference/`。无法复制的外部稿记录链接、版本和采用范围，先核对可读性。修订只改工作副本。
 
 在主会话读取 `teams/product-design/skills/volvra-product-owner/SKILL.md`，传入模式、原始材料、项目背景与修订意见。先分析目标和存量影响，按缺口完善 `prd.md` 及验收条款。有界面时同步交付可操作的 `prototype/index.html` 和 `prototype/prototype-brief.md`。复用已合格且仍匹配当前版本的产物和独立评审，静态稿要补成可操作的产品原型。
@@ -62,6 +64,14 @@ python delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--auto] 
 4. 根据脚本返回的 `next` 重复以上步骤，直到暂停或结束。门禁报错且仍为 `run-stage` 时，原样传递 `errors`，按新的 `attempt`、`receipt` 和 `execution` 补齐。校验成功也可能打回或暂停。命令本身失败且没有 `next` 时，报告错误，先排除原因再查状态。
 
 ### 执行阶段
+
+收到 `design_guards` 时，标准级和完整级的 `tech-design`、`tech-review` 和 `design-challenge` 还要各自登记回执顶层 `executor`，填实际执行会话标识。三者不得复用同一会话。
+
+收到 `design_guards` 时按 `docs/design/design-guards.md` 组织交接。工程在 `tech-design` 评估范围、红线、预研、产品埋点、技术观测和故障应对，分别给出取舍依据。轻量任务可简写。按风险调用专项技能，无需统一引入采集、开关或容灾设施。未派发该字段的在途需求沿用原回执。
+
+标准级和完整级先由独立工程评审者执行 `tech-review`，再由独立质量评审者执行 `design-challenge`。两次分别新开不继承作者或前一评审对话的通用子代理。先给原始规格和项目事实，独立记录风险后再给方案、决策档案及 `design_guards`。质量评审先作出自身判断，再读工程评审结论。不能隔离时提交 `needs-human`。任一评审打回均重做方案和两轮独立评审。
+
+验证时把适用红线和必验决定交给验收任务，连同 `additional_skills` 调用专项技能。准出前复查当前构建。关键决定被推翻时按 `revise tech` 修订，不能以重新提交通过结论代替。缺少红线证据时只可建议不放行。
 
 按 `docs/design/document-history.md` 管理文件。需求分析和澄清按需生成，澄清问答只追加，现行 PRD 引用有效澄清编号。阶段只读本次派发的交付物和适用依据，在 `artifacts` 指定的路径更新当前文件，回执列齐这些路径。不得按文件时间或目录搜索结果选择版本。当前回执和报告只写本次结论。历史报告、测试原件、技术决策和阶段回执分别保留。
 

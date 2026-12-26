@@ -39,6 +39,7 @@ import quality_gates
 import quality_tasks
 import quality_feedback
 import technical_decisions
+import red_lines
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_CONFIG = SCRIPT_DIR.parent / "stages.json"
@@ -243,6 +244,8 @@ def evaluate_conclusion(path, rule, text=None):
     if not match:
         return None, None, f"{path.name} 中找不到结论行"
     value = match.group(1).strip().strip("*").strip()
+    if rule.get("exact") and value not in rule["pass"] + rule["fail"]:
+        return None, value, f"{path.name} 的结论不属于规定值"
     if PLACEHOLDER_SEPARATOR in value:
         return None, value, f"{path.name} 的结论仍是模板选项：{value}"
     for word in rule["pass"]:
@@ -487,6 +490,7 @@ class Flow:
             "flags": {}, "confirmations": {}, "baselines": {}, "build_commit": None,
             "documents": {"version": 1, "records": [], "objects": {}},
             "evidence": {"version": 1, "runs": {}},
+            "design_guards": {"version": 1},
             "quality": {"version": 2, "defects": {}},
             "completed": [], "runs": {}, "attempts": {}, "loops": {},
             "pause": None, "history": [],
@@ -617,7 +621,8 @@ class Flow:
         start = "tech-design" if target == "tech" else "ux-design"
         stages = ["entry"] if target == "requirements" else []
         return stages + [s for s in self.order[self.order.index(start):]
-                         if self.applicable(self.stages[s], state["flags"]) or s == "design-challenge"]
+                         if self.applicable(self.stages[s], state["flags"]) or s == "design-challenge"
+                         or (s == "tech-review" and red_lines.active(state))]
 
     def impact(self, state, target, changes):
         return {"target": target, "changed_files": sorted(changes),
@@ -664,6 +669,9 @@ class Flow:
         if state.get("decision"):
             base["decision"] = state["decision"]
         if state["status"] == "preparing":
+            if red_lines.active(state):
+                base["design_guards"] = {"guide": red_lines.GUIDE, "rules": "delivery-flow/red-lines.json"}
+                base["skills"] = ["volvra-redline-assessment", "volvra-product-analytics-design"]
             return {**base, "action": "prepare", "stage": "entry", "owner": "volvra-product-owner",
                     "owner_skill": str(owner_skill_path("volvra-product-owner"))}
         if state["status"] in ("running", "paused"):
@@ -745,6 +753,8 @@ class Flow:
             defect_tracking.dispatch(action, state)
             if state["flags"].get("quality_review") and "quality" in action:
                 quality_tasks.dispatch(self.req_dir(rid), action, state)
+        if red_lines.active(state):
+            red_lines.dispatch(action, state, cfg)
         return action
 
     def inputs(self, state):
@@ -855,6 +865,11 @@ class Flow:
                 errors = self.validate_receipt(rid, candidate, stage, cfg, receipt)
                 if not errors and "mode" in state:
                     errors = technical_decisions.update(candidate, receipt, now_text())
+                    if not errors:
+                        try:
+                            red_lines.validate(self.req_dir(rid), candidate, receipt)
+                        except (OSError, ValueError) as exc:
+                            errors = [f"技术方案校验失败：{exc}"]
         if errors:
             return self.reject(rid, state, stage, errors)
         return self.accept(rid, candidate, stage, cfg, receipt)
@@ -902,11 +917,14 @@ class Flow:
         if verdict != "needs-human":
             state.pop("decision", None)
             state.pop("feedback", None)
-        if verdict != "needs-human":
+            # 有效的打回回执也结束了连续门禁错误，打回次数由 loops 独立限制。
+            state["attempts"][stage] = 0
             if cfg.get("commit_required"):
                 state["build_commit"] = receipt["commit"]
             if stage == "tech-design":
                 flags["tech_grade"] = receipt["tech_grade"]
+                if red_lines.active(state) and verdict == "pass":
+                    flags["tech_review"] = receipt["tech_grade"] in ("standard", "full")
             self.record_stage_documents(rid, state, stage, cfg, verdict)
         pause_reason = None
         if verdict == "needs-human":
@@ -914,7 +932,8 @@ class Flow:
         elif verdict == "fail" and not cfg.get("fail_continues"):
             state["loops"][stage] = state["loops"].get(stage, 0) + 1
             exceeded = state["loops"][stage] > cfg.get("max_loops", 2)
-            retry_target = "quality" in state and stage in ("verification", "test-case-review", "quality-review")
+            retry_target = (("quality" in state and stage in ("verification", "test-case-review", "quality-review"))
+                            or (red_lines.active(state) and stage in red_lines.REVIEWS))
             if cfg.get("terminal"):
                 state["status"] = "awaiting-decision"
             elif exceeded and not retry_target:
@@ -927,7 +946,7 @@ class Flow:
                         state["evidence"].pop("plan", None)
                     if state["stage"] == "tech-design":
                         state["baselines"].pop("tech", None)
-                        state["completed"] = [s for s in state["completed"] if s != "tech-design"]
+                        state["completed"] = [s for s in state["completed"] if s not in ("tech-design", "tech-review")]
                     if state["stage"] == "fix":
                         state["completed"] = [s for s in state["completed"] if s not in ("verification", "ux-review")]
                     if stage == "quality-review":
@@ -941,7 +960,6 @@ class Flow:
                     pause_reason = f"{stage} 回环超过 {cfg.get('max_loops', 2)} 次"
                     state["loops"][stage] = 0
         else:
-            state["attempts"][stage] = 0
             if stage not in state["completed"]:
                 state["completed"].append(stage)
             if cfg.get("terminal"):
@@ -995,7 +1013,7 @@ class Flow:
         if receipt["verdict"] == "needs-human":
             return errors
         errors.extend(self.check_artifacts(rid, state, cfg, receipt))
-        blocking_errors, must_fail = self.check_blocking(receipt)
+        blocking_errors, must_fail = self.check_blocking(receipt, guarded=red_lines.active(state))
         errors.extend(blocking_errors)
         errors.extend(self.check_build(rid, state, cfg, receipt))
         errors.extend(self.check_clauses(rid, cfg))
@@ -1020,6 +1038,10 @@ class Flow:
                 else:
                     evidence = qa_evidence.validate(req, state, stage)
                     test_statuses = {case["status"] for case in evidence["cases"]}
+                    if gate == "release" and red_lines.active(state) and receipt["verdict"] == "pass":
+                        gaps = red_lines.release_gaps(state, evidence["cases"])
+                        if gaps:
+                            raise ValueError(f"P0 或必验决策缺少本构建通过证据 {gaps}，不得有条件放行")
             except (ValueError, OSError) as exc:
                 errors.append(f"测试取证校验失败：{exc}")
         if "quality" in state and not errors:
@@ -1040,6 +1062,8 @@ class Flow:
                 elif stage == "release-gate":
                     if coordinated and quality_tasks.check_release(req, state):
                         test_statuses.add("unverified")
+                        if red_lines.current(state).get("red_lines") and receipt["verdict"] == "pass":
+                            raise ValueError("红线版本存在未验证专项或隔离降级，不得放行")
                     if defect_tracking.pending(bugs, "open", "reopened", "pending-retest"):
                         raise ValueError("仍有未消解的阻塞缺陷")
                     deferred = defect_tracking.pending(bugs, "deferred")
@@ -1105,12 +1129,14 @@ class Flow:
         return []
 
     @staticmethod
-    def check_blocking(receipt):
+    def check_blocking(receipt, *, guarded=False):
         """返回 (错误列表, 是否存在必须判为 fail 的未关闭阻塞问题)。"""
         must_fail = False
         for issue in receipt["blocking_issues"]:
             if not isinstance(issue, dict) or issue.get("severity") not in SEVERITIES:
                 return ["blocking_issues 的每项需要 severity（P0、P1 或 建议）"], False
+            if guarded and issue["severity"] == "P0" and type(issue.get("open")) is not bool:
+                return ["P0 必须明确填写布尔值 open，缺失状态不能视为已关闭"], False
             blocking_p1 = issue["severity"] == "P1" and issue.get("blocks_release")
             if issue.get("open") and (issue["severity"] == "P0" or blocking_p1):
                 must_fail = True
@@ -1272,6 +1298,9 @@ class Flow:
             defect_tracking.revise(state, reason, now_text())
             state["quality"].pop("delivery", None)
         state["flags"]["tech_grade"] = None
+        state["flags"].pop("tech_review", None)
+        if red_lines.active(state):
+            state["design_guards"].pop("executors", None)
         state["baselines"].pop("tech", None)
         if target == "tech":
             state.update(status="running", stage="tech-design",
@@ -1387,6 +1416,7 @@ class Flow:
             "first_pass_rate": round(len(first_pass) / len(completed) * 100, 1) if completed else None,
             "skipped_skills": skipped,
             "blocking_issues": blocking,
+            **({"design_guards": red_lines.summary(state)} if red_lines.current(state) else {}),
             **({"quality": quality} if quality else {}),
         }
 
@@ -1421,6 +1451,11 @@ class Flow:
         if state.get("evidence", {}).get("runs"):
             lines.append("测试证据：quality/evidence/index.html（历史记录见 manifest.json）")
         quality = metrics.get("quality", {})
+        if guards := metrics.get("design_guards"):
+            modes = {key: red_lines.MODES[value] for key, value in guards["modes"].items()}
+            lines.append(f"工程范围 {red_lines.SCOPES[guards['scope']]}，适用红线 {'、'.join(guards['red_lines']) or '无'}，"
+                         f"必验决定 {'、'.join(guards['required_decisions']) or '无'}")
+            lines.append(f"产品埋点 {modes['product']}，技术观测 {modes['technical']}，故障应对 {modes['resilience']}")
         if tasks := quality.get("tasks"):
             lines.append("专项任务：" + "、".join(f"{k} {v}" for k, v in tasks.items()))
             lines.append(f"质量交付退回补正 {quality['review_returns']} 次")

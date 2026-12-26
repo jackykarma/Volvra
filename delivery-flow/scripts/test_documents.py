@@ -94,6 +94,7 @@ class DocumentTest(FlowCase):
     def test_design_challenge_returns_editable_scheme_and_protects_upstream(self):
         self.start()
         self.advance("tech-design", tech_grade="standard")
+        self.assertTrue(self.advance("tech-review")[0])
         rejected = {"quality/design-challenge.md": "方案结论：需修改后重新挑战"}
         self.assertTrue(self.advance("design-challenge", "fail", files=rejected)[0])
         name = "engineering/volvra-tech-design.md"
@@ -102,7 +103,7 @@ class DocumentTest(FlowCase):
         self.assertEqual(action["stage"], "tech-design")
         self.assertNotIn(name, action["inputs"])
         self.assertTrue(self.advance("tech-design", tech_grade="standard", files={name: "已调整"})[0])
-        self.assertEqual(self.action()["stage"], "design-challenge")
+        self.assertEqual(self.action()["stage"], "tech-review")
         self.write("prd.md", PRD + "改动")
         self.assertEqual(self.action()["target"], "requirements")
 

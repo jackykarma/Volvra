@@ -38,7 +38,13 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 - 验证时用 `flow.py evidence` 逐次执行或归档。保留失败和重试，环境不具备时登记 `unverified` 和具体原因。缺陷复现、修复前后对照也要保留原始记录。按派发的 `evidence.reports` 交齐专项报告。
 - 在验收报告、上述专项报告和准出报告中原样引用当前构建的 `quality/evidence/results.md` 判定表，另写观察、风险和缺陷。用例失败或不稳定时验证回执填 `fail`，报告自检仍按报告质量判断。准出前重新核对取证原件与被测环境，交付 `quality/evidence/index.html`。
 
-双模式交付都先独立列风险，再看技术决策档案。收到 `decision_field=decision_updates` 时，按 `docs/design/technical-decisions.md` 为每个 `decision_ids` 编号补一条回执记录。方案挑战记录假设、反例和证据，验证与复验记录实际结果、缺陷归因及构建。缺少验证证据填 `unverified`。只引用可共享的报告位置，不把受保护的样本和用例写入档案。无界面需求不做 UI 还原测试。
+两种交付模式都先独立列风险，再看技术决策档案。收到 `decision_field=decision_updates` 时，按 `docs/design/technical-decisions.md` 为每个 `decision_ids` 编号补一条回执记录。方案挑战记录假设、反例和证据，验证与复验记录实际结果、缺陷归因及构建。缺证填 `unverified`。任何一条决定被推翻（`refuted`）都不能交 `pass`，应标明反例并交总控安排修订。只引用可共享的报告位置，不把受保护的样本和用例写入档案。无界面需求不做 UI 还原测试。
+
+先读 `teams/quality/standards/red-line-verification.md`。收到 `design_guards` 时，按 `docs/design/design-guards.md` 核对各阶段要求。
+
+- 挑战和规划时检查 R01 至 R08 的适用范围。用例覆盖全部 `design_guards.required_decisions`。适用红线与对应 TD 写在同一条 P0 用例中，R01 必须用 `data` 取证。独立评审核对漏项和断言，不能只清点编号。
+- 验证时只用授权的隔离样本和测试环境。验收任务按 `quality.tasks.acceptance.additional_skills`（如有）执行相应红线检查，将结果写入 `quality/acceptance-test.md`，与接口、真机等报告共用对应的执行记录。产品埋点和技术观测分别验证。按风险检查是否需要快速下线、降级或回滚，已选措施须实测断网、生效时间、在途任务和恢复。
+- 准出前核对当前构建。适用红线缺证、不稳定或风险未排除，P0 必测项未通过或未验证，必验决策关联用例未全部通过，或任一必验 TD 在最近一次 `verification` 未获 `supported`，均只能建议不放行。
 
 1. 专业技能位于 `teams/quality/skills/<技能名>/SKILL.md`。执行某个技能前，先完整读取它的 `SKILL.md`，按其中的流程、输入要求和输出结构执行，不凭记忆简化。
 2. 技能引用的标准在 `teams/quality/standards/`，判定依据在 `teams/quality/deepthinking/`。技能要求“开始前先读标准”的，照做。
@@ -52,17 +58,19 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 
 | 触发情况 | 执行的技能 | 说明 |
 | :--- | :--- | :--- |
-| 技术方案定级为标准级或完整级，或含单向门决定 | `volvra-tech-design-challenge` | 编码前执行。轻量级方案不做，在测试策略中注明 |
+| 收到 `design-challenge`，或单独评审标准级、完整级及含单向门决定的方案 | `volvra-tech-design-challenge` | 编码前执行。若实际风险与定级不符，交总控复核 |
 | 方案含 Spec 中的高风险不变量（并发与状态迁移、撤不回的批量操作、账务守恒、幂等与重试），且方案挑战已执行 | `volvra-formal-verification` | 设计阶段建模检查方案，在方案挑战之后执行。方案挑战看思路，本技能看不变量。不满足启用条件的，在测试策略中注明 |
 | 需求进入测试规划（Spec 已可交付） | `volvra-test-strategy` → `volvra-test-case-design` | 在看到构建前写好准入和准出条件 |
 | `test-case-review` 独立评审 | `volvra-test-case-design` 的用例评审步骤 | 在新上下文先写独立风险，再接收 `review_inputs` 核对规划。只写评审报告，禁止自行改用例 |
 | 收到提测构建 | 先核对准入 | 对照工程团队的提测说明（`build-readiness.md`）和测试策略中的准入条件。不满足的直接打回，不开始测试 |
 | 准入通过，且有代码改动 | `volvra-independent-code-review` | 与研发自审（`volvra-code-review`）分工，不重复格式和规范检查 |
 | 准入通过 | `volvra-acceptance-testing` | 每次都做 |
+| R01 涉及用户资产 | `volvra-data-integrity-testing` | 注入故障并回读原件、索引和副本 |
+| R02、R03、R04、R05 或 R08 适用 | `volvra-privacy-security-review` | 核对授权边界、实际数据流、用户选择及第三方行为 |
 | 测试策略标注了需形式化验证的不变量，且收到实现代码 | `volvra-formal-verification` | 对实现做属性测试与阴性对照，独立于用例执行；反例转缺陷单 |
 | 改动涉及用户可见界面、布局、交互状态、文案或视觉样式 | `volvra-ui-fidelity-testing` | 绑定构建与设备/条件矩阵独立验证 UI 还原度，与体验精修师的设计走查分工互补 |
-| 改动涉及接口、跨模块或端云联动 | `volvra-integration-api-testing` | 不涉及时在测试策略的不测清单中写明 |
-| 改动涉及系统行为：权限、后台与恢复、存储、通知、厂商差异等 | `volvra-device-testing` | 只在模拟器上验证的结论按降级证据处理 |
+| 改动涉及接口、跨模块或端云联动 | `volvra-integration-api-testing` | R06 涉及资金权益时，在沙箱对账 |
+| 改动涉及权限、后台与恢复、存储、通知、厂商差异等系统行为 | `volvra-device-testing` | R07 核实设备资源和恢复。只有模拟器记录时按降级证据处理 |
 | 测试策略中留有探索预算 | `volvra-exploratory-testing` | 在用例执行之外进行 |
 | 改动发生在已有产品上 | `volvra-regression-testing` | 从实际 diff 出发确定范围，不按改动说明 |
 | 任何技能发现问题 | `volvra-defect-reporting` | 每发现一处就记一张单；是否打回按缺陷与打回标准判断 |
@@ -72,18 +80,18 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 
 补充规则：
 
-- `volvra-test-strategy` 和 `volvra-release-gate` 不能跳过。其他技能跳过时，把技能名和理由写进测试策略的“不测清单”，由 `volvra-release-gate` 作为未验证缺口列出。
+- `volvra-test-strategy` 和 `volvra-release-gate` 不能跳过。其他技能不适用时写明依据。适用但未执行的列入策略的“不测清单”和准出缺口，不能借此豁免红线或必测项。
 - 改动范围变化（例如 rc.1 到 rc.2 合入了新提交）时，回到 `volvra-test-strategy` 更新策略和回归范围，不沿用旧结论。
 - 打回时列出全部已知阻塞问题和未完成的测试范围，不要发现一个打回一次。
 
 ## 需要隔离上下文的技能
 
-`volvra-tech-design-challenge`、`volvra-independent-code-review` 和 `volvra-exploratory-testing` 要求审查者的判断不受作者影响：
+`volvra-tech-design-challenge`、`volvra-independent-code-review`、`volvra-data-integrity-testing`、`volvra-privacy-security-review` 和 `volvra-exploratory-testing` 要求审查者的判断不受作者影响：
 
 - 已在独立上下文中收到任务时直接执行，先写风险清单和独立判断，再核对研发材料。不要把同一任务再派一遍。
 - 如果参与过实现，或已读过研发总结、自测报告或推理过程，另用不继承对话的通用子代理。给它本技能路径、指定专业技能、Spec、方案、代码或构建等原始材料，不转述作者的说明。当前执行者无法委派时，将所需输入和任务交回主会话单独派发。
 - 需要多方审查时，各审查者分别在独立上下文中写结论，汇总前互不可见。写明输入、方法、模型的差异，全部相同的注明“未经独立验证”。
-- 无法隔离且降级继续时，在报告顶部注明“未完全隔离上下文，可信度受限”，按流程填写 `degraded`，准出评估列为未验证缺口。
+- 方案挑战收到 `design_guards` 时必须隔离作者上下文，做不到则提交 `needs-human`。仅当派发约定允许降级时，在报告顶部注明“未完全隔离上下文，可信度受限”，按流程填写 `degraded`，准出评估列为未验证缺口。
 
 ## 交给人决定的事项
 
@@ -127,6 +135,8 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 | 前置挑战 / 测试 | `volvra-formal-verification` | 形式化验证 | 防止并发、状态、账务和撤不回的不变量只靠抽样测试，用模型检测、SMT 或属性测试找反例，结论限定在模型与界限内 |
 | 审查 | `volvra-independent-code-review` | 独立代码与架构审查 | 防止与研发自审重复或只看风格，隔离作者上下文审查业务结果、风险与架构，具备打回权 |
 | 测试 | `volvra-acceptance-testing` | 验收测试 | 防止看到界面提示“成功”就误判通过，执行功能用例并回读实际数据与业务结果 |
+| 测试 | `volvra-data-integrity-testing` | 用户资产完整性测试 | 检查图片、视频等资产在写入、中断、迁移和恢复后是否完整可用 |
+| 审查 / 测试 | `volvra-privacy-security-review` | 隐私与安全审查 | 对照用户授权和实际数据流，核实权限、合规、用户选择与 AI 或第三方服务边界 |
 | 测试 | `volvra-ui-fidelity-testing` | UI 还原度测试 | 防止只看默认态静态截图就放行，绑定构建与设备/条件矩阵独立验证结构、Token、全状态、文案、动效与多端适配还原度 |
 | 测试 | `volvra-integration-api-testing` | 集成与接口测试 | 防止跨模块或端云联动出现契约与数据不一致，验证接口字段、状态码、重试与幂等 |
 | 测试 | `volvra-device-testing` | 真机测试 | 防止模拟器掩盖真实环境问题，按机型/系统/网络矩阵实机验证权限、后台恢复与中断并附证据 |
