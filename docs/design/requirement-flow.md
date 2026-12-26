@@ -58,7 +58,7 @@
 
 | 阶段 | 执行者 | 执行的技能 | 执行条件 | 必须产出 | 通过条件 | 隔离 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `entry` 入口门禁 | 脚本 | 无 | 总是 | `prd.md`、`volvra-prd-review.md`；`has_ui` 为真时加 `prototype/index.html`、`prototype/prototype-brief.md` | 见第 6 节入口门禁 | — |
+| `entry` 入口门禁 | 脚本 | 无 | 总是 | `prd.md`、`prd-review.md`，按需检查分析、澄清和封存的原意。界面需求另交 `prototype/index.html`、`prototype/prototype-brief.md` | 见第 6 节入口门禁 | — |
 | `ux-design` 体验设计 | 体验 Owner | 交互设计、界面文案、视觉设计、无障碍；按需加动效和设计系统 | `has_ui` 为真 | `experience/interaction-prototype.html`、`experience/interaction-spec.md`、`experience/ux-copy.md`、`experience/a11y-adaptation-report.md` | 另按视觉来源交视觉规格及适用的 H5 视觉稿。半自动等待 UX/UI 确认 | 否 |
 | `tech-design` 技术方案 | 工程 Owner | 存量代码调查、技术方案；涉及接口时加接口设计 | 总是 | `engineering/volvra-tech-design.md`；改存量代码时加 `engineering/investigation.md` | 定级并校验关键决策。脚本生成 `engineering/technical-decisions.json` 和同名 Markdown | 否 |
 | `design-challenge` 方案挑战 | 质量 Owner | 方案挑战 | 定级为标准级或完整级 | `quality/design-challenge.md` | 结论为“通过”或“有条件通过” | 是 |
@@ -143,7 +143,7 @@
 ### 6.1 每个阶段都检查
 
 1. 回执存在，字段齐全，`stage`、`attempt` 及 `revision` 与状态一致。首次未修订时可省略 `revision`。
-2. 检查本阶段必须产出的文件存在且非空。脚本生成的技术档案不要求人工预写。
+2. 检查本阶段必须产出的文件存在且非空。启用文档历史后，回执须列齐本次派发的 `artifacts`，包括适用的专项报告。脚本生成的 `generated_artifacts` 无需人工预写或声明。
 3. 回执的 `verdict` 与产物中的结论行一致。比如独立审查报告写“审查结论：打回”，回执就不能是 `pass`。结论行的匹配规则写在 `stages.json` 中。
 4. 要求隔离的阶段，`isolation` 字段必须存在。
 5. 跳过的技能都写了理由。
@@ -159,7 +159,9 @@
 | `ux-review` | 走查结论不是“阻断发布”；可用性走查的 `isolation` 已填写 |
 | `product-acceptance`、`release-gate` | 产物中的版本标识与 `build_commit` 一致；准出建议为三种之一 |
 
-第 6.2 节的条款编号检查，是“自动验收”的硬性兜底：PRD 中每条要求验收的条款，都要有明确结果，“未验证”也要写出来，不能漏掉。
+入口只认最后一条评审记录中的结论、隔离情况和需求修订号。存在澄清记录时还检查问答、阻塞项和 PRD 引用。具体格式、旧文件名和历史恢复见[交付文档与历史](document-history.md)。
+
+PRD 中每条要求验收的条款都要有明确结果，“未验证”也要写出来。
 
 ## 7. 脚本命令
 
@@ -176,7 +178,9 @@
 | `flow.py resume <需求标识> [--confirm <类型>] --decision <决定文件>` | 按暂停类型恢复，UTF-8 答复追加到 `flow/decisions.md` |
 | `flow.py revise <需求标识> <目标> --reason <原因>` | 修订需求、体验或技术方案，作废受影响的结果，保留原档案 |
 | `flow.py status <需求标识>` | 输出当前状态和历史 |
-| `flow.py report <需求标识>` | 汇总指标、阶段历史、跳过的技能和人工决定 |
+| `flow.py report <需求标识>` | 列出当前交付文件、指标、阶段历史、跳过的技能和人工决定 |
+| `flow.py history <需求标识> [--path <相对路径>]` | 查询文档记录编号、修订号、交付阶段、轮次、结论和文件摘要 |
+| `flow.py restore <需求标识> <记录编号> --output <新目录> [--path <相对路径>]` | 校验并导出指定记录，保留当前文件与流程状态 |
 | `flow.py metrics <需求标识>` | 输出 JSON 格式的需求指标：总耗时、人工等待、各阶段耗时、门禁不通过与打回次数、暂停次数、人工决定数、一次通过率 |
 
 在目标项目根目录运行 `python <Volvra目录>/delivery-flow/scripts/flow.py <命令>`，或在命令前加 `--root <项目根目录>`。`start` 会创建需求分支，其他流程状态保存在 `workspace/<需求标识>/flow/`。脚本不调用宿主的代理接口。
@@ -201,7 +205,7 @@
 
 半自动流程即使复用“已确认”的 PRD 也要核对本次范围和原型。展示 `pause.artifacts`，用户明确同意后，用 `resume --confirm requirements` 或 `resume --confirm ux`，并用 `--decision` 提供本次答复。遇到 `style` 用相同命令提交偏好，不把它当成最终设计确认。普通恢复、错误类型或空答复不能替代确认。
 
-两种模式都将原型、规格、评审、正式稿和 UX 文件分批备份至 `flow/baselines/<修订号>/`。确认前、派发和阶段完成时核对内容。收到 `revision-required` 时，先核对改动。误改可从对应快照恢复，有意修改按下表处理。
+两种模式都在入口和各阶段登记文档历史。确认、派发和阶段完成前核对需求、正式稿、UX 和技术方案。收到 `revision-required` 时，按 `changed_files` 和 `affected_stages` 核对差异。误改可用 `restore` 导出原稿后恢复。有意修改按下表处理。未启用文档历史的在途需求继续使用 `flow/baselines/<修订号>/`。
 
 | `revise` 目标 | 后续动作 |
 | --- | --- |
@@ -264,7 +268,6 @@ Cursor 源清单列出公共、总控和团队技能目录。安装脚本先检�
 
 - 阻塞级待决事项是否已有决定，当前无法机器检查。PRD 模板的待决表没有“决定”列，脚本只检查“当前假设”非空。
 - 结论行的匹配模式来自各技能的描述，还没有用真实产出验证。试跑时需要校对 `stages.json` 中的 `pattern` 和取值。
-- 流程要求的 `REQ-` 格式与 `volvra-prd-writing` 等技能中“英文小写加短横线”的示例不一致。走流程的需求，PRD 目录需要用 `REQ-` 格式命名，否则入口门禁找不到 `workspace/<需求标识>/prd.md`。是否修改这些技能的示例，待确认。
 - 仍需在各宿主中用真实需求验证委派、隔离和降级路径。
 
 ## 13. 实施步骤

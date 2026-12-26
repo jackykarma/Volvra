@@ -31,7 +31,7 @@ description: 在主会话启动或继续 Volvra 需求交付。默认半自动�
 
 ### PRD 评审轮次
 
-每次独立评审都按产品 Owner 技能的隔离规则，开一个不继承写作对话的通用子代理。让它读取产品 Owner 技能，只执行 `volvra-prd-review`，写入 `volvra-prd-review.md`。不要让评审者撰写或修订 PRD 和原型。无法隔离时，列出另开会话所需的材料，等独立评审完成再启动。
+每次独立评审都按产品 Owner 技能的隔离规则，开一个不继承写作对话的通用子代理。让它读取产品 Owner 技能，只执行 `volvra-prd-review`。首轮先封存 `flow/review/原意清单.md`，再读工作稿。每轮在 `prd-review.md` 末尾追加 `## 评审记录 N`，保留前文。已有 `volvra-prd-review.md` 时沿用它。不要让评审者撰写或修订 PRD 和原型。无法隔离时，列出另开会话所需的材料，等独立评审完成再启动。
 
 1. 第 1 轮全量评审为“不可交付”时，在主会话按原模式解决评审问题，一次修订 PRD 和原型。
 2. 第 2 轮只做增量复核，传入轮次和产品技能要求的复核材料。
@@ -63,6 +63,8 @@ python delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--auto] 
 
 ### 执行阶段
 
+按 `docs/design/document-history.md` 管理文件。需求分析和澄清按需生成，澄清问答只追加，现行 PRD 引用有效澄清编号。阶段只读本次派发的交付物和适用依据，在 `artifacts` 指定的路径更新当前文件，回执列齐这些路径。不得按文件时间或目录搜索结果选择版本。当前回执和报告只写本次结论。历史报告、测试原件、技术决策和阶段回执分别保留。
+
 `owner` 是团队技能名，`owner_skill` 是其 `SKILL.md` 的绝对路径。执行者先完整读取该文件，再读取并执行 `skills` 中的专业技能。只做当前阶段，不启动另一条流程。
 
 质量阶段收到 `evidence` 时，将该字段和 `generated_artifacts` 一并传给质量 Owner，按 `docs/design/test-evidence.md` 规划、采集和核验。每个需求串行执行取证命令。回执被拒时先检查已归档的执行记录，不能重跑到成功或手改清单。交付时提供 `quality/evidence/index.html` 查阅入口，受限原件仅供授权人员查看。未派发 `evidence` 的在途需求沿用原约定。
@@ -76,6 +78,8 @@ python delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--auto] 
 
 ### 确认、修订和异常
 
+- `flow.py report <需求标识>` 列出当前交付文件。检查 `revision-required` 返回的 `changed_files`、`affected_stages`，修订后把 `impact` 和理由交相关团队。对照变更条款更新适用的原型、设计、方案和测试用例，重新核对未改动的部分。
+- 误改时用 `flow.py history <需求标识> --path prd.md` 查记录，按基线的 `record` 编号用 `flow.py restore <需求标识> <编号> --output <新目录>` 导出，在需求目录外核对后恢复误改的文件。旧状态没有 `documents` 时按原快照处理。
 - `action=paused` 时先看 `pause.kind`。有类型时展示 `pause.artifacts` 对应的实际成果和关键变化，等待用户针对本版明确答复。将答复原文另存非空文件，运行 `flow.py resume <需求标识> --confirm <kind> --decision <文件>`。不可把“默认选项”、沉默或要求修改当作同意。
 - `requirements` 只确认规格、范围、规则、异常和适用的产品原型。`style` 只收集偏好，让用户选参考截图、指定产品、文字描述或 AI 自由发挥，不增加风格草案审批。`ux` 展示可交互设计、视觉稿及关键状态，用户确认后自动进入工程交付。
 - 移动端在同一次 `ux` 确认中展示适用的多屏布局、明暗主题、大字下的关键操作和无障碍验证缺口。H5 视觉稿提供可操作的预览入口，外部稿指向对应画板和补充规格。全自动模式沿用体验团队自检，不另增确认。

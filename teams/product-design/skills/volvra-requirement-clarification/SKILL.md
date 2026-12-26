@@ -13,9 +13,13 @@ description: 需求澄清。需求模糊或有空白时，逐个向需求方提�
 
 ## 输入与输出
 
-**输入**：需求分析（`volvra-requirement-analysis.md`）、需求原话、会议纪要、已有 PRD 及其评审意见；改存量产品时，还包括影响分析结果。没有需求分析时，先按 `volvra-requirement-analysis` 的第 1、2 步登记原话并归类，再开始澄清。
+**输入**：需求分析（`requirement-analysis.md` 或原有的 `volvra-requirement-analysis.md`）、需求原话、会议纪要、已有 PRD 及其评审意见。改存量产品时，还包括影响分析结果。没有需求分析时，先按 `volvra-requirement-analysis` 的第 1、2 步登记原话并归类，再开始澄清。
 
-**输出**：默认写到 `workspace/<需求标识>/volvra-requirement-clarification.md`，同时把需求分析中对应的待澄清问题标为已关闭。用户或调用方指定了位置时按指定的来。
+默认在 `workspace/<需求标识>/requirement-clarification.md` 维护一份记录。已有 `volvra-requirement-clarification.md` 时沿用原文件。用户或调用方另有指定时按指定位置写。
+
+澄清项从 `C-01` 起编号，实际问答从 `Q-01` 起编号。清单可更新，问答按时间追加，保留原话、回答人和时间。决定改变时追加新回答，注明替代的编号和原因。旧规则失效时将原清单项标为“已替代”，在新项中引用旧项。材料已经明确的，直接写出处。没有真人回答时，问答表留空。
+
+准备交付时，按下方模板保留章节号和列顺序，把头部状态设为“可进入 PRD”。清单每项写明结论和依据。已明确、挂起、授权给工程、授权给体验、AI 假设都要在 PRD 对应位置引用澄清编号。无须为信息已齐全的需求补建空文档。
 
 ## 流程内如何澄清
 

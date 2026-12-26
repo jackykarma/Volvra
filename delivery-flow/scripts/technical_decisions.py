@@ -205,6 +205,12 @@ def _markdown(archive):
     return "\n".join(lines) + "\n"
 
 
+def rendered_files(archive):
+    data = json.dumps(archive, ensure_ascii=False, indent=2) + "\n"
+    return {"engineering/technical-decisions.json": data.encode("utf-8"),
+            "engineering/technical-decisions.md": _markdown(archive).encode("utf-8")}
+
+
 def export(req_dir, state):
     """先写好两份临时文件，再分别原子替换。中断后可从同一状态重新导出。"""
     archive = state.get("technical_decisions")
@@ -212,12 +218,10 @@ def export(req_dir, state):
         return
     directory = req_dir / "engineering"
     directory.mkdir(parents=True, exist_ok=True)
-    data = json.dumps(archive, ensure_ascii=False, indent=2) + "\n"
     pending = {}
     try:
-        for suffix, text in (("json", data), ("md", _markdown(archive))):
-            path = directory / f"technical-decisions.{suffix}"
-            content = text.encode("utf-8")
+        for rel, content in rendered_files(archive).items():
+            path = req_dir / rel
             if path.is_file() and path.read_bytes() == content:
                 continue
             with tempfile.NamedTemporaryFile(dir=directory, delete=False) as tmp:

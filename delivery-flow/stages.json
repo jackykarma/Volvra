@@ -9,11 +9,12 @@
   },
   "subagent_owners": ["volvra-dev-owner", "volvra-qa-owner"],
   "entry": {
-    "artifacts": ["prd.md", "volvra-prd-review.md"],
+    "artifacts": ["prd.md", "prd-review.md"],
+    "optional_artifacts": ["requirement-analysis.md", "requirement-clarification.md", "flow/review/原意清单.md"],
     "ui_artifacts": ["prototype/index.html", "prototype/prototype-brief.md"],
     "prd_review": {
-      "file": "volvra-prd-review.md",
-      "pattern": "结论\\**\\s*[：:]\\**\\s*(.+)",
+      "file": "prd-review.md",
+      "pattern": "^[ \\t>*-]*结论\\**[ \\t]*[：:]\\**[ \\t]*(.+)",
       "pass": ["可交付", "修改后交付"],
       "fail": ["不可交付"]
     }

@@ -29,6 +29,37 @@ class FlowCliTest(FlowCase):
                              "-m", "test: 建立临时流程测试基线\n\n修改点：\n- 初始化测试项目")
         return self.run_command("git", "rev-parse", "HEAD")
 
+    def test_restore_git_blob_after_head_moves_preserves_bytes_and_index(self):
+        self.init_project()
+        self.write_prototype()
+        original = b"\x89PNG\r\n\x00\x80\xff"
+        rel = "sources/design/稿件.png"
+        self.write(rel, "")
+        file = self.req / rel
+        file.write_bytes(original)
+        relative = file.relative_to(self.root).as_posix()
+        self.run_command("git", "add", "--", relative)
+        commit = ("git", "-c", "user.name=FlowTest", "-c", "user.email=test@example.invalid",
+                  "-c", "commit.gpgsign=false", "commit", "--quiet", "-m",
+                  "test: 更新测试稿件\n\n修改点：\n- 保存测试用正式稿")
+        self.run_command(*commit)
+        oid = self.run_command("git", "rev-parse", "HEAD:" + relative)
+        self.cli("start", "--auto", "--ui", "--design-input", "visual")
+        record, = self.cli("history", "--path", rel)
+        self.assertEqual(self.state()["documents"]["objects"][record["files"][rel]], oid)
+        file.write_bytes(b"replacement")
+        self.run_command("git", "add", "--", relative)
+        self.run_command(*commit)
+        head = self.run_command("git", "rev-parse", "HEAD")
+        self.run_command("git", "add", "--", str(self.req / "prd.md"))
+        index = self.run_command("git", "write-tree")
+        out = self.root / "旧稿"
+        self.cli("restore", str(record["id"]), "--output", str(out), "--path", rel)
+        self.assertEqual((out / rel).read_bytes(), original)
+        self.assertEqual(file.read_bytes(), b"replacement")
+        self.assertEqual(head, self.run_command("git", "rev-parse", "HEAD"))
+        self.assertEqual(index, self.run_command("git", "write-tree"))
+
     def test_auto_runs_to_decision_through_real_context_packs(self):
         commit = self.init_project()
         self.cli("prepare", "--auto")

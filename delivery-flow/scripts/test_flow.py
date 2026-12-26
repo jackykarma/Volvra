@@ -114,6 +114,9 @@ confirmed_at: 2026-12-25
 
 
 class FakeGit:
+    def document_blobs(self, req):
+        return {}
+
     def __init__(self, commits, knowledge_commit=None):
         self.commits = set(commits)
         self.branches = []

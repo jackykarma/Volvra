@@ -30,6 +30,8 @@ from datetime import datetime
 from functools import wraps
 from pathlib import Path
 
+import document_history
+import product_records
 import qa_evidence
 import technical_decisions
 
@@ -82,6 +84,25 @@ class GitOps:
 
     def commit_exists(self, sha):
         return self._run("cat-file", "-e", f"{sha}^{{commit}}").returncode == 0
+
+    def document_blobs(self, req):
+        """只索引当前提交中该需求的普通文件。读取二进制输出，保留中文路径和换行。"""
+        directory = req.relative_to(self.root).as_posix() + "/"
+        tree = subprocess.run(["git", "ls-tree", "-rz", "HEAD", "--", directory],
+                              cwd=self.root, capture_output=True)
+        if tree.returncode:
+            return {}
+        blobs = {}
+        for item in tree.stdout.split(b"\0"):
+            if item.startswith(b"100"):
+                meta, name = item.split(b"\t", 1)
+                rel = name.decode("utf-8", errors="surrogateescape").removeprefix(directory)
+                blobs[rel] = meta.split()[-1].decode("ascii")
+        return blobs
+
+    def read_blob(self, oid):
+        result = subprocess.run(["git", "cat-file", "blob", oid], cwd=self.root, capture_output=True)
+        return result.stdout if result.returncode == 0 else None
 
     def last_commit(self, path):
         """返回最近一次改动 path 的提交号，没有提交过时返回 None。"""
@@ -206,11 +227,11 @@ def table_column(section, column):
     return rows
 
 
-def evaluate_conclusion(path, rule):
+def evaluate_conclusion(path, rule, text=None):
     """返回 (pass 或 fail 或 None, 原始取值, 错误信息)。"""
     if not path.is_file():
         return None, None, f"缺少 {path.name}"
-    match = re.search(rule["pattern"], read_text(path), re.M)
+    match = re.search(rule["pattern"], read_text(path) if text is None else text, re.M)
     if not match:
         return None, None, f"{path.name} 中找不到结论行"
     value = match.group(1).strip().strip("*").strip()
@@ -333,8 +354,11 @@ class Flow:
     def receipt_rel(self, stage, attempt):
         return f"flow/receipts/{stage}-{attempt}.json"
 
-    def check_entry(self, rid, has_ui=False, auto=False, revision=0):
+    def check_entry(self, rid, has_ui=False, auto=False, state=None):
         entry = self.config["entry"]
+        state = state or {}
+        revision = state.get("entry_revision", 0)
+        legacy = bool(state) and "documents" not in state
         req = self.req_dir(rid)
         errors = []
         if has_ui:
@@ -355,18 +379,26 @@ class Flow:
             if assumption in EMPTY_CELLS:
                 errors.append(f"待决事项 {item} 没有当前假设")
         review_rule = entry["prd_review"]
-        cls, value, error = evaluate_conclusion(req / review_rule["file"], review_rule)
+        files = product_records.paths(req, entry, legacy)
+        name = review_rule["file"]
+        path = req / (name if name in files else product_records.ALIASES[name])
+        review = path.read_text(encoding="utf-8-sig") if path.is_file() else ""
+        if not legacy:
+            errors.extend(product_records.check(req, self.git, state, files, prd, review))
+        current = product_records.latest_review(review)
+        numbers = re.findall(r"(?m)^[ \t*-]*需求修订\**[ \t]*[：:]\**[ \t]*(.*?)[ \t]*$", current)
+        if len(re.findall(review_rule["pattern"], current, re.M)) > 1:
+            errors.append("本轮评审有多条结论，请用“## 评审记录 N”分隔各轮")
+        cls, value, error = evaluate_conclusion(path, review_rule, current)
         if error:
             errors.append(error)
         elif cls != "pass":
             errors.append(f"PRD 评审结论为“{value}”，不能进入流程")
         elif "未隔离作者上下文" in value or re.search(
-            r"(?m)^[ \t*-]*隔离情况\**[ \t]*[：:]\**[ \t]*未隔离", read_text(req / review_rule["file"])
+            r"(?m)^[ \t*-]*隔离情况\**[ \t]*[：:]\**[ \t]*未隔离", current
         ):
             errors.append("PRD 评审标明未隔离作者上下文，请在独立上下文中重新评审")
-        elif revision and not re.search(
-            rf"(?m)^[ \t*-]*需求修订\**[ \t]*[：:][ \t]*{revision}[ \t]*$", read_text(req / review_rule["file"])
-        ):
+        elif (revision or numbers) and numbers != [str(revision)]:
             errors.append(f"请对本轮需求独立复核，在评审中注明“需求修订：{revision}”")
         return errors
 
@@ -426,7 +458,7 @@ class Flow:
             state = self.load_state(rid) if self.state_path(rid).exists() else {}
             if state:
                 auto = state.get("mode") == "auto"
-            errors = self.check_entry(rid, has_ui, auto, state.get("entry_revision", 0))
+            errors = self.check_entry(rid, has_ui, auto, state)
         blocks, warnings = self.project_checks()
         return errors + blocks, warnings
 
@@ -445,6 +477,7 @@ class Flow:
             "requirement_id": rid, "mode": "auto" if auto else "semi",
             "status": "preparing", "stage": "entry", "revision": 0,
             "flags": {}, "confirmations": {}, "baselines": {}, "build_commit": None,
+            "documents": {"version": 1, "records": [], "objects": {}},
             "evidence": {"version": 1, "runs": {}},
             "completed": [], "runs": {}, "attempts": {}, "loops": {},
             "pause": None, "history": [],
@@ -462,7 +495,7 @@ class Flow:
         flags = {"has_ui": has_ui, "existing_code": existing_code, "tech_grade": None}
         if not has_ui and any(v is not None for v in (visual_source, design_input, style)):
             raise FlowError("--visual-source、--design-input 和 --style 仅在 --ui 时有效")
-        errors = self.check_entry(rid, has_ui, auto, state.get("entry_revision", 0))
+        errors = self.check_entry(rid, has_ui, auto, state)
         if has_ui:
             project = project or ("existing" if existing_code else "new")
             supplied = design_input or ("visual" if visual_source == "external" else "none")
@@ -493,7 +526,10 @@ class Flow:
         flags = state["flags"]
         if kind == "requirements":
             entry = self.config["entry"]
-            return entry["artifacts"] + (entry["ui_artifacts"] if flags["has_ui"] else [])
+            files = product_records.paths(self.req_dir(state["requirement_id"]), entry, "documents" not in state)
+            return files + (entry["ui_artifacts"] if flags["has_ui"] else [])
+        if kind == "tech":
+            return self.required_artifacts(self.stages["tech-design"], flags)
         if kind == "ux":
             return self.required_artifacts(self.stages["ux-design"], flags)
         if kind == "sources":
@@ -506,6 +542,11 @@ class Flow:
         paths = self.confirmation_files(state, kind)
         if kind == "sources" and bool(paths) != (state["flags"]["design"]["input"] != "none"):
             raise FlowError("正式稿与登记的设计来源不符，请恢复原件或修订需求输入")
+        if "documents" in state:
+            record = document_history.capture(req, self.git, state, kind, paths, "pass", now_text()) if paths else None
+            state["baselines"][kind] = {"record": record["id"] if record else None,
+                                         "hashes": record["files"] if record else {}}
+            return
         snapshot = f"flow/baselines/{state['revision']}/{kind}"
         hashes = {}
         for rel in paths:
@@ -541,13 +582,33 @@ class Flow:
         }
         self.append_history(state, {"stage": state["pause"]["stage"], "result": "waiting", "kind": kind})
 
-    def changed_material(self, state):
+    def material_changes(self, state):
         req = self.req_dir(state["requirement_id"])
+        changes = {}
         for kind, baseline in state.get("baselines", {}).items():
             hashes = {p: fingerprint(req / p) for p in self.confirmation_files(state, kind)}
-            if hashes != baseline["hashes"]:
-                return "ux" if kind == "sources" else kind
-        return None
+            before = baseline["hashes"]
+            for path in hashes.keys() | before.keys():
+                if hashes.get(path) != before.get(path):
+                    changes[path] = "ux" if kind == "sources" else kind
+        return changes
+
+    @staticmethod
+    def change_target(changes):
+        return next((k for k in ("requirements", "ux", "tech") if k in changes.values()), None)
+
+    def changed_material(self, state):
+        return self.change_target(self.material_changes(state))
+
+    def affected_stages(self, state, target):
+        start = "tech-design" if target == "tech" else "ux-design"
+        stages = ["entry"] if target == "requirements" else []
+        return stages + [s for s in self.order[self.order.index(start):]
+                         if self.applicable(self.stages[s], state["flags"]) or s == "design-challenge"]
+
+    def impact(self, state, target, changes):
+        return {"target": target, "changed_files": sorted(changes),
+                "affected_stages": self.affected_stages(state, target)}
 
     def check_baselines(self, state):
         changed = self.changed_material(state)
@@ -585,15 +646,19 @@ class Flow:
                 "revision": state.get("revision", 0)}
         if state.get("revision_reason"):
             base["revision_reason"] = state["revision_reason"]
+            if "impact" in state:
+                base["impact"] = state["impact"]
         if state.get("decision"):
             base["decision"] = state["decision"]
         if state["status"] == "preparing":
             return {**base, "action": "prepare", "stage": "entry", "owner": "volvra-product-owner",
                     "owner_skill": str(owner_skill_path("volvra-product-owner"))}
         if state["status"] in ("running", "paused"):
-            changed = self.changed_material(state)
+            changes = self.material_changes(state)
+            changed = self.change_target(changes)
             if changed:
-                return {**base, "action": "revision-required", "target": changed, "pause": state["pause"]}
+                return {**base, "action": "revision-required", "pause": state["pause"],
+                        **self.impact(state, changed, changes)}
         if state["status"] == "paused":
             return {**base, "action": "paused", "pause": state["pause"]}
         if state["status"] != "running":
@@ -601,6 +666,7 @@ class Flow:
         stage = state["stage"]
         cfg = self.stages[stage]
         attempt = state["runs"].get(stage, 0) + 1
+        self.check_handoff(state)
         inputs = self.inputs(state)
         knowledge = self.knowledge_task(rid, stage, cfg, state)
         if knowledge:
@@ -641,7 +707,11 @@ class Flow:
             action["visual_source"] = state["flags"]["visual_source"]
             if "design" in state["flags"]:
                 action["design"] = state["flags"]["design"]
-        if stage in ("ux-design", "product-acceptance"):
+        if stage == "ux-design" and "documents" in state:
+            for path in material_paths(self.req_dir(rid), "sources"):
+                if path.startswith(("sources/design/", "sources/reference/", "sources/reference.")):
+                    inputs.append(path)
+        elif "documents" not in state and stage in ("ux-design", "product-acceptance"):
             inputs.extend(p for p in material_paths(self.req_dir(rid), "sources") if p not in inputs)
         if owner == "volvra-dev-owner" and (self.flow_dir(rid) / DECISIONS_NAME).is_file():
             inputs.append(f"flow/{DECISIONS_NAME}")
@@ -667,7 +737,30 @@ class Flow:
         for rel in state.get("feedback", []):
             if rel not in paths:
                 paths.append(rel)
-        return paths
+        outputs = self.required_artifacts(self.stages[state["stage"]], state["flags"])
+        return [path for path in dict.fromkeys(paths) if path not in outputs]
+
+    @staticmethod
+    def stage_versions(state):
+        """仅取仍有效的已交付文件。修复和实现共用的提测说明以最后一次交付为准。"""
+        completed = set(state["completed"]) - {"ux-design", "tech-design"}
+        versions = {}
+        for record in reversed(state["documents"]["records"]):
+            if record["stage"] in completed and record["revision"] == state["revision"]:
+                completed.remove(record["stage"])
+                for path, digest in record["files"].items():
+                    versions.setdefault(path, (digest, record["id"]))
+        return versions
+
+    def check_handoff(self, state):
+        if "documents" not in state:
+            return
+        req = self.req_dir(state["requirement_id"])
+        outputs = self.required_artifacts(self.stages[state["stage"]], state["flags"])
+        for rel, (digest, number) in self.stage_versions(state).items():
+            if rel not in outputs and fingerprint(req / rel) != digest:
+                raise FlowError(f"{rel} 已变化或丢失，请用 restore 导出记录 {number} 后核对，"
+                                "恢复原件或按变更原因执行 revise")
 
     @staticmethod
     def evidence_gate(state, cfg):
@@ -715,6 +808,7 @@ class Flow:
         if stage != state["stage"]:
             raise FlowError(f"当前阶段是 {state['stage']}，不是 {stage}")
         self.check_baselines(state)
+        self.check_handoff(state)
         cfg = self.stages[stage]
         attempt = state["runs"].get(stage, 0) + 1
         state["runs"][stage] = attempt
@@ -750,6 +844,25 @@ class Flow:
         self.save_state(rid, state)
         return False, errors, state
 
+    def record_stage_documents(self, rid, state, stage, cfg, verdict):
+        if "documents" not in state:
+            if "mode" in state and stage == "ux-design" and verdict == "pass":
+                self.capture_baseline(state, "ux")
+            return
+        paths = self.required_artifacts(cfg, state["flags"])
+        generated = {}
+        if stage == "tech-design" and state.get("technical_decisions"):
+            generated = technical_decisions.rendered_files(state["technical_decisions"])
+        if stage == "verification" and self.evidence_gate(state, cfg):
+            paths.extend(qa_evidence.reports(state))
+            paths.extend(f"{qa_evidence.ROOT}/{name}" for name in qa_evidence.OUTPUTS)
+        record = document_history.capture(self.req_dir(rid), self.git, state, stage, paths,
+                                          verdict, now_text(), generated)
+        if verdict == "pass" and stage in ("ux-design", "tech-design"):
+            kind = "ux" if stage == "ux-design" else "tech"
+            state["baselines"][kind] = {"record": record["id"],
+                                         "hashes": {p: record["files"][p] for p in paths}}
+
     def accept(self, rid, state, stage, cfg, receipt):
         flags = state["flags"]
         verdict = receipt["verdict"]
@@ -757,13 +870,12 @@ class Flow:
         if verdict != "needs-human":
             state.pop("decision", None)
             state.pop("feedback", None)
-        if "mode" in state and stage == "ux-design" and verdict == "pass":
-            self.capture_baseline(state, "ux")
         if verdict != "needs-human":
             if cfg.get("commit_required"):
                 state["build_commit"] = receipt["commit"]
             if stage == "tech-design":
                 flags["tech_grade"] = receipt["tech_grade"]
+            self.record_stage_documents(rid, state, stage, cfg, verdict)
         pause_reason = None
         if verdict == "needs-human":
             pause_reason = "本阶段需要人决定"
@@ -776,6 +888,11 @@ class Flow:
             else:
                 state["stage"] = cfg.get("on_fail", stage)
                 if cfg.get("on_fail"):
+                    if state["stage"] == "tech-design":
+                        state["baselines"].pop("tech", None)
+                        state["completed"] = [s for s in state["completed"] if s != "tech-design"]
+                    if state["stage"] == "fix":
+                        state["completed"] = [s for s in state["completed"] if s not in ("verification", "ux-review")]
                     state["feedback"] = self.required_artifacts(cfg, flags)
                     if stage == "verification" and (self.req_dir(rid) / "quality/defects.md").is_file():
                         state["feedback"].append("quality/defects.md")
@@ -863,6 +980,14 @@ class Flow:
         errors = []
         req = self.req_dir(rid)
         required = self.required_artifacts(cfg, state["flags"])
+        if "documents" in state:
+            if state["stage"] == "verification" and self.evidence_gate(state, cfg):
+                required.extend(qa_evidence.reports(state))
+            declared = receipt["artifacts"]
+            if isinstance(declared, list):
+                missing = [rel for rel in required if rel not in declared]
+                if missing:
+                    errors.append(f"本轮回执未列出交付物：{'、'.join(missing)}")
         for rel in required:
             path = req / rel
             if not path.is_file() or path.stat().st_size == 0:
@@ -1005,8 +1130,9 @@ class Flow:
         if kind == "style":
             state["flags"]["design"]["style"] = decision_text
         elif kind:
+            baseline = state["baselines"][kind]
             state["confirmations"][kind] = {
-                "snapshot": state["baselines"][kind]["snapshot"],
+                **{k: baseline[k] for k in ("record", "snapshot") if k in baseline},
                 "at": now_text(), "decision": decision_text,
             }
         elif decision_text:
@@ -1036,14 +1162,17 @@ class Flow:
             raise FlowError("请先处理当前异常或授权暂停")
         if target not in ("requirements", "ux", "tech") or not reason.strip():
             raise FlowError("必须指定修订对象和原因")
-        if target == "tech" and ("tech-design" not in state["completed"] or self.changed_material(state)):
+        changes = self.material_changes(state)
+        changed = self.change_target(changes)
+        if target == "tech" and ("tech-design" not in state["completed"] or changed in ("requirements", "ux")):
             raise FlowError("请先完成上游确认和首轮技术方案")
         if target == "ux" and (not state["flags"]["has_ui"] or
                                (state["mode"] == "semi" and "requirements" not in state["confirmations"]) or
-                               self.changed_material(state) == "requirements"):
+                               changed == "requirements"):
             raise FlowError("请先完成需求确认，且需求必须包含用户界面")
+        state["impact"] = self.impact(state, target, changes)
         self.append_history(state, {
-            "stage": state["stage"], "result": "revised", "target": target, "reason": reason,
+            "stage": state["stage"], "result": "revised", "reason": reason, **state["impact"],
             "revision": state["revision"], "previous_build": state["build_commit"],
             "confirmations": state["confirmations"].copy(),
         })
@@ -1054,6 +1183,7 @@ class Flow:
         if "evidence" in state:
             state["evidence"].pop("plan", None)
         state["flags"]["tech_grade"] = None
+        state["baselines"].pop("tech", None)
         if target == "tech":
             state.update(status="running", stage="tech-design",
                          completed=["ux-design"] if state["flags"]["has_ui"] else [])
@@ -1079,6 +1209,21 @@ class Flow:
         self.append_history(state, {"stage": state["stage"], "result": "aborted", "reason": reason})
         self.save_state(rid, state)
         return state
+
+    def document_history(self, rid, path=None):
+        documents = self.load_state(rid).get("documents")
+        if not documents:
+            raise FlowError("旧流程请查询 flow/baselines/ 和原有回执")
+        return [r for r in documents["records"] if path is None or path in r["files"]]
+
+    def restore(self, rid, number, output, path=None):
+        documents = self.load_state(rid).get("documents")
+        if not documents:
+            raise FlowError("旧流程请从 flow/baselines/ 恢复")
+        try:
+            return document_history.restore(self.req_dir(rid), self.git, documents, number, output, path)
+        except document_history.HistoryError as exc:
+            raise FlowError(str(exc)) from exc
 
     def report_receipts(self, rid):
         """被拒绝的坏回执已在 history 中留痕，不应导致之后的报告不可读。"""
@@ -1136,6 +1281,22 @@ class Flow:
             "blocking_issues": blocking,
         }
 
+    def current_documents(self, state):
+        """从当前基线和有效阶段选取文件。旧稿仍在磁盘时也不会列入清单。"""
+        req = self.req_dir(state["requirement_id"])
+        changes = self.material_changes(state)
+        if changes:
+            return ["需先核对变更：" + "、".join(sorted(changes))]
+        files = {}
+        for baseline in state["baselines"].values():
+            files.update(baseline["hashes"])
+        files.update({path: digest for path, (digest, _) in self.stage_versions(state).items()})
+        lines = []
+        for path, digest in files.items():
+            note = "" if fingerprint(req / path) == digest else "（已变化或丢失，需核对）"
+            lines.append(f"- {path}{note}")
+        return lines or ["尚未登记交付物"]
+
     def report(self, rid):
         state = self.load_state(rid)
         metrics = self.metrics(rid)
@@ -1153,6 +1314,8 @@ class Flow:
         if "technical_decisions" in state:
             count = len(state["technical_decisions"]["decisions"])
             lines.append(f"技术决策：{count} 项，见 engineering/technical-decisions.md 和 .json")
+        if "documents" in state:
+            lines += ["", "## 当前交付文件", *self.current_documents(state)]
         lines += [
             "",
             "## 指标",
@@ -1172,6 +1335,8 @@ class Flow:
             lines.append(f"- {entry['at']} {entry.get('stage')} {entry['result']}")
             if entry.get("reason"):
                 lines.append(f"    - {entry['reason']}")
+            if entry.get("affected_stages"):
+                lines.append("    - 影响阶段：" + "、".join(entry["affected_stages"]))
             for reason in entry.get("reasons", []):
                 lines.append(f"    - {reason}")
         skipped = []
@@ -1223,6 +1388,15 @@ def build_parser():
 
     for name, help_text in (("next", "输出下一阶段"), ("status", "输出当前状态"), ("report", "输出流程汇总"), ("metrics", "输出需求指标（JSON）")):
         sub.add_parser(name, help=help_text).add_argument("requirement")
+
+    history = sub.add_parser("history", help="查看文档历史及记录编号")
+    history.add_argument("requirement")
+    history.add_argument("--path", help="按需求内的文件路径筛选")
+    restore = sub.add_parser("restore", help="校验并导出历史文件到需求目录外的新目录")
+    restore.add_argument("requirement")
+    restore.add_argument("record", type=int, help="history 中的记录编号")
+    restore.add_argument("--output", type=Path, required=True, help="尚不存在的目录")
+    restore.add_argument("--path", help="只导出记录中的一个文件")
 
     complete = sub.add_parser("complete", help="校验当前阶段的回执和产物并推进")
     complete.add_argument("requirement")
@@ -1290,6 +1464,12 @@ def dispatch(flow, args):
     if args.command == "next":
         print_json(flow.next_action(rid))
         return 0
+    if args.command == "history":
+        print_json(flow.document_history(rid, args.path))
+        return 0
+    if args.command == "restore":
+        print_json(flow.restore(rid, args.record, args.output, args.path))
+        return 0
     if args.command == "evidence":
         result = flow.record_evidence(
             rid, args.case, build=args.build, environment=args.environment, summary=args.summary,
@@ -1341,7 +1521,7 @@ def main(argv=None):
         root = args.root if args.root is not None else Path.cwd()
         flow = Flow(root, load_json(DEFAULT_CONFIG), GitOps(root))
         return dispatch(flow, args)
-    except (FlowError, OSError, UnicodeError, json.JSONDecodeError) as exc:
+    except (FlowError, document_history.HistoryError, OSError, UnicodeError, json.JSONDecodeError) as exc:
         print_json({"ok": False, "errors": [str(exc)]})
         return 2
 
