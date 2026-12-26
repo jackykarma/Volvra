@@ -21,15 +21,16 @@
 """
 
 import argparse
-import hashlib
 import json
 import re
 import shutil
 import subprocess
 import sys
 from datetime import datetime
+from functools import wraps
 from pathlib import Path
 
+import qa_evidence
 import technical_decisions
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -161,13 +162,7 @@ def material_paths(req, directory):
 
 
 def fingerprint(path):
-    if not path.is_file():
-        return None
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for data in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(data)
-    return digest.hexdigest()
+    return qa_evidence.digest(path) if path.is_file() else None
 
 
 def section_text(text, number):
@@ -246,6 +241,28 @@ def validate_config(config):
                 raise FlowError(f"阶段 {name} 的 {key} 指向未定义的阶段：{target}")
         if name not in config["order"] and "next" not in cfg:
             raise FlowError(f"阶段 {name} 不在 order 中，必须声明 next")
+
+
+def serialized(method):
+    """测试命令可能长时间运行。同一需求的写操作互斥，进程退出后系统释放锁。"""
+    @wraps(method)
+    def locked(self, rid, *args, **kwargs):
+        self.check_id(rid)
+        if not self.state_path(rid).is_file():
+            raise FlowError(f"需求 {rid} 尚未启动，先运行 start")
+        with (self.flow_dir(rid) / ".writer.lock").open("a+b") as handle:
+            try:
+                if sys.platform == "win32":
+                    import msvcrt
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError as exc:
+                raise FlowError(f"需求 {rid} 正在采集证据或更新状态，请稍后重试") from exc
+            return method(self, rid, *args, **kwargs)
+    return locked
 
 
 class Flow:
@@ -428,6 +445,7 @@ class Flow:
             "requirement_id": rid, "mode": "auto" if auto else "semi",
             "status": "preparing", "stage": "entry", "revision": 0,
             "flags": {}, "confirmations": {}, "baselines": {}, "build_commit": None,
+            "evidence": {"version": 1, "runs": {}},
             "completed": [], "runs": {}, "attempts": {}, "loops": {},
             "pause": None, "history": [],
         }
@@ -608,6 +626,17 @@ class Flow:
         }
         if knowledge:
             action["knowledge"] = knowledge
+        if self.evidence_gate(state, cfg):
+            action["evidence"] = {"gate": cfg["evidence_gate"], "guide": "docs/design/test-evidence.md"}
+            if stage != "test-planning":
+                archive = [f"{qa_evidence.ROOT}/{name}" for name in qa_evidence.OUTPUTS]
+                reports = qa_evidence.reports(state)
+                action["evidence"]["reports"] = reports
+                if stage == "verification":
+                    action["artifacts"].extend(reports)
+                    action["generated_artifacts"] = archive
+                else:
+                    inputs.extend(archive + reports)
         if stage == "ux-design" and state["flags"].get("visual_source"):
             action["visual_source"] = state["flags"]["visual_source"]
             if "design" in state["flags"]:
@@ -640,6 +669,45 @@ class Flow:
                 paths.append(rel)
         return paths
 
+    @staticmethod
+    def evidence_gate(state, cfg):
+        # 没有取证版本的在途需求沿用启动时的门禁。
+        return "mode" in state and "evidence" in state and cfg.get("evidence_gate")
+
+    @serialized
+    def record_evidence(self, rid, case, **options):
+        state = self.load_state(rid)
+        req = self.req_dir(rid)
+        if "evidence" not in state:
+            raise FlowError("旧流程未启用证据归档")
+        self.check_baselines(state)
+        try:
+            result = qa_evidence.collect(req, state, case, **options)
+            self.save_state(rid, state)
+            data = qa_evidence.manifest(req, state, verify=False)
+            qa_evidence.export(req, data)
+        except (ValueError, OSError) as exc:
+            raise FlowError(str(exc)) from exc
+        return {**result, "case_status": next(c["status"] for c in data["cases"] if c["id"] == case)}
+
+    @serialized
+    def evidence_report(self, rid, recover=False):
+        state = self.load_state(rid)
+        if "evidence" not in state or not state.get("build_commit"):
+            raise FlowError("当前需求还没有可查阅的取证构建")
+        req = self.req_dir(rid)
+        try:
+            if recover:
+                qa_evidence.recover(req, state)
+            data = qa_evidence.manifest(req, state)
+            if recover:
+                self.save_state(rid, state)
+            qa_evidence.export(req, data)
+        except (ValueError, OSError) as exc:
+            raise FlowError(str(exc)) from exc
+        return data["cases"]
+
+    @serialized
     def complete(self, rid, stage):
         state = self.load_state(rid)
         if state["status"] != "running":
@@ -768,9 +836,22 @@ class Flow:
         errors.extend(self.check_artifacts(rid, state, cfg, receipt))
         blocking_errors, must_fail = self.check_blocking(receipt)
         errors.extend(blocking_errors)
-        errors.extend(self.check_conclusions(rid, cfg, receipt, must_fail))
         errors.extend(self.check_build(rid, state, cfg, receipt))
         errors.extend(self.check_clauses(rid, cfg))
+        test_statuses = set()
+        gate = self.evidence_gate(state, cfg)
+        if gate and not errors:
+            req = self.req_dir(rid)
+            try:
+                if gate == "plan":
+                    if receipt["verdict"] == "pass":
+                        clauses = prd_clause_ids(section_text(read_text(req / "prd.md"), "9"))
+                        state["evidence"]["plan"] = qa_evidence.plan(req, state, clauses)
+                else:
+                    test_statuses = qa_evidence.validate(req, state, stage)
+            except (ValueError, OSError) as exc:
+                errors.append(f"测试取证校验失败：{exc}")
+        errors.extend(self.check_conclusions(rid, cfg, receipt, must_fail, test_statuses))
         if stage == "tech-design":
             if receipt.get("tech_grade") not in TECH_GRADES:
                 errors.append("技术方案回执缺少 tech_grade（light、standard 或 full）")
@@ -825,18 +906,21 @@ class Flow:
                 must_fail = True
         return [], must_fail
 
-    def check_conclusions(self, rid, cfg, receipt, must_fail):
+    def check_conclusions(self, rid, cfg, receipt, must_fail, test_statuses):
         errors = []
         classes = []
         for rule in cfg.get("conclusions", []):
-            cls, _, error = evaluate_conclusion(self.req_dir(rid) / rule["file"], rule)
+            cls, value, error = evaluate_conclusion(self.req_dir(rid) / rule["file"], rule)
             if error:
                 errors.append(error)
             else:
                 classes.append(cls)
+                if rule["file"] == qa_evidence.RELEASE and "unverified" in test_statuses:
+                    if value.startswith("建议放行") or (test_statuses == {"unverified"} and cls == "pass"):
+                        errors.append("有未验证项不能直接建议放行，全部未验证时只能建议不放行")
         verdict = receipt["verdict"]
         if classes and verdict != "needs-human":
-            derived = "fail" if "fail" in classes else "pass"
+            derived = "fail" if "fail" in classes or {"failed", "unstable"} & test_statuses else "pass"
             if verdict != derived:
                 errors.append(f"回执 verdict 为 {verdict}，但产物结论推出 {derived}")
         if must_fail and verdict == "pass":
@@ -855,8 +939,11 @@ class Flow:
                 return [f"提交 {commit} 在仓库中不存在"]
             if cfg.get("commit_must_equal_build") and build_ref and commit != build_ref:
                 errors.append(f"验证的提交 {commit} 与构建 {build_ref} 不一致")
-            if cfg.get("commit_must_differ_from_build") and commit == build_ref:
-                errors.append("修复必须产生新提交，当前提交与失败的构建相同")
+            if cfg.get("commit_must_differ_from_build"):
+                previous = [build_ref] + [item.get("commit") for item in state["history"]
+                                          if item["stage"] in ("implementation", "fix")]
+                if any(old and (old.startswith(commit) or commit.startswith(old)) for old in previous):
+                    errors.append("修复必须产生新提交，不能复用之前的构建")
             if receipt["stage"] in ("implementation", "fix") and any(
                 entry.get("previous_build") and (commit.startswith(entry["previous_build"])
                                                  or entry["previous_build"].startswith(commit))
@@ -891,6 +978,7 @@ class Flow:
             return [f"以下条款在 {rule['file']} 中没有通过、未通过或未验证的结果：{', '.join(missing)}"]
         return []
 
+    @serialized
     def pause(self, rid, reason):
         state = self.load_state(rid)
         if state["status"] != "running":
@@ -901,6 +989,7 @@ class Flow:
         self.save_state(rid, state)
         return state
 
+    @serialized
     def resume(self, rid, decision_text, confirm=None):
         state = self.load_state(rid)
         if state["status"] != "paused":
@@ -937,6 +1026,7 @@ class Flow:
         self.save_state(rid, state)
         return state
 
+    @serialized
     def revise(self, rid, target, reason):
         """仅废止受影响的确认及下游结果。保留回执序号、决策档案、知识库版本。"""
         state = self.load_state(rid)
@@ -961,6 +1051,8 @@ class Flow:
         state.pop("decision", None)
         state.update(revision=state["revision"] + 1, revision_reason=reason, completed=[], attempts={}, loops={},
                      pause=None, build_commit=None)
+        if "evidence" in state:
+            state["evidence"].pop("plan", None)
         state["flags"]["tech_grade"] = None
         if target == "tech":
             state.update(status="running", stage="tech-design",
@@ -977,6 +1069,7 @@ class Flow:
         self.save_state(rid, state)
         return state
 
+    @serialized
     def abort(self, rid, reason):
         state = self.load_state(rid)
         if state["status"] in ("aborted", "awaiting-decision"):
@@ -1055,6 +1148,8 @@ class Flow:
             f"知识库版本：{state.get('knowledge_commit') or '无'}",
         ]
         lines.extend(f"- 警告：{warning}" for warning in state.get("warnings", []))
+        if state.get("evidence", {}).get("runs"):
+            lines.append("测试证据：quality/evidence/index.html（历史记录见 manifest.json）")
         if "technical_decisions" in state:
             count = len(state["technical_decisions"]["decisions"])
             lines.append(f"技术决策：{count} 项，见 engineering/technical-decisions.md 和 .json")
@@ -1133,6 +1228,27 @@ def build_parser():
     complete.add_argument("requirement")
     complete.add_argument("stage")
 
+    collect = sub.add_parser("evidence", help="执行单条测试或导入本次执行的原始证据")
+    collect.add_argument("requirement")
+    collect.add_argument("case", help="规划中的用例编号，如 TC-01")
+    collect.add_argument("--build", required=True, help="被测构建对应的提交号")
+    collect.add_argument("--environment", required=True, help="设备、系统、配置和数据条件")
+    collect.add_argument("--summary", required=True, help="检查内容、实际观察或未验证的原因")
+    collect.add_argument("--readback", type=Path, help="回读结果 JSON，含 expected 和 actual")
+    collect.add_argument("--screenshot", type=Path, action="append", help="PNG/JPEG 截图，可多次指定")
+    collect.add_argument("--recording", type=Path, action="append", help="MP4/WebM 录屏，可多次指定")
+    collect.add_argument("--log", type=Path, help="手动导入的原始执行日志")
+    collect.add_argument("--android", help="使用 adb 在指定序列号的设备上截取前后画面")
+    collect.add_argument("--record", action="store_true", help="为 Android 测试录屏")
+    collect.add_argument("--timeout", type=int, default=300, help="命令超时秒数")
+    source = collect.add_mutually_exclusive_group(required=True)
+    source.add_argument("--status", choices=("passed", "failed", "unverified"), help="导入执行判定")
+    source.add_argument("--exec", dest="test_command", nargs=argparse.REMAINDER,
+                        help="末尾指定测试程序和参数，自动采集日志与退出码")
+    report = sub.add_parser("evidence-report", help="校验原件并重建证据清单、判定表和离线报告")
+    report.add_argument("requirement")
+    report.add_argument("--recover", action="store_true", help="保留中断的原件并登记为未验证或失败")
+
     pause = sub.add_parser("pause", help="暂停流程")
     pause.add_argument("requirement")
     pause.add_argument("--reason", required=True)
@@ -1173,6 +1289,17 @@ def dispatch(flow, args):
         return 0
     if args.command == "next":
         print_json(flow.next_action(rid))
+        return 0
+    if args.command == "evidence":
+        result = flow.record_evidence(
+            rid, args.case, build=args.build, environment=args.environment, summary=args.summary,
+            status=args.status, command=args.test_command, android=args.android, record=args.record,
+            timeout=args.timeout, log=args.log, readback=args.readback,
+            screenshot=args.screenshot, recording=args.recording)
+        print_json(result)
+        return 0 if result["case_status"] == "passed" else 1
+    if args.command == "evidence-report":
+        print_json({"cases": flow.evidence_report(rid, args.recover), "report": "quality/evidence/index.html"})
         return 0
     if args.command == "complete":
         ok, errors, state = flow.complete(rid, args.stage)

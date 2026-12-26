@@ -62,7 +62,7 @@
 | `ux-design` 体验设计 | 体验 Owner | 交互设计、界面文案、视觉设计、无障碍；按需加动效和设计系统 | `has_ui` 为真 | `experience/interaction-prototype.html`、`experience/interaction-spec.md`、`experience/ux-copy.md`、`experience/a11y-adaptation-report.md` | 另按视觉来源交视觉规格及适用的 H5 视觉稿。半自动等待 UX/UI 确认 | 否 |
 | `tech-design` 技术方案 | 工程 Owner | 存量代码调查、技术方案；涉及接口时加接口设计 | 总是 | `engineering/volvra-tech-design.md`；改存量代码时加 `engineering/investigation.md` | 定级并校验关键决策。脚本生成 `engineering/technical-decisions.json` 和同名 Markdown | 否 |
 | `design-challenge` 方案挑战 | 质量 Owner | 方案挑战 | 定级为标准级或完整级 | `quality/design-challenge.md` | 结论为“通过”或“有条件通过” | 是 |
-| `test-planning` 测试规划 | 质量 Owner | 测试策略、测试用例设计 | 总是 | `quality/volvra-test-strategy.md`、`quality/test-cases.md` | 结论为“可交出”或“修改后交出” | 否 |
+| `test-planning` 测试规划 | 质量 Owner | 测试策略、测试用例设计 | 总是 | `quality/volvra-test-strategy.md`、`quality/test-cases.md` | 策略可交出或修改后交出。新需求须覆盖验收条款并登记取证类型 | 否 |
 | `implementation` 实现与提测 | 工程 Owner | 功能开发、单元测试、代码评审、合入检查、提测自检 | 总是 | `engineering/build-readiness.md`、`engineering/volvra-code-review.md` | 回执中的提交号存在于仓库，且与提测说明一致 | 否 |
 | `verification` 独立验证 | 质量 Owner | 准入核对、独立代码审查、验收测试；按测试策略加 UI 还原度、集成、回归、探索、真机测试；修复后的轮次先做缺陷复验 | 总是 | `quality/volvra-code-review.md`、`quality/acceptance-test.md`；有缺陷时加 `quality/defects.md` | 见第 6 节验证门禁 | 是 |
 | `fix` 缺陷修复 | 工程 Owner | 缺陷修复、提测自检 | 验证或体验走查不通过 | 新的 `engineering/build-readiness.md` | 产生新提交号；完成后回到 `verification` | 否 |
@@ -155,7 +155,7 @@
 | `entry` | 半自动接受“待确认”，全自动接受“AI 已确认”，两者均接受“已确认”。评审结论为“可交付”或“修改后交付”。评审明确标注未隔离时拒绝启动。`has_ui` 为真时产品 H5 原型（`prototype/index.html`、`prototype/prototype-brief.md`）存在。第 9 节“验收要点”至少引用一条条款编号，第 8 节每条待决事项的“当前假设”非空 |
 | `tech-design` | 回执写明定级并提交关键决策。仅确无关键取舍的轻量方案允许写空列表并注明原因。完整级仍需独立挑战，按执行授权决定是否暂停 |
 | `implementation`、`fix` | 回执中的提交号可以用 `git cat-file -e` 找到；`build-readiness.md` 中写的提交号与回执一致 |
-| `verification` | 回执提交号与状态文件中的 `build_commit` 一致；PRD 第 9 节引用的每个条款编号，在 `acceptance-test.md` 中都有“通过、未通过、未验证”之一的结果；存在未关闭的 P0，或者存在阻塞准出的 P1 时，`verdict` 必须为 `fail` |
+| `verification` | 提交号匹配 `build_commit`，PRD 第 9 节条款均有结果。新需求还校验各次执行原件、判定表和适用的专项报告。用例失败、不稳定或有未关闭的阻塞问题时回执填 `fail` |
 | `ux-review` | 走查结论不是“阻断发布”；可用性走查的 `isolation` 已填写 |
 | `product-acceptance`、`release-gate` | 产物中的版本标识与 `build_commit` 一致；准出建议为三种之一 |
 
@@ -169,6 +169,8 @@
 | `flow.py preflight [需求标识] [--ui] [--auto]` | 只读检查项目和适用的入口材料 |
 | `flow.py start <需求标识> --ui \| --no-ui [--auto] [--existing-code]` | 校验入口并创建需求分支。沿用已保存的模式。设计参数见第 1 节 |
 | `flow.py next <需求标识>` | 返回团队技能名与路径、执行方式、隔离要求、专业技能、输入、产物和回执路径。需要上下文包时带 `knowledge.command` |
+| `flow.py evidence <需求标识> <用例编号> ...` | 在验证阶段执行测试或导入证据。参数和归档要求见[测试取证](test-evidence.md) |
+| `flow.py evidence-report <需求标识>` | 核对原件并重建 `quality/evidence/` 下的清单、判定表和离线报告。准出时脚本再次核验，旧需求不追补 |
 | `flow.py complete <需求标识> <阶段>` | 执行门禁检查，根据结果推进、打回或暂停；检查不通过时返回非零退出码并列出原因 |
 | `flow.py pause <需求标识> --reason <原因>` | 缺少输入或执行环境不具备时暂停 |
 | `flow.py resume <需求标识> [--confirm <类型>] --decision <决定文件>` | 按暂停类型恢复，UTF-8 答复追加到 `flow/decisions.md` |

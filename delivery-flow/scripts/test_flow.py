@@ -19,6 +19,7 @@
  *********************************************************************************/
 """
 
+import base64
 import sys
 import tempfile
 import unittest
@@ -65,7 +66,7 @@ HAPPY = {
     "design-challenge": {"quality/design-challenge.md": "方案结论：通过"},
     "test-planning": {
         "quality/volvra-test-strategy.md": "结论：可交出",
-        "quality/test-cases.md": "用例",
+        "quality/test-cases.md": "### TC-01 到期清理\n- 追溯：4.1.1、4.1.2\n- 取证：data\n",
     },
     "implementation": {
         "engineering/build-readiness.md": "提测构建 {c7}",
@@ -73,14 +74,14 @@ HAPPY = {
     },
     "verification": {
         "quality/volvra-code-review.md": "审查结论：通过",
-        "quality/acceptance-test.md": "结论：可交出\n- 4.1.1 通过 回读\n- 4.1.2 通过 回读 {c7}",
+        "quality/acceptance-test.md": "结论：可交出\n构建 {c7}\n{results}",
     },
     "ux-review": {
         "experience/volvra-design-fidelity-review.md": "验收结论：通过",
         "experience/usability-walkthrough-report.md": "发布结论：可发布",
     },
     "product-acceptance": {"acceptance.md": "验收绑定 {c7}"},
-    "release-gate": {"quality/volvra-release-gate.md": "准出建议：建议放行 绑定 {c7}"},
+    "release-gate": {"quality/volvra-release-gate.md": "准出建议：建议放行 绑定 {c7}\n{results}"},
     "knowledge-capture": {"knowledge/candidates.md": "候选条目"},
     "fix": {"engineering/build-readiness.md": "修复构建 {c7}"},
 }
@@ -160,7 +161,28 @@ class FlowCase(unittest.TestCase):
     def action(self):
         return self.flow.next_action(RID)
 
-    def advance(self, stage, verdict="pass", files=None, commit=None, pack=True, **extra):
+    def sample_evidence(self, failed=False):
+        self.write("output.log", "执行到期清理")
+        self.write("query.json", '{"expected":[2],"actual":' + ("[1,2]" if failed else "[2]") + "}")
+        png = self.req / "image.png"
+        png.write_bytes(base64.b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="))
+        return dict(log=self.req / "output.log", readback=self.req / "query.json", screenshot=[png])
+
+    def stage_files(self, stage, action, files):
+        files = dict(files)
+        if stage == "test-planning" and self.state()["flags"]["has_ui"] and "quality/test-cases.md" in files:
+            files["quality/test-cases.md"] = files["quality/test-cases.md"].replace("取证：data\n", "取证：data,ui\n")
+        if stage == "verification":
+            for path in action.get("evidence", {}).get("reports", []):
+                files.setdefault(path, "专项测试 {c7}\n{results}")
+        for path, text in files.items():
+            if "{results}" in text:
+                table = (self.req / "quality/evidence/results.md").read_text(encoding="utf-8")
+                files[path] = text.replace("{results}", table)
+        return files
+
+    def advance(self, stage, verdict="pass", files=None, commit=None, pack=True, collect=True, **extra):
         action = self.action()
         self.assertEqual(action["stage"], stage)
         cfg = self.flow.stages[stage]
@@ -174,6 +196,10 @@ class FlowCase(unittest.TestCase):
         if cfg.get("isolation") and "isolation" not in extra:
             extra["isolation"] = "isolated"
         files = HAPPY.get(stage, {}) if files is None else files
+        if collect and stage == "verification" and "evidence" in action:
+            self.flow.record_evidence(RID, "TC-01", build=action["build_commit"], environment="临时测试环境",
+                                      summary="核实保留记录", status="passed", **self.sample_evidence())
+        files = self.stage_files(stage, action, files)
         for rel, text in files.items():
             self.write(rel, text.replace("{c7}", (commit or C1)[:7]))
         receipt = {
@@ -339,7 +365,7 @@ class FlowTest(FlowCase):
     def test_release_rejection_still_captures_knowledge(self):
         self.start()
         self.run_to_release_gate()
-        files = {"quality/volvra-release-gate.md": "准出建议：建议不放行 绑定 {c7}"}
+        files = {"quality/volvra-release-gate.md": "准出建议：建议不放行 绑定 {c7}\n{results}"}
         ok, errors, state = self.advance("release-gate", verdict="fail", files=files)
         self.assertTrue(ok, errors)
         self.assertEqual(state["stage"], "knowledge-capture")
@@ -509,9 +535,11 @@ class FlowTest(FlowCase):
         self.advance("implementation")
         failing = {
             "quality/volvra-code-review.md": "审查结论：通过",
-            "quality/acceptance-test.md": "结论：不可交出\n- 4.1.1 未通过 回读\n- 4.1.2 通过 回读 {c7}",
+            "quality/acceptance-test.md": "结论：不可交出\n构建 {c7}\n{results}",
         }
-        ok, _, _ = self.advance("verification", verdict="fail", files=failing)
+        self.flow.record_evidence(RID, "TC-01", build=C1, environment="临时项目", summary="超期仍保留",
+                                  status="failed", **self.sample_evidence(failed=True))
+        ok, _, _ = self.advance("verification", verdict="fail", files=failing, collect=False)
         self.assertTrue(ok)
         self.assertEqual(self.action()["stage"], "fix")
         self.assertEqual(self.action()["execution"], "subagent")

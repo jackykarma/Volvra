@@ -77,6 +77,7 @@
     },
     "test-planning": {
       "owner": "volvra-qa-owner",
+      "evidence_gate": "plan",
       "skills": ["volvra-test-strategy", "volvra-test-case-design"],
       "knowledge_domains": ["domain", "quality", "experience"],
       "artifacts": ["quality/volvra-test-strategy.md", "quality/test-cases.md"],
@@ -103,6 +104,7 @@
     },
     "verification": {
       "owner": "volvra-qa-owner",
+      "evidence_gate": "verify",
       "ui_only_skills": ["volvra-ui-fidelity-testing"],
       "skills": [
         "volvra-independent-code-review",
@@ -186,6 +188,7 @@
     },
     "release-gate": {
       "owner": "volvra-qa-owner",
+      "evidence_gate": "release",
       "skills": ["volvra-release-gate"],
       "knowledge_domains": ["quality"],
       "artifacts": ["quality/volvra-release-gate.md"],

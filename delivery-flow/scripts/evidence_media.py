@@ -1,0 +1,241 @@
+"""检查截图和录屏容器的结构及样本，不解码 JPEG 或视频帧。"""
+import mmap
+import struct
+import zlib
+from pathlib import Path
+
+
+def _uint(data):
+    if not 1 <= len(data) <= 8:
+        raise ValueError
+    return int.from_bytes(data, "big")
+
+
+def _png(data):
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        return False
+    stream = zlib.decompressobj()
+    pos, pixels = 8, 0
+    while pos < len(data):
+        size, key = struct.unpack_from(">I4s", data, pos)
+        end = pos + 8 + size
+        if end + 4 > len(data) or zlib.crc32(data[pos+4:end]) != _uint(data[end:end+4]):
+            return False
+        chunk = data[pos+8:end]
+        if pos == 8:
+            if key != b"IHDR" or size != 13:
+                return False
+            w, h, depth, color, compression, filtering, interlace = struct.unpack(">IIBBBBB", chunk)
+            channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[color]
+            depths = {0: (1, 2, 4, 8, 16), 3: (1, 2, 4, 8)}.get(color, (8, 16))
+            if not w or not h or compression or filtering or interlace > 1 or depth not in depths:
+                return False
+            # Adam7 交错图像分七遍编码，每遍各自按行补齐字节并带一个过滤字节。
+            passes = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4),
+                      (1, 0, 2, 2), (0, 1, 1, 2)) if interlace else ((0, 0, 1, 1),)
+            rows = [(1 + (len(range(x, w, dx)) * channels * depth + 7) // 8, len(range(y, h, dy)))
+                    for x, y, dx, dy in passes if x < w and y < h]
+            expected = sum(length * count for length, count in rows)
+            strides = (length for length, count in rows for _ in range(count))
+            row_start = 0
+        elif key == b"IDAT":
+            while chunk:
+                block = stream.decompress(chunk, 1024 * 1024)
+                while row_start < pixels + len(block):
+                    if row_start >= expected or block[row_start - pixels] > 4:
+                        return False
+                    row_start += next(strides)
+                pixels += len(block)
+                if pixels > expected or stream.unused_data:
+                    return False
+                chunk = stream.unconsumed_tail
+        elif key == b"IEND":
+            return not size and end + 4 == len(data) and stream.eof and pixels == expected
+        pos = end + 4
+    return False
+
+
+def _jpeg(data):
+    if data[:2] != b"\xff\xd8" or data[-2:] != b"\xff\xd9":
+        return False
+    pos, frame = 2, False
+    while pos < len(data) - 2 and data[pos] == 255:
+        pos += 1
+        if data[pos] == 255:
+            continue
+        marker, length = struct.unpack_from(">BH", data, pos)
+        end = pos + 1 + length
+        if length < 2 or end > len(data) - 2:
+            return False
+        if marker in (0xC0, 0xC1, 0xC2):
+            h, w, channels = struct.unpack_from(">HHB", data, pos + 4)
+            frame = w and h and channels and length == 8 + 3 * channels
+        if marker == 0xDA:
+            channels = data[pos + 3]
+            return bool(frame and channels and length == 6 + 2 * channels and end < len(data) - 2)
+        pos = end
+    return False
+
+
+def _box_ranges(data):
+    pos = 0
+    while pos < len(data):
+        size, key = struct.unpack_from(">I4s", data, pos)
+        start = pos + 8
+        if size == 1:
+            size, = struct.unpack_from(">Q", data, start)
+            start += 8
+        end = pos + size if size else len(data)
+        if not start <= end <= len(data):
+            raise ValueError
+        yield key, pos, start, end
+        pos = end
+
+
+def _boxes(data):
+    for key, _, start, end in _box_ranges(data):
+        yield key, data[start:end]
+
+
+def _fragment_sample(header, run, base):
+    """按 trun 标志计算连续样本的偏移与总长度。"""
+    options, flags = _uint(header[1:4]), _uint(run[1:4])
+    count = _uint(run[4:8])
+    stride = 4 * (flags & 0xF00).bit_count()
+    start = 16 if flags & 4 else 12
+    if not flags & 1 or not count or len(run) < start + stride * count:
+        return 0, 0
+    if options & 1:
+        base, = struct.unpack_from(">Q", header, 8)
+    offset, = struct.unpack_from(">i", run, 8)
+    if flags & 0x200:
+        pos = 12 + 4 * (flags & 0x104).bit_count()
+        size = sum(_uint(run[i:i+4]) for i in range(pos, pos + stride * count, stride))
+    elif options & 0x10:
+        pos = 8 + 8 * (options & 1) + 4 * (options & 0x0A).bit_count()
+        size, = struct.unpack_from(">I", header, pos)
+        size *= count
+    else:
+        return 0, 0
+    return base + offset, size
+
+
+def _mp4(data):
+    top = dict(_boxes(data))
+    media_ranges = [(a, b) for key, _, a, b in _box_ranges(data) if key == b"mdat"]
+    if len(top[b"ftyp"]) < 8 or not media_ranges:
+        return False
+
+    def present(offset, size):
+        if size <= 0 or not any(a <= offset and offset + size <= b for a, b in media_ranges):
+            return False
+        # AVC/HEVC 样本可能以四字节 NAL 长度开头，长度字段本身不能证明有画面数据。
+        sample = data[offset:offset+min(size, 64)]
+        if size > 4 and _uint(sample[:4]) == size - 4:
+            sample = sample[4:]
+        return any(sample)
+
+    tracks = set()
+    for key, track in _boxes(top[b"moov"]):
+        if key != b"trak":
+            continue
+        info = dict(_boxes(track))
+        media = dict(_boxes(info[b"mdia"]))
+        if media[b"hdlr"][8:12] != b"vide":
+            continue
+        table = dict(_boxes(dict(_boxes(media[b"minf"]))[b"stbl"]))
+        desc = table[b"stsd"]
+        width, height = struct.unpack_from(">HH", desc, 40)
+        if not (_uint(desc[4:8]) and width and height):
+            continue
+        sizes = table[b"stsz"]
+        fixed, count = struct.unpack_from(">II", sizes, 4)
+        if count:
+            offsets, width = (table[b"stco"], 4) if b"stco" in table else (table[b"co64"], 8)
+            chunks = _uint(offsets[4:8])
+            if not 1 <= chunks <= count or len(offsets) < 8 + width * chunks:
+                return False
+            if not fixed and len(sizes) < 12 + 4 * count:
+                return False
+            total = fixed * count if fixed else sum(n for n, in struct.iter_unpack(">I", sizes[12:12+4*count]))
+            if total > sum(end - start for start, end in media_ranges):
+                return False
+            return present(_uint(offsets[8:8+width]), fixed or _uint(sizes[12:16]))
+        # 浏览器分片录屏的样本表为空，用 tkhd 与 tfhd 的轨道编号关联 trun。
+        header = info[b"tkhd"]
+        tracks.add(_uint(header[20:24] if header[0] else header[12:16]))
+    for key, base, start, end in _box_ranges(data):
+        if key != b"moof":
+            continue
+        for name, fragment in _boxes(data[start:end]):
+            if name == b"traf":
+                boxes = dict(_boxes(fragment))
+                header = boxes[b"tfhd"]
+                if _uint(header[4:8]) in tracks and present(*_fragment_sample(header, boxes[b"trun"], base)):
+                    return True
+    return False
+
+
+def _vint(data, pos, *, identifier=False):
+    """EBML 变长整数。元素编号保留长度标志位。"""
+    width = 9 - data[pos].bit_length()
+    end = pos + width
+    if width > 8 or end > len(data):
+        raise ValueError
+    value = _uint(data[pos:end])
+    return (value if identifier else value ^ (1 << (7 * width))), end
+
+
+def _elements(data):
+    pos = 0
+    while pos < len(data):
+        key, pos = _vint(data, pos, identifier=True)
+        size, start = _vint(data, pos)
+        end = start + size
+        if key in (0x18538067, 0x1F43B675) and size == (1 << (7 * (start - pos))) - 1:
+            end = len(data)  # 流式 Segment 或 Cluster 可以没有预先写定的长度。
+        if end > len(data):
+            raise ValueError
+        yield key, data[start:end]
+        pos = end
+
+
+def _webm(data):
+    top = dict(_elements(data))
+    if dict(_elements(top[0x1A45DFA3]))[0x4282] != b"webm":
+        return False
+    tracks = set()
+    for key, node in _elements(top[0x18538067]):
+        if key == 0x1654AE6B:  # Tracks
+            for kind, entry in _elements(node):
+                if kind != 0xAE:
+                    continue
+                info = dict(_elements(entry))
+                if _uint(info[0x83]) == 1 and info[0x86][:2] == b"V_":
+                    video = dict(_elements(info[0xE0]))
+                    if _uint(video[0xB0]) and _uint(video[0xBA]):
+                        tracks.add(_uint(info[0xD7]))
+        elif key == 0x1F43B675:  # Cluster 中的 SimpleBlock 或 BlockGroup/Block
+            for kind, block in _elements(node):
+                if kind == 0xA0:
+                    block = dict(_elements(block))[0xA1]
+                elif kind != 0xA3:
+                    continue
+                track, start = _vint(block, 0)
+                if track in tracks and any(block[start+3:start+67]):
+                    return True
+    return False
+
+
+def check_media(path: Path) -> None:
+    """按扩展名检查结构，大文件只映射只读视图。"""
+    validators = {".png": _png, ".jpg": _jpeg, ".jpeg": _jpeg, ".mp4": _mp4, ".webm": _webm}
+    suffix = path.suffix.lower()
+    if suffix in validators and path.stat().st_size:
+        with path.open("rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as data:
+            try:
+                if validators[suffix](memoryview(data)):
+                    return
+            except (IndexError, KeyError, ValueError, struct.error, zlib.error):
+                pass  # 短读、结构缺失或压缩错误统一按损坏处理。
+    raise ValueError(f"{path.name} {suffix[1:].upper()} 文件损坏或不完整")

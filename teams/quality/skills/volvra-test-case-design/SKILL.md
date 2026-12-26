@@ -101,6 +101,8 @@ description: 测试用例设计。从 Spec 条款和用户结果出发设计用�
 
 ## 输出结构
 
+收到 `evidence.gate=plan` 时，按 `docs/design/test-evidence.md` 在每个用例的「追溯」下增加「取证」行。条款取自 PRD 第 9 节，逐个用例列出适用的全部类型。界面关键状态标 `ui`，关键交互、动效、复杂操作、异常复现分别标 `interaction`、`motion`、`complex`、`reproduction`，涉及数据变更加 `data`，接口和真机分别加 `api`、`device`。规划通过后脚本固定用例文件。
+
 ```markdown
 # <需求名称> 测试用例
 

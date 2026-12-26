@@ -56,6 +56,8 @@ description: 验收测试。在指定构建上执行功能用例，逐条对照 
 
 ### 4. 执行并回读
 
+收到 `evidence.gate=verify` 时按 `docs/design/test-evidence.md` 用 `flow.py evidence` 登记每次执行。未执行的用例也要登记原因。第一节用脚本生成的 `quality/evidence/results.md` 表格，另附回读方式和副作用检查。脚本返回的 `status` 是本次结果，`case_status` 包括同一构建的历史失败。
+
 按用例执行，每条记录：步骤、实际观察（回读输出原文或截图）、判定。
 
 - 同时检查“应发生”和“不应发生”。删除到期照片的用例，同时确认未到期的照片还在、其他相册未受影响。

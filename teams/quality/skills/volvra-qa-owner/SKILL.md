@@ -24,6 +24,12 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 
 ## 调用技能的方式
 
+收到 `evidence` 时先读 `docs/design/test-evidence.md`。该约定优先于各技能的默认归档路径和判定表格式。
+
+- 规划时在 `quality/test-cases.md` 中按条款登记用例和取证类型。不同设备和条件要分别判定时分开编号。
+- 验证时用 `flow.py evidence` 逐次执行或归档。保留失败和重试，环境不具备时登记 `unverified` 和具体原因。缺陷复现、修复前后对照也要保留原始记录。按派发的 `evidence.reports` 交齐专项报告。
+- 在验收报告、上述专项报告和准出报告中原样引用当前构建的 `quality/evidence/results.md` 判定表，另写观察、风险和缺陷。用例失败或不稳定时验证回执填 `fail`，报告自检仍按报告质量判断。准出前重新核对取证原件与被测环境，交付 `quality/evidence/index.html`。
+
 双模式交付都先独立列风险，再看技术决策档案。收到 `decision_field=decision_updates` 时，按 `docs/design/technical-decisions.md` 为每个 `decision_ids` 编号补一条回执记录。方案挑战记录假设、反例和证据，验证与复验记录实际结果、缺陷归因及构建。缺少验证证据填 `unverified`。只引用可共享的报告位置，不把受保护的样本和用例写入档案。无界面需求不做 UI 还原测试。
 
 1. 专业技能位于 `teams/quality/skills/<技能名>/SKILL.md`。执行某个技能前，先完整读取它的 `SKILL.md`，按其中的流程、输入要求和输出结构执行，不凭记忆简化。

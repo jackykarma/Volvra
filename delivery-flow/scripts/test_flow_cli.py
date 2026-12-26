@@ -40,6 +40,18 @@ class FlowCliTest(FlowCase):
             if "knowledge" in action:
                 self.run_command(sys.executable, *action["knowledge"]["command"][1:])
             files = UX if stage == "ux-design" else HAPPY[stage]
+            if stage == "verification":
+                sample = self.sample_evidence()
+                script = ("import os, shutil, pathlib, sys\n"
+                          "dest = pathlib.Path(os.environ['VOLVRA_EVIDENCE_DIR'])\n"
+                          "shutil.copyfile(sys.argv[1], dest / 'state.png')\n"
+                          "shutil.copyfile(sys.argv[2], dest / 'readback.json')\n")
+                result = self.cli("evidence", "TC-01", "--build", commit, "--environment", "PC",
+                                  "--summary", "对比清理结果", "--exec", sys.executable, "-c", script,
+                                  str(sample["screenshot"][0]), str(sample["readback"]))
+                self.assertEqual(result["status"], "passed")
+                self.assertEqual(self.cli("evidence-report")["cases"][0]["attempts"], 1)
+            files = self.stage_files(stage, action, files)
             for path, content in files.items():
                 self.write(path, content.replace("{c7}", commit[:7]))
             receipt = {

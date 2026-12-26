@@ -65,6 +65,8 @@ python delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--auto] 
 
 `owner` 是团队技能名，`owner_skill` 是其 `SKILL.md` 的绝对路径。执行者先完整读取该文件，再读取并执行 `skills` 中的专业技能。只做当前阶段，不启动另一条流程。
 
+质量阶段收到 `evidence` 时，将该字段和 `generated_artifacts` 一并传给质量 Owner，按 `docs/design/test-evidence.md` 规划、采集和核验。每个需求串行执行取证命令。回执被拒时先检查已归档的执行记录，不能重跑到成功或手改清单。交付时提供 `quality/evidence/index.html` 查阅入口，受限原件仅供授权人员查看。未派发 `evidence` 的在途需求沿用原约定。
+
 - `execution=inline` 时，在主会话中按团队技能执行，写完回执后回到调度。体验设计、产品验收和经验沉淀默认这样执行。
 - `execution=subagent` 时，主会话为本次尝试启动通用子代理。工程、质量默认委派，`isolation=true` 的阶段也一律优先使用新上下文。子代理直接执行任务，不递归派发同一阶段。不要把 `owner` 填成代理类型。
 - 传入目标项目根目录、用户授权范围、`mode`、`revision`、`requirement_id`、`stage`、`attempt`、`owner`、`owner_skill`、`skills`、`inputs`、`artifacts`、`receipt`、回执要求和 `isolation`。有 `design`、`visual_source`、`decision_field`、`decision_ids` 或 `build_commit` 时一并传入。按需提供本阶段适用的 `decision` 和 `revision_reason`。输入只给所需文件路径，有 `context/<阶段>.md` 时只用其中条目作为项目知识依据。不得把受限测试内容交给工程团队，不转述上游推理或总结。
