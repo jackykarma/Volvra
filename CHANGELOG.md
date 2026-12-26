@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-26
+
+### 升级说明
+
+- 直接调用 `flow.py` 的接入方需更新新需求的回执和交付物。技术方案回执增加 `executor`、`design_guards` 和 `engineering_plan`。实现和修复后依次执行独立工程评审与构建检查，提测说明改由 `build-check` 阶段提交。请按 [`next` 返回的阶段和交付要求](docs/design/requirement-flow.md)派发，按[质量团队交接约定](docs/design/quality-delivery.md)提交专项回执。升级前已准备或启动的需求沿用原流程。
+
 ### 新增
 
 - 新需求在开发前逐项判断八类红线，适用项独立派发并绑定构建、保护决策和取证记录。准出前由另一位评审者逐项复核，任一阻塞都不能有条件放行。`metrics` 和 `report` 增加五项红线指标。详见[红线独立审查](docs/design/red-line-review.md)。
