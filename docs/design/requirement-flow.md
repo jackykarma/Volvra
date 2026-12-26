@@ -29,6 +29,8 @@
 
 `--project new|existing` 表示产品类型。省略时以是否传入 `--existing-code` 推断，改动代码与沿用设计规范不一致时单独指定。`--design-input both|visual|interaction|partial` 表示正式稿覆盖范围。前两种默认 `visual_source=external`，记录视觉规格和采用说明。其余默认 `h5`，同时产出高保真视觉稿和规格。已有风格传 `--style`，纯文案可传 `--visual-source skip`。
 
+移动端采用 H5 视觉稿时，在同一份 `experience/visual-design.html` 里提供多屏切换、并排对比、主题、字号和无障碍预览。体验团队按[移动端预览与验收](../../teams/experience-polish/standards/visual-fidelity-standard.md#四移动端预览与验收)自检，在 `experience/a11y-adaptation-report.md` 中区分网页模拟与设备实测。复用完整外部视觉稿时，在规格中引用画板并补充适配规则。评审沿用原有 UX 确认步骤。
+
 ## 2. 总体结构
 
 ![需求自动工作流](../diagrams/requirement-flow/requirement-flow.svg)

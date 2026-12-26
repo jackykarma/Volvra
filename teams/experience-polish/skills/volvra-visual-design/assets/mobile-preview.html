@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>移动端预览 · Volvra</title>
+<style>
+  * {box-sizing:border-box}
+  [hidden] {display:none !important}
+  body {margin:0; display:grid; grid-template-columns:18rem minmax(0,1fr); color:#202936;
+    font: .9375rem/1.5 system-ui,"Microsoft YaHei",sans-serif; --accent:#2451ba}
+  aside {padding:24px 20px; border-right:1px solid #cbd3de; height:100dvh; overflow:auto}
+  header,.dimensions,label:has([type=checkbox]) {display:flex; align-items:center; gap:8px}
+  header {justify-content:space-between}
+  h1 {display:flex; align-items:center; gap:10px; font-size:1.125rem; margin:0}
+  h1:before {content:""; width:13px; height:22px; border:2px solid var(--accent); border-radius:4px;
+    box-shadow:4px -4px 0 -1px white, 6px -6px 0 -1px var(--accent)}
+  h2 {font-size:1rem; margin:18px 0 8px; border-top:1px solid #dce1e8; padding-top:18px}
+  select,input,button {font:inherit; color:inherit; accent-color:var(--accent)}
+  select,input[type=number],button {min-height:40px; border:1px solid #788598; border-radius:7px;
+    background:white; padding:5px 8px; width:100%; min-width:0}
+  button,select,label:has([type=checkbox]) {cursor:pointer}
+  button {width:auto; color:var(--accent); font-weight:600}
+  button:hover {background:#eef3ff}
+  label,legend {display:block; margin:12px 0 5px; padding:0; font-size:.875rem; font-weight:550}
+  .dimensions label {margin:0; flex:1; font-variant-numeric:tabular-nums}
+  .dimensions {align-items:end; margin-top:10px}
+  #fold {width:100%; margin-top:10px}
+  input[type=number] {margin-top:4px}
+  input[type=checkbox] {margin:0; width:19px; height:19px}
+  label:has([type=checkbox]) {min-height:36px; margin:2px 0}
+  fieldset {margin:0 0 12px; padding:0; border:0; min-width:0}
+  .choices {display:flex; gap:3px; padding:3px; background:#e9edf4; border-radius:9px}
+  .choices label {position:relative; flex:auto; display:grid; place-items:center; min-height:36px;
+    margin:0; border-radius:6px; cursor:pointer}
+  .choices input {position:absolute; width:100%; height:100%; opacity:0; margin:0; cursor:pointer}
+  .choices label:has(:checked) {background:var(--accent); color:white; font-weight:bold}
+  :focus-visible,.choices label:has(:focus-visible) {outline:3px solid #1756d8; outline-offset:2px}
+  small {display:block; font-size:.8125rem; color:#515f73; margin-top:14px}
+  main {height:100dvh; overflow:auto; background:radial-gradient(#ccd3de .8px,transparent 1px) 0 0/18px 18px,#eff2f7}
+  #stage {display:flex; align-items:flex-start; gap:36px; width:max-content; margin:auto; padding:26px}
+  figure {margin:0}
+  figcaption {font-size:.875rem; font-variant-numeric:tabular-nums; color:#425268; margin:0 0 12px}
+  .device {position:relative; border:6px solid #212934; border-radius:19px;
+    background:#212934; box-shadow:0 12px 28px #20305020}
+  iframe {display:block; border:0; border-radius:13px}
+  .cutout,.home,.keyboard {position:absolute; background:#11151a; pointer-events:none}
+  .cutout {border-radius:0 0 14px 14px; width:32%; height:25px; left:34%; top:0}
+  .wide .cutout {border-radius:0 14px 14px 0; width:25px; height:32%; left:0; top:34%}
+  .hole .cutout {border-radius:50%; width:14px; height:14px; top:10px; left:calc(50% - 7px)}
+  .wide.hole .cutout {left:10px; top:calc(50% - 7px)}
+  .home {width:32%; height:5px; border-radius:4px; bottom:7px; left:34%; background:#848a93}
+  .keyboard {inset:auto 0 0; display:grid; place-items:center; background:#dbe1ea; color:#404c61;
+    border-top:1px solid #8d9cb3; border-radius:0 0 12px 12px; font-size:.875rem}
+  @media (max-width:700px) {
+    body {display:block}
+    aside,main {height:auto}
+    aside {padding:14px}
+    main {border-top:1px solid #cbd3de}
+    #stage {gap:18px; padding:16px 6px}
+  }
+  @media (forced-colors:active) {
+    .choices label:has(:checked) {outline:2px solid Highlight; outline-offset:-3px}
+  }
+</style>
+
+<aside aria-label="预览设置">
+  <form id="controls">
+    <header><h1>移动端预览</h1><button type="button" id="resetView">重置</button></header>
+    <label for="size">屏幕形态</label>
+    <select id="size">
+      <option value="320,568">小屏手机</option>
+      <option value="390,844" selected>标准手机</option>
+      <option value="430,932">大屏手机</option>
+      <option value="418,704" id="widePhone">阔直板</option>
+      <option value="844,390">手机横屏</option>
+      <option value="344,882" id="foldOuter" data-inner="foldInner">折叠屏外屏</option>
+      <option value="768,896" id="foldInner" data-outer="foldOuter">折叠屏内屏</option>
+      <option value="320,320" id="wideOuter" data-inner="wideInner">阔折叠外屏</option>
+      <option value="440,704" id="wideInner" data-outer="wideOuter">阔折叠内屏</option>
+      <option value="432,632" id="largeOuter" data-inner="largeInner">大阔折叠外屏</option>
+      <option value="848,600" id="largeInner" data-outer="largeOuter">大阔折叠内屏</option>
+      <option value="768,1024">平板竖屏</option>
+      <option value="1024,768">平板横屏</option>
+      <option value="">自定义尺寸</option>
+    </select>
+    <div class="dimensions">
+      <label>宽 (px)<input id="w" type="number" min="200" max="4096" required value="390"></label>
+      <label>高 (px)<input id="h" type="number" min="200" max="4096" required value="844"></label>
+      <button type="button" id="rotate" aria-label="旋转屏幕，交换宽高">旋转</button>
+    </div>
+    <button id="fold" type="button" hidden>展开至内屏</button>
+    <label for="compare">并排对比</label>
+    <select id="compare"><option value="">关闭</option></select>
+    <label for="safe">安全区模拟</label>
+    <select id="safe">
+      <option value="none">无</option>
+      <option value="notch" selected>刘海与底部手势条</option>
+      <option value="hole">挖孔与底部手势条</option>
+    </select>
+    <h2>外观与无障碍</h2>
+    <fieldset><legend>主题</legend>
+      <div class="choices">
+        <label><input type="radio" name="theme" value="auto" checked>跟随系统</label>
+        <label><input type="radio" name="theme" value="light">浅色</label>
+        <label><input type="radio" name="theme" value="dark">深色</label>
+      </div>
+    </fieldset>
+    <fieldset><legend>字号模拟</legend>
+      <div class="choices">
+        <label><input type="radio" name="scale" value="100" checked>默认</label>
+        <label><input type="radio" name="scale" value="150">150%</label>
+        <label><input type="radio" name="scale" value="200">200%</label>
+      </div>
+    </fieldset>
+    <label><input id="motion" type="checkbox">减少动态效果</label>
+    <label><input id="contrast" type="checkbox">增强对比度</label>
+    <label><input id="keyboard" type="checkbox">模拟软键盘</label>
+    <small>预设按屏幕比例模拟，宽高为 CSS 像素。实际可用区域、折叠行为、系统字号和读屏需在目标设备上复核。</small>
+  </form>
+</aside>
+<main aria-label="画面对比" tabindex="0">
+  <div id="stage"></div>
+</main>
+
+<!-- 将此模板内的示例替换成项目画面。每个视口都有独立的 DOM，设置变化时不重新加载。 -->
+<template id="screen">
+  <style>
+    :root {
+      --canvas:#f4f6f7; --paper:white; --ink:#132a33; --secondary:#46616a; --line:#74898e;
+      --ticket:#074e55; --route:#9af1da; --action:#08655c; --on-action:white; --focus:#b0440b;
+    }
+    :root[data-theme=dark] {
+      --canvas:#101e22; --paper:#1b3036; --ink:#f0f7f8; --secondary:#b4cdd2; --line:#91acb1;
+      --ticket:#123f43; --action:#8ce4ce; --on-action:#102e2a; --focus:#ffbe83;
+    }
+    :root[data-contrast=more] {--secondary:var(--ink); --line:var(--ink); --ticket:#002e31}
+    * {box-sizing:border-box}
+    body {margin:0; height:100vh; padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+      color:var(--ink); background:var(--canvas); font:1rem/1.5 system-ui,"Microsoft YaHei",sans-serif;
+      overflow-wrap:anywhere}
+    main {max-width:1000px; max-height:100%; overflow:auto; margin:auto; padding:20px; display:grid;
+      gap:24px; align-items:start; scroll-padding:10px}
+    h1 {font-size:1.6rem; margin:0; letter-spacing:.03em}
+    .ticket {container-type:inline-size; color:white; background:var(--ticket); padding:20px; border-radius:18px}
+    .ticket header, .route, .stub {display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;
+      align-items:center; font-size:.9375rem}
+    .ticket header {color:var(--route); font-weight:600}
+    .route {margin:24px 0; gap:12px; font-size:1rem}
+    .route strong {display:block; font:600 1.85rem/1.2 system-ui; font-variant-numeric:tabular-nums}
+    .route i {flex:1; border-top:2px dotted var(--route); position:relative}
+    .route i:after {content:""; position:absolute; right:0; top:-5px; width:6px; height:6px;
+      border:solid var(--route); border-width:2px 2px 0 0; transform:rotate(45deg)}
+    @container (max-width:13em) {
+      .route {flex-direction:column; align-items:flex-start}
+      .route i {flex:none; width:24px; transform:rotate(90deg); margin:6px 0}
+    }
+    .stub {position:relative; border-top:1px dashed var(--route); padding-top:14px}
+    .stub:before,.stub:after {content:""; position:absolute; top:-9px; left:-29px;
+      background:var(--canvas); width:18px; height:18px; border-radius:50%}
+    .stub:after {left:auto; right:-29px}
+    form {display:grid; gap:16px; min-width:0}
+    fieldset {border:0; padding:0; margin:0; min-width:0}
+    legend,.note {display:block; margin-bottom:8px; font-weight:bold; padding:0}
+    fieldset label {display:flex; gap:12px; align-items:center; padding:10px 14px; min-height:48px;
+      border:1px solid var(--line); background:var(--paper); border-radius:10px; cursor:pointer}
+    fieldset label + label {margin-top:8px}
+    fieldset label:has(:checked) {border-color:var(--action); box-shadow:inset 0 0 0 1px var(--action)}
+    input {accent-color:var(--action); width:20px; height:20px; flex:none; margin:0}
+    textarea,button {width:100%; font:inherit; padding:10px 14px; border-radius:10px; min-height:48px}
+    textarea {color:inherit; background:var(--paper); border:1px solid var(--line); display:block; resize:vertical}
+    textarea::placeholder {color:var(--secondary)}
+    button {border:0; font-weight:bold; color:var(--on-action); background:var(--action); cursor:pointer}
+    :focus-visible {outline:3px solid var(--focus); outline-offset:3px}
+    main:focus-visible {outline-offset:-4px}
+    [role=alert] {color:var(--focus); font-weight:600}
+    [role=status] {font-size:.875rem; color:var(--secondary); text-align:center}
+    :root[data-motion=normal] button {transition:transform .15s}
+    :root[data-motion=normal] button:active {transform:translateY(3px)}
+    @media (min-width:720px) {
+      main {grid-template-columns:repeat(2,minmax(0,1fr)); padding:32px}
+      h1 {grid-column:1/-1}
+    }
+    @media (max-height:400px) {
+      main {gap:12px; padding:12px}
+      .ticket {padding:12px 20px}
+      .route {margin:12px 0}
+      .stub {padding-top:8px}
+      textarea {height:calc(1.5em + 22px)}
+      form {gap:10px}
+    }
+  </style>
+  <main tabindex="0" aria-label="出发提醒">
+    <h1>出发提醒</h1>
+    <section aria-label="行程" class="ticket">
+      <header><span>6 月 12 日</span><span>G 806</span></header>
+      <div class="route">
+        <div><strong>09:20</strong>上海虹桥</div>
+        <i aria-hidden="true"></i>
+        <div><strong>10:12</strong>杭州东</div>
+      </div>
+      <div class="stub"><span>06 车 · 12A</span><span>二等座</span></div>
+    </section>
+    <form>
+      <fieldset>
+        <legend>提前多久提醒？</legend>
+        <label><input type="radio" name="lead" value="15 分钟">15 分钟</label>
+        <label><input type="radio" name="lead" value="30 分钟" checked>30 分钟</label>
+        <label><input type="radio" name="lead" value="1 小时">1 小时</label>
+      </fieldset>
+      <div>
+        <label for="note" class="note">备注</label>
+        <textarea id="note" rows="2" placeholder="例如，记得带上身份证" aria-describedby="error"></textarea>
+        <div id="error" role="alert"></div>
+      </div>
+      <button>保存提醒</button>
+      <div role="status">仅供预览，不会发送通知</div>
+    </form>
+  </main>
+  <script>
+    // 示例业务状态由两个预览共享，替换页面时一并替换。
+    const form = document.querySelector('form')
+    function sync(saved) {
+      const tooLong = [...form.elements.note.value].length > 60
+      for (const frame of parent.document.querySelectorAll('#stage iframe')) {
+        const other = frame.contentDocument.querySelector('form')
+        if (!other) continue
+        if (other !== form) {
+          other.elements.lead.value = form.elements.lead.value
+          other.elements.note.value = form.elements.note.value
+        }
+        const error = other.querySelector('#error')
+        const status = other.querySelector('[role=status]')
+        error.setAttribute('aria-live', other === form ? 'assertive' : 'off')
+        status.setAttribute('aria-live', other === form ? 'polite' : 'off')
+        other.elements.note.setAttribute('aria-invalid', String(tooLong))
+        const warning = tooLong ? '请缩至 60 字以内' : ''
+        if (error.textContent !== warning) error.textContent = warning
+        const message = saved && !tooLong ? '已保存到预览，提前' + form.elements.lead.value + '提醒' : '仅供预览，不会发送通知'
+        if (status.textContent !== message) status.textContent = message
+      }
+      if (saved && tooLong) form.elements.note.focus()
+      if (saved) {
+        const feedback = form.querySelector(tooLong ? '#error' : '[role=status]')
+        feedback.scrollIntoView({block:'nearest'})
+        const target = tooLong ? form.elements.note : form.querySelector('button')
+        target.scrollIntoView({block:'nearest'})
+      }
+    }
+    form.oninput = () => sync(false)
+    form.onsubmit = event => { event.preventDefault(); sync(true) }
+  </script>
+</template>
+
+<script>
+  const byId = id => document.getElementById(id)
+  const controls = byId('controls')
+  const size = byId('size')
+  const fold = byId('fold')
+  const compare = byId('compare')
+  const width = byId('w')
+  const height = byId('h')
+  const dark = matchMedia('(prefers-color-scheme: dark)')
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const high = matchMedia('(prefers-contrast: more)')
+
+  for (const option of size.options) {
+    if (option.value) compare.add(new Option(option.text, option.value))
+  }
+  compare.value = ''
+
+  function createScreen(title) {
+    const panel = document.createElement('figure')
+    panel.innerHTML = `
+      <figcaption aria-live="polite"></figcaption>
+      <div class="device">
+        <iframe></iframe>
+        <div class="cutout" aria-hidden="true"></div>
+        <div class="home" aria-hidden="true"></div>
+        <div class="keyboard" aria-hidden="true">软键盘占位</div>
+      </div>`
+    const frame = panel.querySelector('iframe')
+    frame.title = title
+    frame.addEventListener('load', render)
+    frame.srcdoc = '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>' +
+      title + '</title><body>' + byId('screen').innerHTML + '</body></html>'
+    byId('stage').append(panel)
+    return panel
+  }
+
+  const primary = createScreen('主预览')
+  const secondary = createScreen('对比预览')
+
+  function apply(panel, preset, w, h) {
+    const frame = panel.querySelector('iframe')
+    const safe = byId('safe').value
+    const wide = w > h
+    const inset = safe === 'none' ? 0 : 36
+    const keyboard = byId('keyboard').checked ? Math.min(280, Math.round(h * .4)) : 0
+    const theme = controls.elements.theme.value
+    const isDark = theme === 'auto' ? dark.matches : theme === 'dark'
+    const scale = controls.elements.scale.value
+    const rotated = preset.value && preset.value !== w + ',' + h
+    const name = rotated ? preset.text + '（旋转）' : preset.text
+    const caption = [name, w + ' × ' + h, isDark ? '深色' : '浅色', scale + '%'].join(' · ')
+    const label = panel.querySelector('figcaption')
+    if (label.textContent !== caption) label.textContent = caption
+    label.style.maxWidth = w + 'px'
+    panel.classList.toggle('wide', wide)
+    panel.classList.toggle('hole', safe === 'hole')
+    panel.querySelector('.cutout').hidden = !inset
+    panel.querySelector('.home').hidden = !inset || !!keyboard
+    const cover = panel.querySelector('.keyboard')
+    cover.hidden = !keyboard
+    cover.style.height = keyboard + 'px'
+    frame.width = w
+    frame.height = h
+
+    const root = frame.contentDocument?.documentElement
+    if (!root) return
+    root.dataset.screen = preset.id
+    root.dataset.theme = root.style.colorScheme = isDark ? 'dark' : 'light'
+    root.style.fontSize = scale + '%'
+    root.dataset.motion = byId('motion').checked ? 'reduce' : 'normal'
+    root.dataset.contrast = byId('contrast').checked ? 'more' : 'normal'
+    root.style.setProperty('--safe-top', (!wide ? inset : 0) + 'px')
+    root.style.setProperty('--safe-left', (wide ? inset : 0) + 'px')
+    root.style.setProperty('--safe-right', (wide ? inset : 0) + 'px')
+    root.style.setProperty('--safe-bottom', (keyboard || (inset ? 22 : 0)) + 'px')
+  }
+
+  function render() {
+    const preset = size.selectedOptions[0]
+    const {inner, outer} = preset.dataset
+    fold.hidden = !(inner || outer) || !byId(inner || outer)
+    fold.textContent = inner ? '展开至内屏' : '折回外屏'
+    if (!width.validity.valid || !height.validity.valid) return
+    apply(primary, preset, width.valueAsNumber, height.valueAsNumber)
+    secondary.hidden = !compare.value
+    if (compare.value) {
+      const other = [...size.options].find(option => option.value === compare.value)
+      apply(secondary, other, ...compare.value.split(',').map(Number))
+    }
+  }
+
+  function selectDimensions(value) {
+    if (value) [width.value, height.value] = value.split(',')
+  }
+
+  controls.oninput = ({target}) => {
+    if (target === size) selectDimensions(size.value)
+    if (target === width || target === height) size.value = ''
+    render()
+  }
+  controls.onsubmit = event => event.preventDefault()
+  fold.onclick = () => {
+    const {inner, outer} = size.selectedOptions[0].dataset
+    size.value = byId(inner || outer).value
+    selectDimensions(size.value)
+    render()
+  }
+  byId('rotate').onclick = () => {
+    if (!controls.reportValidity()) return
+    const swapped = height.value + ',' + width.value
+    if ([...size.options].some(option => option.value === swapped)) size.value = swapped
+    selectDimensions(swapped)
+    render()
+  }
+
+  function systemPreferences() {
+    byId('motion').checked = reduced.matches
+    byId('contrast').checked = high.matches
+    render()
+  }
+  dark.addEventListener('change', render)
+  reduced.addEventListener('change', () => { byId('motion').checked = reduced.matches; render() })
+  high.addEventListener('change', () => { byId('contrast').checked = high.matches; render() })
+  byId('resetView').onclick = () => {
+    controls.reset()
+    selectDimensions(size.value)
+    systemPreferences()
+  }
+  selectDimensions(size.value)
+  systemPreferences()
+</script>
+</html>
