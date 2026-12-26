@@ -16,27 +16,31 @@
     { "id": "qa", "label": "质量团队" },
     { "id": "human", "label": "人工决策", "variant": "exception" }
   ],
-  "mainPath": ["prd", "entry", "uxdesign", "tech", "challenge", "plan", "impl", "verify", "uxreview", "accept", "gate", "release"],
+  "mainPath": ["prd", "entry", "uxdesign", "designcheck", "tech", "challenge", "plan", "impl", "verify", "uxreview", "accept", "gate", "capture", "release"],
   "nodes": [
-    { "id": "prd", "lane": "product", "type": "external", "label": "PRD 已确认", "sublabel": "prd.md + 评审可交付" },
-    { "id": "entry", "lane": "flow", "type": "security", "label": "入口门禁", "sublabel": "flow.py start", "detail": "校验 PRD 状态为已确认、PRD 评审结论为可交付或修改后交付、阻塞级待决事项已有决定、验收要点引用了条款编号。" },
-    { "id": "uxdesign", "lane": "ux", "type": "frontend", "label": "体验设计", "sublabel": "有界面时执行" },
-    { "id": "tech", "lane": "dev", "type": "backend", "label": "技术方案", "sublabel": "调查 + 定级" },
+    { "id": "prd", "lane": "product", "type": "external", "label": "规格与原型", "sublabel": "按模式澄清并独立评审" },
+    { "id": "entry", "lane": "flow", "type": "security", "label": "需求确认", "sublabel": "半自动由人确认", "detail": "核验规格、评审、项目环境和适用的原型。全自动通过检查后继续，半自动等待用户确认。" },
+    { "id": "uxdesign", "lane": "ux", "type": "frontend", "label": "体验设计", "sublabel": "有界面时执行", "detail": "优先补齐用户稿件，存量项目沿用原有规范。新项目全自动自主设计，半自动在偏好未知时先问风格。" },
+    { "id": "designcheck", "lane": "flow", "type": "security", "label": "设计确认", "sublabel": "半自动由人确认" },
+    { "id": "tech", "lane": "dev", "type": "backend", "label": "技术方案", "sublabel": "定级并存档决策与依据" },
     { "id": "challenge", "lane": "qa", "type": "backend", "label": "方案挑战", "sublabel": "标准级或完整级" },
     { "id": "plan", "lane": "qa", "type": "backend", "label": "测试规划", "sublabel": "策略 + 用例" },
     { "id": "impl", "lane": "dev", "type": "backend", "label": "实现与提测", "sublabel": "build-readiness.md" },
     { "id": "verify", "lane": "qa", "type": "backend", "label": "独立验证", "sublabel": "审查 + 验收测试", "tag": "隔离上下文" },
     { "id": "fix", "lane": "dev", "type": "backend", "label": "缺陷修复", "sublabel": "修复后回到验证" },
-    { "id": "uxreview", "lane": "ux", "type": "frontend", "label": "体验走查", "sublabel": "还原 + 盲测" },
+    { "id": "uxreview", "lane": "ux", "type": "frontend", "label": "体验走查", "sublabel": "先盲测，再核对还原" },
     { "id": "accept", "lane": "product", "type": "external", "label": "产品验收", "sublabel": "acceptance.md" },
     { "id": "gate", "lane": "qa", "type": "security", "label": "准出评估", "sublabel": "准出建议" },
-    { "id": "release", "lane": "human", "type": "external", "label": "放行决定", "sublabel": "由人做出" }
+    { "id": "capture", "lane": "flow", "type": "backend", "label": "经验沉淀", "sublabel": "知识团队汇总候选" },
+    { "id": "release", "lane": "human", "type": "external", "label": "放行与入库", "sublabel": "由人决定" }
   ],
   "edges": [
     { "id": "e-prd-entry", "from": "prd", "to": "entry", "label": "产品交付", "variant": "emphasis" },
     { "id": "e-entry-prd", "from": "entry", "to": "prd", "label": "缺项退回", "variant": "security", "role": "error" },
     { "id": "e-entry-ux", "from": "entry", "to": "uxdesign", "label": "门禁通过", "variant": "emphasis" },
-    { "id": "e-ux-tech", "from": "uxdesign", "to": "tech", "label": "交付规格", "variant": "emphasis" },
+    { "id": "e-ux-check", "from": "uxdesign", "to": "designcheck", "label": "设计自检", "variant": "emphasis" },
+    { "id": "e-check-ux", "from": "designcheck", "to": "uxdesign", "label": "修改设计", "variant": "security", "role": "error" },
+    { "id": "e-ux-tech", "from": "designcheck", "to": "tech", "label": "交付设计", "variant": "emphasis" },
     { "id": "e-tech-ch", "from": "tech", "to": "challenge", "label": "提交方案", "variant": "emphasis" },
     { "id": "e-ch-tech", "from": "challenge", "to": "tech", "label": "需修改", "variant": "security", "role": "error" },
     { "id": "e-ch-plan", "from": "challenge", "to": "plan", "label": "挑战通过", "variant": "emphasis" },
@@ -48,11 +52,12 @@
     { "id": "e-uxr-fix", "from": "uxreview", "to": "fix", "label": "走查 P0", "variant": "security", "role": "error" },
     { "id": "e-uxr-accept", "from": "uxreview", "to": "accept", "label": "走查通过", "variant": "emphasis" },
     { "id": "e-accept-gate", "from": "accept", "to": "gate", "label": "验收建议", "variant": "emphasis" },
-    { "id": "e-gate-release", "from": "gate", "to": "release", "label": "交出建议", "variant": "emphasis" }
+    { "id": "e-gate-capture", "from": "gate", "to": "capture", "label": "汇总证据", "variant": "emphasis" },
+    { "id": "e-capture-release", "from": "capture", "to": "release", "label": "交付建议", "variant": "emphasis" }
   ],
   "cards": [
-    { "dot": "amber", "title": "每个阶段都过门禁", "items": ["阶段结束时由 flow.py complete 校验回执和产物", "不通过就不能进入下一阶段"] },
-    { "dot": "rose", "title": "暂停交人", "items": ["出现单向门决定、修改已确认承诺或严重度争议时暂停", "修复回环超过重试上限时暂停"] },
+    { "dot": "amber", "title": "运行模式", "items": ["默认半自动，先确认需求与原型，再确认设计", "全自动使用 --auto，通过检查后直接继续"] },
+    { "dot": "rose", "title": "按需执行", "items": ["无界面时跳过原型、体验设计、设计确认和体验走查", "轻量方案跳过方案挑战，越权操作需先获授权"] },
     { "dot": "violet", "title": "独立性", "items": ["方案挑战、独立验证和盲测走查在新的子 Agent 中执行", "只传原始材料路径，不传作者总结"] }
   ]
 }
