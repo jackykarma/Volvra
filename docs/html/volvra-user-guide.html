@@ -818,16 +818,19 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
           </div>
 
           <h3>项目知识库（kb.py）</h3>
-          <p>管理目标项目的 <code>.volvra/knowledge/</code>，运行 <code>python teams/knowledge-data/scripts/kb.py &lt;命令&gt;</code>。</p>
+          <p>管理目标项目的 <code>.volvra/knowledge/</code>，运行 <code>python teams/knowledge-data/scripts/kb.py --root &lt;项目路径&gt; &lt;命令&gt;</code>。详见<a href="data-knowledge-lifecycle.html">分层与维护</a>。</p>
           <div class="table">
             <table>
               <thead><tr><th>命令</th><th>作用</th></tr></thead>
               <tbody>
-                <tr><td><code>init &lt;项目路径&gt;</code></td><td>初始化 <code>.volvra/knowledge/</code> 目录与基础模板</td></tr>
-                <tr><td><code>check &lt;项目路径&gt;</code></td><td>校验知识条目格式、必填字段与引用完整性</td></tr>
-                <tr><td><code>status &lt;项目路径&gt;</code></td><td>查看各域知识条目的生效状态与数量</td></tr>
-                <tr><td><code>stale &lt;项目路径&gt;</code></td><td>检查代码变更后可能过期的知识条目</td></tr>
-                <tr><td><code>pack &lt;项目路径&gt; --domains &lt;域列表&gt;</code></td><td>按阶段所需知识域组装上下文包</td></tr>
+                <tr><td><code>init</code></td><td>初始化 <code>.volvra/knowledge/</code> 目录与基础模板</td></tr>
+                <tr><td><code>check</code></td><td>校验知识条目格式、必填字段与引用完整性</td></tr>
+                <tr><td><code>status</code></td><td>查看各域知识条目的生效状态与数量</td></tr>
+                <tr><td><code>stale --since &lt;提交&gt; [--mark]</code></td><td>检查代码变更后可能过期的知识条目</td></tr>
+                <tr><td><code>source-sync / source-read / intake</code></td><td>登记和试读来源，生成引用、共建或经验候选</td></tr>
+                <tr><td><code>pack &lt;需求标识&gt; &lt;阶段&gt; --commit &lt;知识提交&gt; --domains &lt;领域列表&gt;</code></td><td>按需求和代码关系组装上下文。正式流程使用 next 返回的命令</td></tr>
+                <tr><td><code>review / impact</code></td><td>记录生效、复核、作废或驳回决定，检查对在途需求的影响</td></tr>
+                <tr><td><code>graph / evaluate</code></td><td>管理可选的本机代码图谱，对比检索评测结果</td></tr>
               </tbody>
             </table>
           </div>

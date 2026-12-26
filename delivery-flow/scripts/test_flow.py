@@ -419,7 +419,14 @@ class FlowCase(unittest.TestCase):
         cfg = self.flow.stages[stage]
         knowledge = action.get("knowledge")
         if knowledge and pack:
-            flow.write_json(self.req / knowledge["manifest"], {"knowledge_commit": knowledge["commit"]})
+            import hashlib
+            self.write(knowledge["context"], "阶段知识")
+            flow.write_json(self.req / knowledge["manifest"], {
+                "schema": 2, "knowledge_commit": knowledge["commit"], "stage": stage, "requirement_id": RID,
+                "code_commit": knowledge["code_commit"],
+                "domains": knowledge["domains"], "include_restricted": knowledge["include_restricted"],
+                "sha256": hashlib.sha256((self.req / knowledge["context"]).read_bytes()).hexdigest(),
+                "delivered": [], "omitted": [], "missing_required": []})
         if commit is None and cfg.get("commit_required"):
             commit = C1
         if commit:

@@ -1,10 +1,10 @@
 # Data 层设计：项目知识库
 
-> 状态：已确认，部分实施（见第 14 节） ｜ 日期：2026/12/25
+> 2026/12/26 更新。五层知识、来源接入、检索和复核已接入脚本。新增命令与回执详见[项目知识分层与维护](knowledge-lifecycle.md)。实际项目的检索收益仍需评测。
 
 ## 1. 目标与边界
 
-Volvra 已有产品、体验、工程、质量四个产出团队和需求自动工作流总控，但还没有地方保存项目知识。每个需求都要重新调查代码、重新找设计资产、重新问业务规则，调查结果写在 `workspace/<需求标识>/` 下，下一个需求用不上。
+产品、体验、工程和质量团队把本次需求的调查结果保存在 `workspace/<需求标识>/`。其中值得后续需求复用的结论，经负责人确认后进入项目知识库。
 
 Data 层负责三件事：
 
@@ -26,7 +26,7 @@ Data 层负责三件事：
 本设计不做以下事情：
 
 - 不做权限系统。知识库的读写权限沿用目标项目仓库的权限。
-- 不做向量索引。检索用条目编号、文件路径、关键词和 `index.md`。参考方案也主张首版不引入专用引擎，实测证明有收益后再加。
+- 不做向量索引。检索结合结构化字段、中文双字词、可选 SQLite FTS5 和代码图谱。参考方案也主张首版不引入专用引擎，实测证明有收益后再加。
 - 不往业务方的知识库写入，不复制业务方已有文档的正文。
 - 不做跨项目、跨业务的经验晋升。项目经验只在本项目内使用。
 
@@ -171,7 +171,7 @@ supersedes: none
 字段说明：
 
 - `ownership`：`project` 或 `business`。业务条目必须在 `sources` 中引用 `raw/` 下的资料或 `sources.md` 登记过的来源。
-- `status`：`candidate`（候选）、`active`（生效）、`stale`（待核）、`superseded`（已替代）。只有 `active` 会被投递。
+- `status`：`candidate`（候选）、`active`（生效）、`stale`（待核）、`superseded`（已替代）、`retired`（已作废）。只有 `active` 会被投递。
 - `confidence`：`verified`、`inferred`、`unknown`，含义与存量代码调查一致。
 - `sources`：每条引用写成“路径#定位@修订”。代码引用的修订是提交号。不能引用 `wiki/` 下的页面。
 - `restricted`：`none` 或 `quality`。标为 `quality` 的条目只投递给质量团队的阶段，用于保存不能让实现者看到的测试方法和样本。
@@ -225,7 +225,7 @@ LLM Wiki 的三种维护操作分别落在：读入由 `volvra-knowledge-intake`
    - 在基线提交上实际运行构建、测试和静态检查，记录命令和结果。运行不了的写明原因，相关结论标为“推断”。
    - 对首批模块整理代码地图。热点文件从 `git log` 的修改频率取得。装了 code-review-graph 时，用它辅助查调用方和依赖，见第 8 节。
    - 请负责人补充红线和模块负责人。从现有文档中找到的红线写成候选，不直接生效。
-4. 对聚合或共建模式的领域，执行 `volvra-knowledge-intake` 起草候选。链接模式的领域只登记，不起草。
+4. 对聚合或共建模式的领域，执行 `volvra-knowledge-intake` 起草候选。链接模式只记录定位和获准引文，可生成引用候选。
 5. 运行 `kb.py check`，修正格式和引用问题。
 6. 负责人确认画像，各领域负责人确认对应的候选，确认后状态改为 `active`，`profile_version` 记为 1。
 
@@ -244,13 +244,15 @@ LLM Wiki 的三种维护操作分别落在：读入由 `volvra-knowledge-intake`
 
 | 命令 | 作用 |
 | :--- | :--- |
-| `kb.py init [--root <项目根目录>]` | 建立 `.volvra/knowledge/` 目录骨架和模板，已存在时不覆盖 |
+| `kb.py [--root <项目根目录>] init` | 建立 `.volvra/knowledge/` 目录骨架和模板，已存在时不覆盖 |
 | `kb.py check` | 依据层：元数据字段齐全、取值合法、编号唯一；`sources` 中的路径在对应提交上存在、提交号可解析，没有引用 `wiki/`；业务条目引用了已登记的来源；`supersedes` 指向的条目存在。整理层：断链、未列入 `index.md` 的页面。`sources.md`：每个领域都写明了接入模式。检查通过后重新生成 `index.json` |
-| `kb.py stale --since <提交号>` | 列出 `sources` 引用的文件在该提交之后被修改过的 `active` 条目，加 `--mark` 时把它们改为 `stale` |
-| `kb.py pack <需求标识> <阶段>` | 读取需求启动时固定的知识库版本，按阶段的领域清单筛选 `active` 条目，生成上下文包和投递清单 |
+| `kb.py stale --since <提交号>` | 检查文件改动、来源修订、日期和错误反馈。加 `--mark` 后将直接受影响的生效条目标为 `stale`，图谱推断的间接影响只供复核 |
+| `kb.py pack <需求标识> <阶段> --commit <提交号> --domains <领域列表>` | 从固定版本按权限、必需依据和需求相关性生成上下文包和投递清单 |
+| `source-sync`、`intake` | [登记来源和导入候选](../../teams/knowledge-data/standards/intake.md) |
+| `review`、`impact`、`evaluate` | [记录决定、核对在途影响和评测检索](knowledge-lifecycle.md) |
 | `kb.py status` | 输出各状态、各领域的条目数，各领域的接入模式，以及待确认的候选和待核条目 |
 
-脚本只读写 `.volvra/knowledge/` 和 `workspace/<需求标识>/context/`，不调用任何 Agent 平台的接口，也不依赖 code-review-graph。脚本测试放在 `teams/knowledge-data/scripts/test_kb.py`。
+脚本在项目内维护 `.volvra/knowledge/` 和需求上下文，读取 PRD、阶段范围、反馈及获准资料。宿主负责外部连接。可选图谱保存在仓库外。运行 `python -m unittest discover -s teams/knowledge-data/scripts` 可验证知识库脚本。
 
 ## 8. 代码图谱
 
@@ -260,7 +262,7 @@ LLM Wiki 的三种维护操作分别落在：读入由 `volvra-knowledge-intake`
 
 - **不执行 `install`。** `install` 会写 MCP 配置、平台规则文件和 git 钩子。Volvra 只用命令行：`build` 全量构建，`update` 增量更新，`query callers_of`、`impact`、`search` 查询。
 - **图谱放在仓库外。** 构建时用 `--data-dir` 指定目录，不提交到目标项目仓库。图谱是可以重建的索引，不属于知识库。
-- **按需构建。** 由 `volvra-project-onboarding`、`volvra-codebase-investigation` 和 `volvra-knowledge-refresh` 在需要时运行 `build` 或 `update`，并在报告中写明图谱对应的提交号。
+- **按版本构建。** 按[图谱说明](../../teams/knowledge-data/standards/graph.md)启用后，首次构建、同版复用、增量更新和重建由 `kb.py graph ensure` 管理，启动、打包和合入复核时自动检查。
 - **结果只算候选。** Tree-sitter 只看语法，无法确认重载、动态分派、依赖注入、反射和带插值的路由。图谱查到的路径回源码核实后，才能写进代码地图或条目并标为“已验证”。图谱查不到的调用不能当作不存在。
 - **没装时照常工作。** 技能退回 `rg` 加 `git log` 的做法，在报告中写明未使用图谱。
 
@@ -270,11 +272,11 @@ LLM Wiki 的三种维护操作分别落在：读入由 `volvra-knowledge-intake`
 
 ### 9.1 版本固定
 
-`flow.py start` 增加一步：记录 `.volvra/knowledge/` 最近一次提交的提交号，写入 `state.json` 的 `knowledge_commit` 字段。整个需求期间，`kb.py pack` 都从这个提交读取条目（`git show <提交号>:<路径>`），不受其他需求同时修改知识库的影响。
+`flow.py start` 记录 `.volvra/knowledge/` 最近一次提交的提交号，写入 `state.json` 的 `knowledge_commit` 字段。同一版本的需求中，`kb.py pack` 从这个提交读取条目（`git ls-tree` 和 `git cat-file --batch`），其他需求的修改不会覆盖原版本。来源授权撤回和到期仍生效。负责人明确要求换版时用 `revise ... requirements --refresh-knowledge` 重新确认。
 
 ### 9.2 入口门禁
 
-`--existing-code` 的需求，检查 `profile.md` 存在、状态为生效，且 `base_commit` 能在仓库中找到。首版缺少画像时只发警告并写入流程报告，不阻断，见第 12 节待确认事项。
+正式流程要求生效画像与固定提交一致，基线可查、知识库已提交、测试环境已验证或明确不适用。工程基线未验证时给出提示。
 
 ### 9.3 上下文投递
 
@@ -298,15 +300,15 @@ LLM Wiki 的三种维护操作分别落在：读入由 `volvra-knowledge-intake`
 - 链接模式的条目按条目标准只存引文和定位，投递的也只有这些。需要原文时，由执行阶段的团队按定位去来源读取。
 - 投递前检查每个条目引用的文件，在条目的来源提交之后有没有改过。改过的条目照常投递，但在上下文包中标为“可能过时”，不静默丢弃。
 - 画像始终投递。
-- 条目按阶段领域清单的顺序排列，同一领域内按编号排列，依次放入，直到达到长度上限（默认 60000 字符，`--max-chars` 可调）。放不下的条目整条不投递，不截断，编号列在包的开头。
+- 按必需依据、需求匹配和阶段偏好投递，无语境时按领域和编号排序。默认 60000 字符，可用 `--max-chars` 调整。普通条目放不下时整条跳过并写入清单。缺少必要依据时停止派发。
 - 投递清单 `context/<阶段>.json` 记录投递了哪些条目及其版本，方便事后核对哪些知识影响了决定。
-- 阶段声明了 `knowledge_domains` 且需求固定了知识库版本时，`flow.py complete` 会检查投递清单存在，且清单中的 `knowledge_commit` 与固定版本一致，不一致时门禁不通过。项目没有知识库时不生成上下文包，也不做这项检查。
+- 阶段声明了 `knowledge_domains` 且需求固定了知识库版本时，`flow.py complete` 核对清单、阶段、授权范围、知识版本和正文摘要。缺少必要依据或校验失败时暂停派发或完成。
 
 ### 9.4 经验沉淀阶段
 
 `release-gate` 之后、`done` 之前，增加 `knowledge-capture` 阶段，默认在主会话加载 `volvra-data-owner`，执行 `volvra-knowledge-capture`。必须产出 `knowledge/candidates.md`，列出本需求提炼的候选条目。
 
-这个阶段只产出候选，不改变准出建议，也不阻塞放行。候选在人确认后才写入 `.volvra/knowledge/`，确认由人在流程之外完成。
+这个阶段只产出候选，不改变准出建议，也不阻塞放行。候选可通过 `intake` 导入 `.volvra/knowledge/`。负责人在流程外确认，只有生效条目才能投递。
 
 准出建议为不放行时，经验同样值得沉淀。为此 `release-gate` 去掉了 `terminal`，改为 `fail_continues: true`：结论为 `fail` 时不回环，照常进入 `knowledge-capture`，准出结论仍保留在报告中交人决定。
 
@@ -338,12 +340,11 @@ LLM Wiki 的三种维护操作分别落在：读入由 `volvra-knowledge-intake`
 
 | 编号 | 问题 | 当前假设 |
 | :--- | :--- | :--- |
-| 1 | 存量需求缺少项目画像时，入口门禁阻断还是只警告 | 首版只警告，试跑后再决定是否改为阻断 |
 | 2 | 上下文包的长度上限 | 按字符数设置，首版默认 60000，试跑后再定 |
 | 3 | 经验候选由谁确认 | 项目负责人。业务知识类候选转交业务方 |
 | 4 | `.volvra/knowledge/` 的修改是否单独提交 | 单独提交，提交说明按 `AGENTS.md` 的规范写明新增或修改了哪些条目 |
-| 5 | 链接模式下读取飞书、Confluence 等外部知识库的方式 | 依赖宿主已配置的 MCP；没有 MCP 时由人导出文件放入 `raw/`，按导出时间作为修订标识 |
-| 6 | code-review-graph 的固定版本 | 首次试用时选定版本，写入画像，升级时重建图谱 |
+| 5 | 链接模式下读取飞书、Confluence 等外部知识库的方式 | 宿主通过获准的连接试读。离线材料需核实许可、定位和版本，无法确认版本时记录 `unversioned` |
+| 6 | code-review-graph 的固定版本 | 由项目负责人选定版本，本机按仓库记录授权。升级后重新授权并重建图谱 |
 
 ## 13. 实施步骤
 
@@ -363,7 +364,7 @@ LLM Wiki 的三种维护操作分别落在：读入由 `volvra-knowledge-intake`
 | Owner 与条目标准 | `teams/knowledge-data/skills/volvra-data-owner/SKILL.md`、`teams/knowledge-data/standards/knowledge-entry-standard.md` |
 | 知识团队技能及评测 | `teams/knowledge-data/skills/` |
 | 知识库模板 | `teams/knowledge-data/templates/` |
-| 知识库脚本及测试 | `teams/knowledge-data/scripts/kb.py`、`test_kb.py` |
+| 知识库脚本及测试 | `teams/knowledge-data/scripts/` 下的 `kb.py`、`kb_*.py` 和 `test_kb*.py` |
 | 工作流接入 | `delivery-flow/stages.json`、`delivery-flow/scripts/flow.py`、`delivery-flow/scripts/test_flow.py`、`delivery-flow/skills/volvra-flow-owner/SKILL.md` |
 | 其他团队的衔接 | 四个团队 Owner 的“调用技能的方式”，`volvra-codebase-investigation` |
 
@@ -371,4 +372,4 @@ LLM Wiki 的三种维护操作分别落在：读入由 `volvra-knowledge-intake`
 
 - `kb.py check` 还会检查：生效条目要有确认人和确认日期；编号格式为 `KB-<领域>-<四位序号>`，且与所在目录一致；`supersedes` 指向的旧条目状态为已替代；链接模式的领域至少登记一个来源。
 - `release-gate` 改为 `fail_continues`，见 9.4 节。
-- `flow.py` 不直接调用 `kb.py`。`next` 输出 `knowledge.command`，由总控运行，两个脚本可以分别测试。
+- `flow.py` 与 `kb.py` 不互相导入。启动时通过子进程检查图谱，检查在途变更时调用 `impact`。`next` 输出 `knowledge.command`，总控原样执行。

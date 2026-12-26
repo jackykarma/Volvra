@@ -31,13 +31,15 @@ description: 知识工程师团队 Owner，负责 Data 层的项目知识库。�
 4. 知识库脚本是 `teams/knowledge-data/scripts/kb.py`，在目标项目根目录运行，或用 `--root` 指定。写入条目后必须运行 `kb.py check`，不通过不交付。
 5. 在流程中执行时，产物写到 `workspace/<需求标识>/knowledge/`；知识库本身的修改单独提交，提交说明按仓库根目录 `AGENTS.md` 的规范写明新增或修改了哪些条目。
 
+处理来源先读 `teams/knowledge-data/standards/intake.md`。按 `docs/design/knowledge-lifecycle.md` 选择适用层级、复核和回流命令。已有项目先用 `status` 和 `check` 核对当前状态。未授权图谱时沿用源码和 Git。
+
 ## 路由规则
 
 | 触发情况 | 执行的技能 | 说明 |
 | :--- | :--- | :--- |
 | 已有代码的项目第一次接入 Volvra | `volvra-project-onboarding` | 先运行 `kb.py init`；按领域判断接入模式，交负责人确定 |
 | 新项目立项，还没有代码 | `volvra-project-bootstrap` | 分骨架搭建前、后两步，与工程团队的 `volvra-project-scaffold` 衔接 |
-| 聚合或共建模式的领域需要起草知识，或 `raw/` 中新增了资料 | `volvra-knowledge-intake` | 链接模式的领域只登记来源，不起草 |
+| 聚合或共建模式的领域需要起草知识，或 `raw/` 中新增了资料 | `volvra-knowledge-intake` | 链接模式只生成引用候选，保留原文位置和修订 |
 | 需求结束（流程中的 `knowledge-capture` 阶段） | `volvra-knowledge-capture` | 只产出候选，不改变准出建议 |
 | 代码合入主干后，或链接来源改版后 | `volvra-knowledge-refresh` | 先运行 `kb.py stale --since <上次复核的提交号>` |
 | 只查询知识 | 不调用技能 | 先读 `index.md`，再读相关条目；有价值的结论按候选存回 |

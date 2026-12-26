@@ -1,0 +1,81 @@
+# 项目知识分层与维护
+
+项目沿用现有 `.volvra/knowledge/` 和 Git 历史。已有项目先运行 `status`、`check`，用 `init` 补缺失模板。旧条目不用批量改名或重写。新增字段见[条目标准](../../teams/knowledge-data/standards/knowledge-entry-standard.md)。[交互版](../html/data-knowledge-lifecycle.html)可按层查看接入材料和责任人。
+
+## 首次接入
+
+从插件目录运行以下命令。后文的 `$project` 是目标仓库，知识库、代码提交和需求目录均属于它。文件参数相对当前目录解析，经验导入的相对路径从目标仓库计算。
+
+```powershell
+$kb = 'teams/knowledge-data/scripts/kb.py'
+$project = 'D:\Projects\Example'
+python $kb --root $project init
+python $kb --root $project status
+python $kb --root $project check
+```
+
+| 层级 | 已有材料时 | 缺少资料时 | 谁负责和何时刷新 |
+| :--- | :--- | :--- | :--- |
+| L0 通用规范 | 按专业技能读取插件标准 | 提交缺口和可复现案例 | 插件维护者在升级时核对差异。投递清单记录插件版本 |
+| L1 项目全局 | 按提交核对技术栈、资产边界、构建与测试环境 | 新项目先确认红线和约束，骨架提交后实测并补画像 | 项目负责人确认。画像变化后更新版本号，重新提交 |
+| L2 业务场景 | 通过原系统定位条款、组件和交互规则 | 访谈与实现分别取证，补充正反例，无法查证的记为问题 | 产品、业务或体验负责人裁定。来源修订后同步再复核 |
+| L3 模块约定 | 从接口、测试、技术决策核实边界 | 先调查本次涉及模块的入口、写入点和依赖 | 工程团队核实，项目负责人确认。接口和依赖变更时复核 |
+| L4 实现事实 | 按提交读取源码和测试，图谱辅助定位 | 无实现时保留待验证假设 | 工程和质量团队回到当前版本验证。索引可重建，决定的原因、反例和验证方法写入条目 |
+
+产品、业务、UX、UI 各自选择链接、聚合或共建模式。完整输入示例见[来源登记、试读与知识起草](../../teams/knowledge-data/standards/intake.md)。已有外部知识库时，宿主使用获准的连接按修订试读，脚本接收结构化结果。仅同步来源不会向需求投递知识。同步时提供 `reference_id` 和 `applies_when` 会生成引用候选。没有事实时写入 `wiki/open-questions.md`，不要把代码现状写成业务约束。
+
+图谱默认关闭。获准项目按[图谱说明](../../teams/knowledge-data/standards/graph.md)启用。接入或骨架提交后核对首个版本。启动、打包和合入复核时自动核对提交。工具缺失或与构建不一致时，检索继续使用条目和全文索引，调查人员用源码与 Git 复查。合入由人完成，框架不安装钩子，不监听后台事件。
+
+## 批准与投递
+
+以下操作中的确认人、依据和时间必须来自实际决定。CLI 记录决定，不验证操作者身份。项目沿用仓库和原系统的授权。
+
+```powershell
+python $kb --root $project review KB-ui-0001 activate --by '确认人' --reason '已核实的审批位置'
+python $kb --root $project check
+```
+
+正式流程启动前提交画像与知识库。缺少生效画像、画像与固定版本不一致、基线不可查或测试环境未就绪都会阻断启动。阶段输入由总控执行 `next` 下发的命令生成，`flow.py` 不导入知识库模块。按以下顺序筛选。
+
+1. 在 `knowledge_commit` 读取画像和条目，只保留已生效、仍有效且获准投递的内容。当前来源撤权优先于旧快照。只有质量团队负责的阶段可在 `pack` 中使用 `--include-restricted`。
+2. 读取本需求 `prd.md` 和本阶段可选的 `context/<阶段>.scope.json`。L1、`required: true` 以及需求中明确引用的知识编号作为必需依据。其他条目先按阶段领域筛选。无查询时保留领域和编号顺序。
+3. 对可见内容建立内存索引。按编号、功能、模块、符号、文件路径、别名、图谱关系和中文双字词匹配。SQLite FTS5 可用时采用 BM25，否则按匹配词计分。相关条目扩展一跳，依赖和冲突并列投递。层级偏好只影响已命中的条目。
+4. 按字符预算整条装入，默认 60000 字符。必需依据缺失或放不下时命令返回失败。普通遗漏记在清单。清单还记录代码版本、来源、命中原因、可能过时的依据和正文摘要。当前包与历史副本分别在 `context/` 和 `context/history/`。门禁核对版本、阶段、可见范围和正文。
+5. 调查发现新模块时，把附加范围写入该阶段的范围文件并重跑原命令。路径只参与匹配，不能借此加载指定文件。以下为回收站示例。
+
+```json
+{"query":"恢复照片时同时清理","modules":["feature-trash"],"symbols":["TrashCleanupWorker"],"paths":["app/Trash.kt"]}
+```
+
+## 回流和复核
+
+阶段回执可以按以下形式记录实际使用情况。每个编号在一次回执中只能出现一次。`used`、`unused` 和 `error` 必须已经投递。`missed` 只记录漏掉的编号。没有反馈时只统计投递量。
+
+```json
+{"knowledge_feedback":[{"id":"KB-code-0001","result":"error","reason":"定时任务也能写入删除时间，需补查第二处写入点"}]}
+```
+
+必需条目报错时流程暂停，按负责人决定继续或重走需求确认。回执只在通过校验后计入统计。用 `flow.py metrics` 和 `report` 查看条次。准出建议之后的 `knowledge-capture` 接收 `knowledge/feedback.json`，受限反馈只汇总数量。错误触发复核，未采用不代表过期。经验候选按事件去重，单独核对原因、干预与效果，未经确认不生效。
+
+```powershell
+python $kb --root $project intake --candidates workspace/REQ-20261226-trash-001/knowledge/candidates.md
+python $kb --root $project stale --since '上次复核提交'
+python $kb --root $project impact
+```
+
+上面的提交占位符需换成实际提交号。代码合入后先预览，确认影响范围后在 `stale` 末尾加 `--mark`。外部来源变更先同步修订，权限撤回使用 `revoked`。脚本停用已撤权来源，替换由本工具生成且内容未被修改的相关上下文正文，保留历史清单。自行修改过的副本见 `cache.manual_review`，宿主缓存、历史 Git 中的许可引文需由原系统和项目负责人按授权处理。
+
+- 仍成立时运行 `review <编号> refresh --by <确认人> --reason <依据>`。来源变化要重复 `--source` 传入完整列表。到复核日后用 `--review-on` 指定新的日期。引文或结论变化要另建候选。
+- 替代时在新候选上填写 `supersedes`，执行 `activate` 同批更新新旧状态。无后继时用 `retire` 作废，驳回候选用 `reject`。两者保留决定人和原因。复核日只提醒，失效日停止投递。
+- 知识库操作会校验并更新索引，普通校验失败会恢复原文件。中断后先核实剩余的 `.write.lock`、工作区差异和索引。知识库由项目方另行提交。
+- 提交后新需求使用新版本。旧需求保留原提交，`next` 提示已投递依据变化，`impact` 列出受影响的需求和阶段。负责人明确决定换版后才使用 `flow.py revise <需求标识> requirements --refresh-knowledge --reason <决定依据>`，重新确认范围。新旧版本留在流程历史中。
+
+## 验证检索效果
+
+将已人工标注的同一组需求保存为 JSON 数组。下面的编号仅示范格式，评测前要对照所选知识版本和团队可见范围标注。
+
+```json
+[{"stage":"implementation","query":"恢复回收站照片","expected":["KB-code-0001"],"forbidden":["KB-quality-0002"]}]
+```
+
+执行 `kb.py --root <项目> evaluate --commit <知识提交> --domains architecture,code,experience --samples samples.json --k 10`。比较 `baseline` 和 `ranked` 中的召回率、精确率、漏检、无关比例和禁投命中。该对比针对同一批可见条目的排序，图谱和字符预算的最终影响还要核对实际投递清单。没有样本的比率返回空值。

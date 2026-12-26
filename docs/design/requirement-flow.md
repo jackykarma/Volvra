@@ -112,7 +112,7 @@
 
 `status` 取值包括 `preparing`（产品准备或需求修订）、`running`（运行中）、`paused`（暂停等人）、`awaiting-decision`（准出建议和经验候选已交出，等放行决定）、`aborted`（人工终止）。
 
-`knowledge_commit` 固定首次启动时知识库最近一次提交，修订不刷新。现有入口要求项目画像已生效、基线可查、测试环境通过或明确不适用。缺少必要前置条件时应先补齐，全自动也不代替人批准项目画像。工程基线未验证的提示记入 `warnings`。
+`knowledge_commit` 固定首次启动时知识库最近一次提交。普通修订不刷新。只有经负责人决定，执行 `revise <需求标识> requirements --refresh-knowledge --reason <依据>` 才能换版重走需求确认，详见[项目知识分层与维护](knowledge-lifecycle.md)。现有入口要求项目画像已生效、基线可查、测试环境通过或明确不适用。缺少必要前置条件时应先补齐，全自动也不代替人批准项目画像。工程基线未验证的提示记入 `warnings`。
 
 ## 5. 阶段回执
 
@@ -278,7 +278,7 @@ Cursor 源清单列出公共、总控和团队技能目录。安装脚本先检�
 - `delivery-flow/stages.json`：阶段定义、结论行取值、回环上限。
 - `delivery-flow/scripts/flow.py`：状态机和门禁，命令见第 7 节，另有 `abort`。
 - `delivery-flow/scripts/test_flow.py`：门禁测试，运行 `python -m unittest discover -s delivery-flow/scripts`。
-- 接入项目知识库：入口固定 `knowledge_commit` 并给出画像警告，`next` 输出上下文包命令，`complete` 核对投递清单的版本，`release-gate` 之后新增 `knowledge-capture` 阶段。设计见 `docs/design/data-layer.md`。
+- 接入项目知识库：入口核实已提交的画像并固定 `knowledge_commit`，`next` 输出上下文包命令，`complete` 核对投递清单的版本，`release-gate` 之后新增 `knowledge-capture` 阶段。设计见 `docs/design/data-layer.md`。
 - `delivery-flow/skills/volvra-flow-owner/SKILL.md` 定义主会话调度方式。五个团队 Owner 技能负责选择并执行专业技能。
 - `AGENTS.md`：补充总控的位置说明。
 

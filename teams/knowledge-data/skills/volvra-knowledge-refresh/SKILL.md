@@ -26,7 +26,8 @@ description: 合入后复核。代码合入主干后或链接来源改版后，�
 - 运行 `python teams/knowledge-data/scripts/kb.py stale --since <上次复核的提交号>`，查看列表。确认范围后再加 `--mark`，把它们改为 `stale`。
 - 链接来源改版时，用 `rg` 在 `entries/` 中搜索该来源编号，列出引用它的条目。
 - 对本次合入改动的模块，检查 `code-map.md` 中对应的行。
-- 装了 code-review-graph 时，可以先 `code-review-graph update`，再用 `impact` 对本次改动的文件找出受影响的调用方（参数以 `--help` 为准），再检查引用这些调用方的条目。
+- `stale` 自动核对已启用的图谱，`indirect` 列出间接影响。未启用或降级时用 `rg` 和 Git 历史补查调用方。
+- 外部来源变化先运行 `source-sync`。检查复核日、失效日和回执报错。运行 `kb.py impact` 列出受影响的在途需求。
 
 ### 2. 逐条核实
 
@@ -37,9 +38,11 @@ description: 合入后复核。代码合入主干后或链接来源改版后，�
 | 结论仍然成立 | 来源的提交号或修订号更新为当前值；确认人同意后恢复为 `active` |
 | 结论变了 | 写一个新候选，用 `supersedes` 指向旧条目；旧条目在新候选确认后改为 `superseded` |
 | 查不清 | 保持 `stale`，写明查不清的原因，交确认人 |
-| 对象已经不存在 | 写明删除它的提交，交确认人决定是否改为 `superseded` |
+| 对象已经不存在 | 记录删除提交。负责人确认无后继时执行 `review <编号> retire --by <确认人> --reason <依据>`。有后继时由新条目的 `supersedes` 指向旧编号 |
 
 “结论仍然成立”也要有核实记录，不能因为改动看起来很小就直接恢复。
+
+按 `docs/design/knowledge-lifecycle.md` 复核和替代。只有确认人同意才能用 `review ... refresh` 恢复生效，更新来源时重复 `--source` 传入完整引用集。
 
 ### 3. 更新代码地图
 

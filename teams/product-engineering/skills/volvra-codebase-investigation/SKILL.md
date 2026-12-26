@@ -64,7 +64,7 @@ description: 存量代码调查。在改动存量代码之前，复现当前行�
 
 调用方多、靠搜索难以找全时，可以用 code-review-graph 辅助。前提是本机已用 pip 或 uv 安装，且负责人同意使用：
 
-- 用 `code-review-graph build --data-dir <仓库外目录>` 构建图谱，代码变化后用 `update` 增量更新。
+- 按 `teams/knowledge-data/standards/graph.md` 核对本机授权，用 `kb.py graph ensure --commit <代码基线> --seed <文件或符号>` 复用或增量更新图谱。调查发现新模块时将路径或符号写入需求的 `context/<阶段>.scope.json`，请总控用原命令补查，保留两次清单。
 - 用 `query callers_of` 查调用方，用 `impact` 查改动波及的范围，`search` 按名称找符号。参数以本机 `code-review-graph --help` 为准。
 - 不执行 `code-review-graph install`，它会写入 git 钩子和各平台配置。
 - 图谱基于语法分析，看不到依赖注入、反射、动态路由和跨语言调用。它给出的结果只算候选，回源码核实后才能标为“已验证”；图谱没有列出的调用方不能当作不存在。报告中写明使用的版本。

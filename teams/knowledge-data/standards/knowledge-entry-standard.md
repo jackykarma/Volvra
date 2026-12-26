@@ -48,13 +48,28 @@
 | `id` | `KB-<领域>-<四位序号>` | 唯一；领域与 `domain` 一致 |
 | `domain` | product、domain、ux、ui、architecture、code、quality、experience | 与所在目录一致 |
 | `ownership` | project、business | 业务知识至少引用一条 `raw/` 或已登记来源 |
-| `status` | candidate、active、stale、superseded | `active` 必须有确认人和日期 |
+| `status` | candidate、active、stale、superseded、retired | `active` 必须有确认人和日期 |
 | `confidence` | verified、inferred、unknown | 含义与存量代码调查的“已验证、推断、未知”一致 |
 | `sources` | 至少一条 | 见 B 节 |
 | `applies_when` | 一句话写明适用条件 | 不能为空 |
 | `restricted` | none、quality | `quality` 只投递给质量团队的阶段 |
 | `confirmed_by`、`confirmed_at` | 确认人、`yyyy-MM-dd` | 候选可以写 `none` |
 | `supersedes` | 被本条替代的条目编号，或 `none` | 候选可以指向仍然生效的条目；本条为 `active` 时，被替代的条目状态必须为 `superseded` |
+
+### 可选检索字段
+
+知识所属专业用 `domain`，适用层级用 `level`，决定权用 `ownership`。质量和经验都可跨层级。L0 是插件标准，不写入项目条目。
+
+| 字段 | 取值和用途 |
+| :--- | :--- |
+| `level` | L1 项目全局、L2 业务场景、L3 模块约定、L4 实现事实。旧条目按领域推定，架构 L3、代码 L4、其他 L2 |
+| `scope`、`applies_when` | 前者可写范围，后者必填，写清条件和边界 |
+| `modules`、`features`、`entities`、`actions`、`aliases`、`symbols` | 单层列表，分别记录模块、功能、实体、动作、别名和符号。不填写空列表 |
+| `required` | `true` 或 `false`。L1 和显式必需条目跨阶段优先投递，仍受受限标记约束 |
+| `related_entries`、`requires`、`conflicts_with` | 编号列表，分别表示一跳相关、必须同时投递的依赖、需要并列裁定的冲突。公开条目不能指向质量受限条目 |
+| `review_on`、`expires_on` | yyyy-MM-dd。复核日到期时提醒，失效日当天起停止投递。复核后需填写下次日期 |
+| `reference` | 链接候选标为 `true`，只留定位、修订和获准的逐字引文 |
+| `retired_by`、`retired_at`、`retired_reason` | 作废或驳回必须有负责人、日期和依据。保留原内容和生效记录 |
 
 ### B. 来源写法
 
@@ -63,7 +78,7 @@
 | 仓库文件 | `路径#定位@提交号` | 提交存在，文件在该提交中存在。不带提交号不通过 |
 | 需求产物 | `workspace/<需求标识>/...#定位`，可加 `@提交号` | 不带提交号时文件必须存在 |
 | 原始资料 | `raw/文件名#定位` | 文件存在 |
-| 外部来源 | `SRC-编号#定位@修订` | 编号已在 `sources.md` 登记 |
+| 外部来源 | `SRC-编号#定位@修订` | 编号已登记，定位和修订不可缺省。试读与授权范围见 [来源接入](intake.md) |
 | 整理层 | 不允许 | `wiki/` 下的页面不能作为来源 |
 
 ### C. 正文
@@ -83,7 +98,9 @@
 | candidate → active | 确认人 | 填写 `confirmed_by`、`confirmed_at`，在 `log.md` 追加 `confirm` 记录 |
 | active → stale | `kb.py stale --mark` 或复核者 | 引用的文件在来源提交之后改过，等待重新核实 |
 | stale → active | 复核者核实后，确认人同意 | 更新来源的提交号；结论有变化时按新条目走确认 |
-| active → superseded | 确认人 | 新条目写 `supersedes`，旧条目保留，不删除 |
+| active 或 stale → superseded | 确认人 | 新条目写 `supersedes`，生效时同批变更旧条目，保留历史 |
+| active 或 stale → retired | 确认人 | 无后继的规则用 `review ... retire` 作废 |
+| candidate → retired | 确认人 | 驳回候选用 `review ... reject`，记录原因 |
 
 两个生效条目结论相反时，两条都保留，在各自的“例外与反例”中写明对方编号，交确认人裁定。不按新旧、数量或模型判断自动选择。
 

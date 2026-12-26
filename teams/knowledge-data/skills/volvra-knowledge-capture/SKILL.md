@@ -17,7 +17,7 @@ description: 经验沉淀。一个需求结束后，从技术方案、存量代�
 
 **输入**：`workspace/<需求标识>/` 下的需求产物；需求固定的知识库版本（`flow/state.json` 中的 `knowledge_commit`）；本需求用到的上下文包清单 `context/*.json`。
 
-**输出**：`workspace/<需求标识>/knowledge/candidates.md`，列出候选条目的完整内容。候选在人确认后才写入 `.volvra/knowledge/`，本技能不直接修改知识库。
+**输出**：`workspace/<需求标识>/knowledge/candidates.md`，列出候选条目的完整内容。本阶段不直接写知识库。负责人同意收录后在流程外执行 `kb.py intake --candidates workspace/<需求标识>/knowledge/candidates.md` 导入候选，再按实际确认结果执行 `review`。
 
 ## 流程
 
@@ -33,7 +33,7 @@ description: 经验沉淀。一个需求结束后，从技术方案、存量代�
 | `engineering/technical-decisions.json`（流程提供时） | 按编号核对首次选择、历次修订、各构建验证结果和缺陷归因。按 `docs/design/technical-decisions.md` 在回执中逐项写 `decision_updates`。未验证的保持未验证，验证通过的修订不能算作初版通过 |
 | 缺陷单与复验 | 根因、触发条件、怎样发现的、修复方式 |
 | 验收与准出 | 未验证项、带条件放行的条件 |
-| 上下文包清单 | 投递了但被证明错误或过时的条目 |
+| 上下文清单和 `knowledge/feedback.json`（如有） | 核对采纳、有误、漏检、未用和回执原因。有误交复核，漏检补评测样本，未用不代表过期。受限内容由质量团队按原权限复核 |
 
 ### 2. 按事件归组
 

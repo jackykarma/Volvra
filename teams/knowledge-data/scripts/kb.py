@@ -17,13 +17,22 @@
 """
 
 import argparse
+import io
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from datetime import datetime
 from pathlib import Path
+
+import kb_graph
+import kb_intake
+import kb_search
+import kb_lifecycle
+import kb_delivery
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 TEMPLATE_DIR = SCRIPT_DIR.parent / "templates" / "knowledge"
@@ -32,7 +41,7 @@ DOMAINS = ("product", "domain", "ux", "ui", "architecture", "code", "quality", "
 MODE_DOMAINS = ("product", "domain", "ux", "ui")
 MODES = ("链接", "聚合", "共建", "待定")
 LINK_MODE = "链接"
-STATUSES = ("candidate", "active", "stale", "superseded")
+STATUSES = ("candidate", "active", "stale", "superseded", "retired")
 PROFILE_STATUSES = ("candidate", "active")
 CONFIDENCES = ("verified", "inferred", "unknown")
 OWNERSHIPS = ("project", "business")
@@ -45,7 +54,6 @@ PROFILE_KEYS = ("status", "base_commit", "profile_version", "confirmed_by", "con
 ID_PATTERN = re.compile(r"KB-([a-z]+)-(\d{4})")
 SRC_ID_PATTERN = re.compile(r"SRC-[0-9A-Za-z][0-9A-Za-z-]*")
 COMMIT_PATTERN = re.compile(r"[0-9a-f]{7,40}")
-DATE_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}")
 RID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*")
 LINK_PATTERN = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 COMMENT_PATTERN = re.compile(r"<!--.*?-->", re.S)
@@ -55,7 +63,7 @@ DEFAULT_MAX_CHARS = 60000
 STALE_NOTE = "可能过时"
 
 
-class KbError(Exception):
+class KbError(ValueError):
     """知识库命令无法执行时抛出，main 会把它转成失败输出。"""
 
 
@@ -67,7 +75,8 @@ class GitOps:
 
     def _run(self, *args):
         return subprocess.run(
-            ["git", *args], cwd=self.root, capture_output=True, text=True, encoding="utf-8", errors="replace"
+            ["git", *args], cwd=self.root, capture_output=True, text=True, encoding="utf-8", errors="replace",
+            env={**os.environ, "GIT_NO_LAZY_FETCH": "1", "GIT_TERMINAL_PROMPT": "0"}
         )
 
     def commit_exists(self, rev):
@@ -82,11 +91,57 @@ class GitOps:
             raise KbError(f"读取 {rev}:{path} 失败：{result.stderr.strip()}")
         return result.stdout
 
-    def list_files(self, rev, prefix):
-        result = self._run("ls-tree", "-r", "-z", "--name-only", rev, "--", prefix)
-        if result.returncode != 0:
-            raise KbError(f"列出 {rev}:{prefix} 失败：{result.stderr.strip()}")
-        return [path for path in result.stdout.split("\0") if path]
+    def knowledge_snapshot(self, rev):
+        """只批量读取依据层和来源表，既不加载 raw 材料，也不以当前索引替代固定提交。"""
+        if not COMMIT_PATTERN.fullmatch(rev):
+            raise KbError("知识版本无效")
+        listing = self._run("ls-tree", "-rz", rev, "--", f"{KB_DIR}/profile.md",
+                            f"{KB_DIR}/sources.md", f"{KB_DIR}/entries")
+        if listing.returncode:
+            raise KbError(f"无法列出固定知识版本 {rev}")
+        objects = {}
+        for line in listing.stdout.split("\0"):
+            info, _, path = line.partition("\t")
+            if not path.endswith(".md"):
+                continue
+            mode, kind, oid = info.split()
+            if kind != "blob" or not mode.startswith("100"):
+                raise KbError("知识依据必须为普通文件")
+            objects[path] = oid
+        data = subprocess.run(["git", "cat-file", "--batch"], cwd=self.root, capture_output=True,
+                              env={**os.environ, "GIT_NO_LAZY_FETCH": "1", "GIT_TERMINAL_PROMPT": "0"},
+                              input="".join(f"{oid}\n" for oid in objects.values()).encode("ascii"))
+        if data.returncode:
+            raise KbError(f"无法批量读取固定知识版本 {rev}")
+        stream = io.BytesIO(data.stdout)
+        snapshot = {}
+        for path, oid in objects.items():
+            header = stream.readline().decode("ascii").split()
+            if len(header) != 3 or header[:2] != [oid, "blob"]:
+                raise KbError(f"缺少知识对象：{path}")
+            text = stream.read(int(header[2])).decode("utf-8-sig")
+            if stream.read(1) != b"\n":
+                raise KbError(f"知识对象不完整：{path}")
+            snapshot[path] = text.replace("\r\n", "\n")
+        return snapshot
+
+    def head(self):
+        result = self._run("rev-parse", "--verify", "HEAD")
+        return result.stdout.strip() if result.returncode == 0 else None
+
+    def resolve_commit(self, value):
+        if not COMMIT_PATTERN.fullmatch(value):
+            raise KbError("代码版本需为提交号")
+        result = self._run("rev-parse", "--verify", f"{value}^{{commit}}")
+        if result.returncode:
+            raise KbError(f"代码提交不存在：{value}")
+        return result.stdout.strip()
+
+    def changed_files(self, since, through="HEAD"):
+        result = self._run("diff", "--no-renames", "--name-only", "-z", since, through)
+        if result.returncode:
+            raise KbError("无法读取版本差异")
+        return set(result.stdout.rstrip("\0").split("\0")) - {""}
 
     def changed_since(self, rev, path):
         """rev 之后到 HEAD 之间 path 有改动时返回 True，无法比较时返回 None。"""
@@ -100,11 +155,19 @@ def read_text(path):
     return path.read_text(encoding="utf-8-sig")
 
 
-def write_json(path, data):
+def atomic_write(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    tmp.replace(path)
+    tmp = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
+    try:
+        with tmp:
+            tmp.write(data)
+        os.replace(tmp.name, path)
+    finally:
+        Path(tmp.name).unlink(missing_ok=True)
+
+
+def write_json(path, data):
+    atomic_write(path, (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
 
 
 def is_none(value):
@@ -133,6 +196,8 @@ def parse_front_matter(text):
         if not pair:
             raise ValueError(f"第 {index} 行不是“键: 值”格式")
         key, value = pair.group(1), pair.group(2).strip()
+        if key in meta:
+            raise ValueError(f"第 {index} 行重复字段 {key}")
         meta[key] = value if value else []
     raise ValueError("元数据块没有结束的 ---")
 
@@ -196,6 +261,10 @@ def markdown_tables(text):
 
 
 class Knowledge:
+    DOMAINS = DOMAINS
+    parse_front_matter = staticmethod(parse_front_matter)
+    split_source = staticmethod(split_source)
+
     def __init__(self, root, git):
         self.root = Path(root)
         self.git = git
@@ -230,6 +299,63 @@ class Knowledge:
             created.append(f"{name}/")
         return created
 
+    def snapshot(self):
+        """覆盖构造变更前的读取窗口，防止旧复核结果覆盖并发提交的撤销。"""
+        return {self.rel(path): (stat.st_ino, stat.st_size, stat.st_mtime_ns)
+                for path in self.kb.rglob("*")
+                if path.is_file() and path.name not in (".write.lock", "index.json")
+                for stat in (path.stat(),)}
+
+    def watch(self):
+        self._observed = self.snapshot()
+
+    def apply_changes(self, changes, operation, summary):
+        """同批写入条目和日志，校验失败时恢复原文件。"""
+        if not changes:
+            return
+        self.require_kb()
+        log = self.kb / "log.md"
+        root = self.kb.resolve()
+        if root != self.root.resolve() / KB_DIR:
+            raise ValueError("知识库目录不能指向其他位置")
+        for path in [*changes, log, self.kb / "index.json"]:
+            if not path.resolve().is_relative_to(root) or path.resolve() != root / path.relative_to(self.kb):
+                raise ValueError(f"写入位置越界或链接重定向：{path}")
+        if not re.fullmatch("[a-z-]+", operation) or len(summary) > 500 or len(summary.splitlines()) != 1:
+            raise ValueError("操作日志需要操作名和单行摘要")
+        lock = self.kb / ".write.lock"
+        try:
+            handle = lock.open("x")
+        except FileExistsError as exc:
+            raise ValueError("知识库正在写入，先核实 .write.lock") from exc
+        try:
+            expected = getattr(self, "_observed", None)
+            self._observed = None
+            if expected is not None and self.snapshot() != expected:
+                raise ValueError("知识库在准备期间有变化，请重新读取后复核")
+            before = {p: p.read_bytes() if p.exists() else None for p in [*changes, log]}
+            previous = read_text(log) if log.exists() else "# 知识库日志"
+            addition = f"\n\n## [{datetime.now():%Y-%m-%d}] {operation} | {summary}\n"
+            pending = {**changes, log: previous.rstrip() + addition}
+            written = []
+            try:
+                for path, content in pending.items():
+                    atomic_write(path, content.encode("utf-8"))
+                    written.append(path)
+                errors = self.check()
+                if errors:
+                    raise ValueError("\n".join(errors))
+            except BaseException:
+                for path in reversed(written):
+                    if before[path] is None:
+                        path.unlink(missing_ok=True)
+                    else:
+                        atomic_write(path, before[path])
+                raise
+        finally:
+            handle.close()
+            lock.unlink(missing_ok=True)
+
     def entry_files(self):
         base = self.kb / "entries"
         return sorted(base.rglob("*.md")) if base.is_dir() else []
@@ -262,6 +388,8 @@ class Knowledge:
                 for row in table["rows"]:
                     sid = row.get("来源编号", "")
                     if SRC_ID_PATTERN.fullmatch(sid):
+                        if sid in registered:
+                            errors.append(f"sources.md：重复来源编号 {sid}")
                         registered[sid] = row.get("领域", "")
                     elif not is_none(sid):
                         errors.append(f"sources.md：来源编号 {sid} 格式不对，应为 SRC-<编号>")
@@ -309,9 +437,9 @@ class Knowledge:
     @staticmethod
     def check_confirmation(rel, meta):
         errors = []
-        if is_none(meta.get("confirmed_by", "")):
+        if not isinstance(meta.get("confirmed_by"), str) or is_none(meta["confirmed_by"]):
             errors.append(f"{rel}：生效前必须写明确认人 confirmed_by")
-        if not DATE_PATTERN.fullmatch(str(meta.get("confirmed_at", ""))):
+        if not kb_lifecycle.real_date(meta.get("confirmed_at", "")):
             errors.append(f"{rel}：confirmed_at 应为 yyyy-MM-dd 格式的确认日期")
         return errors
 
@@ -350,6 +478,7 @@ class Knowledge:
                 scalars[key] = ""
             else:
                 scalars[key] = meta[key]
+        errors.extend(f"{rel}：{error}" for error in kb_lifecycle.validate(meta))
         domain = scalars["domain"]
         if domain not in DOMAINS:
             errors.append(f"{rel}：domain 应为 {'、'.join(DOMAINS)} 之一")
@@ -374,6 +503,9 @@ class Knowledge:
             errors.append(f"{rel}：sources 至少要有一条")
             return errors
         for ref in sources:
+            target, anchor, revision = split_source(ref)
+            if source_kind(target) == "registered" and (not anchor or not revision):
+                errors.append(f"{rel}：外部引用需要定位和修订")
             errors.extend(self.check_source(rel, ref, registered))
         if scalars["ownership"] == "business" and not any(
             source_kind(split_source(ref)[0]) in ("raw", "registered") for ref in sources
@@ -399,6 +531,7 @@ class Knowledge:
                 errors.append(f"{rel}：supersedes 指向的条目 {target} 不存在")
             elif meta.get("status") == "active" and by_id[target][1].get("status") != "superseded":
                 errors.append(f"{rel}：被替代的条目 {target} 状态应改为 superseded")
+        errors.extend(kb_lifecycle.check_links(entries, by_id))
         return errors
 
     def check_wiki(self, entries):
@@ -438,10 +571,18 @@ class Knowledge:
 
     @staticmethod
     def index_data(entries, modes):
-        keys = ("id", "domain", "ownership", "status", "confidence", "restricted", "applies_when", "supersedes")
+        keys = (*REQUIRED_KEYS, *kb_lifecycle.EXTRA_KEYS)
+        reverse = {}
+        for _, meta, _ in entries:
+            for key in ("sources", "modules", "symbols", "features", "entities", "aliases", "actions", "related_entries"):
+                for value in meta.get(key, []):
+                    term = split_source(value)[0] if key == "sources" else value
+                    reverse.setdefault(key, {}).setdefault(term, []).append(meta["id"])
         return {
             "modes": {domain: modes.get(domain) for domain in MODE_DOMAINS},
-            "entries": [{"path": rel, **{key: meta.get(key) for key in keys}} for rel, meta, _ in entries],
+            "reverse": reverse,
+            "entries": [{"path": rel, **{key: meta[key] for key in keys if key in meta},
+                         "level": kb_search.level(meta)} for rel, meta, _ in entries],
         }
 
     @staticmethod
@@ -457,23 +598,11 @@ class Knowledge:
                 targets.append((target, rev))
         return targets
 
-    def stale(self, since, mark):
-        self.require_kb()
-        if not self.git.commit_exists(since):
-            raise KbError(f"提交 {since} 在仓库中不存在")
-        entries, errors = self.load_entries()
-        found = []
-        for rel, meta, _ in entries:
-            if meta.get("status") != "active":
-                continue
-            changed = [target for target, _ in self.tracked_targets(meta) if self.git.changed_since(since, target)]
-            if not changed:
-                continue
-            found.append({"id": meta.get("id"), "path": rel, "changed": changed})
-            if mark:
-                path = self.kb / rel
-                path.write_text(replace_status(read_text(path), "stale"), encoding="utf-8")
-        return {"since": since, "marked": mark, "stale": found, "unparsed": errors}
+    def stale(self, since, mark, reported=()):
+        try:
+            return kb_lifecycle.find_stale(self, since, mark, reported)
+        except ValueError as exc:
+            raise KbError(str(exc)) from exc
 
     def status(self):
         self.require_kb()
@@ -482,13 +611,21 @@ class Knowledge:
         entries, errors = self.load_entries()
         by_status = {status: 0 for status in STATUSES}
         active_by_domain = {domain: 0 for domain in DOMAINS}
-        candidates, stale = [], []
+        candidates, stale, retired, due = [], [], [], []
+        levels = dict.fromkeys(("L1", "L2", "L3", "L4"), 0)
         for rel, meta, _ in entries:
             status = meta.get("status")
             if status in by_status:
                 by_status[status] += 1
             if status == "active" and meta.get("domain") in active_by_domain:
                 active_by_domain[meta["domain"]] += 1
+                layer = kb_search.level(meta)
+                if layer in levels:
+                    levels[layer] += 1
+                if kb_lifecycle.due(meta) or kb_lifecycle.expired(meta):
+                    due.append(meta.get("id") or rel)
+            if status == "retired":
+                retired.append(meta.get("id") or rel)
             if status == "candidate":
                 candidates.append(meta.get("id") or rel)
             if status == "stale":
@@ -499,86 +636,33 @@ class Knowledge:
             "undecided_modes": [domain for domain in MODE_DOMAINS if modes.get(domain) in (None, "待定")],
             "by_status": by_status,
             "active_by_domain": active_by_domain,
+            "active_by_level": levels, "retired": retired, "review_due": due,
             "candidates": candidates,
             "stale": stale,
             "problems": source_errors + profile_errors + errors,
         }
 
-    def pack(self, rid, stage, commit, domains, include_restricted, max_chars):
+    def pack(self, rid, stage, commit, domains, include_restricted, max_chars, *, query="", required=(), code_commit=None):
         if not RID_PATTERN.fullmatch(rid) or not RID_PATTERN.fullmatch(stage):
             raise KbError("需求标识和阶段名只能包含字母、数字和短横线")
-        unknown = [domain for domain in domains if domain not in DOMAINS]
-        if unknown:
-            raise KbError(f"未知的领域：{', '.join(unknown)}")
-        if not self.git.commit_exists(commit):
+        if not domains or any(domain not in DOMAINS for domain in domains):
+            raise KbError("领域列表为空或包含未知领域")
+        if not COMMIT_PATTERN.fullmatch(commit) or not self.git.commit_exists(commit):
             raise KbError(f"知识库版本 {commit} 在仓库中不存在")
-        files = self.git.list_files(commit, KB_DIR)
-        profile_path = f"{KB_DIR}/profile.md"
-        profile = self.git.show(commit, profile_path).strip() if profile_path in files else None
-        candidates, unparsed = self.pack_candidates(commit, files, domains, include_restricted)
-        blocks, delivered, omitted = [], [], []
-        used = len(profile or "")
-        for item in candidates:
-            block = self.render_entry(item)
-            if used + len(block) > max_chars:
-                omitted.append(item["id"])
-                continue
-            used += len(block)
-            blocks.append(block)
-            delivered.append({"id": item["id"], "path": item["path"], "possibly_stale": item["possibly_stale"]})
-        text = self.render_pack(rid, stage, commit, domains, profile, blocks, omitted)
-        out_dir = self.root / "workspace" / rid / "context"
-        out_dir.mkdir(parents=True, exist_ok=True)
-        (out_dir / f"{stage}.md").write_text(text, encoding="utf-8")
-        manifest = {
-            "requirement_id": rid,
-            "stage": stage,
-            "knowledge_commit": commit,
-            "domains": list(domains),
-            "include_restricted": include_restricted,
-            "max_chars": max_chars,
-            "profile": profile is not None,
-            "delivered": delivered,
-            "omitted": omitted,
-            "unparsed": unparsed,
-            "chars": len(text),
-        }
-        write_json(out_dir / f"{stage}.json", manifest)
+        if include_restricted:
+            rules = SCRIPT_DIR.parents[2] / "delivery-flow/stages.json"
+            config = json.loads(read_text(rules))["stages"]
+            if config.get(stage, {}).get("owner") != "volvra-qa-owner":
+                raise KbError("仅质量团队阶段可投递受限条目")
+        text, manifest = kb_delivery.assemble(self, rid, stage, commit, domains, include_restricted, max_chars,
+                                              query, required, code_commit)
+        kb_delivery.write_pack(self, rid, stage, text, manifest, atomic_write, write_json)
         return manifest
-
-    def pack_candidates(self, commit, files, domains, include_restricted):
-        prefix = f"{KB_DIR}/entries/"
-        items, unparsed = [], []
-        for path in files:
-            if not path.startswith(prefix) or not path.endswith(".md"):
-                continue
-            try:
-                meta, body = parse_front_matter(self.git.show(commit, path))
-            except ValueError:
-                unparsed.append(path)
-                continue
-            if meta.get("status") != "active" or meta.get("domain") not in domains:
-                continue
-            restricted = meta.get("restricted", "none")
-            if restricted != "none" and not (restricted == "quality" and include_restricted):
-                continue
-            possibly_stale = [
-                target for target, rev in self.tracked_targets(meta) if rev and self.git.changed_since(rev, target)
-            ]
-            items.append({
-                "id": meta.get("id") or path,
-                "path": path,
-                "meta": meta,
-                "body": body.strip(),
-                "possibly_stale": possibly_stale,
-            })
-        items.sort(key=lambda item: (domains.index(item["meta"]["domain"]), str(item["id"])))
-        return items, unparsed
 
     @staticmethod
     def render_entry(item):
         meta = item["meta"]
-        title = f"### {item['id']}（{meta.get('domain')}，{meta.get('confidence')}）"
+        title = f"### {item['id']}（{kb_search.level(meta)}，{meta.get('domain')}，{meta.get('confidence')}）"
         if item["possibly_stale"]:
             title += f"　{STALE_NOTE}：{', '.join(item['possibly_stale'])}"
         sources = meta.get("sources") if isinstance(meta.get("sources"), list) else []
@@ -586,6 +670,8 @@ class Knowledge:
             title,
             "",
             f"- 适用条件：{meta.get('applies_when')}",
+            f"- 命中依据：{'、'.join(item['reasons']) or '阶段领域'}",
+            *([f"- 冲突待裁定：{'、'.join(meta['conflicts_with'])}"] if meta.get("conflicts_with") else []),
             f"- 来源：{'；'.join(sources)}",
             "",
             item["body"],
@@ -631,9 +717,27 @@ def build_parser():
     sub.add_parser("init", help="建立知识库目录骨架，已存在的文件不覆盖")
     sub.add_parser("check", help="检查格式与引用，通过后生成 index.json")
     sub.add_parser("status", help="输出条目和接入模式的统计")
+    kb_intake.register(sub)
+    kb_graph.register(sub)
 
-    stale = sub.add_parser("stale", help="找出引用的文件在指定提交之后改过的生效条目")
+    review = sub.add_parser("review", help="根据负责人已作出的决定生效、复核、作废或驳回")
+    review.add_argument("entry")
+    review.add_argument("decision", choices=("activate", "refresh", "retire", "reject"))
+    review.add_argument("--by", required=True, help="实际确认人")
+    review.add_argument("--reason", required=True, help="决定及证据位置")
+    review.add_argument("--source", action="append", help="更新后的完整来源列表，每项一次")
+    review.add_argument("--review-on", help="下次复核日期")
+    impact = sub.add_parser("impact", help="检查在途需求的投递清单与现行知识的差异")
+    impact.add_argument("--requirement")
+    evaluate = sub.add_parser("evaluate", help="从固定提交读取已生效条目，对比原始与新排序")
+    evaluate.add_argument("--samples", type=Path, required=True)
+    evaluate.add_argument("--commit", required=True)
+    evaluate.add_argument("--domains", required=True)
+    evaluate.add_argument("--include-restricted", action="store_true")
+    evaluate.add_argument("--k", type=int, default=10)
+    stale = sub.add_parser("stale", help="检查代码、外部修订、复核日期和错误反馈")
     stale.add_argument("--since", required=True, help="上次复核时的提交号")
+    stale.add_argument("--reported", action="append", default=[], help="反馈有误的条目编号，可重复传入")
     stale.add_argument("--mark", action="store_true", help="把找到的条目改为 stale")
 
     pack = sub.add_parser("pack", help="按阶段组装上下文包")
@@ -642,6 +746,9 @@ def build_parser():
     pack.add_argument("--commit", required=True, help="需求启动时固定的知识库提交号")
     pack.add_argument("--domains", required=True, help="逗号分隔的领域列表")
     pack.add_argument("--include-restricted", action="store_true", help="包含只给质量团队的条目")
+    pack.add_argument("--query", default="", help="补查时添加的检索词")
+    pack.add_argument("--require", action="append", default=[], help="必需条目编号，可重复传入")
+    pack.add_argument("--code-commit", help="供图谱核对的构建提交号")
     pack.add_argument("--max-chars", type=int, default=DEFAULT_MAX_CHARS, help="上下文包的字符上限")
     return parser
 
@@ -658,13 +765,40 @@ def dispatch(kb, args):
         print_json(kb.status())
         return 0
     if args.command == "stale":
-        print_json({"ok": True, **kb.stale(args.since, args.mark)})
+        print_json({"ok": True, **kb.stale(args.since, args.mark, args.reported)})
         return 0
-    if args.command == "pack":
+    if args.command == "review":
+        print_json(kb_lifecycle.review(kb, args.entry, args.decision, args.by, args.reason, args.source, args.review_on))
+        return 0
+    if args.command == "impact":
+        report = kb_lifecycle.impact(kb, args.requirement)
+        print_json(report)
+        return 0 if report["ok"] else 1
+    if args.command in ("pack", "evaluate"):
         domains = [domain.strip() for domain in args.domains.split(",") if domain.strip()]
-        manifest = kb.pack(args.requirement, args.stage, args.commit, domains, args.include_restricted, args.max_chars)
-        print_json({"ok": True, **manifest})
-        return 0
+        if args.command == "evaluate":
+            if not COMMIT_PATTERN.fullmatch(args.commit) or not domains or set(domains) - set(DOMAINS):
+                raise KbError("领域或提交号无效")
+            _, entries, _, _ = kb_delivery.catalog(kb, args.commit, args.include_restricted)
+            items = [e for e in entries.values() if e["required"] or e["meta"]["domain"] in domains]
+            print_json(kb_search.evaluate(items, json.loads(read_text(args.samples)), domains, args.k))
+            return 0
+        manifest = kb.pack(args.requirement, args.stage, args.commit, domains, args.include_restricted, args.max_chars,
+                           query=args.query, required=args.require, code_commit=args.code_commit)
+        ok = not manifest["missing_required"]
+        print_json({"ok": ok, **manifest})
+        return 0 if ok else 1
+    if args.command == "graph" or getattr(args, "intake_command", False):
+        module = kb_graph if args.command == "graph" else kb_intake
+        if args.command in ("source-sync", "intake"):
+            kb.watch()
+        data = module.dispatch(kb, args)
+        if args.command == "source-sync":
+            denied = {s["id"] for s in data["sources"] if s["status"] in kb_lifecycle.DENIED}
+            if denied:
+                data["cache"] = kb_delivery.revoke_cached(kb.root, denied, atomic_write)
+        print_json(data)
+        return 0 if data.get("ok", True) else 1
     raise KbError(f"未知命令：{args.command}")
 
 
@@ -674,7 +808,7 @@ def main(argv=None):
     try:
         root = args.root if args.root is not None else Path.cwd()
         return dispatch(Knowledge(root, GitOps(root)), args)
-    except KbError as exc:
+    except (ValueError, OSError) as exc:
         print_json({"ok": False, "errors": [str(exc)]})
         return 2
 

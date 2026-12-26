@@ -36,6 +36,7 @@ import document_history
 import engineering_evidence
 import engineering_metrics
 import engineering_quality
+import knowledge_flow
 import product_records
 import qa_evidence
 import quality_gates
@@ -454,7 +455,13 @@ class Flow:
             )
         if not base or not self.git.commit_exists(base.group(1)):
             blocks.append("知识库：项目画像的 base_commit 在仓库中找不到。处理：以骨架提交或接入基线重新登记 base_commit")
-        if not self.git.last_commit(KNOWLEDGE_DIR):
+        pinned = self.git.last_commit(KNOWLEDGE_DIR)
+        if pinned and isinstance(self.git, GitOps):
+            result = subprocess.run(["git", "show", f"{pinned}:{KNOWLEDGE_DIR}/profile.md"], cwd=self.root,
+                                    capture_output=True, encoding="utf-8-sig", errors="replace")
+            if result.returncode or result.stdout != text.lstrip("\ufeff"):
+                blocks.append("知识库：项目画像与固定提交不一致，请先提交已确认的画像")
+        if not pinned:
             blocks.append(f"知识库：{KNOWLEDGE_DIR}/ 尚未提交，无法固定知识库版本。处理：确认画像后提交该目录")
 
         test_rows = table_column(section_text(text, PROFILE_TEST_SECTION), "类别")
@@ -519,6 +526,7 @@ class Flow:
             "requirement_id": rid, "mode": "auto" if auto else "semi",
             "status": "preparing", "stage": "entry", "revision": 0,
             "flags": {}, "confirmations": {}, "baselines": {}, "build_commit": None,
+            "knowledge_usage": [],
             "documents": {"version": 1, "records": [], "objects": {}},
             "evidence": {"version": 1, "runs": {}},
             "design_guards": {"version": 2},
@@ -567,6 +575,11 @@ class Flow:
         self.git.ensure_branch(f"artifact/{rid}")
         state.update(status="running", stage=self.next_stage(flags, None), flags=flags, warnings=warnings)
         state.setdefault("knowledge_commit", self.git.last_commit(KNOWLEDGE_DIR))
+        if "knowledge_usage" in state and (self.root / ".git").exists():
+            graph = knowledge_flow.run(KB_SCRIPT, self.root, "graph", "ensure")
+            state["knowledge_graph"] = graph.get("status", "fallback")
+            if state["knowledge_graph"] == "fallback":
+                warnings.append("图谱不可用，改用源码检索。" + graph.get("reason", ""))
         self.append_history(state, {"stage": "entry", "result": "pass", "warnings": warnings})
         self.capture_baseline(state, "requirements")
         if has_ui:
@@ -682,7 +695,12 @@ class Flow:
         ]
         if include:
             command.append("--include-restricted")
+        if state.get("build_commit") and stage not in ("implementation", "fix"):
+            command.extend(["--code-commit", state["build_commit"]])
         return {
+            "code_commit": state.get("build_commit") if "--code-commit" in command else None,
+            "scope": f"context/{stage}.scope.json",
+            "feedback_field": "knowledge_feedback",
             "commit": commit,
             "domains": domains,
             "include_restricted": include,
@@ -698,6 +716,18 @@ class Flow:
             technical_decisions.export(self.req_dir(rid), state)
         base = {"requirement_id": rid, "status": state["status"], "mode": state.get("mode", "legacy"),
                 "revision": state.get("revision", 0)}
+        pinned = state.get("knowledge_commit")
+        if (pinned and state.get("status") in ("running", "paused", "awaiting-decision")
+                and (self.root / ".git").exists()
+                and (self.git.last_commit(KNOWLEDGE_DIR) != pinned or any(
+                    r["delivered"] for r in state.get("knowledge_usage", [])) or
+                    (self.req_dir(rid) / "context" / f"{state['stage']}.json").is_file())):
+            report = knowledge_flow.run(KB_SCRIPT, self.root, "impact", "--requirement", rid)
+            if not report.get("ok") or report.get("affected"):
+                base["knowledge_alert"] = {"knowledge_commit": pinned,
+                                           "message": "已投递依据有变化或无法复核，请先判断影响。当前需求保留原版本。",
+                                           "command": ["python", str(KB_SCRIPT), "--root", str(self.root),
+                                                       "impact", "--requirement", rid]}
         if state.get("revision_reason"):
             base["revision_reason"] = state["revision_reason"]
             if "impact" in state:
@@ -727,6 +757,9 @@ class Flow:
         attempt = state["runs"].get(stage, 0) + 1
         self.check_handoff(state)
         inputs = self.inputs(state)
+        if stage == "knowledge-capture" and state.get("knowledge_usage"):
+            write_json(self.req_dir(rid) / "knowledge/feedback.json", knowledge_flow.capture(state))
+            inputs.append("knowledge/feedback.json")
         knowledge = self.knowledge_task(rid, stage, cfg, state)
         if knowledge:
             inputs.append(knowledge["context"])
@@ -1053,12 +1086,17 @@ class Flow:
                     state["stage"] = following
                 if "mode" not in state and stage == "tech-design" and flags["tech_grade"] == "full":
                     pause_reason = "完整级技术方案需要人确认"
+        usage = state.get("knowledge_usage", [])
+        if (usage and usage[-1]["stage"] == stage and usage[-1]["attempt"] == receipt["attempt"]
+                and usage[-1].get("needs_review")):
+            pause_reason = "本阶段反馈必需知识有误，请核实影响并记录决定后再继续"
         if decisions and state["status"] == "running":
             pause_reason = pause_reason or "本阶段有需要人决定的事项"
         if pause_reason and state["status"] == "running":
             state["status"] = "paused"
             state["pause"] = {"reason": pause_reason, "stage": stage, "decisions": decisions,
-                              "needs_answer": verdict == "needs-human" or bool(decisions), "since": now_text()}
+                              "needs_answer": verdict == "needs-human" or bool(decisions)
+                                              or bool(usage and usage[-1].get("needs_review")), "since": now_text()}
         self.append_history(state, {"stage": stage, "result": verdict, "commit": receipt.get("commit"), "decisions": decisions})
         self.schedule_confirmation(state)
         self.save_state(rid, state)
@@ -1190,7 +1228,7 @@ class Flow:
             path = req / rel
             if not path.is_file() or path.stat().st_size == 0:
                 errors.append(f"缺少或为空：{rel}")
-        errors.extend(self.check_context(rid, state, cfg))
+        errors.extend(self.check_context(rid, state, cfg, receipt))
         if cfg.get("isolation"):
             isolation = receipt.get("isolation")
             if isolation not in ISOLATION_VALUES:
@@ -1201,7 +1239,7 @@ class Flow:
                     errors.append(f"隔离降级时，{required[0]} 顶部必须注明“{DEGRADED_NOTE}”")
         return errors
 
-    def check_context(self, rid, state, cfg):
+    def check_context(self, rid, state, cfg, receipt):
         """需要上下文包的阶段，确认已按固定的知识库版本组装。"""
         knowledge = self.knowledge_task(rid, state["stage"], cfg, state)
         if not knowledge:
@@ -1213,9 +1251,17 @@ class Flow:
             manifest = load_json(path)
         except json.JSONDecodeError:
             return [f"{knowledge['manifest']} 不是合法 JSON"]
-        if manifest.get("knowledge_commit") != knowledge["commit"]:
-            return [f"上下文包的知识库版本与需求固定的版本 {knowledge['commit'][:7]} 不一致"]
-        return []
+        if not isinstance(manifest, dict):
+            return ["上下文清单应为 JSON 对象"]
+        errors = knowledge_flow.check(self.req_dir(rid), knowledge, manifest, state, receipt)
+        if not errors and manifest.get("delivered") and (self.root / ".git").exists():
+            report = knowledge_flow.run(KB_SCRIPT, self.root, "impact", "--requirement", rid)
+            if not report.get("ok"):
+                errors.append("知识投递无法复核，请检查当前项目的来源与知识清单")
+            elif any(issue.get("stage") == state["stage"] and issue.get("blocked")
+                     for affected in report["affected"] for issue in affected["issues"]):
+                errors.append("本阶段依据已到期或来源授权撤回，请重新组装上下文")
+        return errors
 
     @staticmethod
     def check_blocking(receipt, *, guarded=False):
@@ -1354,8 +1400,8 @@ class Flow:
         return state
 
     @serialized
-    def revise(self, rid, target, reason):
-        """仅废止受影响的确认及下游结果。保留回执序号、决策档案、知识库版本。"""
+    def revise(self, rid, target, reason, *, refresh_knowledge=False):
+        """默认保留知识版本。人明确要求更新时只能从需求确认开始重新走流程。"""
         state = self.load_state(rid)
         if "mode" not in state or state["status"] not in ("paused", "running"):
             raise FlowError("只能修订已启动且尚未结束的双模式流程")
@@ -1372,6 +1418,15 @@ class Flow:
                                changed == "requirements"):
             raise FlowError("请先完成需求确认，且需求必须包含用户界面")
         state["impact"] = self.impact(state, target, changes)
+        if refresh_knowledge:
+            if target != "requirements":
+                raise FlowError("更换知识版本必须从需求修订开始")
+            blocks, _ = self.project_checks()
+            if blocks:
+                raise FlowError("、".join(blocks))
+            new = self.git.last_commit(KNOWLEDGE_DIR)
+            state["impact"].update(previous_knowledge_commit=state.get("knowledge_commit"), knowledge_commit=new)
+            state["knowledge_commit"] = new
         self.append_history(state, {
             "stage": state["stage"], "result": "revised", "reason": reason, **state["impact"],
             "revision": state["revision"], "previous_build": state["build_commit"],
@@ -1513,6 +1568,7 @@ class Flow:
             **({"design_guards": red_lines.summary(state)} if red_lines.current(state) else {}),
             **({"engineering": engineering_metrics.summary(state["engineering"])} if "engineering" in state else {}),
             **({"quality": quality} if quality else {}),
+            **({"knowledge": knowledge_flow.summary(state)} if "knowledge_usage" in state else {}),
         }
 
     def current_documents(self, state):
@@ -1543,6 +1599,9 @@ class Flow:
             f"知识库版本：{state.get('knowledge_commit') or '无'}",
         ]
         lines.extend(f"- 警告：{warning}" for warning in state.get("warnings", []))
+        if stats := metrics.get("knowledge"):
+            lines.append(f"知识投递 {stats['delivered']} 条次，预算未容纳 {stats['omitted']} 条次。"
+                         f"反馈采纳 {stats['used']}，有误 {stats['error']}，漏检 {stats['missed']}，未用 {stats['unused']}")
         if state.get("engineering", {}).get("trend"):
             lines.extend(engineering_metrics.report(state["engineering"]))
         if state.get("evidence", {}).get("runs"):
@@ -1712,6 +1771,7 @@ def build_parser():
     revise.add_argument("requirement")
     revise.add_argument("target", choices=("requirements", "ux", "tech"))
     revise.add_argument("--reason", required=True)
+    revise.add_argument("--refresh-knowledge", action="store_true", help="经负责人决定更换知识版本，仅限 requirements")
 
     abort = sub.add_parser("abort", help="人工终止流程")
     abort.add_argument("requirement")
@@ -1779,7 +1839,7 @@ def dispatch(flow, args):
         print_json(flow.next_action(rid))
         return 0
     if args.command == "revise":
-        flow.revise(rid, args.target, args.reason)
+        flow.revise(rid, args.target, args.reason, refresh_knowledge=args.refresh_knowledge)
         print_json(flow.next_action(rid))
         return 0
     if args.command == "abort":

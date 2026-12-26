@@ -61,9 +61,15 @@ python delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--auto] 
 ## 循环
 
 1. 运行 `python delivery-flow/scripts/flow.py next <需求标识>`。先看 `action`，只有 `run-stage` 才执行阶段。
-2. 若有 `knowledge`，原样执行 `knowledge.command` 生成上下文包。命令失败时按下文暂停。不要改版本、领域或自行挑选知识。仅质量任务可读受限内容，调度时只传文件路径。
+2. 若有 `knowledge`，原样执行 `knowledge.command` 生成上下文包。命令失败时按下文暂停。不要改版本、领域或自行挑选知识。仅质量任务可读受限内容，调度时只传文件路径。发现新模块后在 `knowledge.scope` 指定的文件里补充模块、符号或路径，重跑原命令。`missing_required` 非空时停止派发，先补齐必需依据。
 3. 按下文的执行方式完成阶段。无论由谁执行，收到回执后都要运行 `python delivery-flow/scripts/flow.py complete <需求标识> <阶段名>`。请求人工决定的回执也要提交。
 4. 根据脚本返回的 `next` 重复以上步骤，直到暂停或结束。门禁报错且仍为 `run-stage` 时，原样传递 `errors`，按新的 `attempt`、`receipt` 和 `execution` 补齐。校验成功也可能打回或暂停。命令本身失败且没有 `next` 时，报告错误，先排除原因再查状态。
+
+### 知识复核
+
+- 看到 `knowledge_alert` 时执行附带的只读命令，核对涉及阶段和旧依据。把影响范围交负责人决定，不把质量受限内容带给工程。授权撤回或到期的包不能继续使用。
+- 一般修订保留固定提交。负责人明确要求更换知识版本时，先提交已确认的变更，再按原修订规则执行 `revise <需求标识> requirements --refresh-knowledge --reason <决定依据>`。新一轮重新确认需求，不能跳到下游。
+- 按 `docs/design/knowledge-lifecycle.md` 把实际使用情况交回。必需依据有误时，待负责人明确如何处理再继续。准出后把汇总反馈交给 Data 团队，不自动批准经验。
 
 ### 执行阶段
 
@@ -140,6 +146,7 @@ python delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--auto] 
 }
 ```
 
+- 有 `knowledge` 时回执可附 `knowledge_feedback` 数组，每项填 `id`、`result` 和 `reason`。`used`、`error`、`unused` 必须对应已投递条目，`missed` 只填漏检编号。不推测未反馈条目的使用情况。
 - 有 `decision_field` 的阶段按 `docs/design/technical-decisions.md` 增补回执。技术方案交 `technical_decisions`，后续按 `decision_ids` 逐项写 `decision_updates`。脚本从状态生成 `generated_artifacts`，团队不手改两份档案。缺乏决策验证证据时填 `unverified`，不能将阶段通过当成决策正确。
 - `verdict` 必须与产物中的结论行一致。脚本会读取结论行并核对，不一致就拒绝。
 - `verdict` 为 `needs-human` 时，写明待决事项。尚无定级或提交时省略 `tech_grade` 或 `commit`，脚本暂停在当前阶段。

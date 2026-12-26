@@ -3,6 +3,8 @@ id: KB-<领域>-<四位序号>
 domain: <product | domain | ux | ui | architecture | code | quality | experience>
 ownership: <project | business>
 status: candidate
+level: <L1 | L2 | L3 | L4>
+required: false
 confidence: <verified | inferred | unknown>
 sources:
   - <路径#定位@提交号 | raw/文件名#定位 | SRC-编号#定位@修订>
@@ -12,6 +14,8 @@ confirmed_by: none
 confirmed_at: none
 supersedes: none
 ---
+
+<!-- 可按需在元数据中加入 modules、features、entities、actions、aliases、symbols、related_entries、requires、conflicts_with（单层列表）。review_on 和 expires_on 用 yyyy-MM-dd。 -->
 
 ## 结论
 

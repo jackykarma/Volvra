@@ -24,7 +24,7 @@ description: 存量项目接入。已有代码的项目第一次接入 Volvra �
 ### 1. 确定基线和范围
 
 - 向负责人确认基线提交（通常是主干最新提交）和首批覆盖的模块。负责人没有指定模块时，提出建议：近期需求最集中的模块，加上它直接依赖的模块。
-- 运行 `python teams/knowledge-data/scripts/kb.py --root <项目根目录> init`。已存在知识库时不覆盖，改为执行第 7 步补充。
+- 运行 `python teams/knowledge-data/scripts/kb.py --root <项目根目录> init`。已有知识库先运行 `status` 和 `check`，保留编号、负责人和有效基线。以下各步只补缺项、复核变化。
 
 ### 2. 判断各领域的接入模式
 
@@ -53,7 +53,7 @@ description: 存量项目接入。已有代码的项目第一次接入 Volvra �
 
 - 状态写入点要找全：按存量代码调查第 3 步的方法，换关键词至少搜两遍。
 - 修改热点用 `git log --since=<区间> --name-only` 统计，写明统计区间。
-- 项目中可以使用 code-review-graph 时（负责人同意，且已用 pip 或 uv 安装），用 `code-review-graph build --data-dir <仓库外目录>` 构建图谱，再用 `query callers_of`、`impact` 辅助查调用方和依赖。不执行 `code-review-graph install`，它会写入 git 钩子和平台配置。图谱结果只算候选，回源码核实后才能标为“已验证”。没有安装时用 `rg` 加 `git log`，在代码地图中写明“未使用”。
+- 项目中可以使用 code-review-graph 时（负责人同意，且已用 pip 或 uv 安装），按 `teams/knowledge-data/standards/graph.md` 启用对应版本。运行 `kb.py graph ensure --commit <基线> --seed <文件或符号>` 核对基线并查调用方。不执行 `code-review-graph install`，它会写入 git 钩子和平台配置。图谱结果只算候选，回源码核实后才能标为“已验证”。没有安装时用 `rg` 加 `git log`，在代码地图中写明“未使用”。
 - 依赖注入、反射、动态路由等查不清的调用，写进“未知项”，不能当作不存在。
 
 ### 5. 收集红线和负责人
@@ -66,7 +66,7 @@ description: 存量项目接入。已有代码的项目第一次接入 Volvra �
 
 ### 6. 起草聚合和共建领域的首批知识
 
-对第 2 步确定为聚合或共建的领域，按 `volvra-knowledge-intake` 起草首批候选。接入时只覆盖首批模块涉及的内容，其余随需求补。链接模式的领域只登记，不起草。
+对第 2 步确定为聚合或共建的领域，按 `volvra-knowledge-intake` 起草首批候选。接入时只覆盖首批模块涉及的内容，其余随需求补。链接来源按 `teams/knowledge-data/standards/intake.md` 使用 `source-sync`，试读通过后带 `reference_id` 和 `applies_when` 生成引用候选。仅登记来源不会向阶段投递原文。
 
 ### 7. 检查和交确认
 
