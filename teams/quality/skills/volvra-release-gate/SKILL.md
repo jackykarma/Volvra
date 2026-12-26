@@ -85,6 +85,8 @@ Spec 中的每条承诺标“已验证、未通过、未验证”，附证据位
 
 ### 8. 给出建议
 
+收到 `design_guards.independent_review` 时，逐项核对 `quality/red-line-review.md` 与当前验证轮次。每条阻塞红线均须在报告中列出编号、证据和消除条件，准出建议只能为“建议不放行”。
+
 收到 `quality.version=2` 时，核对当前验证轮次的 `quality/delivery-review.md` 及 `quality.tasks`。逐项披露 `unverified` 的任务编号、原因、影响和补测安排。若 `quality.degraded` 为真，写明“隔离降级”。有这些缺口时不能直接建议放行。报告只写一行“准出建议”，自检结果另用“报告自检”。
 
 建议三选一：

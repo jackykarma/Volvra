@@ -63,6 +63,8 @@ def dispatch(action, state):
                    "found_build": bug["history"][0]["build"], "cases": bug["cases"]}
         if "waiver" in bug:
             summary["waiver"] = bug["waiver"]
+        if "red_lines" in bug:
+            summary["red_lines"] = bug["red_lines"]
         task["defects"][key] = summary
 
 

@@ -316,6 +316,7 @@ class FlowCase(unittest.TestCase):
         self.flow.prepare(RID, auto=auto)
         state = self.state()
         del state["engineering"]
+        state["design_guards"]["version"] = 1
         self.flow.save_state(RID, state)
         self.assertEqual(self.flow.start(RID, ui, existing), [])
 
@@ -334,9 +335,24 @@ class FlowCase(unittest.TestCase):
         files = dict(files)
         if stage == "test-case-review":
             files = {p: text.replace("{plan}", action["plan_sha256"]) for p, text in files.items()}
+            if "quality/red-line-scope.md" in action["artifacts"]:
+                rules = flow.red_lines.current(self.state())["red_lines"]
+                lines = [f"- 用例版本：{action['plan_sha256']}"]
+                for key in flow.red_lines.RULES:
+                    result = "适用，检查写入和中断恢复" if key in rules else "不适用，已核实无相关数据流"
+                    lines.append(f"- {key}：{result}")
+                files.setdefault("quality/red-line-scope.md", "\n".join(lines))
         if stage == "test-planning" and self.state()["flags"]["has_ui"] and "quality/test-cases.md" in files:
             files["quality/test-cases.md"] = files["quality/test-cases.md"].replace("取证：data\n", "取证：data,ui\n")
         if stage == "verification":
+            for task in action.get("quality", {}).get("tasks", {}).values():
+                if "red_line" in task:
+                    data = flow.load_json(self.req / "quality/evidence/manifest.json")
+                    refs = [f"- {c['id']}：{c['latest']}" for c in data["cases"] if c["id"] in task["scope"]]
+                    files.setdefault(task["artifact"], "\n".join([
+                        f"- 验证轮次：{action['quality']['round']}", f"- 红线：{task['red_line']}",
+                        f"- 保护决策：{task['decision']}", "- 风险：丢失用户原件", "- 反例：写入中断后重启",
+                        "- 实际观察：逐项回读原件和索引，见记录", *refs]))
             for path in action.get("evidence", {}).get("reports", []):
                 files.setdefault(path, "专项测试 {c7}\n{results}")
             for path in ("quality/regression-plan.md", "quality/formal-verification.md",
@@ -353,7 +369,8 @@ class FlowCase(unittest.TestCase):
         return list(files)
 
     def submit_tasks(self, stage, receipt, outcomes=None):
-        if stage in ("tech-design", "tech-review", "design-challenge", "verification", "quality-review"):
+        if stage in ("tech-design", "tech-review", "design-challenge", "test-planning", "test-case-review",
+                     "verification", "quality-review"):
             receipt.setdefault("executor", stage + "-session")
         if stage == "tech-design" and "engineering" in self.state():
             receipt.setdefault("engineering_plan", ENGINEERING_PLAN)
@@ -376,7 +393,8 @@ class FlowCase(unittest.TestCase):
             tasks = quality.get("tasks", {})
             changed = False
             for key, task in tasks.items():
-                statuses = {cases.get(c) for c in task["scope"]} if key in ("ui", "api", "device", "acceptance") else set()
+                scoped = key in ("ui", "api", "device", "acceptance") or "red_line" in task
+                statuses = {cases.get(c) for c in task["scope"]} if scoped else set()
                 result = "unverified" if "unverified" in statuses else "passed"
                 if statuses & {"failed", "unstable"}:
                     result = "failed"

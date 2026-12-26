@@ -141,6 +141,8 @@
 
 `quality.version=2` 时，按[质量团队交接与验收](quality-delivery.md)登记专业任务及会话标识。`next` 列出本轮可执行任务，报告和上游摘要均匹配后才能完成交接。产品验收后独立复核，通过后才进入准出评估。
 
+收到 `design_guards.review_guide` 时，按[红线独立审查](red-line-review.md)提交范围报告、各项专项报告和独立复核结论。任一红线阻塞，准出只能建议不放行。
+
 字段说明
 
 - `verdict`：`pass`、`fail` 或 `needs-human`。`fail` 走打回路径，`needs-human` 转为暂停。

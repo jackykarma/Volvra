@@ -33,4 +33,6 @@ description: 用户资产完整性测试。涉及图片、视频、文档等用�
 
 ## 交付
 
+收到 `red_line=R01` 时按 `docs/design/red-line-review.md` 独立交付 `quality/red-lines/R01.md` 和指定任务回执。保留下文列出的核对内容，由验收任务汇总。下文直接写入验收报告的方式仅用于未派发独立任务的流程。
+
 在 `workspace/<需求标识>/quality/acceptance-test.md` 的判定表后写“用户资产完整性”，按用例列出构建、条款与 TD、样本别名、注入点与生效证据、前后差异、恢复结果、缺口及缺陷编号。只引用脱敏证据位置。收到 `evidence` 时按 `docs/design/test-evidence.md` 归档。复验重放原始故障，另测同源变体和相邻路径。交付前按 `.agents/skills/humanizer-zh/SKILL.md` 校对。

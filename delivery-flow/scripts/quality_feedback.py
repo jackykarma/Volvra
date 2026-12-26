@@ -3,6 +3,7 @@ from datetime import date
 from pathlib import Path
 
 from quality_gates import meaningful
+from red_lines import RULES
 
 LABELS = {"detection": "已知缺陷发现率", "escape": "缺陷逃逸率", "audit_failure": "验证结论抽检失败率",
           "false_alarm": "缺陷误报率", "reopen": "缺陷重开率", "risk_miss": "风险遗漏率",
@@ -27,6 +28,8 @@ def check_defect(row, ledger, cases):
     flags(row, "confirmed")
     key = row["id"]
     tracked = ledger["defects"].get(key)
+    if tracked and tracked.get("red_lines") and row.get("red_line") not in tracked["red_lines"]:
+        raise ValueError(f"{key} 须保留台账关联的红线编号 {tracked['red_lines']}")
     phase = row.get("discovery")
     category = row.get("classification")
     if phase not in ("pre", "post") or (tracked and (phase != "pre" or tracked["severity"] != row["severity"])):
@@ -78,6 +81,15 @@ def append(state, data, cases, now):
         key = row["id"]
         if key != key.strip() or key in current or row["skill"] not in SKILLS or row.get("severity") not in ("P0", "P1", "P2"):
             raise ValueError(f"{key} 编号重复或不规范，或专业技能、级别无效")
+        if state["flags"].get("red_line_scope") and "red_line" in row:
+            require(row, "red_line")
+            if row["red_line"] not in RULES or row["severity"] != "P0":
+                raise ValueError(f"{key} 红线记录须使用 R01 至 R08 和 P0")
+            if row["kind"] == "defect" and row.get("confirmed") is True:
+                flags(row, "false_clearance")
+        if (state["flags"].get("red_line_scope") and "false_clearance" in row
+                and ("red_line" not in row or row["kind"] != "defect" or row.get("confirmed") is not True)):
+            raise ValueError("错误放行判定须关联已确认的红线缺陷")
         if row["kind"] == "injection":
             flags(row, "detected")
         elif row["kind"] == "audit":
@@ -101,7 +113,8 @@ def append(state, data, cases, now):
         if (any(last[k] != data[k] for k in ("version", "released_on"))
                 or date.fromisoformat(data["through"]) <= date.fromisoformat(last["through"])):
             raise ValueError("同一需求只追加相同版本、上线日期且观察期更长的快照")
-        immutable = ("kind", "skill", "discovery", "confirmed", "case", "detected", "passed")
+        immutable = ("kind", "skill", "discovery", "confirmed", "case", "detected", "passed",
+                     "red_line", "false_clearance")
         for prev in last["records"]:
             row = current.get(prev["id"])
             if (not row or any(row.get(k) != prev.get(k) for k in immutable)

@@ -5,6 +5,8 @@ description: 独立验收质量团队的交付物。按八个维度复核本轮�
 
 # 质量交付验收
 
+收到 `risk_inputs` 时先从这些原始材料独立识别风险，再接收其余输入。按 `volvra-red-line-review` 同步完成独立红线复核，另交 `quality/red-line-review.md`。八维交付结论不能覆盖任何红线否决。
+
 由总控另派未参与本轮实现、测试和报告汇总的评审者。使用独立上下文，只接收 `next` 给出的当前构建、轮次、输入材料、专业任务和回执要求。无法隔离时交 `needs-human`。禁止自行改写被评报告、原件或被测代码。
 
 先读 `docs/design/quality-delivery.md` 和 `teams/quality/standards/evidence-and-gate-standard.md`。从规格列出关键结果及风险，再对照专业任务、报告和已归档的原件。优先抽查可能造成不可逆损失的条款、失败后重试、延期和未验证项。每个 P0、每张阻塞单、每个独立性缺口都要核实。至少追踪一个用例到当前构建的执行记录，无法执行时核实受阻原因。

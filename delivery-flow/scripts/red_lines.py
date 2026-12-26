@@ -47,7 +47,7 @@ def dispatch(action, state, cfg):
                 required_decisions=required_decisions(design))
     if stage == "implementation" and design["scope"] in ("new", "mixed"):
         action["skills"].insert(0, cfg["scaffold_skill"])
-    if stage == "verification":
+    if stage == "verification" and not state["flags"].get("red_line_scope"):
         extra = []
         for skill, rules in cfg["guard_skills"].items():
             if set(rules).intersection(design["red_lines"]):

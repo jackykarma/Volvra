@@ -3,6 +3,7 @@ import json
 import re
 
 import defect_tracking as defects
+import red_line_review
 from qa_evidence import RELEASE, digest, local, reports
 from quality_gates import fields, meaningful
 
@@ -62,6 +63,8 @@ def definitions(state):
         "变更及相邻行为", "从实际变更选取回归范围并记录执行结果",
         None if flags["existing_code"] or retest or "fix" in state["completed"] else "新产品且无修复",
         ("review", "retest"))
+    if flags.get("red_line_checks"):
+        red_line_review.add_tasks(state, tasks, add)
     add("acceptance", "acceptance-testing", "acceptance-test.md", "每次验证", [c["id"] for c in cases],
         "核对全部验收条款、专项结果、缺陷和缺口", after=list(tasks))
     for key, task in tasks.items():
@@ -102,6 +105,8 @@ def read_task(req, key, task, binding):
     if key in ("formal", "regression", "exploration"):
         if binding["build"][:7] not in artifact.read_text(encoding="utf-8-sig"):
             raise ValueError("专项报告缺少当前构建号")
+    if "red_line" in task:
+        red_line_review.check_artifact(artifact, task, binding)
     task.update(status="done", digest=digest(path), result=result, summary=data["summary"],
                 defects=ids, executor=executor(data))
 
@@ -119,6 +124,8 @@ def board(req, state):
             continue
         binding = {"task": key, "round": cycle, "build": state["build_commit"],
                    "upstream": {p: tasks[p]["digest"] for p in task["depends_on"]}}
+        if "red_line" in task:
+            binding["records"] = red_line_review.records(state, task)
         try:
             read_task(req, key, task, binding)
         except (ValueError, OSError) as exc:
@@ -141,13 +148,18 @@ def dispatch(req, action, state):
             original = [p for p in action["inputs"] if not p.startswith(("quality/", "engineering/"))]
             if key == "review":
                 original.append("engineering/volvra-tech-design.md")
-            task["inputs"] = original if key in ("review", "exploration") else list(action["inputs"])
+            if "red_line" in task:
+                task["inputs"] = red_line_review.risk_inputs(original)
+                task["review_inputs"] = ["quality/test-cases.md", "engineering/volvra-tech-design.md",
+                                         "engineering/technical-decisions.json", "quality/evidence/manifest.json"]
+            else:
+                task["inputs"] = original if key in ("review", "exploration") else list(action["inputs"])
             task["inputs"].extend(q["tasks"][p]["artifact"] for p in task["depends_on"])
             if not task["skip_reason"]:
                 active.append(task["skill"])
                 if task["artifact"] not in action["artifacts"]:
                     action["artifacts"].append(task["artifact"])
-        action["skills"] = active + ["volvra-defect-reporting"]
+        action["skills"] = list(dict.fromkeys(active)) + ["volvra-defect-reporting"]
     elif stage in ("quality-review", "release-gate"):
         q.update(state["quality"]["delivery"])
         if stage == "quality-review":
@@ -173,7 +185,7 @@ def finish(state, receipt, delivery, evidence):
         if task["executor"] in workers:
             raise ValueError(f"{key} 与其他专项共用执行上下文")
         workers.add(task["executor"])
-        if key in ("acceptance", "ui", "api", "device"):
+        if key in ("acceptance", "ui", "api", "device") or "red_line" in task:
             statuses = {delivery["cases"][case] for case in task["scope"]}
             if (statuses & {"failed", "unstable"} and task["result"] != "failed"
                     or "unverified" in statuses and task["result"] == "passed"):
@@ -187,6 +199,8 @@ def finish(state, receipt, delivery, evidence):
             raise ValueError(f"{key} 失败须关联本轮阻塞缺陷")
     if receipt["isolation"] == "degraded":
         delivery["degraded"] = True
+    if state["flags"].get("red_line_checks"):
+        red_line_review.check_tasks(state, delivery, evidence, receipt)
     state["quality"]["delivery"] = delivery
 
 

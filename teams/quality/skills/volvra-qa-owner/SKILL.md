@@ -45,7 +45,8 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 先读 `teams/quality/standards/red-line-verification.md`。收到 `design_guards` 时，按 `docs/design/design-guards.md` 核对各阶段要求。
 
 - 挑战和规划时检查 R01 至 R08 的适用范围。用例覆盖全部 `design_guards.required_decisions`。适用红线与对应 TD 写在同一条 P0 用例中，R01 必须用 `data` 取证。独立评审核对漏项和断言，不能只清点编号。
-- 验证时只用授权的隔离样本和测试环境。验收任务按 `quality.tasks.acceptance.additional_skills`（如有）执行相应红线检查，将结果写入 `quality/acceptance-test.md`，与接口、真机等报告共用对应的执行记录。产品埋点和技术观测分别验证。按风险检查是否需要快速下线、降级或回滚，已选措施须实测断网、生效时间、在途任务和恢复。
+- 收到 `design_guards.review_guide` 时按 `docs/design/red-line-review.md` 执行独立范围审查、按编号派发的专项和逐项证据复核。验收任务汇总专项结论，不能代签专项回执。旧流程收到 `quality.tasks.acceptance.additional_skills` 时仍把专项结果写入验收报告。
+- 验证只用授权的隔离样本和测试环境。产品埋点和技术观测分别验证。按风险检查是否需要快速下线、降级或回滚，已选措施须实测断网、生效时间、在途任务和恢复。
 - 准出前核对当前构建。适用红线缺证、不稳定或风险未排除，P0 必测项未通过或未验证，必验决策关联用例未全部通过，或任一必验 TD 在最近一次 `verification` 未获 `supported`，均只能建议不放行。
 
 1. 专业技能位于 `teams/quality/skills/<技能名>/SKILL.md`。执行某个技能前，先完整读取它的 `SKILL.md`，按其中的流程、输入要求和输出结构执行，不凭记忆简化。
@@ -68,6 +69,7 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 | 准入通过，且有代码改动 | `volvra-independent-code-review` | 与研发自审（`volvra-code-review`）分工，不重复格式和规范检查 |
 | 准入通过 | `volvra-acceptance-testing` | 每次都做 |
 | R01 涉及用户资产 | `volvra-data-integrity-testing` | 注入故障并回读原件、索引和副本 |
+| 八类风险的范围判断、R06 或 R07 专项、准出前逐条复核 | `volvra-red-line-review` | 独立判定适用性，核对沙箱流水或设备读数，复核本轮证据 |
 | R02、R03、R04、R05 或 R08 适用 | `volvra-privacy-security-review` | 核对授权边界、实际数据流、用户选择及第三方行为 |
 | 测试策略标注了需形式化验证的不变量，且收到实现代码 | `volvra-formal-verification` | 对实现做属性测试与阴性对照，独立于用例执行；反例转缺陷单 |
 | 改动涉及用户可见界面、布局、交互状态、文案或视觉样式 | `volvra-ui-fidelity-testing` | 绑定构建与设备/条件矩阵独立验证 UI 还原度，与体验精修师的设计走查分工互补 |
@@ -139,6 +141,7 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 | 测试 | `volvra-acceptance-testing` | 验收测试 | 防止看到界面提示“成功”就误判通过，执行功能用例并回读实际数据与业务结果 |
 | 测试 | `volvra-data-integrity-testing` | 用户资产完整性测试 | 检查图片、视频等资产在写入、中断、迁移和恢复后是否完整可用 |
 | 审查 / 测试 | `volvra-privacy-security-review` | 隐私与安全审查 | 对照用户授权和实际数据流，核实权限、合规、用户选择与 AI 或第三方服务边界 |
+| 审查 / 测试 | `volvra-red-line-review` | 红线独立审查 | 逐条复核适用性和证据，独立验证资金权益及设备风险，否决带风险放行 |
 | 测试 | `volvra-ui-fidelity-testing` | UI 还原度测试 | 防止只看默认态静态截图就放行，绑定构建与设备/条件矩阵独立验证结构、Token、全状态、文案、动效与多端适配还原度 |
 | 测试 | `volvra-integration-api-testing` | 集成与接口测试 | 防止跨模块或端云联动出现契约与数据不一致，验证接口字段、状态码、重试与幂等 |
 | 测试 | `volvra-device-testing` | 真机测试 | 防止模拟器掩盖真实环境问题，按机型/系统/网络矩阵实机验证权限、后台恢复与中断并附证据 |

@@ -43,6 +43,7 @@ import quality_tasks
 import quality_feedback
 import technical_decisions
 import red_lines
+import red_line_review
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_CONFIG = SCRIPT_DIR.parent / "stages.json"
@@ -520,7 +521,7 @@ class Flow:
             "flags": {}, "confirmations": {}, "baselines": {}, "build_commit": None,
             "documents": {"version": 1, "records": [], "objects": {}},
             "evidence": {"version": 1, "runs": {}},
-            "design_guards": {"version": 1},
+            "design_guards": {"version": 2},
             "engineering": engineering_quality.initial(),
             "quality": {"version": 2, "defects": {}},
             "completed": [], "runs": {}, "attempts": {}, "loops": {},
@@ -543,6 +544,8 @@ class Flow:
             flags["case_review"] = True
             if state["quality"]["version"] >= 2:
                 flags["quality_review"] = True
+                if state.get("design_guards", {}).get("version", 0) >= 2:
+                    flags["red_line_scope"] = True
         if not has_ui and any(v is not None for v in (visual_source, design_input, style)):
             raise FlowError("--visual-source、--design-input 和 --style 仅在 --ui 时有效")
         errors = self.check_entry(rid, has_ui, auto, state)
@@ -753,7 +756,8 @@ class Flow:
             action["review_inputs"] = [p for p in inputs if p.startswith(("quality/", "engineering/"))]
             action["inputs"] = [p for p in inputs if p not in action["review_inputs"]]
         if owner != RESTRICTED_OWNER and "quality" in state:
-            inputs[:] = [p for p in inputs if p not in (quality_gates.REVIEW, quality_tasks.REVIEW, qa_evidence.PLAN)]
+            inputs[:] = [p for p in inputs if p not in (quality_gates.REVIEW, quality_tasks.REVIEW, qa_evidence.PLAN,
+                                                         red_line_review.SCOPE, red_line_review.REVIEW)]
         if self.evidence_gate(state, cfg):
             action["evidence"] = {"gate": cfg["evidence_gate"], "guide": "docs/design/test-evidence.md"}
             if stage != "test-planning":
@@ -790,6 +794,8 @@ class Flow:
                 quality_tasks.dispatch(self.req_dir(rid), action, state)
         if red_lines.active(state):
             red_lines.dispatch(action, state, cfg)
+            if state["flags"].get("red_line_scope"):
+                red_line_review.dispatch(action, state)
         if "engineering" in state:
             engineering_quality.dispatch(action, state, cfg)
         return action
@@ -992,6 +998,8 @@ class Flow:
                 flags["tech_grade"] = receipt["tech_grade"]
                 if red_lines.active(state) and verdict == "pass":
                     flags["tech_review"] = receipt["tech_grade"] in ("standard", "full")
+                    if flags.get("red_line_scope"):
+                        flags["red_line_checks"] = bool(receipt["design_guards"]["red_lines"])
             self.record_stage_documents(rid, state, stage, cfg, verdict)
         pause_reason = None
         if verdict == "needs-human":
@@ -1094,6 +1102,8 @@ class Flow:
             try:
                 qa_evidence.check_plan(self.req_dir(rid), state)
                 quality_gates.check_review(self.req_dir(rid), state, receipt)
+                if state["flags"].get("red_line_scope"):
+                    red_line_review.scope(self.req_dir(rid), state, receipt)
             except (ValueError, OSError) as exc:
                 errors.append(str(exc))
         test_statuses = set()
@@ -1108,6 +1118,8 @@ class Flow:
                         state["evidence"]["plan"] = qa_evidence.plan(req, state, clauses)
                         if state["flags"].get("quality_review"):
                             quality_tasks.plan(state, receipt)
+                        if state["flags"].get("red_line_scope"):
+                            state["evidence"]["plan"]["planner"] = quality_tasks.executor(receipt)
                 else:
                     evidence = qa_evidence.validate(req, state, stage)
                     test_statuses = {case["status"] for case in evidence["cases"]}
@@ -1132,7 +1144,11 @@ class Flow:
                     defect_tracking.fixes(state, receipt, now_text())
                 elif stage == "quality-review":
                     quality_tasks.review(req, state, receipt)
+                    if state["flags"].get("red_line_checks"):
+                        red_line_review.review(req, state, receipt, evidence)
                 elif stage == "release-gate":
+                    if state["flags"].get("red_line_checks"):
+                        red_line_review.release(req, state, receipt)
                     if coordinated and quality_tasks.check_release(req, state):
                         test_statuses.add("unverified")
                         if red_lines.current(state).get("red_lines") and receipt["verdict"] == "pass":
@@ -1374,6 +1390,7 @@ class Flow:
             state["quality"].pop("delivery", None)
         state["flags"]["tech_grade"] = None
         state["flags"].pop("tech_review", None)
+        state["flags"].pop("red_line_checks", None)
         if red_lines.active(state):
             state["design_guards"].pop("executors", None)
         state["baselines"].pop("tech", None)
@@ -1471,6 +1488,8 @@ class Flow:
         quality = defect_tracking.metrics(state) if "quality" in state else {}
         if state.get("quality", {}).get("feedback"):
             quality["feedback"] = quality_feedback.summary(state)
+        if state["flags"].get("red_line_scope") and red_lines.current(state):
+            quality["red_lines"] = red_line_review.metrics(state)
         if state.get("quality", {}).get("delivery") and "verification" in completed:
             delivery = state["quality"]["delivery"]
             quality["tasks"] = {k: t.get("result", "skipped") for k, t in delivery["tasks"].items()}
@@ -1529,6 +1548,8 @@ class Flow:
         if state.get("evidence", {}).get("runs"):
             lines.append("测试证据：quality/evidence/index.html（历史记录见 manifest.json）")
         quality = metrics.get("quality", {})
+        if "red_lines" in quality:
+            lines.extend(red_line_review.report(quality["red_lines"]))
         if guards := metrics.get("design_guards"):
             modes = {key: red_lines.MODES[value] for key, value in guards["modes"].items()}
             lines.append(f"工程范围 {red_lines.SCOPES[guards['scope']]}，适用红线 {'、'.join(guards['red_lines']) or '无'}，"

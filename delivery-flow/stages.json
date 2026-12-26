@@ -126,6 +126,7 @@
       "knowledge_domains": ["domain", "quality"],
       "when": { "flag": "case_review", "equals": true },
       "artifacts": ["quality/test-cases-review.md"],
+      "artifacts_when": {"red_line_scope": ["quality/red-line-scope.md"]},
       "isolation": true,
       "conclusions": [
         {
@@ -277,6 +278,7 @@
       "knowledge_domains": ["domain", "quality"],
       "when": { "flag": "quality_review", "equals": true },
       "artifacts": ["quality/delivery-review.md"],
+      "artifacts_when": {"red_line_checks": ["quality/red-line-review.md"]},
       "mention_build": ["quality/delivery-review.md"],
       "evidence_gate": "review",
       "isolation": true,

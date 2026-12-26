@@ -6,6 +6,8 @@
 
 ### 新增
 
+- 新需求在开发前逐项判断八类红线，适用项独立派发并绑定构建、保护决策和取证记录。准出前由另一位评审者逐项复核，任一阻塞都不能有条件放行。`metrics` 和 `report` 增加五项红线指标。详见[红线独立审查](docs/design/red-line-review.md)。
+
 - 新需求在方案阶段确定代码设计和工程基线，实现及修复经过简化、自审、独立代码评审和构建检查后才能提测。新增 `engineering-check` 执行并归档检查，`metrics` 和 `report` 可追踪复杂度、返工与技术债。旧需求沿用原流程。详见[工程质量门禁](docs/design/engineering-quality.md)。
 
 - 新需求按专业任务依赖组织验证，产品验收后独立复核质量交付，任一维度阻塞就退回补正。新增[技能盲测与版本对比](teams/quality/eval/README.md)和七项上线反馈指标。准出报告兼容旧模板的“建议”字段。详见[质量团队交接与验收](docs/design/quality-delivery.md)。

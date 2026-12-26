@@ -170,6 +170,9 @@ def validate(req, state, receipt, git):
     if "engineering" not in state or receipt["verdict"] == "needs-human":
         return
     eng = state["engineering"]
+    if stage in (*AUTHORS, "engineering-review") and state.get("flags", {}).get("red_line_scope"):
+        if executor(receipt) == state["evidence"]["plan"]["scope_reviewer"]:
+            raise ValueError("红线范围评审会话不能复用为实现者或工程评审者")
     if stage in ("tech-design", *AUTHORS, *GATES):
         if any(not isinstance(item.get("skill"), str) or item["skill"] in REQUIRED_SKILLS
                for item in receipt["skipped"]):
