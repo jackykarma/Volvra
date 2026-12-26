@@ -458,11 +458,11 @@
     <div class="hero">
       <h1>让一份确认过的 PRD，<br><span class="keep">自己走完设计、开发、测试和验收</span></h1>
       <p class="hero-lead">
-        Volvra 是一个 Agent 插件，提供产品、体验、工程、质量、知识五个团队 Owner。你可以单独找某个团队做事，也可以把 PRD 交给总控，按阶段自动推进到准出建议与经验沉淀。每一步能否往下走，由脚本检查产物文件决定；需要拍板的事，流程会停下来交给你。
+        Volvra 提供产品、体验、工程、质量、知识五个团队的 Owner 技能。你可以单独调用其中一个，也可以在主会话启动总控，按阶段推进到准出建议与经验沉淀。脚本根据产物和回执检查每一步，遇到需要你决定的事会暂停。
       </p>
       <ul class="hero-facts">
         <li><b>5 + 1</b>团队 Owner 与总控</li>
-        <li><b>52</b>项团队技能</li>
+        <li><b>52</b>项专业技能</li>
         <li><b>13</b>个流程阶段</li>
         <li><b>4</b>个支持的宿主</li>
       </ul>
@@ -621,22 +621,22 @@
           <p>需要准备两样东西：</p>
           <ul>
             <li><strong>Python 3.10 或更高版本</strong>：用来运行工作流门禁脚本和版本校验脚本。脚本只用标准库，不需要 <code>pip install</code>。</li>
-            <li><strong>支持符号链接的 Git</strong>：各宿主读取 Owner 和技能的目录（如 <code>.claude/agents</code>、<code>.claude/skills</code>）都是符号链接。Windows 上需要先在“设置 &gt; 系统 &gt; 开发者选项”里打开开发者模式。</li>
+            <li><strong>Git</strong> 用于克隆仓库。安装脚本按 Git 跟踪的文件列表收集技能。</li>
           </ul>
 
           <ol class="steps">
             <li>
               <div class="step-title">克隆仓库</div>
-              <p>克隆时打开符号链接支持，否则链接目录会变成普通文本文件，宿主读不到 Owner 和技能。</p>
+              <p>Cursor 和 Codex 的 Owner 技能随插件安装，无需在业务项目里创建链接。</p>
               <div class="code">
                 <div class="code-bar"><span>终端</span><button class="copy" type="button">复制</button></div>
-                <pre><code>git clone -c core.symlinks=true &lt;仓库地址&gt; Volvra
+                <pre><code>git clone &lt;仓库地址&gt; Volvra
 cd Volvra</code></pre>
               </div>
             </li>
             <li>
               <div class="step-title">校验插件清单</div>
-              <p>检查根目录 <code>VERSION</code> 与三份宿主清单的版本号、路径是否一致。</p>
+              <p>检查 Cursor 和 Codex 插件清单中的版本号是否与根目录的 <code>VERSION</code> 一致。</p>
               <div class="code">
                 <div class="code-bar"><span>终端</span><button class="copy" type="button">复制</button></div>
                 <pre><code>python scripts/plugin_version.py check</code></pre>
@@ -647,7 +647,8 @@ cd Volvra</code></pre>
               <p>确认本机 Python 能正常运行工作流门禁脚本和知识库脚本。</p>
               <div class="code">
                 <div class="code-bar"><span>终端</span><button class="copy" type="button">复制</button></div>
-                <pre><code>python -m unittest discover -s teams/delivery-flow/scripts
+                <pre><code>python -m unittest discover -s scripts
+python -m unittest discover -s delivery-flow/scripts
 python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
               </div>
             </li>
@@ -655,33 +656,27 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
           <p>所有命令都以退出码 0 结束，就说明环境准备好了。</p>
 
           <h3 id="platforms">接入你的宿主</h3>
-          <p>仓库根目录已经带了各宿主需要的清单和入口目录，选择你用的工具：</p>
+          <p>在 Volvra 仓库根目录执行 <code>python scripts/install_plugin.py</code>，同时安装到 Cursor 和 Codex。只安装一个宿主时，用下方对应的命令。</p>
 
           <div class="tabs">
             <div class="tablist" role="tablist" aria-label="宿主">
               <button class="tab" role="tab" id="t-cursor" aria-controls="p-cursor" aria-selected="true">Cursor</button>
-              <button class="tab" role="tab" id="t-claude" aria-controls="p-claude" aria-selected="false" tabindex="-1">Claude Code</button>
               <button class="tab" role="tab" id="t-codex" aria-controls="p-codex" aria-selected="false" tabindex="-1">Codex</button>
               <button class="tab" role="tab" id="t-wb" aria-controls="p-wb" aria-selected="false" tabindex="-1">WorkBuddy</button>
             </div>
             <div class="panel" role="tabpanel" id="p-cursor" aria-labelledby="t-cursor">
               <div class="kv"><span><b>插件清单</b><code>.cursor-plugin/plugin.json</code></span><span><b>子 Agent</b><span class="pill ok">支持</span></span></div>
-              <p>在 Cursor 中打开仓库即可。Owner 从 <code>.claude/agents/</code> 读取，技能从 <code>.agents/skills/</code> 和 <code>teams/*/skills/</code> 读取。</p>
-            </div>
-            <div class="panel" role="tabpanel" id="p-claude" aria-labelledby="t-claude" hidden>
-              <div class="kv"><span><b>插件清单</b><code>.claude-plugin/plugin.json</code></span><span><b>子 Agent</b><span class="pill ok">支持</span></span></div>
-              <p>在仓库目录启动 Claude Code。它读取 <code>.claude/agents/</code>、<code>.claude/skills/</code> 和 <code>CLAUDE.md</code>，后者引用 <code>AGENTS.md</code> 中的规则。</p>
+              <p>运行 <code>python scripts/install_plugin.py --target cursor</code>，在 Cursor 执行 <code>Developer: Reload Window</code>。打开目标项目，在新会话输入 <code>/volvra-flow-owner</code> 启动流程，或输入 <code>/volvra-</code> 选择一个团队。</p>
             </div>
             <div class="panel" role="tabpanel" id="p-codex" aria-labelledby="t-codex" hidden>
               <div class="kv"><span><b>插件清单</b><code>.codex-plugin/plugin.json</code></span><span><b>Owner 入口</b><span class="pill ok">6 个技能</span></span></div>
-              <p>在 Codex 输入 <code>$volvra-</code>，从候选列表选择与 Owner 同名的技能，再写任务。选中后，Codex 可能自动补上 <code>volvra:</code> 前缀。发送后，技能会启动对应的 Agent。</p>
-              <p>要推进整个需求，选 <code>$volvra-flow-owner</code>。只找一个团队时，按任务选择产品 <code>$volvra-product-owner</code>、工程 <code>$volvra-dev-owner</code>、质量 <code>$volvra-qa-owner</code>、体验 <code>$volvra-ux-owner</code> 或知识 <code>$volvra-data-owner</code>。</p>
-              <p>在仓库内，Codex 从 <code>.agents/skills/</code> 读取入口，从 <code>.codex/agents/</code> 读取 Owner 配置。要在其他项目中使用，请在 Volvra 仓库根目录运行 <code>python scripts/install_plugin.py --target codex</code>，然后重启 Codex。</p>
-              <p>如果宿主无法启动指定 Agent，入口会说明原因。若总控已启动但无法再派生子 Agent，总控会在同一会话里串行执行各阶段，门禁照常检查。</p>
+              <p>运行 <code>python scripts/install_plugin.py --target codex</code> 后重启 Codex。打开目标项目，在新会话输入 <code>$volvra</code>，选择 <code>volvra:volvra-flow-owner</code> 启动流程。</p>
+              <p>只调用一个团队时，按下方的技能名选择对应 Owner。候选中的 <code>volvra:</code> 是插件前缀。</p>
+              <p>升级时，安装脚本会把带本插件安装标记的旧版 Owner 代理备份到 <code>~/.volvra/legacy-agents/</code>。原先通过代理类型调用的任务请改用同名技能。</p>
             </div>
             <div class="panel" role="tabpanel" id="p-wb" aria-labelledby="t-wb" hidden>
-              <div class="kv"><span><b>入口目录</b><code>.codebuddy/agents/</code>、<code>.workbuddy/skills/</code></span><span><b>子 Agent</b><span class="pill tbd">待验证</span></span></div>
-              <p>WorkBuddy 从这两个链接目录加载 Owner 和技能。不能派生子 Agent 时，处理方式与 Codex 相同。</p>
+              <div class="kv"><span><b>入口目录</b><code>.workbuddy/skills/</code></span><span><b>子 Agent</b><span class="pill tbd">待验证</span></span></div>
+              <p>WorkBuddy 通过此目录读取公共技能。六个 Owner 不再通过该链接提供。使用此链接时，克隆仓库需开启 Git 符号链接支持。</p>
             </div>
           </div>
         </section>
@@ -729,7 +724,7 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
             <div class="role" style="--c:var(--ink);--t:var(--gate-tint)">
               <div class="role-name">流程总控<span class="role-id">volvra-flow-owner</span></div>
               <div>
-                <p>只做调度：问脚本下一步做什么，派对应团队去做，再把结果交给脚本检查。它不写代码、不写测试，也不判断阶段是否通过。</p>
+                <p>在主会话运行流程脚本，按脚本返回的执行方式加载团队技能或委派任务，收集你的决定。阶段是否通过由脚本校验。</p>
               </div>
             </div>
           </div>
@@ -762,15 +757,15 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
           <p>不需要手动建目录。<code>volvra-flow-owner</code> 支持三种方式开启流程：</p>
           <ul>
             <li><strong>工作区已就绪</strong>：已有 <code>workspace/&lt;需求标识&gt;/prd.md</code> 和 <code>volvra-prd-review.md</code>，直接进入交付阶段。</li>
-            <li><strong>提供现成 PRD（文件路径或正文）</strong>：总控自动生成 <code>REQ-&lt;yyyyMMdd&gt;-&lt;英文名&gt;-&lt;需求ID&gt;</code> 并创建目录、写入 <code>prd.md</code>，先派发 <code>volvra-product-owner</code> 完成 PRD 评审，通过后再启动交付。</li>
-            <li><strong>提供一句话需求</strong>：总控自动生成需求标识并建目录，先派发 <code>volvra-product-owner</code> 走需求分析、逐个澄清、写 PRD 和评审，等你确认后再启动交付。</li>
+            <li><strong>提供现成 PRD（文件路径或正文）</strong>。总控按需生成 <code>REQ-&lt;yyyyMMdd&gt;-&lt;英文名&gt;-&lt;需求ID&gt;</code>、创建目录并原样保存 <code>prd.md</code>，随后安排独立评审。</li>
+            <li><strong>提供一句话需求</strong>。主会话加载 <code>volvra-product-owner</code>，逐项澄清并撰写 PRD。独立评审通过且你确认后，启动交付。</li>
           </ul>
           <p>进入 <code>flow.py start</code> 门禁前，需求目录里需要具备两个文件：</p>
           <ul>
             <li><code>prd.md</code>：头部状态为“已确认”；第 9 节“验收要点”至少引用一条条款编号；第 8 节每条待决事项都填了“当前假设”。</li>
-            <li><code>volvra-prd-review.md</code>：评审结论为“可交付”或“修改后交付”。</li>
+            <li><code>volvra-prd-review.md</code> 的结论为“可交付”或“修改后交付”。明确标为未隔离作者上下文的自查无法通过门禁。</li>
           </ul>
-          <p>如果目标项目接入了 <code>.volvra/knowledge/</code> 知识库，入口会自动固定知识库版本（<code>knowledge_commit</code>），各阶段按知识域投递上下文包；存量项目缺少生效画像时会给出警告，建议先让 <code>volvra-data-owner</code> 完成初始化或接入。</p>
+          <p>有界面的需求还需产品原型 <code>prototype/index.html</code> 和 <code>prototype/prototype-brief.md</code>。启动前，脚本检查项目画像和测试环境。画像缺失或尚未确认生效时，先用 <code>volvra-data-owner</code> 完成初始化或接入。启动后，流程固定知识库版本并按阶段生成上下文包。</p>
 
           <h3>2. 启动</h3>
           <p>按你的起点，在会话里直接告诉总控即可（例如传一句话需求、现成 PRD 路径，或已就绪的需求标识）：</p>
@@ -786,7 +781,7 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
             <div class="prompt-who">流程总控 · 工作区已就绪</div>
             <div class="prompt-text">请 volvra-flow-owner 启动 REQ-20261225-trash-auto-cleanup-1024 的自动工作流。这个需求有界面，会改动已有代码。</div>
           </div>
-          <p>入口准备完成后，总控会运行 <code>flow.py start</code> 创建状态文件和需求分支，然后循环执行：问脚本下一阶段，派对应团队的子 Agent 去做，再用 <code>flow.py complete</code> 检查回执和产物。检查不通过时，总控把脚本给出的原因交给同一阶段重做。</p>
+          <p>总控运行 <code>flow.py start</code> 创建状态文件和需求分支。已有流程从 <code>flow.py next</code> 继续。工程和质量阶段默认委派给通用子代理，其他团队默认在主会话工作。方案挑战、独立验证和体验走查需要隔离上下文。每个阶段都用 <code>flow.py complete</code> 检查回执和产物，再按脚本返回的下一步继续。</p>
 
           <h3>3. 处理暂停</h3>
           <div class="note warn">
@@ -802,20 +797,20 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
         <section id="commands">
           <h2>命令速查</h2>
           <h3>工作流门禁（flow.py）</h3>
-          <p>这些命令平时由总控调用。想自己查进度或手动恢复时，在仓库根目录运行 <code>python teams/delivery-flow/scripts/flow.py &lt;命令&gt;</code>。</p>
+          <p>在 Volvra 仓库根目录运行 <code>python delivery-flow/scripts/flow.py --root &lt;目标项目目录&gt; &lt;命令&gt;</code>。省略 <code>--root</code> 时，脚本使用当前工作目录。</p>
           <div class="table">
             <table>
               <thead><tr><th>命令</th><th>作用</th></tr></thead>
               <tbody>
                 <tr><td><code>preflight [ID]</code></td><td>只读检查知识库、测试环境和工程基线；给出需求标识时同时检查 PRD 与评审。每条问题附处理办法</td></tr>
                 <tr><td><code>start &lt;ID&gt; --ui|--no-ui [--existing-code]</code></td><td>检查入口材料、知识库与测试环境，固定知识库版本，创建状态文件和需求分支</td></tr>
-                <tr><td><code>next &lt;ID&gt;</code></td><td>输出下一阶段的执行者、技能、输入、上下文包、必须产出和回执路径</td></tr>
+                <tr><td><code>next &lt;ID&gt;</code></td><td>输出团队技能路径、执行方式、隔离要求、专业技能、输入、上下文包、产物和回执路径</td></tr>
                 <tr><td><code>complete &lt;ID&gt; &lt;阶段&gt;</code></td><td>检查回执和产物，推进、打回或暂停；不通过时返回非零退出码</td></tr>
                 <tr><td><code>status &lt;ID&gt;</code></td><td>查看当前阶段、状态和历史</td></tr>
                 <tr><td><code>pause &lt;ID&gt; --reason &lt;原因&gt;</code></td><td>主动暂停</td></tr>
                 <tr><td><code>resume &lt;ID&gt; --decision &lt;文件&gt;</code></td><td>记录你的决定，恢复流程</td></tr>
                 <tr><td><code>abort &lt;ID&gt; --reason &lt;原因&gt;</code></td><td>终止流程</td></tr>
-                <tr><td><code>report &lt;ID&gt;</code></td><td>汇总各阶段结论、跳过的技能、人工决定和隔离降级</td></tr>
+                <tr><td><code>report &lt;ID&gt;</code></td><td>汇总指标、阶段历史、跳过的技能和人工决定</td></tr>
                 <tr><td><code>metrics &lt;ID&gt;</code></td><td>输出耗时、打回次数、一次通过率等指标</td></tr>
               </tbody>
             </table>
@@ -840,8 +835,8 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
         <section id="faq">
           <h2>常见问题</h2>
           <details>
-            <summary>Windows 上克隆后，宿主找不到 Owner 或技能</summary>
-            <div><p>多半是克隆时没开符号链接，<code>.claude/agents</code> 等目录变成了普通文件。打开开发者模式后，用 <code>git clone -c core.symlinks=true</code> 重新克隆。</p></div>
+            <summary>安装后，在会话中找不到 Owner</summary>
+            <div><p>先检查安装脚本是否成功，以及宿主是否启用了 Volvra 插件。重载 Cursor 窗口或重启 Codex 后新建会话，分别输入 <code>/volvra-</code> 或 <code>$volvra</code> 查看候选。</p></div>
           </details>
           <details>
             <summary>启动时入口门禁报错</summary>
@@ -853,7 +848,7 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
           </details>
           <details>
             <summary>想新增或修改技能，该改哪里</summary>
-            <div><p>通用技能改 <code>.agents/skills/</code>，团队技能改 <code>teams/&lt;团队&gt;/skills/</code>，Owner 定义改 <code>teams/&lt;团队&gt;/&lt;name&gt;.md</code>。不要在 <code>.claude/</code>、<code>.workbuddy/</code> 这些链接目录下单独放文件。提交前运行 <code>python scripts/plugin_version.py check</code>。</p></div>
+            <div><p>公共技能改 <code>.agents/skills/</code>，团队 Owner 和专业技能改 <code>teams/&lt;团队&gt;/skills/</code>，流程总控改 <code>delivery-flow/skills/volvra-flow-owner/SKILL.md</code>。只编辑源文件，不在入口目录另存副本。提交前运行 <code>python scripts/plugin_version.py check</code>。</p></div>
           </details>
         </section>
       </article>

@@ -4,7 +4,7 @@
  ** All rights reserved.
  **
  ** File: - test_install_plugin.py
- ** Description: install_plugin.py 的测试，覆盖符号链接展开、别名目录排除、路径说明、Codex 技能汇总、Owner 入口与配置注册。
+ ** Description: install_plugin.py 的测试，覆盖插件技能发现、符号链接处理、路径说明、旧入口迁移和配置注册。
  ** Version: 1.0
  ** Date: 2026/12/25
  ** Author: limao
@@ -27,28 +27,76 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import install_plugin as ip  # noqa: E402
 
-OWNER = "---\nname: volvra-demo-owner\ndescription: 演示\n---\n\n# 演示 Owner\n\n技能位于 `teams/demo/skills/`。\n"
 SKILL = "---\nname: {name}\ndescription: 演示技能\n---\n\n# {name}\n"
-TOML = 'name = "volvra-demo-owner"\ndeveloper_instructions = """\n你的角色定义在仓库文件 teams/demo/volvra-demo-owner.md。先读取。\n"""\n'
 
 
 class OwnerSkillCase(unittest.TestCase):
-    def test_owner_skills_match_registered_agents(self):
-        agents = (ip.ROOT / ip.CODEX_AGENTS).glob("volvra-*-owner.toml")
-        owners = {agent.stem for agent in agents}
-        entries = [
-            path
-            for directory in ip.skill_dirs(ip.ROOT)
-            for path in (ip.ROOT / directory).glob("volvra-*-owner/SKILL.md")
-        ]
-        self.assertTrue(owners)
-        self.assertCountEqual((path.parent.name for path in entries), owners)
-        for path in entries:
-            name = path.parent.name
+    def test_flow_and_team_owners_are_skills_only(self):
+        config = ip.load_json(ip.ROOT / "delivery-flow/stages.json")
+        owners = {stage["owner"] for stage in config["stages"].values()}
+        self.assertTrue(set(config["subagent_owners"]) <= owners)
+        owners.add("volvra-flow-owner")
+        self.assertFalse(list((ip.ROOT / ".agents/skills").glob("volvra-*-owner")))
+        entries = {}
+        for directory in ip.skill_dirs(ip.ROOT):
+            for path in (ip.ROOT / directory).glob("*/SKILL.md"):
+                name = path.parent.name
+                self.assertNotIn(name, entries)
+                entries[name] = path
+        self.assertEqual({name for name in entries if name.endswith("-owner")}, owners)
+        for name in owners:
             with self.subTest(owner=name):
+                path = entries[name]
+                if name == "volvra-flow-owner":
+                    self.assertEqual(path, ip.ROOT / "delivery-flow/skills" / name / "SKILL.md")
+                else:
+                    self.assertEqual(path.parents[3], ip.ROOT / "teams")
+                self.assertFalse(path.parent.is_symlink())
                 header, _, body = path.read_text(encoding="utf-8").partition("\n---\n")
                 self.assertIn(f"name: {name}", header.splitlines())
-                self.assertIn(f'agent_type="{name}"', body)
+                self.assertNotIn('agent_type="volvra-', body)
+                if name != "volvra-flow-owner":
+                    self.assertIn("## 路由规则", body)
+                    self.assertIn("## 定位与边界", body)
+        for cfg in config["stages"].values():
+            self.assertTrue(set(cfg["skills"]) <= entries.keys())
+            for skill in cfg["skills"]:
+                self.assertEqual(entries[skill].parents[1], entries[cfg["owner"]].parents[1])
+        for manifest in (ip.CURSOR_MANIFEST, ip.CODEX_MANIFEST):
+            data = ip.load_json(ip.ROOT / manifest)
+            self.assertNotIn("agents", data)
+        self.assertFalse(list(ip.ROOT.glob("teams/*/volvra-*-owner.md")))
+        for directory in (".agents/agents", ".codex/agents", ".codebuddy/agents"):
+            self.assertFalse(list((ip.ROOT / directory).glob("volvra-*-owner.*")))
+            self.assertFalse((ip.ROOT / directory).is_symlink())
+
+    def test_installed_manifests_expose_all_six_owners_without_project_entries(self):
+        # 使用仓库的真实清单及技能文件，模拟在没有 .agents/skills 的业务项目里加载插件。
+        owners = {f"volvra-{role}-owner" for role in ("flow", "product", "ux", "dev", "qa", "data")}
+        files = [ip.CURSOR_MANIFEST, ip.CODEX_MANIFEST, "VERSION", "delivery-flow/stages.json"]
+        for folder in ip.skill_dirs(ip.ROOT):
+            files.extend(path.relative_to(ip.ROOT).as_posix() for path in (ip.ROOT / folder).glob("*/SKILL.md"))
+        with tempfile.TemporaryDirectory() as tmp:
+            cursor = ip.install_cursor(ip.ROOT, tmp, files)
+            codex = ip.install_codex(ip.ROOT, tmp, files)
+            for location, manifest in ((cursor["dir"], ip.CURSOR_MANIFEST),
+                                       (codex["dir"], ip.CODEX_MANIFEST),
+                                       (codex["cache"], ip.CODEX_MANIFEST)):
+                with self.subTest(location=location):
+                    plugin = Path(location)
+                    skills = plugin / ip.load_json(plugin / manifest)["skills"]
+                    self.assertEqual(skills, plugin / "skills")
+                    self.assertFalse(list((plugin / ".agents/skills").glob("volvra-*-owner")))
+                    self.assertEqual({p.name for p in skills.glob("volvra-*-owner")}, owners)
+                    for name in owners:
+                        entry = skills / name / "SKILL.md"
+                        self.assertTrue(entry.is_file() and not entry.is_symlink())
+                        text = entry.read_text(encoding="utf-8")
+                        header, _, body = text.partition("\n---\n")
+                        self.assertIn(f"name: {name}", header.splitlines())
+                        self.assertRegex(header, r"(?m)^description: \S")
+                        self.assertIn(ip.NOTE_MARKER, body)
+                        self.assertIn("`delivery-flow/`", body)
 
 
 class InstallCase(unittest.TestCase):
@@ -59,18 +107,19 @@ class InstallCase(unittest.TestCase):
         self.home = base / "home"
         self.write("VERSION", "1.2.3\n")
         self.write_json(ip.CURSOR_MANIFEST, {
-            "name": "volvra", "version": "1.2.3", "agents": "./.agents/agents/",
-            "skills": ["./.agents/skills/", "./teams/demo/skills/"],
+            "name": "volvra", "version": "1.2.3",
+            "skills": ["./.agents/skills/", "./delivery-flow/skills/", "./teams/demo/skills/"],
         })
         self.write_json(ip.CODEX_MANIFEST, {"name": "volvra", "version": "1.2.3", "description": "演示"})
+        self.write_json("delivery-flow/stages.json", {"stages": {"demo": {"owner": "volvra-dev-owner"}}})
         self.write(".agents/skills/shared-a/SKILL.md", SKILL.format(name="shared-a"))
+        self.write("teams/demo/skills/volvra-dev-owner/SKILL.md", SKILL.format(name="volvra-dev-owner"))
+        self.write("delivery-flow/skills/volvra-flow-owner/SKILL.md", SKILL.format(name="volvra-flow-owner"))
         self.write("teams/demo/skills/demo-b/SKILL.md", SKILL.format(name="demo-b"))
         self.write("teams/demo/skills/demo-b/bin/tool.txt", "资源")
-        self.write("teams/demo/volvra-demo-owner.md", OWNER)
-        self.write(".codex/agents/volvra-demo-owner.toml", TOML)
-        self.write(".claude/skills/shared-a/SKILL.md", "别名目录")
+        self.write(".workbuddy/skills/shared-a/SKILL.md", "别名目录")
         self.write("teams/demo/__pycache__/x.pyc", "cache")
-        self.linked = self.link(".agents/agents/volvra-demo-owner.md", "../../teams/demo/volvra-demo-owner.md")
+        self.link("teams/demo/skills/demo-b/reference.txt", "bin/tool.txt")
         self.files = [p.relative_to(self.root).as_posix() for p in self.root.rglob("*") if p.is_file() or p.is_symlink()]
 
     def tearDown(self):
@@ -89,42 +138,61 @@ class InstallCase(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         try:
             os.symlink(os.path.normpath(target), path)
-            return True
         except OSError:
-            path.write_text(OWNER, encoding="utf-8")
-            return False
+            path.write_text("资源", encoding="utf-8")
 
     def test_cursor_install_dereferences_links_and_skips_aliases(self):
         result = ip.install_cursor(self.root, self.home, self.files)
         dst = Path(result["dir"])
-        agent = dst / ".agents/agents/volvra-demo-owner.md"
-        self.assertFalse(agent.is_symlink())
-        text = agent.read_text(encoding="utf-8")
-        self.assertTrue(text.startswith("---\nname: volvra-demo-owner"))
+        reference = dst / "teams/demo/skills/demo-b/reference.txt"
+        self.assertFalse(reference.is_symlink())
+        self.assertEqual(reference.read_text(encoding="utf-8"), "资源")
+        owner = dst / "teams/demo/skills/volvra-dev-owner/SKILL.md"
+        text = owner.read_text(encoding="utf-8")
+        self.assertTrue(text.startswith("---\nname: volvra-dev-owner"))
         self.assertIn(ip.NOTE_MARKER, text)
         self.assertIn(dst.as_posix(), text)
-        self.assertFalse((dst / ".claude").exists())
+        self.assertFalse((dst / ".workbuddy").exists())
         self.assertFalse((dst / "teams/demo/__pycache__").exists())
         skill = (dst / "teams/demo/skills/demo-b/SKILL.md").read_text(encoding="utf-8")
         self.assertEqual(skill.count(ip.NOTE_MARKER), 1)
-        if self.linked:
-            self.assertEqual(result["annotated"], 4)
+        self.assertEqual(result["skills"], 4)
+        self.assertEqual(ip.load_json(dst / ip.CURSOR_MANIFEST)["skills"], "./skills/")
+        self.assertTrue((dst / "skills/demo-b/bin/tool.txt").is_file())
+        self.assertFalse((self.home / ".cursor/agents").exists())
+        self.assertNotIn("agents", ip.load_json(dst / ip.CURSOR_MANIFEST))
 
-    def test_cursor_agents_install_to_user_dir(self):
-        agents_dir = self.home / ".cursor/agents"
-        agents_dir.mkdir(parents=True)
-        (agents_dir / "volvra-removed-owner.md").write_text("旧定义", encoding="utf-8")
-        (agents_dir / "my-agent.md").write_text("用户自己的", encoding="utf-8")
-        result = ip.install_cursor(self.root, self.home, self.files)
-        self.assertEqual(result["agents"], ["volvra-demo-owner.md"])
-        text = (agents_dir / "volvra-demo-owner.md").read_text(encoding="utf-8")
-        self.assertTrue(text.startswith("---\nname: volvra-demo-owner"))
-        self.assertIn(Path(result["dir"]).as_posix(), text)
-        self.assertFalse((agents_dir / "volvra-removed-owner.md").exists())
-        self.assertTrue((agents_dir / "my-agent.md").exists())
-        manifest = json.loads((Path(result["dir"]) / ip.CURSOR_MANIFEST).read_text(encoding="utf-8"))
-        self.assertNotIn("agents", manifest)
-        self.assertEqual(len(manifest["skills"]), 2)
+    def test_upgrade_retires_only_previous_installer_entries(self):
+        for host, suffix, install in (("cursor", ".md", ip.install_cursor), ("codex", ".toml", ip.install_codex)):
+            with self.subTest(host=host):
+                first = install(self.root, self.home, self.files)
+                self.assertEqual(first["retired_agents"], [])
+                agents = self.home / f".{host}" / "agents"
+                agents.mkdir(parents=True)
+                note = ip.LEGACY_NOTE.format(root=Path(first["dir"]).as_posix())
+                generated = f"旧入口\n{note}\n本地备注\n"
+                for role in ("flow", "dev"):
+                    (agents / f"volvra-{role}-owner{suffix}").write_text(generated, encoding="utf-8")
+                keep = {
+                    "volvra-qa-owner": "用户自建",
+                    "volvra-ux-owner": ip.NOTE_MARKER,
+                    "volvra-custom-owner": generated,
+                    "other": "其他插件",
+                }
+                for name, text in keep.items():
+                    (agents / (name + suffix)).write_text(text, encoding="utf-8")
+                backup = self.home / ".volvra/legacy-agents" / host / ("volvra-dev-owner" + suffix)
+                backup.parent.mkdir(parents=True)
+                backup.write_text("上次备份", encoding="utf-8")
+                result = install(self.root, self.home, self.files)
+                self.assertEqual(len(result["retired_agents"]), 2)
+                self.assertEqual(backup.read_text(encoding="utf-8"), "上次备份")
+                for path in result["retired_agents"]:
+                    self.assertEqual(Path(path).read_text(encoding="utf-8"), generated)
+                self.assertCountEqual([p.stem for p in agents.iterdir()], keep.keys())
+                self.assertEqual(install(self.root, self.home, self.files)["retired_agents"], [])
+                for name, text in keep.items():
+                    self.assertEqual((agents / (name + suffix)).read_text(encoding="utf-8"), text)
 
     def test_reinstall_replaces_previous_copy(self):
         ip.install_cursor(self.root, self.home, self.files)
@@ -138,8 +206,11 @@ class InstallCase(unittest.TestCase):
         old_cache.mkdir(parents=True)
         result = ip.install_codex(self.root, self.home, self.files)
         plugin = Path(result["dir"])
-        self.assertEqual(result["skills"], 2)
-        self.assertTrue((plugin / "skills/shared-a/SKILL.md").is_file())
+        self.assertEqual(result["skills"], 4)
+        owner = Path("skills/volvra-dev-owner/SKILL.md")
+        self.assertIn(plugin.as_posix(), (plugin / owner).read_text(encoding="utf-8"))
+        self.assertTrue((Path(result["cache"]) / owner).is_file())
+        self.assertFalse((self.home / ".codex/agents").exists())
         self.assertTrue((plugin / "skills/demo-b/bin/tool.txt").is_file())
         manifest = json.loads((plugin / ip.CODEX_MANIFEST).read_text(encoding="utf-8"))
         self.assertEqual(manifest["skills"], "./skills/")
@@ -148,22 +219,6 @@ class InstallCase(unittest.TestCase):
         self.assertEqual(market["plugins"][0]["source"]["path"], "./plugins/volvra")
         self.assertFalse(old_cache.exists())
         self.assertTrue((Path(result["cache"]) / "skills/demo-b/SKILL.md").is_file())
-
-    def test_codex_agents_use_absolute_definition_path(self):
-        agents_dir = self.home / ".codex/agents"
-        agents_dir.mkdir(parents=True)
-        (agents_dir / "volvra-removed-owner.toml").write_text("旧入口", encoding="utf-8")
-        (agents_dir / "other.toml").write_text("其他", encoding="utf-8")
-        result = ip.install_codex(self.root, self.home, self.files)
-        self.assertEqual(result["agents"], ["volvra-demo-owner.toml"])
-        text = (agents_dir / "volvra-demo-owner.toml").read_text(encoding="utf-8")
-        plugin = Path(result["dir"]).as_posix()
-        self.assertIn(f"文件 {plugin}/teams/demo/volvra-demo-owner.md", text)
-        self.assertNotIn("仓库文件", text)
-        self.assertIn(ip.NOTE_MARKER, text)
-        self.assertTrue(text.rstrip().endswith('"""'))
-        self.assertFalse((agents_dir / "volvra-removed-owner.toml").exists())
-        self.assertTrue((agents_dir / "other.toml").exists())
 
     def test_config_registration_is_idempotent(self):
         config = self.home / ".codex/config.toml"
@@ -178,18 +233,34 @@ class InstallCase(unittest.TestCase):
         self.assertTrue(config.with_name("config.toml.volvra-bak").is_file())
 
     def test_duplicate_skill_names_fail(self):
-        self.write("teams/demo/skills/shared-a/SKILL.md", SKILL.format(name="shared-a"))
-        files = self.files + ["teams/demo/skills/shared-a/SKILL.md"]
-        with self.assertRaises(ip.InstallError):
-            ip.install_codex(self.root, self.home, files)
+        self.write(".agents/skills/volvra-dev-owner/SKILL.md", SKILL.format(name="volvra-dev-owner"))
+        files = self.files + [".agents/skills/volvra-dev-owner/SKILL.md"]
+        for install in (ip.install_cursor, ip.install_codex):
+            with self.subTest(install=install.__name__), self.assertRaisesRegex(ip.InstallError, "技能重名"):
+                install(self.root, self.home, files)
+
+    def test_missing_owner_does_not_replace_previous_installation(self):
+        missing = "delivery-flow/skills/volvra-flow-owner/SKILL.md"
+        for install in (ip.install_cursor, ip.install_codex):
+            with self.subTest(install=install.__name__):
+                result = install(self.root, self.home, self.files)
+                previous = Path(result["dir"]) / "skills/volvra-flow-owner/SKILL.md"
+                with self.assertRaisesRegex(ip.InstallError, "缺少 volvra-flow-owner"):
+                    install(self.root, self.home, [path for path in self.files if path != missing])
+                self.assertTrue(previous.is_file())
+
+    def test_invalid_owner_metadata_fails_before_install(self):
+        self.write("teams/demo/skills/volvra-dev-owner/SKILL.md", "---\nname: volvra-dev-owner\n---\n")
+        with self.assertRaisesRegex(ip.InstallError, "技能名称或描述"):
+            ip.install_cursor(self.root, self.home, self.files)
 
     def test_broken_symlink_fails(self):
         try:
-            os.symlink(os.path.normpath("../missing.md"), self.root / ".agents/agents/broken.md")
+            os.symlink(os.path.normpath("../missing.md"), self.root / ".agents/skills/broken.md")
         except OSError:
             self.skipTest("当前环境无法创建符号链接")
         with self.assertRaises(ip.InstallError):
-            ip.install_cursor(self.root, self.home, self.files + [".agents/agents/broken.md"])
+            ip.install_cursor(self.root, self.home, self.files + [".agents/skills/broken.md"])
 
     def test_annotate_without_front_matter_prepends_note(self):
         text = ip.annotate("# 标题\n", Path("/plugin"))

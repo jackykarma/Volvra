@@ -28,7 +28,6 @@ VERSION_FILE = "VERSION"
 CHANGELOG_FILE = "CHANGELOG.md"
 MANIFESTS = (
     ".cursor-plugin/plugin.json",
-    ".claude-plugin/plugin.json",
     ".codex-plugin/plugin.json",
 )
 PARTS = ("major", "minor", "patch")

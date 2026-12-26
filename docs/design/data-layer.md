@@ -42,7 +42,7 @@ Data 层负责三件事：
 
 | 部分 | 形态 | 职责 | 位置 |
 | :--- | :--- | :--- | :--- |
-| Data 团队 Owner | Markdown | 按任务选择本团队技能，维护知识库的一致性，需要人确认的事项交人 | `teams/knowledge-data/volvra-data-owner.md` |
+| Data 团队 Owner | 技能 | 按任务选择本团队技能，维护知识库的一致性，需要人确认的事项交人 | `teams/knowledge-data/skills/volvra-data-owner/SKILL.md` |
 | 团队技能 | Markdown | 接入、初始化、知识起草、经验沉淀、合入后复核 | `teams/knowledge-data/skills/` |
 | 知识库脚本 | Python 3.10+，只用标准库 | 初始化、格式与引用检查、过时检查、上下文组装 | `teams/knowledge-data/scripts/kb.py` |
 | 项目知识库 | Markdown 与 JSON | 原始资料、整理层、依据层、来源登记 | 目标项目仓库的 `.volvra/knowledge/` |
@@ -278,7 +278,7 @@ LLM Wiki 的三种维护操作分别落在：读入由 `volvra-knowledge-intake`
 
 ### 9.3 上下文投递
 
-`stages.json` 的每个阶段增加可选字段 `knowledge_domains`，列出该阶段需要的领域。`flow.py next` 输出的 `inputs` 加上 `context/<阶段>.md`，由总控在派发前运行 `kb.py pack` 生成。
+`stages.json` 的每个阶段增加可选字段 `knowledge_domains`，列出该阶段需要的领域。`flow.py next` 输出的 `inputs` 加上 `context/<阶段>.md`，由主会话在执行阶段前运行 `kb.py pack` 生成。
 
 | 阶段 | 投递的领域 |
 | :--- | :--- |
@@ -304,7 +304,7 @@ LLM Wiki 的三种维护操作分别落在：读入由 `volvra-knowledge-intake`
 
 ### 9.4 经验沉淀阶段
 
-`release-gate` 之后、`done` 之前，增加 `knowledge-capture` 阶段，执行者为 `volvra-data-owner`，技能为 `volvra-knowledge-capture`。必须产出 `knowledge/candidates.md`，列出本需求提炼的候选条目。
+`release-gate` 之后、`done` 之前，增加 `knowledge-capture` 阶段，默认在主会话加载 `volvra-data-owner`，执行 `volvra-knowledge-capture`。必须产出 `knowledge/candidates.md`，列出本需求提炼的候选条目。
 
 这个阶段只产出候选，不改变准出建议，也不阻塞放行。候选在人确认后才写入 `.volvra/knowledge/`，确认由人在流程之外完成。
 
@@ -326,13 +326,10 @@ LLM Wiki 的三种维护操作分别落在：读入由 `volvra-knowledge-intake`
 
 ## 11. 版本影响
 
-按 `AGENTS.md` 的插件版本规则，本设计新增团队、技能和阶段，属于向后兼容的能力，升 MINOR。`stages.json` 增加的 `knowledge_domains` 是可选字段，`state.json` 增加的 `knowledge_commit` 是新字段，回执格式不变。
+最初引入知识层时，新增团队、技能和阶段，按 `AGENTS.md` 的插件版本规则升 MINOR。`stages.json` 增加的 `knowledge_domains` 是可选字段，`state.json` 增加的 `knowledge_commit` 是新字段，回执格式不变。
 
-需要同步修改：
+知识团队的职责和路由维护在 `teams/knowledge-data/skills/volvra-data-owner/SKILL.md`。安装脚本从 `teams/knowledge-data/skills/` 收录知识团队技能，供 Cursor 和 Codex 会话直接调用。流程按 `stages.json` 中的 `owner` 加载知识团队技能。维护时同步检查以下内容。
 
-- `.agents/agents/` 下加 `volvra-data-owner.md` 的链接，`.codex/agents/` 下加 `volvra-data-owner.toml`。
-- Cursor 和 Claude Code 清单的 `agents`、`skills` 路径。
-- `volvra-flow-owner.md` 中可派发的 Owner 列表。
 - `volvra-codebase-investigation` 中补充 code-review-graph 的可选用法。
 - `AGENTS.md` 中团队与脚本测试的说明。
 - `CHANGELOG.md` 的 `[Unreleased]`。
@@ -351,7 +348,7 @@ LLM Wiki 的三种维护操作分别落在：读入由 `volvra-knowledge-intake`
 ## 13. 实施步骤
 
 1. 编写规约模板、条目格式和 `kb.py` 的 `init`、`check`、`status`，为每条检查规则写测试。
-2. 编写 `volvra-data-owner.md`、`volvra-project-onboarding`、`volvra-project-bootstrap` 和 `volvra-knowledge-intake`，完成链接、清单和 `AGENTS.md` 的同步。
+2. 编写 `volvra-data-owner`、`volvra-project-onboarding`、`volvra-project-bootstrap` 和 `volvra-knowledge-intake`，同步更新清单和 `AGENTS.md`。
 3. 选一个存量项目完成一次接入，至少包含一个链接领域和一个共建领域。记录负责人改动最多的部分，以及装与不装 code-review-graph 时代码地图的差异，据此调整技能。
 4. 实现 `kb.py pack`，在 `stages.json` 中加 `knowledge_domains`，修改 `flow.py` 的 `start` 和 `next`，加 `knowledge-capture` 阶段。
 5. 实现 `kb.py stale`，编写 `volvra-knowledge-capture` 和 `volvra-knowledge-refresh`。
@@ -363,11 +360,11 @@ LLM Wiki 的三种维护操作分别落在：读入由 `volvra-knowledge-intake`
 
 | 内容 | 位置 |
 | :--- | :--- |
-| Owner 与条目标准 | `teams/knowledge-data/volvra-data-owner.md`、`teams/knowledge-data/standards/knowledge-entry-standard.md` |
-| 五个技能及评测 | `teams/knowledge-data/skills/` |
+| Owner 与条目标准 | `teams/knowledge-data/skills/volvra-data-owner/SKILL.md`、`teams/knowledge-data/standards/knowledge-entry-standard.md` |
+| 知识团队技能及评测 | `teams/knowledge-data/skills/` |
 | 知识库模板 | `teams/knowledge-data/templates/` |
 | 知识库脚本及测试 | `teams/knowledge-data/scripts/kb.py`、`test_kb.py` |
-| 工作流接入 | `teams/delivery-flow/stages.json`、`scripts/flow.py`、`scripts/test_flow.py`、`volvra-flow-owner.md` |
+| 工作流接入 | `delivery-flow/stages.json`、`delivery-flow/scripts/flow.py`、`delivery-flow/scripts/test_flow.py`、`delivery-flow/skills/volvra-flow-owner/SKILL.md` |
 | 其他团队的衔接 | 四个团队 Owner 的“调用技能的方式”，`volvra-codebase-investigation` |
 
 与前文设计的差别：

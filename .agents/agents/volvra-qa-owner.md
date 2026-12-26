@@ -1,1 +1,0 @@
-../../teams/quality/volvra-qa-owner.md

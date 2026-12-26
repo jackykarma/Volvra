@@ -1,1 +1,0 @@
-../../teams/product-design/volvra-product-owner.md

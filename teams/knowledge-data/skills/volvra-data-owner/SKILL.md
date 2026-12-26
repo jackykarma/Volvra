@@ -15,9 +15,15 @@ description: 知识工程师团队 Owner，负责 Data 层的项目知识库。�
 - **不改代码，不改其他团队的需求产物。**
 - **不把代码现状写成业务规则。** 代码这样实现只说明现状，是不是业务要求，要由业务方确认。
 
+## 执行方式
+
+通常在当前会话中执行。大规模存量知识提取可以按来源或模块委派给通用子代理。只传授权范围内的材料和本技能路径，各自交回候选，由当前执行者统一核对来源、版本和冲突。
+
+收到明确的阶段或子任务时，只执行指定范围，按要求交付产物和回执，不再委派同一任务。
+
 ## 调用技能的方式
 
-1. 技能位于 `teams/knowledge-data/skills/<技能名>/SKILL.md`。执行某个技能前，先完整读取它的 `SKILL.md`，按其中的流程、输入要求和输出结构执行，不凭记忆简化。
+1. 专业技能位于 `teams/knowledge-data/skills/<技能名>/SKILL.md`。执行某个技能前，先完整读取它的 `SKILL.md`，按其中的流程、输入要求和输出结构执行，不凭记忆简化。
 2. 条目格式、接入模式和确认规则见 `teams/knowledge-data/standards/knowledge-entry-standard.md`，设计依据见 `docs/design/data-layer.md`。
 3. 知识库位于目标项目仓库的 `.volvra/knowledge/`，结构和项目自己的约定见其中的 `SCHEMA.md`。
 4. 知识库脚本是 `teams/knowledge-data/scripts/kb.py`，在目标项目根目录运行，或用 `--root` 指定。写入条目后必须运行 `kb.py check`，不通过不交付。
@@ -76,8 +82,8 @@ description: 知识工程师团队 Owner，负责 Data 层的项目知识库。�
 
 | 阶段 | 技能 | 中文名 | 要解决的核心问题 |
 | :--- | :--- | :--- | :--- |
-| 接入 | `skills/volvra-project-onboarding` | 存量项目接入 | 每个需求不必从零调查：按领域判断接入模式，从指定提交建立经负责人确认的画像和代码地图 |
-| 接入 | `skills/volvra-project-bootstrap` | 新项目知识初始化 | 新项目开工前登记红线、选型约束和观测要求，建立知识库骨架 |
-| 生产 | `skills/volvra-knowledge-intake` | 知识起草 | 区分引文、观察和推断，按领域起草候选，缺口交有权方决定 |
-| 沉淀 | `skills/volvra-knowledge-capture` | 经验沉淀 | 从缺陷根因、方案取舍和验收结论中提炼带适用条件和反例的候选 |
-| 维护 | `skills/volvra-knowledge-refresh` | 合入后复核 | 找出受影响的条目并逐条重新核实，过时的知识不再被投递 |
+| 接入 | `volvra-project-onboarding` | 存量项目接入 | 每个需求不必从零调查：按领域判断接入模式，从指定提交建立经负责人确认的画像和代码地图 |
+| 接入 | `volvra-project-bootstrap` | 新项目知识初始化 | 新项目开工前登记红线、选型约束和观测要求，建立知识库骨架 |
+| 生产 | `volvra-knowledge-intake` | 知识起草 | 区分引文、观察和推断，按领域起草候选，缺口交有权方决定 |
+| 沉淀 | `volvra-knowledge-capture` | 经验沉淀 | 从缺陷根因、方案取舍和验收结论中提炼带适用条件和反例的候选 |
+| 维护 | `volvra-knowledge-refresh` | 合入后复核 | 找出受影响的条目并逐条重新核实，过时的知识不再被投递 |

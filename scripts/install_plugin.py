@@ -4,7 +4,7 @@
  ** All rights reserved.
  **
  ** File: - install_plugin.py
- ** Description: 把插件安装到本机 Cursor 和 Codex。按 git 跟踪的文件复制并展开符号链接，把 Owner 装到 Cursor 用户级子代理目录，为 Codex 汇总技能目录、安装 Owner 的 TOML 入口并注册本地 marketplace。
+ ** Description: 为 Cursor 和 Codex 安装 Volvra，汇总公共、流程和团队技能，为 Codex 注册本地 marketplace。
  ** Version: 1.1
  ** Date: 2026/12/25
  ** Author: limao
@@ -20,7 +20,6 @@
 import argparse
 import json
 import os
-import re
 import shutil
 import stat
 import subprocess
@@ -32,14 +31,17 @@ PLUGIN_NAME = "volvra"
 MARKETPLACE_NAME = "volvra-local"
 CURSOR_MANIFEST = ".cursor-plugin/plugin.json"
 CODEX_MANIFEST = ".codex-plugin/plugin.json"
-CODEX_AGENTS = ".codex/agents"
-ALIAS_DIRS = {".claude", ".codebuddy", ".workbuddy"}
+LEGACY_ROLES = ("flow", "product", "ux", "dev", "qa", "data")
+ALIAS_DIRS = {".codebuddy", ".workbuddy"}
 SKIP_NAMES = {".git", "__pycache__", ".pytest_cache"}
-OWNER_PATTERN = re.compile(r"^volvra-[a-z]+-owner\.md$")
 NOTE_MARKER = "插件安装说明："
-NOTE = (
+LEGACY_NOTE = (
     "> " + NOTE_MARKER + "本文件中以 `teams/`、`.agents/`、`templates/`、`scripts/`、`docs/` 开头的相对路径，"
     "均以插件目录 `{root}` 为根解析；`workspace/` 和 `.volvra/` 仍指当前项目。"
+)
+NOTE = (
+    "> " + NOTE_MARKER + "以 `teams/`、`delivery-flow/`、`.agents/`、`templates/`、`scripts/`、`docs/` 开头的路径"
+    "相对于插件目录 `{root}`。`workspace/` 和 `.volvra/` 仍指当前项目。"
 )
 
 
@@ -48,7 +50,7 @@ class InstallError(Exception):
 
 
 def tracked_files(root):
-    """返回 git 跟踪的文件（相对路径），未提交的改动不会被安装。"""
+    """返回 Git 跟踪的相对路径，复制时读取工作区中的文件。"""
     result = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, check=True)
     return [p for p in result.stdout.decode("utf-8").split("\0") if p]
 
@@ -69,7 +71,7 @@ def remove_tree(path):
 
 
 def materialize(root, dst, files):
-    """把 files 复制到 dst，符号链接展开为实体内容，跳过链接别名目录和缓存。"""
+    """复制插件文件，跳过宿主别名目录和缓存，其他符号链接展开为实体内容。"""
     root, dst = Path(root), Path(dst)
     remove_tree(dst)
     dst.mkdir(parents=True)
@@ -103,15 +105,14 @@ def annotate(text, plugin_dir):
 
 
 def annotate_tree(plugin_dir):
-    """为安装目录中的技能和 Owner 定义加上路径说明，返回处理的文件数。"""
+    """为每份技能标明插件目录和目标项目目录，返回处理的文件数。"""
     count = 0
-    for path in Path(plugin_dir).rglob("*.md"):
-        if path.name == "SKILL.md" or OWNER_PATTERN.match(path.name):
-            with open(path, encoding="utf-8", newline="") as f:
-                text = f.read()
-            with open(path, "w", encoding="utf-8", newline="") as f:
-                f.write(annotate(text, plugin_dir))
-            count += 1
+    for path in Path(plugin_dir).rglob("SKILL.md"):
+        with open(path, encoding="utf-8", newline="") as f:
+            text = f.read()
+        with open(path, "w", encoding="utf-8", newline="") as f:
+            f.write(annotate(text, plugin_dir))
+        count += 1
     return count
 
 
@@ -130,12 +131,31 @@ def skill_dirs(root):
     return [skills] if isinstance(skills, str) else list(skills)
 
 
+def check_owner_sources(root, files, directories):
+    """覆盖旧安装之前，确认总控和各阶段的 Owner 都能从待安装文件中找到。"""
+    stages = load_json(root / "delivery-flow/stages.json")["stages"]
+    owners = {"volvra-flow-owner"} | {stage["owner"] for stage in stages.values()}
+    tracked = set(files)
+    for owner in sorted(owners):
+        entries = [Path(directory) / owner / "SKILL.md" for directory in directories]
+        matches = [path for path in entries if path.as_posix() in tracked and (root / path).is_file()]
+        if not matches:
+            raise InstallError(f"缺少 {owner}，请检查插件清单的 skills 路径和 Git 跟踪的文件")
+        if len(matches) > 1:
+            raise InstallError(f"技能重名：{owner}（{' 与 '.join(str(path) for path in matches)}）")
+        header, sep, _ = (root / matches[0]).read_text(encoding="utf-8").partition("\n---\n")
+        fields = header.splitlines()
+        has_description = any(line.startswith("description:") and line.partition(":")[2].strip() for line in fields)
+        if not header.startswith("---\n") or not sep or f"name: {owner}" not in fields or not has_description:
+            raise InstallError(f"{matches[0]} 缺少有效的技能名称或描述")
+
+
 def flatten_skills(plugin_dir, rel_dirs):
     """把分散的技能目录汇总到 plugin_dir/skills，技能重名时报错。返回技能数。"""
     plugin_dir = Path(plugin_dir)
     out = plugin_dir / "skills"
     if out.exists():
-        raise InstallError(f"插件根目录已有 skills/，无法为 Codex 汇总技能：{out}")
+        raise InstallError(f"插件根目录已有 skills/，无法汇总技能：{out}")
     seen = {}
     for rel in rel_dirs:
         base = (plugin_dir / rel).resolve()
@@ -151,27 +171,28 @@ def flatten_skills(plugin_dir, rel_dirs):
     return len(seen)
 
 
-def install_agents(src_dir, dst_dir, plugin_dir):
-    """把 Owner 的 TOML 入口装到 Codex 用户目录，定义文件改为插件目录下的绝对路径。返回安装的名称。"""
-    dst_dir = Path(dst_dir)
-    dst_dir.mkdir(parents=True, exist_ok=True)
-    plugin_posix = Path(plugin_dir).as_posix()
-    note = NOTE.format(root=plugin_posix)
-    names = set()
-    for toml in sorted(Path(src_dir).glob("*.toml")):
-        text = toml.read_text(encoding="utf-8")
-        text = text.replace("仓库文件 ", "文件 ")
-        text = re.sub(r"(?<![\w/:.-])(teams/[\w./-]+\.md)", lambda m: f"{plugin_posix}/{m.group(1)}", text)
-        close = text.rfind('"""')
-        if close < 0:
-            raise InstallError(f"{toml.name} 缺少 developer_instructions 多行字符串")
-        text = f"{text[:close].rstrip()}\n{note}\n{text[close:]}"
-        (dst_dir / toml.name).write_text(text, encoding="utf-8")
-        names.add(toml.name)
-    for old in dst_dir.glob(f"{PLUGIN_NAME}-*.toml"):
-        if old.name not in names:
-            old.unlink()
-    return sorted(names)
+def retire_legacy_agents(home, host, plugin_dir):
+    """只迁出旧安装器标记的六个入口，保留原文件供用户找回本地改动。"""
+    suffix = {"cursor": ".md", "codex": ".toml"}[host]
+    agents = home / f".{host}" / "agents"
+    backup = home / ".volvra" / "legacy-agents" / host
+    note = LEGACY_NOTE.format(root=plugin_dir.as_posix())
+    retired = []
+    for role in LEGACY_ROLES:
+        path = agents / f"volvra-{role}-owner{suffix}"
+        if path.is_symlink() or not path.is_file():
+            continue
+        if note not in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            continue
+        backup.mkdir(parents=True, exist_ok=True)
+        target = backup / path.name
+        index = 1
+        while target.exists() or target.is_symlink():
+            target = backup / f"{path.name}.{index}"
+            index += 1
+        path.rename(target)
+        retired.append(str(target))
+    return retired
 
 
 def toml_path(path):
@@ -204,32 +225,27 @@ def read_version(root):
     return (Path(root) / "VERSION").read_text(encoding="utf-8").strip()
 
 
-def install_cursor_agents(plugin_dir, dst_dir, rel_dir):
-    """把 Owner 定义装到 Cursor 用户级子代理目录，所有项目都能使用。返回安装的名称。"""
-    dst_dir = Path(dst_dir)
-    dst_dir.mkdir(parents=True, exist_ok=True)
-    names = set()
-    for agent in sorted((Path(plugin_dir) / rel_dir).glob("*.md")):
-        shutil.copy2(agent, dst_dir / agent.name)
-        names.add(agent.name)
-    for old in dst_dir.glob(f"{PLUGIN_NAME}-*.md"):
-        if old.name not in names:
-            old.unlink()
-    return sorted(names)
+def prepare_plugin(root, plugin_dir, files, manifest_path):
+    """两个宿主都从安装副本的 skills/ 发现技能，原目录保留给流程脚本和技能间引用。"""
+    directories = skill_dirs(root)
+    check_owner_sources(Path(root), files, directories)
+    materialize(root, plugin_dir, files)
+    annotated = annotate_tree(plugin_dir)
+    skills = flatten_skills(plugin_dir, directories)
+    manifest = load_json(plugin_dir / manifest_path)
+    manifest["skills"] = "./skills/"
+    if manifest_path == CODEX_MANIFEST:
+        manifest.setdefault("interface", {"displayName": "Volvra", "shortDescription": manifest.get("description", "")})
+    write_json(plugin_dir / manifest_path, manifest)
+    return {"dir": str(plugin_dir), "skills": skills, "annotated": annotated}
 
 
 def install_cursor(root, home, files):
     home = Path(home)
     dst = home / ".cursor" / "plugins" / "local" / PLUGIN_NAME
-    materialize(root, dst, files)
-    annotated = annotate_tree(dst)
-    manifest = load_json(dst / CURSOR_MANIFEST)
-    agents_rel = manifest.pop("agents", None)
-    agents = []
-    if agents_rel:
-        agents = install_cursor_agents(dst, home / ".cursor" / "agents", agents_rel)
-        write_json(dst / CURSOR_MANIFEST, manifest)
-    return {"dir": str(dst), "annotated": annotated, "agents": agents}
+    result = prepare_plugin(root, dst, files, CURSOR_MANIFEST)
+    result["retired_agents"] = retire_legacy_agents(home, "cursor", dst)
+    return result
 
 
 def install_codex(root, home, files):
@@ -237,14 +253,7 @@ def install_codex(root, home, files):
     version = read_version(root)
     marketplace = home / f".{PLUGIN_NAME}" / "marketplace" / MARKETPLACE_NAME
     plugin_dir = marketplace / "plugins" / PLUGIN_NAME
-    materialize(root, plugin_dir, files)
-    skills = flatten_skills(plugin_dir, skill_dirs(root))
-    annotated = annotate_tree(plugin_dir)
-
-    manifest = load_json(plugin_dir / CODEX_MANIFEST)
-    manifest["skills"] = "./skills/"
-    manifest.setdefault("interface", {"displayName": "Volvra", "shortDescription": manifest.get("description", "")})
-    write_json(plugin_dir / CODEX_MANIFEST, manifest)
+    result = prepare_plugin(root, plugin_dir, files, CODEX_MANIFEST)
     write_json(marketplace / ".agents" / "plugins" / "marketplace.json", {
         "name": MARKETPLACE_NAME,
         "plugins": [{
@@ -261,14 +270,11 @@ def install_codex(root, home, files):
             remove_tree(old)
     shutil.copytree(plugin_dir, cache_root / version)
 
-    agents = install_agents(Path(root) / CODEX_AGENTS, home / ".codex" / "agents", plugin_dir)
     registered = register_config(home / ".codex" / "config.toml", marketplace)
     return {
-        "dir": str(plugin_dir),
+        **result,
         "cache": str(cache_root / version),
-        "skills": skills,
-        "annotated": annotated,
-        "agents": agents,
+        "retired_agents": retire_legacy_agents(home, "codex", plugin_dir),
         "config_updated": registered,
     }
 
@@ -291,7 +297,10 @@ def main(argv=None):
         print(f"安装失败：{exc}")
         return 1
     print(json.dumps(result, ensure_ascii=False, indent=2))
-    print("安装完成。Cursor 执行 Developer: Reload Window，Codex 重启后生效。")
+    if "cursor" in result:
+        print("Cursor 执行 Developer: Reload Window，在新会话输入 /volvra-flow-owner。")
+    if "codex" in result:
+        print("重启 Codex，在新会话输入 $volvra，选择 volvra:volvra-flow-owner。")
     return 0
 
 

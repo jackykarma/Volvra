@@ -213,6 +213,20 @@ class FlowTest(unittest.TestCase):
         self.write("prototype/index.html", "<html>原型</html>")
         self.write("prototype/prototype-brief.md", "原型说明")
 
+    def test_entry_rejects_prd_self_review(self):
+        for review in ("- 结论：可交付（未隔离作者上下文）", "- **隔离情况**：未隔离\n" + REVIEW_OK):
+            with self.subTest(review=review):
+                self.write("volvra-prd-review.md", review)
+                errors, _ = self.flow.preflight(RID)
+                self.assertTrue(any("独立上下文" in error for error in errors))
+        self.write("volvra-prd-review.md", "- 隔离情况：已隔离\n" + REVIEW_OK)
+        self.start()
+
+    def test_subagent_owners_must_reference_team_skills(self):
+        for invalid in ("volvra-dev-owner", ["unknown"]):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(flow.FlowError, "subagent_owners"):
+                flow.validate_config({**self.flow.config, "subagent_owners": invalid})
+
     def test_start_creates_branch_and_first_stage(self):
         self.write_prototype()
         self.start(ui=True)
@@ -242,6 +256,54 @@ class FlowTest(unittest.TestCase):
     def test_no_ui_skips_ux_stages(self):
         self.start(ui=False)
         self.assertEqual(self.action()["stage"], "tech-design")
+
+    def test_execution_and_isolation_by_stage(self):
+        self.write_prototype()
+        self.assertEqual(self.flow.start(RID, True, False, visual_source="skip"), [])
+        inline = {"ux-design", "product-acceptance", "knowledge-capture"}
+        isolated = {"design-challenge", "verification", "ux-review"}
+        for stage in self.flow.order:
+            with self.subTest(stage=stage):
+                action = self.action()
+                self.assertEqual(action["stage"], stage)
+                self.assertEqual(action["execution"], "inline" if stage in inline else "subagent")
+                self.assertEqual(action["isolation"], stage in isolated)
+                skill = Path(action["owner_skill"])
+                self.assertTrue(skill.is_absolute() and skill.is_file())
+                self.assertEqual(skill.parents[3], flow.TEAMS_DIR)
+                self.assertEqual(skill.parts[-3:], ("skills", action["owner"], "SKILL.md"))
+                if stage == "ux-review":
+                    self.assertEqual(action["skills"][0], "volvra-usability-walkthrough")
+                extra = {"tech_grade": "standard"} if stage == "tech-design" else {}
+                ok, errors, _ = self.advance(stage, **extra)
+                self.assertTrue(ok, errors)
+        self.assertEqual(self.action()["action"], "awaiting-decision")
+
+    def test_owner_lookup_rejects_missing_or_ambiguous_skill(self):
+        with mock.patch.object(flow, "TEAMS_DIR", self.root):
+            with self.assertRaisesRegex(flow.FlowError, "0 个 volvra-dev-owner"):
+                flow.owner_skill_path("volvra-dev-owner")
+            for team in ("one", "two"):
+                path = self.root / team / "skills/volvra-dev-owner/SKILL.md"
+                path.parent.mkdir(parents=True)
+                path.touch()
+            with self.assertRaisesRegex(flow.FlowError, "2 个 volvra-dev-owner"):
+                flow.owner_skill_path("volvra-dev-owner")
+
+    def test_isolation_overrides_default_execution_on_retry(self):
+        self.start()
+        self.advance("tech-design", tech_grade="standard")
+        self.flow.config["subagent_owners"] = []
+        ok, errors, _ = self.advance("design-challenge", isolation=None)
+        self.assertFalse(ok)
+        self.assertTrue(any("isolation" in error for error in errors))
+        retry = self.action()
+        self.assertEqual(retry["attempt"], 2)
+        self.assertEqual(retry["execution"], "subagent")
+        self.assertTrue(retry["isolation"])
+        self.assertTrue(self.advance("design-challenge")[0])
+        self.assertEqual(self.action()["execution"], "inline")
+        self.assertTrue(self.action()["knowledge"]["include_restricted"])
 
     def test_happy_path_ends_awaiting_decision(self):
         self.start()
@@ -331,6 +393,9 @@ class FlowTest(unittest.TestCase):
         self.assertFalse(knowledge["include_restricted"])
         self.assertIn("context/tech-design.md", action["inputs"])
         self.assertIn(K1, knowledge["command"])
+        kb = Path(knowledge["command"][1])
+        self.assertEqual(kb, flow.TEAMS_DIR / "knowledge-data/scripts/kb.py")
+        self.assertTrue(kb.is_file())
         self.assertIn("--domains", knowledge["command"])
 
         ok, errors, _ = self.advance("tech-design", tech_grade="light", pack=False)
@@ -440,6 +505,8 @@ class FlowTest(unittest.TestCase):
         ok, _, _ = self.advance("verification", verdict="fail", files=failing)
         self.assertTrue(ok)
         self.assertEqual(self.action()["stage"], "fix")
+        self.assertEqual(self.action()["execution"], "subagent")
+        self.assertFalse(self.action()["isolation"])
 
         ok, errors, _ = self.advance("fix", commit=C1)
         self.assertFalse(ok)
@@ -498,6 +565,21 @@ class FlowTest(unittest.TestCase):
         self.assertEqual(state["stage"], "test-planning")
         self.flow.resume(RID, "")
         self.assertEqual(self.action()["stage"], "test-planning")
+
+    def test_engineering_can_pause_before_grade_or_commit(self):
+        self.start()
+        for stage in ("tech-design", "implementation"):
+            with self.subTest(stage=stage):
+                ok, errors, state = self.advance(stage, verdict="needs-human", files={}, commit="")
+                self.assertTrue(ok, errors)
+                self.assertEqual(self.action()["action"], "paused")
+                self.assertIsNone(state["build_commit"])
+                self.flow.resume(RID, "已确认")
+                self.assertEqual(self.action()["stage"], stage)
+                self.assertEqual(self.action()["execution"], "subagent")
+                if stage == "tech-design":
+                    self.advance(stage, tech_grade="light")
+                    self.advance("test-planning")
 
     def test_full_grade_pauses_for_human(self):
         self.start()

@@ -81,6 +81,9 @@ class ParseTest(unittest.TestCase):
 
 
 class CheckTest(RepoCase):
+    def test_supported_manifests(self):
+        self.assertCountEqual(pv.MANIFESTS, (".cursor-plugin/plugin.json", ".codex-plugin/plugin.json"))
+
     def test_consistent_repo_passes(self):
         self.assertEqual(pv.check(self.root), [])
 
@@ -95,7 +98,7 @@ class CheckTest(RepoCase):
         self.assertTrue(any("缺少插件清单" in p for p in pv.check(self.root)))
 
     def test_reports_name_mismatch(self):
-        self.write_manifest(pv.MANIFESTS[2], {"name": "other", "version": "0.1.0"})
+        self.write_manifest(".codex-plugin/plugin.json", {"name": "other", "version": "0.1.0"})
         self.assertTrue(any("name 不一致" in p for p in pv.check(self.root)))
 
     def test_reports_missing_changelog_entry(self):

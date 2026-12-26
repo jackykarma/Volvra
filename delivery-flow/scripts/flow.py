@@ -29,6 +29,7 @@ from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_CONFIG = SCRIPT_DIR.parent / "stages.json"
+TEAMS_DIR = SCRIPT_DIR.parents[1] / "teams"
 DECISIONS_NAME = "decisions.md"
 VERDICTS = ("pass", "fail", "needs-human")
 ISOLATION_VALUES = ("isolated", "degraded")
@@ -42,7 +43,7 @@ RESULT_PATTERN = re.compile(r"通过|未验证")
 PLACEHOLDER_SEPARATOR = " / "
 EMPTY_CELLS = ("", "-", "—")
 KNOWLEDGE_DIR = ".volvra/knowledge"
-KB_SCRIPT = SCRIPT_DIR.parent.parent / "knowledge-data" / "scripts" / "kb.py"
+KB_SCRIPT = TEAMS_DIR / "knowledge-data" / "scripts" / "kb.py"
 RESTRICTED_OWNER = "volvra-qa-owner"
 TEST_ENV_OK = ("已验证", "不适用")
 BUILD_OK = ("已验证",)
@@ -52,6 +53,14 @@ PROFILE_TEST_SECTION = "八"
 
 class FlowError(Exception):
     """流程命令无法执行时抛出，main 会把它转成失败输出。"""
+
+
+def owner_skill_path(owner):
+    """直接定位团队定义，插件安装后不依赖项目级符号链接。"""
+    matches = [path for path in TEAMS_DIR.glob(f"*/skills/{owner}/SKILL.md") if path.is_file()]
+    if len(matches) != 1:
+        raise FlowError(f"在 teams/*/skills/ 下找到 {len(matches)} 个 {owner} 技能，应有且仅有一个")
+    return matches[0]
 
 
 class GitOps:
@@ -175,6 +184,10 @@ def evaluate_conclusion(path, rule):
 
 def validate_config(config):
     stages = config["stages"]
+    delegates = config.get("subagent_owners", [])
+    owners = {cfg["owner"] for cfg in stages.values()}
+    if not isinstance(delegates, list) or any(not isinstance(name, str) or name not in owners for name in delegates):
+        raise FlowError("stages.json 的 subagent_owners 必须是阶段中使用的 Owner 技能名列表")
     for name in config["order"]:
         if name not in stages:
             raise FlowError(f"stages.json 的 order 引用了未定义的阶段：{name}")
@@ -278,6 +291,10 @@ class Flow:
             errors.append(error)
         elif cls != "pass":
             errors.append(f"PRD 评审结论为“{value}”，不能进入流程")
+        elif "未隔离作者上下文" in value or re.search(
+            r"(?m)^[ \t*-]*隔离情况\**[ \t]*[：:]\**[ \t]*未隔离", read_text(req / review_rule["file"])
+        ):
+            errors.append("PRD 评审标明未隔离作者上下文，请在独立上下文中重新评审")
         return errors
 
     def project_checks(self):
@@ -411,13 +428,19 @@ class Flow:
         knowledge = self.knowledge_task(rid, stage, cfg, state)
         if knowledge:
             inputs.append(knowledge["context"])
+        owner = cfg["owner"]
+        isolation = cfg.get("isolation", False)
+        # 委派是执行偏好。只有明确要求隔离的阶段才校验隔离回执。
+        delegate = isolation or owner in self.config.get("subagent_owners", [])
         action = {
             **base,
             "action": "run-stage",
             "stage": stage,
-            "owner": cfg["owner"],
+            "owner": owner,
+            "owner_skill": str(owner_skill_path(owner)),
+            "execution": "subagent" if delegate else "inline",
             "skills": cfg["skills"],
-            "isolation": cfg.get("isolation", False),
+            "isolation": isolation,
             "inputs": inputs,
             "artifacts": self.required_artifacts(cfg, state["flags"]),
             "receipt": self.receipt_rel(stage, attempt),
@@ -479,13 +502,14 @@ class Flow:
         flags = state["flags"]
         verdict = receipt["verdict"]
         decisions = receipt["human_decisions"]
-        if cfg.get("commit_required"):
-            state["build_commit"] = receipt["commit"]
-        if stage == "tech-design":
-            flags["tech_grade"] = receipt["tech_grade"]
+        if verdict != "needs-human":
+            if cfg.get("commit_required"):
+                state["build_commit"] = receipt["commit"]
+            if stage == "tech-design":
+                flags["tech_grade"] = receipt["tech_grade"]
         pause_reason = None
         if verdict == "needs-human":
-            pause_reason = "子 Agent 报告需要人决定"
+            pause_reason = "本阶段需要人决定"
         elif verdict == "fail" and not cfg.get("fail_continues"):
             state["loops"][stage] = state["loops"].get(stage, 0) + 1
             if cfg.get("terminal"):

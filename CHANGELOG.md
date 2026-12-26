@@ -4,6 +4,20 @@
 
 ## [Unreleased]
 
+### 移除
+
+- 停止支持 Claude Code，移除仓库中的 `.claude/`、`.claude-plugin/` 和 `CLAUDE.md`。版本脚本只校验和同步 Cursor、Codex 两份插件清单。
+
+### 变更
+
+- 总控和五个团队 Owner 改为直接执行的技能，保留 `volvra-*-owner` 技能名，移除同名子代理注册。原先按代理类型调用的脚本需改用技能。重新安装时，安装器将带本插件安装标记的旧入口备份到 `~/.volvra/legacy-agents/<宿主>/`。
+- 五个团队 Owner 迁入各自的 `teams/<团队>/skills/`。总控技能、阶段配置和门禁脚本移到根目录 `delivery-flow/`。直接调用脚本时请将 `teams/delivery-flow/scripts/flow.py` 改为 `delivery-flow/scripts/flow.py`。移除 `.agents/skills/` 下的六个 Owner 链接。安装脚本统一将技能汇总到 Cursor 和 Codex 各自的 `skills/`，覆盖旧版前检查 Owner 是否齐全。
+- `flow.py next` 新增 `owner_skill` 和 `execution`。完整流程中工程和质量默认委派给通用子代理，其他团队默认在主会话执行。需要隔离的阶段优先使用新上下文，入口拒绝明确标注未隔离的 PRD 自查。阶段回执仍用原 Owner 技能名。
+
+### 修复
+
+- 工程阶段在定级或提交前请求人工决定时，流程可以暂停并恢复到原阶段。
+
 ## [0.5.0] - 2026-12-26
 
 ### 新增

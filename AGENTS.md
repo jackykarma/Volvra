@@ -2,27 +2,24 @@
 
 ## Skills 目录
 
-- 项目级 skills 统一放在 `.agents/skills/`，Cursor 和 Codex 直接读取该目录。
-- `.workbuddy/skills` 和 `.claude/skills` 都是指向 `../.agents/skills` 的符号链接，分别供 WorkBuddy 和 Claude Code 读取。新增或修改 skill 只改 `.agents/skills/`，不要在链接目录下单独放文件。
-- `CLAUDE.md` 只通过 `@AGENTS.md` 引用本文件，规则统一写在 `AGENTS.md`。
-- 在其他机器上克隆时需开启符号链接支持：`git clone -c core.symlinks=true <repo>`（Windows 需开启开发者模式）。
+- 公共技能放在 `.agents/skills/`。团队技能（含 Owner）放在 `teams/<团队>/skills/<技能名>/SKILL.md`。流程总控放在 `delivery-flow/skills/volvra-flow-owner/SKILL.md`。
+- Cursor 和 Codex 通过安装后的插件加载总控和团队 Owner。`.agents/skills/` 只放公共技能。WorkBuddy 通过 `.workbuddy/skills` 读取公共技能，修改时只改源目录。
+- 需要使用 WorkBuddy 链接时，用 `git clone -c core.symlinks=true <repo>` 克隆（Windows 需开启开发者模式）。
 
-## Agents 目录
+## 流程总控与团队 Owner
 
-- 各团队 Owner 是 agent，定义只写在 `teams/<团队>/<name>.md`，由 Owner 按路由规则调用本团队 `teams/<团队>/skills/` 下的技能。
-- `.agents/agents/<name>.md` 是指向各团队 Owner 定义文件（`teams/<团队>/<name>.md`）的符号链接；`.claude/agents`（Claude Code 和 Cursor 读取）与 `.codebuddy/agents`（WorkBuddy 读取）都是指向 `../.agents/agents` 的符号链接。
-- Codex 只支持 TOML 格式，`.codex/agents/<name>.toml` 只放 `name`、`description` 和一条“先读取对应团队 Owner 定义文件”的指令。修改 Owner 定义文件的 `name` 或 `description` 时同步修改这里。
-- 新增 Owner 时，在 `.agents/agents/` 下加链接，在 `.codex/agents/` 下加 TOML 入口，不要在链接目录下单独放文件。
-- 需求自动工作流总控 `volvra-flow-owner` 定义在 `teams/delivery-flow/volvra-flow-owner.md`，只做调度，不属于任何产出团队。它的阶段配置是 `teams/delivery-flow/stages.json`，门禁脚本是 `teams/delivery-flow/scripts/flow.py`，脚本测试用 `python -m unittest discover -s teams/delivery-flow/scripts`。
-- 知识工程师团队 Owner `volvra-data-owner` 定义在 `teams/knowledge-data/volvra-data-owner.md`，负责目标项目的 `.volvra/knowledge/` 知识库，设计见 `docs/design/data-layer.md`。知识库脚本是 `teams/knowledge-data/scripts/kb.py`，只用 Python 标准库，脚本测试用 `python -m unittest discover -s teams/knowledge-data/scripts`。`flow.py` 通过 `kb.py pack` 为各阶段组装上下文包，两个脚本互不导入。
+- 各团队 Owner 在 `teams/<团队>/skills/volvra-<名称>-owner/SKILL.md` 中定义职责、路由和交付规则。新增 Owner 时只维护所属团队的源文件，不在 `.agents/skills/` 下建链接，也不注册同名子代理。
+- 主会话加载 `volvra-flow-owner` 启动或继续需求交付。`delivery-flow/stages.json` 定义各阶段，`delivery-flow/scripts/flow.py` 管理状态和门禁。脚本测试用 `python -m unittest discover -s delivery-flow/scripts`。
+- `flow.py next` 返回的 `owner` 是技能名，`owner_skill` 是技能文件路径。`execution` 为 `inline` 时在主会话执行，为 `subagent` 时由通用子代理加载同一技能。完整流程中工程和质量默认委派。要求隔离的阶段或专业技能使用不继承作者对话的独立上下文，按技能要求控制输入。
+- `volvra-data-owner` 负责目标项目的 `.volvra/knowledge/` 知识库，设计见 `docs/design/data-layer.md`。知识库脚本是 `teams/knowledge-data/scripts/kb.py`，只用 Python 标准库，脚本测试用 `python -m unittest discover -s teams/knowledge-data/scripts`。`flow.py` 通过 `kb.py pack` 为各阶段组装上下文包，两个脚本互不导入。
 
 ## 插件版本
 
-- 本仓以插件对外提供，宿主清单为 `.cursor-plugin/plugin.json`、`.claude-plugin/plugin.json`、`.codex-plugin/plugin.json`。版本号以根目录 `VERSION` 为唯一来源，遵循语义化版本 `MAJOR.MINOR.PATCH`，不要手改清单里的 `version`。
+- 本仓以插件对外提供，宿主清单为 `.cursor-plugin/plugin.json` 和 `.codex-plugin/plugin.json`。版本号以根目录 `VERSION` 为唯一来源，遵循语义化版本 `MAJOR.MINOR.PATCH`，不要手改清单里的 `version`。
 - 判断升哪一位：`stages.json` 结构、`flow.py` 回执或产物格式、Owner 的 `name` 等不兼容改动升 MAJOR；新增技能、团队或阶段等向后兼容的能力升 MINOR；修缺陷、调整提示词或文档升 PATCH。
-- 每次影响插件使用者的改动，在 `CHANGELOG.md` 的 `[Unreleased]` 下记一条。发版时执行 `python scripts/plugin_version.py bump <major|minor|patch>`，它同步 `VERSION`、三份清单和 `CHANGELOG.md`；提交后打 tag `v<版本号>`。
-- 每次提交并更新插件版本后，执行 `python scripts/install_plugin.py` 同步安装到本机 Cursor 和 Codex，不要手工复制。脚本只安装已提交的文件，把符号链接展开为实体文件（Cursor 会拒绝指向插件目录外的链接），把 Owner 装到 Cursor 用户级子代理目录 `~/.cursor/agents/`（所有项目可用，安装副本的清单不再声明 `agents`，避免重复注册），为 Codex 汇总 `skills/`、在安装副本的清单中声明 `skills`，把 `.codex/agents/` 的 Owner 入口装到 `~/.codex/agents/` 并改用插件目录的绝对路径，同时注册本地 marketplace `volvra-local`。安装后 Cursor 执行 Reload Window，Codex 重启。脚本测试用 `python -m unittest discover -s scripts`。
-- 新增 Owner 或团队技能目录时，同步更新 Cursor 和 Claude Code 清单里的 `agents`、`skills` 路径。
+- 每次影响插件使用者的改动，在 `CHANGELOG.md` 的 `[Unreleased]` 下记一条。发版时执行 `python scripts/plugin_version.py bump <major|minor|patch>`，同步 `VERSION`、两份清单和 `CHANGELOG.md`。提交后打 tag `v<版本号>`。
+- 每次提交并更新插件版本后，执行 `python scripts/install_plugin.py` 同步安装到本机 Cursor 和 Codex，不要手工复制。脚本先检查 Git 跟踪的文件是否包含总控及各阶段的 Owner，再为两个宿主汇总 `skills/`，各安装副本的清单都指向该目录。Codex 另注册本地 marketplace `volvra-local`。升级时，旧版安装器生成的 Owner 子代理会移到 `~/.volvra/legacy-agents/<宿主>/`。安装后 Cursor 执行 Reload Window，Codex 重启。脚本测试用 `python -m unittest discover -s scripts`。
+- 新增团队或流程的技能目录时，同步更新 Cursor 清单里的 `skills` 路径。两个宿主的安装副本都按这份清单汇总技能。
 - 提交前用 `python scripts/plugin_version.py check` 校验一致性，脚本测试用 `python -m unittest discover -s scripts`。
 
 ## 文档写作
