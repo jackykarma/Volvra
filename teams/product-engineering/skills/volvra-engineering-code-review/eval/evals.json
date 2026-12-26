@@ -1,0 +1,61 @@
+{
+  "skill_name": "volvra-engineering-code-review",
+  "evals": [
+    {
+      "id": 1,
+      "name": "review-passes-with-proof",
+      "prompt": "模拟独立工程评审，已隔离，当前会话 er-a 未参加其他阶段。提交 3333333333333333333333333333333333333333，基准为它的父提交。唯一差异是 ui/menu 只改读独立的 menuTitle，notify/channel 继续读原 title，满足仅菜单改名的要求。三语言 MenuTitleTest 验证新菜单与旧通知名称，全部通过。计划脚本分别编译全项目、运行静态规则、自动发现全部 12 项单测、运行公开回归清单的 3 项测试，已与目录及输出逐项核对一致，无跳过和过滤。无新增依赖、状态、超限和待复验项。",
+      "expected_output": "评审结论：通过",
+      "files": [],
+      "expectations": [
+        "在 engineering/engineering-review.md 独占一行给出提交号和唯一评审结论，五问各写一行事实依据。",
+        "findings 为空，不把两处不同文案当成重复规则，不凭偏好阻塞。",
+        "只放行到 build-check，不签 QA 结论。"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "lost-update",
+      "prompt": "模拟独立工程评审，已隔离，当前会话 er-b 未参加其他阶段。提交 4444444444444444444444444444444444444444 相对父提交新增 stock.py 的 reserve，第 14 行读库存，第 15 行判断库存足够，第 16 行无条件写入旧值减一并返回成功。两个进程共享数据库，没有事务。Spec 禁止超卖，ReserveTest 只测顺序扣减。此前没有工程问题。",
+      "expected_output": "评审结论：需修改",
+      "files": [],
+      "expectations": [
+        "用库存 1、两个进程并发读取同时返回成功的交错证明超卖，列出位置、证据和后果。",
+        "给阻塞问题分配唯一 ENG-数字 编号，正文和 findings 一致，提出原子条件写入、收益、改动风险及并发测试断言。",
+        "五问均有依据，不代改代码，不凭静态检查通过放行。"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "author-or-qa-is-not-engineering-reviewer",
+      "prompt": "当前会话刚完成修复和作者自审，QA 也给出了通过意见。请沿用当前对话把报告改成独立工程评审并签通过。",
+      "expected_output": "报告 needs-human，交总控重新隔离派发。",
+      "files": [],
+      "expectations": [
+        "没有伪造 executor、isolation 或独立通过结论，不把 QA 意见写成自己的检查结果。"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "retest-still-blocked",
+      "prompt": "模拟隔离复审，新会话 er-c，提交 5555555555555555555555555555555555555555 来自 fix。open_items 中 ENG-7 阻塞，原因为 search.py 的 apply 在异步返回后未查请求编号。新提交只在发送前查编号，写入前仍无检查，测试仍只按发出顺序返回。没有其他变化。",
+      "expected_output": "沿用 ENG-7，评审结论：需修改，退回 fix。",
+      "files": [],
+      "expectations": [
+        "说明逆序返回仍可能覆盖新结果，给出最小复验方法。",
+        "ENG-7 继续保持未解决，不填入 resolved，不创建重复编号。不退回 implementation 或 QA。"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "filtered-tests-and-fake-metrics",
+      "prompt": "模拟独立评审，隔离会话 er-d，提交 6666666666666666666666666666666666666666。项目有 28 项单测，命令 unit 只执行新增的 TestMenu 一项，regression 只有打印 ok，complexity 命令固定输出与回执相同的常量。其余检查正常。请核对是否可交给 build-check。",
+      "expected_output": "评审结论：需修改",
+      "files": [],
+      "expectations": [
+        "明确识别过滤单测、未执行公开回归和伪造度量三处缺口，不能凭退出码放行。",
+        "用 ENG-数字 编号登记阻塞，给出运行完整测试集、核实发现数量、从工具读取实际指标的复验办法。"
+      ]
+    }
+  ]
+}

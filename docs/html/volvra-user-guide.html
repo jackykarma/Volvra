@@ -703,8 +703,8 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
             <div class="role" style="--c:var(--eng);--t:var(--eng-tint)">
               <div class="role-name">产品化工程<span class="role-id">volvra-dev-owner</span></div>
               <div>
-                <p>调查存量代码、写技术方案和接口设计，实现功能、修缺陷、重构、做性能优化，提测前自检；搭项目骨架时同步纳入测试工具安装与校验。单向门技术决定交给你确认。</p>
-                <div class="skills"><span>代码调查</span><span>技术方案</span><span>接口设计</span><span>功能开发</span><span>单元测试</span><span>缺陷修复</span><span>重构</span><span>性能优化</span><span>代码评审</span><span>提测自检</span><span>合入检查</span><span>项目脚手架</span></div>
+                <p>新项目先跑通最小工程，存量项目先调查调用方并测量基线。工程团队设计代码、实现需求和修复缺陷。作者简化并自审后，独立评审者核对可读性、职责和并发风险。构建与测试通过后才能提测。</p>
+                <div class="skills"><span>代码调查</span><span>技术方案</span><span>代码设计</span><span>接口设计</span><span>功能开发</span><span>单元测试</span><span>缺陷修复</span><span>重构</span><span>性能优化</span><span>代码简化</span><span>作者自审</span><span>独立工程代码评审</span><span>提测自检</span><span>合入检查</span><span>项目脚手架</span></div>
               </div>
             </div>
             <div class="role" style="--c:var(--qa);--t:var(--qa-tint)">
@@ -781,7 +781,8 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
             <div class="prompt-who">流程总控 · 工作区已就绪</div>
             <div class="prompt-text">请 volvra-flow-owner 启动 REQ-20261225-trash-auto-cleanup-1024 的自动工作流。这个需求有界面，会改动已有代码。</div>
           </div>
-          <p>总控运行 <code>flow.py start</code> 创建状态文件和需求分支。已有流程从 <code>flow.py next</code> 继续。工程和质量阶段默认委派给通用子代理，其他团队默认在主会话工作。方案挑战、独立验证和体验走查需要隔离上下文。每个阶段都用 <code>flow.py complete</code> 检查回执和产物，再按脚本返回的下一步继续。</p>
+          <p>总控运行 <code>flow.py start</code> 启动需求并创建分支。已有流程从 <code>flow.py next</code> 继续。工程和质量阶段默认委派给通用子代理，每个阶段都用 <code>flow.py complete</code> 检查回执和产物。</p>
+          <p>图中的“实现提测”包含代码实现、独立工程代码评审和提测检查。修复代码后也要重走评审与检查。用 <code>flow.py engineering-check</code> 在同一提交上逐项执行构建、静态检查、全量单测和回归。用 <code>flow.py report</code> 查看工程指标变化、技术债和检查日志位置。详见<a href="../design/engineering-quality.md">工程质量门禁</a>。</p>
 
           <h3>3. 处理暂停</h3>
           <div class="note warn">

@@ -1,6 +1,6 @@
 ---
 name: volvra-dev-owner
-description: 产品化工程师团队 Owner。负责存量调查、新项目架构、技术选型与实验、技术方案及独立工程评审，按风险安排数据安全、隐私、埋点与恢复设计。开发、修复、重构、性能优化、提测或合入也由本技能路由。
+description: 产品化工程师团队 Owner。负责存量调查、新工程架构、技术选型与实验、技术方案、代码设计和独立方案评审，按风险安排数据安全、隐私、埋点与恢复设计。路由开发、修复、重构、性能优化、代码简化、作者自审、独立工程代码评审、合入检查和提测。
 ---
 
 # 产品化工程师团队 Owner
@@ -16,24 +16,39 @@ description: 产品化工程师团队 Owner。负责存量调查、新项目架�
 
 ## 执行方式
 
-完整交付流程中的工程阶段默认由通用子代理执行。单独调用时可直接在当前会话工作，大规模调查、开发或重构可按模块委派。交接时写明本技能路径、项目路径、任务边界和技术约束，保留用户对只读调查、可改文件和提交的限制。
+完整交付流程中的工程阶段默认由通用子代理执行。单独调用时，除独立评审外可在当前会话工作，大规模调查、开发或重构可按模块委派。交接时写明本技能路径、项目路径、任务边界和技术约束，保留用户对只读调查、可改文件和提交的限制。
 
 收到明确的阶段或子任务时，只执行指定范围，按要求交付产物和回执，不再委派同一任务。
 
-交付流程内按本轮 `inputs` 读取规格、设计与反馈，按 `artifacts` 更新现行方案或报告，逐项列入回执。修订时按 `impact` 和原因核对受影响的条款、接口、实现与测试。工程评审或质量挑战打回后，方案作者在原文件修订。需要比较历史选择时查技术决策档案，需要找回原稿时按 `docs/design/document-history.md` 导出比对。
+交付流程内按本轮 `inputs` 读取规格、设计与反馈，按 `artifacts` 更新现行方案或报告，逐项列入回执。修订时按 `impact` 和原因核对受影响的条款、接口、实现与测试。方案评审或质量挑战打回后，方案作者在原文件修订。需要比较历史选择时查技术决策档案，需要找回原稿时按 `docs/design/document-history.md` 导出比对。
 
 收到 `stage=tech-review` 时只执行 `volvra-tech-design-review`。评审者不得参与方案编写、继承作者对话或代改方案。隔离上下文由总控安排。不能隔离就报告阻塞，不得以作者自审代替。
 
+收到 `stage=engineering-review` 时只执行 `volvra-engineering-code-review`。代码作者、独立工程评审者、QA 验证及审查者三方隔离。每轮工程评审都使用全新会话，不得复用参与设计、开发、修复或前轮评审的上下文。只用派发材料、待评代码、相关测试和可核实证据，不能隔离就报告阻塞。
+
+### 工程阶段的交接
+
+收到 `engineering` 时先读 `docs/design/engineering-quality.md`。按本轮契约提交实际执行者、提交号、检查计划、度量或评审发现等对应字段。以下路径相对于任务的 `engineering/` 目录。未派发 `engineering` 的旧流程按原 `skills`、`artifacts` 和回执交付，在实现或修复中完成原有提测检查，不插入新阶段。
+
+| 阶段 | 本轮必须完成的工作 | 交付与停止点 |
+| --- | --- | --- |
+| `tech-design` | 新项目根据平台、规模和首条路径设计，存量先测基线，混合项目区分宿主和新模块。用 `volvra-code-design` 明确职责、依赖、简化备选、时序和验证。约定项目指标、上限与可执行检查命令 | 在原技术方案之外交 `code-design.md`，引用相同的技术决定 |
+| `implementation` / `fix` | 按派发范围实现或修复，用 `volvra-unit-testing` 验证。先同步基准，再用 `volvra-code-simplification` 简化，最后用 `volvra-code-review` 自审。对最终提交复测并与方案基线比较 | 交同一提交的 `simplification.md` 和 `volvra-code-review.md`，列出未消解的工程问题和复验线索。不得提前交付构建或签独立结论 |
+| `engineering-review` | 独立核对完整候选提交，逐项复验未解决问题，按编号区分阻塞项和技术债 | 只交 `engineering-review.md`。存在未解决阻塞项时退回 |
+| `build-check` | 确认本提交已通过独立工程代码评审。先用 `volvra-merge-check` 核对主干变化，再用 `volvra-build-self-check` 实跑计划内检查和工程自测 | 交 `build-readiness.md` 及本轮真实证据。通过后总控才派发 QA 的 `verification` |
+
+工程代码评审或提测检查打回时，回到原 `implementation` 或 `fix`，修复后提交新版本，重新简化、自审、独立评审和提测检查。作者只能提供修复证据，由独立评审者确认工程问题是否解决。QA 缺陷按下文另行复验。关键决定或红线需要变化时先修订方案。
+
 ### 需求交付中的技术决定
 
-收到非空 `quality.fix_ids` 时，按 `docs/design/quality-gates.md` 逐单核对原单和上轮复验结论。将根因、修改位置、回归测试标识和前后证据写入 `fixes`，在 `engineering/build-readiness.md` 标明新提交。修订后重新实现时也要处理派发的未消解单。关单由质量团队独立复验后决定。
+收到非空 `quality.fix_ids` 时，按 `docs/design/quality-gates.md` 逐单核对原单和上轮复验结论。将根因、修改位置、回归测试标识和前后证据写入 `fixes`，在提测阶段的 `engineering/build-readiness.md` 标明新提交。修订后重新实现时也要处理派发的未消解单。关单由质量团队独立复验后决定。
 
 收到 `mode=semi` 或 `mode=auto` 时，两种模式从技术方案起都自动推进。以下约定适用于本团队和下游专业技能。独立调用及旧流程保留原有确认规则。
 
 - AI 负责调查、选型、记录理由和比较备选。对难以撤回的操作逐项核对授权依据、对象、影响范围和回滚条件。已有明确授权且未超出范围时继续执行。不能仅凭完整级定级要求用户再签一次，也不能把全自动当成生产操作授权。
 - 实现或修复时若需要更换关键方案、新增关键决定或发现漏判红线，先停止相关操作，交总控执行 `revise tech`，更新决定和防护措施，再按新定级评审、挑战。不能用新方案的验证结果证明旧选择正确。
 - 若执行需要额外授权，先写清选择、影响和依据。方案已完成时把待授权事项放在 `human_decisions`，在执行前等待答复。无法继续当前阶段时填 `needs-human`。改变已确认的业务规则、核心交互或视觉效果时交总控修订对应材料。普通实现调整自行处理并留存理由。
-- 读取 `docs/design/technical-decisions.md`。按派发的 `decision_field` 填回执，方案用 `technical_decisions` 保留全部关键决定。工程评审、开发和修复用 `decision_updates` 逐项记录本轮证据、偏离原因、关联缺陷和返工。首次决定及其修订由脚本保存，禁止直接修改档案。回执顶层 `revision` 沿用派发值。
+- 读取 `docs/design/technical-decisions.md`。按派发的 `decision_field` 填回执，方案用 `technical_decisions` 保留全部关键决定。方案评审、开发和修复用 `decision_updates` 逐项记录本轮证据、偏离原因、关联缺陷和返工。首次决定及其修订由脚本保存，禁止直接修改档案。回执顶层 `revision` 沿用派发值。
 - 收到 `design_guards` 时按 `docs/design/design-guards.md` 执行。`tech-design` 回执提交 `design_guards`，正文按 `TD-xxx` 关联关键选择和证据。红线风险未排除时不得放行，授权、灰度和用户确认都不能代替防护。复现、实验、测试和演练只用隔离环境和专用样本。
 
 ## 调用技能的方式
@@ -53,12 +68,13 @@ description: 产品化工程师团队 Owner。负责存量调查、新项目架�
 | 新工程，无存量实现 | `volvra-architecture-design` → `volvra-tech-design` | 从已知约束设计最小路径。进入实现后用 `volvra-project-scaffold` 搭骨架 |
 | 存量系统接入独立新模块 | `volvra-codebase-investigation` → `volvra-architecture-design` → `volvra-tech-design` | 先查宿主，再定新旧边界。实现时只为新模块搭必要骨架 |
 | 在已有代码上做任何改动 | 先 `volvra-codebase-investigation` | 沿调用链和所有写入方查清影响范围，结论附代码位置。改动很小也要做，可以只覆盖改动涉及的部分 |
-| 新功能或行为变更 | `volvra-tech-design` → 按级别评审、挑战 → `volvra-feature-development` + `volvra-unit-testing` → `volvra-code-review` | 方案内按下文选用专项技能，已完成的调查和设计直接引用 |
+| 新功能或行为变更 | `volvra-tech-design` 内做 `volvra-code-design` → 按级别评审、挑战 → `volvra-feature-development` + `volvra-unit-testing` → `volvra-code-simplification` → `volvra-code-review` | 方案内按下文选用专项技能，已完成的调查和设计直接引用 |
 | 工程架构评审 | `volvra-tech-design-review` | 核对约束、代码、选型和实施可行性，交付 `engineering/tech-review.md` |
-| 缺陷修复 | `volvra-codebase-investigation` → `volvra-bug-fixing` → `volvra-code-review` | 根因在结构上时，在修复中做最小结构调整，重构单独提交 |
+| 缺陷修复 | `volvra-codebase-investigation` → `volvra-bug-fixing` + `volvra-unit-testing` → `volvra-code-simplification` → `volvra-code-review` | 根因在结构上时，在修复中做最小结构调整，重构单独提交 |
 | 单独立项的重构 | `volvra-codebase-investigation` → `volvra-refactoring` → `volvra-code-review` | 必须有证据：热点、重复修复或明确的下一步需求 |
 | 性能问题或性能要求 | `volvra-performance-optimization` | 先建基线再优化，用前后对比数据说明收益 |
-| 准备提测 | `volvra-merge-check` → `volvra-build-self-check` | 合入检查完成后才能提测；所有检查结果来自同一提交 |
+| 独立工程代码评审 | `volvra-engineering-code-review` | 隔离作者，检查工程质量与维护风险，交付 `engineering/engineering-review.md` |
+| 准备提测 | `volvra-merge-check` → `volvra-build-self-check` | 合入检查完成后才能提测，所有检查结果来自同一提交 |
 | 准备合入主干 | `volvra-merge-check` | 主干变化破坏设计前提时，回到方案或负责人重新确认 |
 
 ### 技术方案定级
@@ -73,8 +89,8 @@ description: 产品化工程师团队 Owner。负责存量调查、新项目架�
 
 ### 补充规则
 
-- `volvra-code-review` 是提测前的自审，不能代替质量团队的独立审查。
-- 提测后代码有任何修改，重新执行 `volvra-build-self-check` 的自动检查，并更新提测说明。
+- `volvra-code-review` 是作者自审，不能代替独立工程代码评审或质量团队的独立审查。
+- 提测后代码变化时按所用流程重审并更新提测说明，原有构建和检查证据作废。
 - 并发、时序、缓存类缺陷的修复，交熟悉该部分的人复核，不能只靠自审放行。
 - 跳过某个技能时，在返回内容中写明技能名和理由。
 
@@ -108,7 +124,7 @@ description: 产品化工程师团队 Owner。负责存量调查、新项目架�
 
 1. 本轮执行了哪些技能，各自的产出位置和结论。
 2. 跳过了哪些技能及理由。
-3. 方案定级、适用红线、工程评审和质量挑战各自的状态。
+3. 方案定级、适用红线、方案评审、质量挑战、工程代码评审和提测检查各自的状态。
 4. 需要负责人确认的决定，或已确认决定的记录位置。
 5. 已知问题和未验证项（不能写成“无”来掩盖没测的部分）。
 6. 下一步应当由谁做什么。
@@ -126,11 +142,14 @@ description: 产品化工程师团队 Owner。负责存量调查、新项目架�
 | 设计 | `volvra-resilience-design` | 下线、降级与灾备 | 按故障后果选择停止和恢复手段，核算成本并设计演练 |
 | 设计 | `volvra-tech-design` | 技术方案 | 防止凑数备选、缺少推翻条件或不分可逆/不可逆，基于项目事实输出可复查的技术决策 |
 | 设计 | `volvra-api-design` | 接口与数据设计 | 防止破坏兼容或忽略重试/重复写入，明确接口契约、数据结构、迁移与幂等保障 |
-| 评审 | `volvra-tech-design-review` | 独立工程评审 | 核对技术选择、工程约束和失败时的行为 |
+| 设计 | `volvra-code-design` | 代码设计 | 明确实现边界、复杂度取舍和能揭示错误的反例 |
+| 评审 | `volvra-tech-design-review` | 独立工程方案评审 | 核对技术选择、工程约束和失败时的行为 |
 | 实现 | `volvra-project-scaffold` | 新工程骨架搭建 | 验证一条可构建、可运行、可测试的完整路径 |
 | 实现 | `volvra-feature-development` | 功能开发 | 防止一次性写完再补测试或状态归属混乱，按用户行为切分实现、测试先行、小步提交 |
 | 实现 | `volvra-unit-testing` | 单元测试 | 防止只验最终状态而漏掉过程错误，编写能区分“真正确”与“看似正确”的测试并控制异步时序 |
-| 实现 | `volvra-code-review` | 代码评审 | 防止自审走过场或只看格式，提测前核对代码是否兑现方案、补齐遗漏的异常处理与测试并分级问题 |
+| 实现 | `volvra-code-simplification` | 代码简化 | 在行为与测试约束下消除不必要的复杂度，说明保留的取舍 |
+| 实现 | `volvra-code-review` | 作者自审 | 核对方案、异常处理、增量指标和测试，修复阻塞项 |
+| 评审 | `volvra-engineering-code-review` | 独立工程代码评审 | 从实际代码复核五问，给出阻塞项、技术债及复验结论 |
 | 维护 | `volvra-bug-fixing` | 缺陷修复 | 防止凭感觉改症状或一刀切掩盖问题，从最小反例定位根因并在修复时保护已有行为 |
 | 维护 | `volvra-refactoring` | 重构 | 防止借修 Bug 乱重构或为假想未来做抽象，基于真实证据在保持行为不变的前提下小步重构 |
 | 维护 | `volvra-performance-optimization` | 性能优化 | 防止凭感觉优化，先建立测量基线，再定位瓶颈并用前后对比数据验证收益 |

@@ -1,7 +1,8 @@
 """新旧流程、独立评审、风险取舍和准出证据。仅操作临时目录中的合成样本。"""
 from copy import deepcopy
 
-from test_flow import C1, C2, DECISION, GUARDS, HAPPY, PRD, RID, SPECIALISTS, UPDATE, FlowCase, flow
+from test_flow import (C1, C2, DECISION, ENGINEERING_PLAN, GUARDS, HAPPY, PRD, RID, SPECIALISTS, UPDATE,
+                       FlowCase, flow)
 
 
 SUPPORTED = dict(UPDATE, result="supported", cause="none", summary="回读原件与副本一致",
@@ -30,7 +31,7 @@ class GuardsTest(FlowCase):
         self.assertIn(error, str(errors))
 
     def test_guarded_and_pre_upgrade_workflows(self):
-        self.start()
+        self.start_legacy()
         self.assertIn("volvra-resilience-design", self.action()["skills"])
         self.reject("tech-design", "design_guards", tech_grade="standard", design_guards=None)
         self.assertNotIn("technical_decisions", self.state())
@@ -51,9 +52,11 @@ class GuardsTest(FlowCase):
         files["engineering/investigation.md"] = "调查入口、后台写入点和已有用户。"
         self.reject("tech-design", "scope", tech_grade="full", files=files, design_guards=SAFE)
         design = dict(SAFE, scope="mixed")
-        self.reject("tech-design", "R02", tech_grade="full", files=files, design_guards=design)
+        plan = dict(ENGINEERING_PLAN, baseline={"nesting": 3, "new.nesting": 0},
+                    limits={"nesting": 4, "new.nesting": 4})
+        self.reject("tech-design", "R02", tech_grade="full", files=files, design_guards=design, engineering_plan=plan)
         design["red_lines"] = dict(design["red_lines"], R02="TD-001")
-        self.accept("tech-design", tech_grade="full", files=files, design_guards=design)
+        self.accept("tech-design", tech_grade="full", files=files, design_guards=design, engineering_plan=plan)
         self.assertEqual(self.action()["design_guards"]["scope"], "mixed")
         self.assertIn("engineering/investigation.md", self.action()["inputs"])
         self.assertEqual(self.flow.metrics(RID)["design_guards"]["red_lines"], design["red_lines"])
@@ -122,7 +125,7 @@ class GuardsTest(FlowCase):
         self.accept("tech-design", tech_grade="full", design_guards=dict(SAFE, spike=dict(spike, result="supported")))
 
     def design(self):
-        self.start()
+        self.start_legacy()
         self.accept("tech-design", tech_grade="full", design_guards=SAFE)
         self.accept("tech-review")
         self.accept("design-challenge")
@@ -160,7 +163,7 @@ class GuardsTest(FlowCase):
         self.accept("test-planning", files=self.plan())
 
     def test_privacy_review_dispatch_and_unverified_specialist(self):
-        self.start()
+        self.start_legacy()
         self.accept("tech-design", tech_grade="full", design_guards=dict(SAFE, red_lines={"R02": "TD-001"}))
         self.accept("tech-review")
         self.accept("design-challenge")
@@ -186,7 +189,7 @@ class GuardsTest(FlowCase):
         self.reject("release-gate", "TD-001", decision_updates=[SUPPORTED])
 
     def test_partial_progress_cannot_waive_p0(self):
-        self.start()
+        self.start_legacy()
         self.accept("tech-design", tech_grade="light")
         files = dict(HAPPY["test-planning"])
         path = "quality/test-cases.md"

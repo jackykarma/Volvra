@@ -59,8 +59,10 @@ class OwnerSkillCase(unittest.TestCase):
                     self.assertIn("## 路由规则", body)
                     self.assertIn("## 定位与边界", body)
         for cfg in config["stages"].values():
-            self.assertTrue(set(cfg["skills"]) <= entries.keys())
-            for skill in cfg["skills"]:
+            team_skills = [*cfg["skills"], *cfg.get("engineering_skills", ()),
+                           *cfg.get("legacy", {}).get("skills", ())]
+            self.assertTrue(set(team_skills) <= entries.keys())
+            for skill in team_skills:
                 self.assertEqual(entries[skill].parents[1], entries[cfg["owner"]].parents[1])
         for manifest in (ip.CURSOR_MANIFEST, ip.CODEX_MANIFEST):
             data = ip.load_json(ip.ROOT / manifest)
@@ -88,6 +90,8 @@ class OwnerSkillCase(unittest.TestCase):
                     self.assertEqual(skills, plugin / "skills")
                     self.assertFalse(list((plugin / ".agents/skills").glob("volvra-*-owner")))
                     self.assertEqual({p.name for p in skills.glob("volvra-*-owner")}, owners)
+                    for name in ("volvra-code-design", "volvra-code-simplification", "volvra-engineering-code-review"):
+                        self.assertTrue((skills / name / "SKILL.md").is_file())
                     for name in owners:
                         entry = skills / name / "SKILL.md"
                         self.assertTrue(entry.is_file() and not entry.is_symlink())

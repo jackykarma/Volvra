@@ -1,0 +1,318 @@
+"""工程质量协议与回环。一般状态转换用内存 Git，取证和工作区检测使用真实 Git。"""
+import sys
+
+from test_flow import (C1, C2, DEFECT, ENGINEERING_PLAN, FIX, GUARDS, HAPPY, ISSUE, RID, FlowCase, flow)
+
+
+REVIEW = "engineering/engineering-review.md"
+BUILD = "engineering/build-readiness.md"
+SELF = "engineering/volvra-code-review.md"
+DESIGN = "engineering/code-design.md"
+BLOCKER = {
+    "id": "ENG-01", "level": "blocker", "location": "Cleaner.purge",
+    "evidence": "恢复后仍删除原件", "change": "先核对删除标记",
+    "benefit": "防止误删", "risk": "增加一次事务", "verify": "交错运行恢复和删除",
+}
+
+
+def with_issue(blocked):
+    text = HAPPY["engineering-review"][REVIEW]
+    if blocked:
+        text = text.replace("评审结论：通过", "评审结论：需修改")
+    return {REVIEW: text + "\nENG-01 恢复与清理的时序核对"}
+
+
+class EngineeringTest(FlowCase):
+    def accept(self, stage, verdict="pass", **kwargs):
+        ok, errors, state = self.advance(stage, verdict, **kwargs)
+        self.assertTrue(ok, errors)
+        return state
+
+    def reject(self, stage, reason, **kwargs):
+        ok, errors, state = self.advance(stage, **kwargs)
+        self.assertFalse(ok)
+        self.assertIn(reason, " ".join(errors))
+        self.assertEqual(state["stage"], stage)
+
+    def implement(self, plan=ENGINEERING_PLAN, existing=False):
+        self.start(existing=existing)
+        files = dict(HAPPY["tech-design"])
+        if existing:
+            files["engineering/investigation.md"] = "读取入口、写入方、已有回归基线"
+        self.accept("tech-design", tech_grade="light", files=files, engineering_plan=plan)
+        self.accept("test-planning")
+        self.accept("test-case-review")
+
+    def real_build(self, plan=ENGINEERING_PLAN):
+        head = self.init_project()
+        self.implement(plan)
+        self.accept("implementation", commit=head)
+        self.accept("engineering-review", commit=head)
+        for kind, command in plan["commands"].items():
+            self.flow.engineering_check(RID, kind, "PC", command)
+        return head
+
+    def test_design_commands_baseline_and_alternatives(self):
+        self.start()
+        self.assertIn("volvra-code-design", self.action()["skills"])
+        self.reject("tech-design", "替代检查", tech_grade="light",
+                    engineering_plan=dict(ENGINEERING_PLAN, exemptions={}))
+        self.reject("tech-design", "上限", tech_grade="light",
+                    engineering_plan=dict(ENGINEERING_PLAN, limits={"other": 2}))
+        self.accept("tech-design", tech_grade="light")
+        self.write(DESIGN, "事后改成另一种设计")
+        self.assertEqual(self.action()["action"], "revision-required")
+
+    def test_prepare_explains_both_setup_paths_without_activating_profile(self):
+        (self.root / flow.KNOWLEDGE_DIR / "profile.md").unlink()
+        self.flow.prepare(RID)
+        setup = self.action()["project_setup"]
+        self.assertEqual(setup["new"][1], "volvra-project-scaffold")
+        self.assertEqual(setup["existing"], ["volvra-project-onboarding"])
+        self.assertTrue(self.flow.start(RID, False, False))
+        self.assertFalse((self.root / flow.KNOWLEDGE_DIR / "profile.md").exists())
+
+    def test_concurrent_change_requires_challenge_and_reproducible_case(self):
+        self.start()
+        plan = dict(ENGINEERING_PLAN, concurrency=True)
+        self.reject("tech-design", "standard", tech_grade="light", engineering_plan=plan)
+        self.reject("tech-design", "共享状态", tech_grade="standard", engineering_plan=plan)
+        files = dict(HAPPY["tech-design"])
+        files[DESIGN] += "\n共享状态：删除标志\n原子边界：同一事务争抢\n取消与恢复：撤销写入"
+        self.accept("tech-design", tech_grade="standard", engineering_plan=plan, files=files)
+        for stage in ("tech-review", "design-challenge", "test-planning", "test-case-review"):
+            self.accept(stage)
+        self.reject("implementation", "并发验证")
+        files = dict(HAPPY["implementation"])
+        files[SELF] += "\n并发验证：test_restore_first 在可控调度器验证写入顺序"
+        self.accept("implementation", files=files)
+
+    def test_author_cannot_hide_negative_or_conflicting_conclusion(self):
+        self.implement()
+        for note in ("结论：不可合入", "结论：可合入\n- **结论**：不可合入"):
+            files = dict(HAPPY["implementation"])
+            files[SELF] = note + "\n提交号：{commit}"
+            self.reject("implementation", "结论", files=files)
+        self.assertEqual(self.state()["engineering"]["trend"], [])
+        self.accept("implementation")
+        self.assertNotIn(SELF, self.action()["inputs"])
+        self.assertNotIn("engineering/simplification.md", self.action()["inputs"])
+
+    def test_new_project_rejects_over_limit_and_skipped_simplification(self):
+        self.implement()
+        self.assertIn("volvra-project-scaffold", self.action()["skills"])
+        self.reject("implementation", "超过", measurements={"nesting": 5})
+        self.reject("implementation", "不可跳过", skipped=[{"skill": "volvra-code-simplification", "reason": "小改"}])
+        self.accept("implementation")
+
+    def test_existing_project_no_increase_and_visible_debt(self):
+        self.implement(dict(ENGINEERING_PLAN, baseline={"nesting": 6}), existing=True)
+        self.assertNotIn("volvra-project-scaffold", self.action()["skills"])
+        self.reject("implementation", "超过", measurements={"nesting": 7})
+        self.accept("implementation", measurements={"nesting": 5})
+        debt = dict(BLOCKER, level="debt", evidence="两处筛选条件重复")
+        self.reject("engineering-review", "owner", findings=[debt], files=with_issue(False))
+        self.accept("engineering-review", findings=[dict(debt, owner="相册组", trigger="再次扩展规则")],
+                    files=with_issue(False))
+        quality = self.flow.metrics(RID)["engineering"]
+        self.assertEqual(quality["trend"][0]["delta"], {"nesting": -1})
+        self.assertEqual(quality["open_debt"], ["ENG-01"])
+        self.assertIn("再次扩展规则", self.flow.report(RID))
+
+    def test_author_cannot_self_approve_or_degrade(self):
+        self.implement()
+        self.accept("implementation", executor="author")
+        self.reject("engineering-review", "隔离", executor="author")
+        text = flow.DEGRADED_NOTE + "\n" + HAPPY["engineering-review"][REVIEW]
+        self.reject("engineering-review", "隔离", isolation="degraded", files={REVIEW: text})
+        self.accept("engineering-review")
+
+    def test_mixed_project_cannot_hide_new_code_in_old_baseline(self):
+        self.start(existing=True)
+        files = {**HAPPY["tech-design"], "engineering/investigation.md": "已核对旧模块"}
+        args = dict(tech_grade="standard", files=files, design_guards=dict(GUARDS, scope="mixed"))
+        self.reject("tech-design", "混合工程", **args)
+        plan = dict(ENGINEERING_PLAN, baseline={"depth": 7, "new.depth": 5},
+                    limits={"depth": 4, "new.depth": 4})
+        self.reject("tech-design", "基线须为零", **args, engineering_plan=plan)
+        plan["baseline"]["new.depth"] = 0
+        self.accept("tech-design", **args, engineering_plan=plan)
+        for stage in ("tech-review", "design-challenge", "test-planning", "test-case-review"):
+            self.accept(stage)
+        self.reject("implementation", "超过", measurements={"depth": 6, "new.depth": 5})
+        self.accept("implementation", measurements={"depth": 7, "new.depth": 4})
+
+    def test_review_feedback_is_frozen_and_issue_ids_match_exactly(self):
+        self.implement()
+        self.accept("implementation")
+        self.reject("engineering-review", "隔离", executor="tech-design-session")
+        self.accept("engineering-review", "fail", findings=[BLOCKER], files=with_issue(True))
+        path = self.req / REVIEW
+        original = path.read_bytes()
+        self.write(REVIEW, "已通过")
+        with self.assertRaisesRegex(flow.FlowError, "已变化"):
+            self.action()
+        path.write_bytes(original)
+        self.git.head = C2
+        self.accept("implementation", commit=C2)
+        files = {REVIEW: with_issue(False)[REVIEW].replace("ENG-01", "ENG-010")}
+        self.reject("engineering-review", "报告引用", commit=C2, files=files,
+                    resolved={"ENG-01": "已核对修改"})
+
+    def test_reject_reimplement_and_verify_original_finding(self):
+        self.implement()
+        self.accept("implementation")
+        self.accept("engineering-review", "fail", findings=[BLOCKER], files=with_issue(True), executor="first")
+        self.assertIn(REVIEW, self.action()["inputs"])
+        self.reject("implementation", "新提交")
+        self.git.head = C2
+        self.accept("implementation", commit=C2, measurements={"nesting": 0})
+        self.reject("engineering-review", "隔离", commit=C2, executor="first")
+        self.reject("engineering-review", "阻塞项", commit=C2, executor="second")
+        self.accept("engineering-review", files=with_issue(False), commit=C2, executor="second",
+                    resolved={"ENG-01": "逆序操作已验证，恢复后未删除"})
+        eng = self.flow.metrics(RID)["engineering"]
+        self.assertEqual([r["commit"] for r in eng["trend"]], [C1, C2])
+        self.assertEqual(eng["issues"]["ENG-01"]["resolution"]["commit"], C2)
+        self.assertFalse(eng["blockers"])
+
+    def test_build_gate_cannot_pass_on_report_alone_and_can_return(self):
+        self.implement()
+        self.accept("implementation")
+        with self.assertRaises(flow.FlowError):
+            self.flow.engineering_check(RID, "build", "PC", ["python"])
+        self.accept("engineering-review")
+        self.reject("build-check", "缺少当前轮次")
+        negative = {BUILD: HAPPY["build-check"][BUILD].replace("可提测", "不可提测")}
+        self.reject("build-check", "不一致", files=negative)
+        self.accept("build-check", "fail", files=negative)
+        self.assertEqual(self.action()["stage"], "implementation")
+        self.assertIn(BUILD, self.action()["inputs"])
+        self.assertNotIn("engineering-review", self.state()["completed"])
+        self.git.head = C2
+        self.accept("implementation", commit=C2)
+        self.assertEqual(self.action()["stage"], "engineering-review")
+
+    def test_worktree_and_commit_drift(self):
+        head = self.init_project()
+        self.implement()
+        (self.root / "dirty.py").touch()
+        self.reject("implementation", "未提交", commit=head)
+        (self.root / "dirty.py").unlink()
+        self.reject("implementation", "完整 HEAD", commit=head[:8])
+        self.accept("implementation", commit=head)
+        self.accept("engineering-review", commit=head)
+        (self.root / "new.py").touch()
+        with self.assertRaisesRegex(flow.FlowError, "未提交"):
+            self.flow.engineering_check(RID, "unit", "PC", ENGINEERING_PLAN["commands"]["unit"])
+
+    def test_no_merge_or_smoke_failure_may_pass(self):
+        self.implement()
+        self.accept("implementation")
+        self.accept("engineering-review")
+        for key, reason in (("合入检查", "失败"), ("工程自测", "未执行")):
+            body = HAPPY["build-check"][BUILD].replace(key + "：通过", key + "：" + reason)
+            self.reject("build-check", key, files={BUILD: body})
+
+    def test_failed_command_remains_visible_and_blocks_build(self):
+        commands = dict(ENGINEERING_PLAN["commands"], unit=[sys.executable, "-c", "raise SystemExit(3)"])
+        head = self.real_build(dict(ENGINEERING_PLAN, commands=commands))
+        self.reject("build-check", "unit 工程检查未通过", commit=head)
+        self.assertEqual(self.action()["engineering"]["results"]["unit"]["exit_code"], 3)
+
+    def test_real_tool_output_must_match_measurements(self):
+        command = [sys.executable, "-c", """print('VOLVRA_METRICS {"nesting": 3}')"""]
+        commands = dict(ENGINEERING_PLAN["commands"], complexity=command)
+        exempt = dict(ENGINEERING_PLAN["exemptions"])
+        del exempt["complexity"]
+        plan = dict(ENGINEERING_PLAN, commands=commands, exemptions=exempt, measure_from={"nesting": "complexity"})
+        head = self.real_build(plan)
+        self.reject("build-check", "实测 nesting", commit=head)
+
+    def test_qa_cannot_reuse_author_or_accept_changed_logs(self):
+        head = self.real_build()
+        state = self.accept("build-check", commit=head)
+        self.reject("verification", "不能复用", commit=head, executor=state["engineering"]["authors"][0])
+        path = state["engineering"]["results"]["static"]["log"]
+        self.write(path, "伪造通过")
+        self.reject("verification", "日志", commit=head, collect=False)
+
+    def test_fix_author_cannot_retest_own_defect(self):
+        state = {"engineering": {"authors": ["fix-author"], "reviews": []},
+                 "quality": {"delivery": {"tasks": {"retest": {"executor": "fix-author"}}}}}
+        with self.assertRaisesRegex(ValueError, "不能复用"):
+            flow.engineering_quality.validate(self.req, state, {
+                "verdict": "fail", "stage": "verification", "executor": "qa-owner",
+            }, self.git)
+
+    def test_run_project_tests_and_compare_tool_measurement_across_gates(self):
+        self.init_project()
+        (self.root / "retention.py").write_text("def expired(days):\n    return days >= 30\n", encoding="utf-8")
+        (self.root / "test_retention.py").write_text(
+            "from unittest import TestCase\nfrom retention import expired\n"
+            "class Retention(TestCase):\n    def test_boundary(self):\n"
+            "        self.assertTrue(expired(30))\n        self.assertFalse(expired(29))\n", encoding="utf-8")
+        self.run_command("git", "add", "retention.py", "test_retention.py")
+        self.run_command("git", "-c", "user.name=FlowTest", "-c", "user.email=test@example.invalid",
+                         "-c", "commit.gpgsign=false", "commit", "--quiet", "-m",
+                         "test: 添加示例功能\n\n修改点：\n- 实现保留期判断和边界测试")
+        head = self.git.clean_head()
+        commands = {
+            "build": [sys.executable, "-m", "py_compile", "retention.py"],
+            "static": [sys.executable, "-m", "tabnanny", "retention.py"],
+            "unit": [sys.executable, "-m", "unittest", "discover"],
+            "regression": [sys.executable, "-m", "unittest", "test_retention.Retention.test_boundary"],
+            "complexity": [sys.executable, "-c", (
+                "import ast,json,pathlib; tree=ast.parse(pathlib.Path('retention.py').read_text()); "
+                "print('VOLVRA_METRICS',json.dumps({'branches':sum(isinstance(n,ast.If) for n in ast.walk(tree))}))")],
+        }
+        plan = dict(ENGINEERING_PLAN, commands=commands, baseline={"branches": 0}, limits={"branches": 4},
+                    measure_from={"branches": "complexity"}, exemptions={"duplication": "检查函数复用", "architecture": "单模块"})
+        self.implement(plan)
+        self.accept("implementation", commit=head, measurements={"branches": 0})
+        self.accept("engineering-review", commit=head)
+        for kind, command in commands.items():
+            entry = self.flow.engineering_check(RID, kind, "PC", command)
+            if kind == "unit":
+                self.assertIn(b"Ran 1 test", (self.req / entry["log"]).read_bytes())
+        self.accept("build-check", commit=head)
+        self.assertTrue(self.flow.metrics(RID)["engineering"]["trend"][0]["checked"])
+        self.accept("verification", commit=head)
+        self.accept("product-acceptance", commit=head)
+        self.reject("quality-review", "不能复用", commit=head, executor="implementation-session")
+        self.accept("quality-review", commit=head)
+        self.accept("release-gate", commit=head)
+
+    def test_source_drift_after_build_cannot_get_qa_evidence_or_pass(self):
+        head = self.real_build()
+        self.accept("build-check", commit=head)
+        sample = self.sample_evidence()
+        self.flow.record_evidence(RID, "TC-01", build=head, environment="PC", summary="边界", status="passed", **sample)
+        (self.root / "local.py").touch()
+        with self.assertRaisesRegex(flow.FlowError, "未提交"):
+            self.flow.record_evidence(RID, "TC-01", build=head, environment="PC", summary="边界", status="passed", **sample)
+        self.reject("verification", "未提交", commit=head, collect=False)
+        self.run_command("git", "add", "local.py")
+        self.run_command("git", "-c", "user.name=FlowTest", "-c", "user.email=test@example.invalid",
+                         "-c", "commit.gpgsign=false", "commit", "--quiet", "-m",
+                         "test: 模拟提测后修改\n\n修改点：\n- 增加测试文件")
+        self.reject("verification", "HEAD 已变化", commit=head, collect=False)
+
+    def test_review_return_during_fix_reopens_original_defect(self):
+        old = self.real_build()
+        self.accept("build-check", commit=old)
+        self.flow.record_evidence(RID, "TC-01", build=old, environment="PC", summary="提前清理",
+                                  status="failed", **self.sample_evidence(failed=True))
+        files = {**HAPPY["verification"], "quality/defects.md": DEFECT}
+        files["quality/acceptance-test.md"] = "结论：不可交出\n构建 {c7}\n{results}"
+        self.accept("verification", "fail", files=files, commit=old, collect=False, blocking_issues=[ISSUE])
+        self.run_command("git", "-c", "user.name=FlowTest", "-c", "user.email=test@example.invalid",
+                         "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-m",
+                         "test: 模拟修复提交\n\n修改点：\n- 生成首次复验版本")
+        new = self.run_command("git", "rev-parse", "HEAD")
+        self.accept("fix", commit=new, fixes=[FIX])
+        self.accept("engineering-review", "fail", commit=new, files=with_issue(True),
+                    findings=[BLOCKER], executor="fix-reviewer")
+        self.assertEqual(self.action()["stage"], "fix")
+        self.assertEqual(self.action()["quality"]["fix_ids"], [ISSUE["id"]])
+        self.reject("fix", "新提交", commit=new, fixes=[FIX])

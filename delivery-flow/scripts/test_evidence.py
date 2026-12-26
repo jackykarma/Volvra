@@ -1,4 +1,4 @@
-"""新流程的取证、归档及准出门禁。只用临时项目和本机测试命令。"""
+"""既有需求的取证、归档及准出门禁。只用临时项目和本机测试命令。"""
 import sys
 from unittest.mock import patch
 
@@ -7,7 +7,7 @@ from test_flow import C1, C2, DEFECT, FIX, HAPPY, ISSUE, RETEST, RID, FlowCase, 
 
 class EvidenceTest(FlowCase):
     def setup_plan(self, plan=None):
-        self.start()
+        self.start_legacy()
         self.advance("tech-design", tech_grade="light")
         files = dict(HAPPY["test-planning"])
         if plan is not None:
@@ -199,7 +199,7 @@ class EvidenceTest(FlowCase):
         self.assertEqual(self.record(**self.sample_evidence())["run"], 2)
 
     def test_old_state_keeps_original_receipts(self):
-        self.start()
+        self.start_legacy()
         state = self.state()
         del state["evidence"]
         del state["quality"]

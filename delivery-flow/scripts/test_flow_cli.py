@@ -3,31 +3,21 @@ import json
 import subprocess
 import sys
 
-from test_flow import C1, DECISION, DEFECT, FIX, GUARDS, HAPPY, ISSUE, PRD, RETEST, RID, UPDATE, FlowCase, flow, profile_text
+from test_flow import (C1, DECISION, DEFECT, ENGINEERING_PLAN, FIX, GUARDS, HAPPY, ISSUE, PRD, RETEST, RID,
+                       UPDATE, FlowCase, flow)
 from test_modes import UX
 
 
 class FlowCliTest(FlowCase):
-    def run_command(self, *args):
-        result = subprocess.run(args, cwd=self.root, capture_output=True, encoding="utf-8")
-        self.assertEqual(result.returncode, 0, (args, result.stderr, result.stdout))
-        return result.stdout.strip()
-
     def cli(self, command, *args):
         output = self.run_command(sys.executable, str(flow.SCRIPT_DIR / "flow.py"), command, RID, *args)
         return json.loads(output)
 
-    def init_project(self):
-        self.run_command("git", "init", "--quiet")
-        for index in (0, 1):
-            if index:
-                base = self.run_command("git", "rev-parse", "HEAD")
-                self.write_profile(profile_text(base=base))
-                self.run_command("git", "add", flow.KNOWLEDGE_DIR)
-            self.run_command("git", "-c", "user.name=FlowTest", "-c", "user.email=test@example.invalid",
-                             "-c", "commit.gpgsign=false", "commit", "--allow-empty", "--quiet",
-                             "-m", "test: 建立临时流程测试基线\n\n修改点：\n- 初始化测试项目")
-        return self.run_command("git", "rev-parse", "HEAD")
+    def check_build(self, commit):
+        for kind, command in ENGINEERING_PLAN["commands"].items():
+            result = self.cli("engineering-check", "--kind", kind, "--environment", "local", "--", *command)
+            self.assertEqual((result["kind"], result["commit"], result["status"]), (kind, commit, "passed"))
+            self.assertIn(kind.encode(), (self.req / result["log"]).read_bytes().splitlines())
 
     def test_restore_git_blob_after_head_moves_preserves_bytes_and_index(self):
         self.init_project()
@@ -71,6 +61,8 @@ class FlowCliTest(FlowCase):
             if "knowledge" in action:
                 self.run_command(sys.executable, *action["knowledge"]["command"][1:])
             files = UX if stage == "ux-design" else HAPPY[stage]
+            if stage == "build-check":
+                self.check_build(commit)
             if stage == "verification":
                 sample = self.sample_evidence()
                 script = ("import os, shutil, pathlib, sys\n"
@@ -82,12 +74,10 @@ class FlowCliTest(FlowCase):
                                   str(sample["screenshot"][0]), str(sample["readback"]))
                 self.assertEqual(result["status"], "passed")
                 self.assertEqual(self.cli("evidence-report")["cases"][0]["attempts"], 1)
-            files = self.stage_files(stage, action, files)
-            for path, content in files.items():
-                self.write(path, content.replace("{c7}", commit[:7]))
+            artifacts = self.write_stage_files(stage, action, files, commit)
             receipt = {
                 "stage": stage, "attempt": action["attempt"], "revision": action["revision"],
-                "owner": action["owner"], "verdict": "pass", "artifacts": list(files),
+                "owner": action["owner"], "verdict": "pass", "artifacts": artifacts,
                 "skipped": [], "human_decisions": [], "blocking_issues": [],
             }
             if action["isolation"]:
@@ -134,11 +124,11 @@ class FlowCliTest(FlowCase):
             nonlocal action
             self.assertEqual(action["stage"], stage)
             self.run_command(sys.executable, *action["knowledge"]["command"][1:])
-            files = self.stage_files(stage, action, {**HAPPY[stage], **(extra_files or {})})
-            for path, content in files.items():
-                self.write(path, content.replace("{c7}", build[:7]))
+            if stage == "build-check":
+                self.check_build(build)
+            artifacts = self.write_stage_files(stage, action, {**HAPPY[stage], **(extra_files or {})}, build)
             receipt = {"stage": stage, "attempt": action["attempt"], "owner": action["owner"],
-                       "verdict": verdict, "artifacts": list(files), "skipped": [], "human_decisions": [],
+                       "verdict": verdict, "artifacts": artifacts, "skipped": [], "human_decisions": [],
                        "blocking_issues": [], **changes}
             if self.flow.stages[stage].get("commit_required"):
                 receipt["commit"] = build
@@ -151,7 +141,7 @@ class FlowCliTest(FlowCase):
             action = self.cli("complete", stage)["next"]
 
         complete("tech-design", old, tech_grade="light", technical_decisions=[DECISION], design_guards=GUARDS)
-        for stage in ("test-planning", "test-case-review", "implementation"):
+        for stage in ("test-planning", "test-case-review", "implementation", "engineering-review", "build-check"):
             complete(stage, old)
         # 导入失败记录的退出码是 1，执行记录仍须留在本次构建。
         sample = self.sample_evidence(failed=True)
@@ -167,6 +157,10 @@ class FlowCliTest(FlowCase):
                          "-m", "test: 模拟缺陷修复构建\n\n修改点：\n- 生成复验用的新提交号")
         new = self.run_command("git", "rev-parse", "HEAD")
         complete("fix", new, fixes=[FIX])
+        complete("engineering-review", new)
+        complete("build-check", new)
+        self.assertEqual(action["stage"], "verification")
+        self.assertEqual(action["build_commit"], new)
         self.assertIn("quality/defects.md", action["inputs"])
         sample = self.sample_evidence()
         self.cli("evidence", "TC-01", "--build", new, "--environment", "PC", "--summary", "回读一致",
@@ -177,5 +171,12 @@ class FlowCliTest(FlowCase):
         complete("quality-review", new)
         complete("release-gate", new)
         self.assertEqual(self.cli("metrics")["quality"]["defects"], {"closed": 1})
-        events = self.cli("status")["quality"]["defects"][ISSUE["id"]]["history"]
+        status = self.cli("status")
+        events = status["quality"]["defects"][ISSUE["id"]]["history"]
         self.assertEqual([e["build"] for e in events], [old, new, new])
+        engineering = status["engineering"]
+        self.assertEqual([r["commit"] for r in engineering["reviews"]], [old, new])
+        self.assertEqual(len({r["executor"] for r in engineering["reviews"]}), 2)
+        runs = [flow.load_json(self.req / path) for path in engineering["runs"]]
+        self.assertCountEqual([(r["commit"], r["kind"]) for r in runs],
+                              [(sha, kind) for sha in (old, new) for kind in ENGINEERING_PLAN["commands"]])

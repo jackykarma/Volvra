@@ -60,14 +60,16 @@
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `entry` 入口门禁 | 脚本 | 无 | 总是 | `prd.md`、`prd-review.md`，按需检查分析、澄清和封存的原意。界面需求另交 `prototype/index.html`、`prototype/prototype-brief.md` | 见第 6 节入口门禁 | — |
 | `ux-design` 体验设计 | 体验 Owner | 交互设计、界面文案、视觉设计、无障碍；按需加动效和设计系统 | `has_ui` 为真 | `experience/interaction-prototype.html`、`experience/interaction-spec.md`、`experience/ux-copy.md`、`experience/a11y-adaptation-report.md` | 另按视觉来源交视觉规格及适用的 H5 视觉稿。半自动等待 UX/UI 确认 | 否 |
-| `tech-design` 技术方案 | 工程 Owner | 存量代码调查、技术方案；涉及接口时加接口设计 | 总是 | `engineering/volvra-tech-design.md`；改存量代码时加 `engineering/investigation.md` | 定级并校验关键决策。脚本生成 `engineering/technical-decisions.json` 和同名 Markdown | 否 |
+| `tech-design` 技术方案 | 工程 Owner | 调查、技术方案、代码设计和适用的接口设计 | 总是 | `engineering/volvra-tech-design.md`、`engineering/code-design.md`，改已有代码时加 `engineering/investigation.md` | 定级并校验关键决策和检查计划。脚本生成决策档案 | 否 |
 | `tech-review` 工程评审 | 工程 Owner | 独立工程架构评审 | 启用了 `design_guards` 的标准级或完整级方案 | `engineering/tech-review.md` | 明确通过，按编号核对决定及依据 | 是 |
 | `design-challenge` 方案挑战 | 质量 Owner | 方案挑战 | 定级为标准级或完整级 | `quality/design-challenge.md` | 结论为“通过”或“有条件通过”，无被推翻的当前决定 | 是 |
 | `test-planning` 测试规划 | 质量 Owner | 测试策略、测试用例设计 | 总是 | `quality/volvra-test-strategy.md`、`quality/test-cases.md` | 策略可交出或修改后交出。新需求须覆盖验收条款并登记取证类型 | 否 |
 | `test-case-review` 用例评审 | 独立质量评审者 | 测试用例设计中的评审步骤 | 启用 `quality` 的需求 | `quality/test-cases-review.md` | 先独立列风险再核对本版用例，需修改时退回测试规划 | 是 |
-| `implementation` 实现与提测 | 工程 Owner | 功能开发、单元测试、代码评审、合入检查、提测自检 | 总是 | `engineering/build-readiness.md`、`engineering/volvra-code-review.md` | 回执中的提交号存在于仓库，且与提测说明一致 | 否 |
+| `implementation` 实现 | 工程 Owner | 功能开发、单测、简化、自审 | 总是 | `engineering/simplification.md`、`engineering/volvra-code-review.md` | 度量符合工程基线，自审可合入 | 否 |
+| `engineering-review` 工程代码评审 | 独立工程评审者 | 复核设计、可读性、维护成本和并发风险 | 新流程每次实现或修复后 | `engineering/engineering-review.md` | 独立复核本轮提交，阻塞项逐一解决 | 是 |
+| `build-check` 提测检查 | 工程 Owner | 合入检查、命令取证、工程自测 | 新流程工程代码评审通过后 | `engineering/build-readiness.md` 和执行原件 | 同一提交的必需检查均通过 | 否 |
 | `verification` 独立验证 | 质量 Owner | 准入核对、独立代码审查、验收测试，按风险安排专项测试，收到修复后先复验 | 总是 | `quality/volvra-code-review.md`、`quality/acceptance-test.md`，有缺陷时加 `quality/defects.md`，待复验时加 `quality/retest.md` | 见第 6 节验证门禁 | 是 |
-| `fix` 缺陷修复 | 工程 Owner | 缺陷修复、提测自检 | 验证或体验走查不通过 | 新的 `engineering/build-readiness.md` | 产生新提交号；完成后回到 `verification` | 否 |
+| `fix` 缺陷修复 | 工程 Owner | 修复、回归保护、简化、自审 | 验证或体验走查不通过 | 同实现阶段，另交逐单修复依据 | 产生新提交，重走工程代码评审和提测检查 | 否 |
 | `ux-review` 体验走查 | 体验 Owner | 先盲测可用性，再核对设计还原度 | `has_ui` 为真 | `experience/volvra-design-fidelity-review.md`、`experience/usability-walkthrough-report.md` | 没有 P0，P1 记入准出报告 | 可用性走查需要隔离 |
 | `product-acceptance` 产品验收 | 产品 Owner | 产品验收 | 总是 | `acceptance.md` | 产出绑定当前提交号 | 否 |
 | `quality-review` 质量交付验收 | 独立质量评审者 | 质量交付验收 | `quality.version=2` | `quality/delivery-review.md` | 逐项复核八个维度，任一阻塞退回验证 | 是 |
@@ -147,6 +149,8 @@
 
 ## 6. 门禁规则
 
+新需求按[工程质量门禁](engineering-quality.md)登记基线、审查代码和归档命令。轻量方案也要隔离评审实际代码。未启用 `engineering` 的在途流程沿用原产物，开发和修复在本阶段交提测说明，直接转验证。
+
 新需求派发 `design_guards`，按[技术方案与红线门禁](design-guards.md)判断新建、存量或混合范围。核对红线、技术预研、产品埋点、技术观测和故障应对的必要性与成本。独立工程评审和质量挑战无法隔离时提交 `needs-human`。必验决定须由测试规划覆盖，P0 用例或必验决定缺少当前构建证据时不得有条件放行。
 
 ### 6.1 每个阶段都检查
@@ -163,7 +167,8 @@
 | :--- | :--- |
 | `entry` | 半自动接受“待确认”，全自动接受“AI 已确认”，两者均接受“已确认”。评审结论为“可交付”或“修改后交付”。评审明确标注未隔离时拒绝启动。`has_ui` 为真时产品 H5 原型（`prototype/index.html`、`prototype/prototype-brief.md`）存在。第 9 节“验收要点”至少引用一条条款编号，第 8 节每条待决事项的“当前假设”非空 |
 | `tech-design` | 回执写明定级并提交关键决策。仅确无关键取舍的轻量方案允许写空列表并注明原因。完整级仍需独立挑战，按执行授权决定是否暂停 |
-| `implementation`、`fix` | 回执中的提交号可以用 `git cat-file -e` 找到；`build-readiness.md` 中写的提交号与回执一致 |
+| `implementation`、`fix` | 提交绑定简化、自审和度量。工程评审或提测打回后必须交新提交 |
+| `engineering-review`、`build-check` | 隔离身份、评审结论、工程自测、命令状态和日志摘要与当前提交一致 |
 | `verification` | 提交号匹配 `build_commit`，PRD 第 9 节条款均有结果。新需求还校验各次执行原件、判定表和适用的专项报告。用例失败、不稳定或有未关闭的阻塞问题时回执填 `fail` |
 | `ux-review` | 走查结论不是“阻断发布”；可用性走查的 `isolation` 已填写 |
 | `product-acceptance`、`release-gate` | 产物中的版本标识与 `build_commit` 一致；准出建议为三种之一 |
@@ -186,6 +191,7 @@ PRD 中每条要求验收的条款都要有明确结果，“未验证”也要�
 | `flow.py pause <需求标识> --reason <原因>` | 缺少输入或执行环境不具备时暂停 |
 | `flow.py resume <需求标识> [--confirm <类型>] --decision <决定文件>` | 按暂停类型恢复，UTF-8 答复追加到 `flow/decisions.md` |
 | `flow.py revise <需求标识> <目标> --reason <原因>` | 修订需求、体验或技术方案，作废受影响的结果，保留原档案 |
+| `flow.py engineering-check <需求标识> --kind <检查项> --environment <环境> -- <命令及参数>` | 在独立副本中执行已登记的单项检查，保存退出码和原始日志 |
 | `flow.py status <需求标识>` | 输出当前状态和历史 |
 | `flow.py report <需求标识>` | 列出当前交付文件、指标、阶段历史、跳过的技能和人工决定 |
 | `flow.py history <需求标识> [--path <相对路径>]` | 查询文档记录编号、修订号、交付阶段、轮次、结论和文件摘要 |
@@ -203,7 +209,7 @@ PRD 中每条要求验收的条款都要有明确结果，“未验证”也要�
 | :--- | :--- | :--- | :--- |
 | `inline` | `false` | 体验设计、产品验收、经验沉淀 | 主会话读取 `owner_skill`，完成指定的专业技能 |
 | `subagent` | `false` | 技术方案、测试规划、实现、修复、准出评估 | 委派给通用子代理，宿主不支持时可在主会话执行 |
-| `subagent` | `true` | 方案挑战、独立验证、体验走查 | 使用不继承父对话的新上下文，按任务限制输入，回执记录隔离结果 |
+| `subagent` | `true` | 方案评审与挑战、用例评审、工程代码评审、独立验证、体验走查、质量交付验收 | 使用不继承父对话的新上下文，按任务限制输入，回执记录隔离结果 |
 
 `owner_skill` 是插件或仓库中团队技能的绝对路径。执行者先读该文件，再执行 `skills` 中的专业技能。委派时传入项目根目录、授权范围、模式、修订版本与意见、适用的决定、设计来源、决策字段和编号、阶段任务、所需文件路径、产物和回执要求，不转述作者推理。子代理直接执行任务，避免重复委派。
 
@@ -227,7 +233,7 @@ PRD 中每条要求验收的条款都要有明确结果，“未验证”也要�
 
 两种模式都可因缺少环境、账号或授权、关键冲突无法消解、超过重试上限等阻塞暂停。完整级方案先独立完成分析和存档，逐项核对难以撤回的操作是否有授权。授权不足时记录 `human_decisions`，用普通 `resume --decision` 处理。若同时还有固定确认，解决异常后按下一次 `next` 继续。不得用修订跳过授权。
 
-无法委派时，优先在独立会话完成要求隔离的任务。用例独立评审和缺陷关单无法隔离时提交 `needs-human`。其他允许降级的阶段填 `degraded`，在产物顶部注明“未完全隔离上下文，可信度受限”，准出评估将其列为未验证缺口。启动前的 PRD 自查不能替代独立评审。
+无法委派时，优先在独立会话完成要求隔离的任务。方案评审与挑战、用例独立评审、工程代码评审、缺陷关单和质量交付验收无法隔离时提交 `needs-human`。其他允许降级的阶段填 `degraded`，在产物顶部注明“未完全隔离上下文，可信度受限”，准出评估将其列为未验证缺口。启动前的 PRD 自查不能替代独立评审。
 
 ## 10. 平台适配
 
@@ -245,7 +251,7 @@ Cursor 源清单列出公共、总控和团队技能目录。安装脚本先检�
 | :--- | :--- | :--- |
 | 1 | 总控放在哪里 | 主会话加载 `delivery-flow/skills/volvra-flow-owner/SKILL.md` |
 | 2 | 重试上限 | 方案挑战和用例评审各回环 2 次，验证打回修复 3 次，单阶段门禁补齐 2 次 |
-| 3 | 隔离降级时是否继续 | 用例评审和缺陷关单需独立完成，其他允许降级的阶段在准出报告中列为未验证缺口 |
+| 3 | 隔离降级时是否继续 | 依照各阶段隔离要求执行，允许降级的阶段在准出报告中列为未验证缺口 |
 | 4 | 代码提交位置 | 每个需求一个分支：`artifact/<需求标识>` |
 | 5 | 测试规划与技术方案是否并行 | 初期串行 |
 

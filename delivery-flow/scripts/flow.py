@@ -33,6 +33,9 @@ from pathlib import Path
 
 import defect_tracking
 import document_history
+import engineering_evidence
+import engineering_metrics
+import engineering_quality
 import product_records
 import qa_evidence
 import quality_gates
@@ -90,6 +93,15 @@ class GitOps:
 
     def commit_exists(self, sha):
         return self._run("cat-file", "-e", f"{sha}^{{commit}}").returncode == 0
+
+    def clean_head(self):
+        """工作流只会在 workspace 下写入材料。其他代码、配置和测试必须已提交。"""
+        head = self._run("rev-parse", "--verify", "HEAD^{commit}")
+        status = subprocess.run(["git", "status", "--porcelain", "-z", "--untracked-files=normal",
+                                 "--", ".", ":(exclude)workspace"], cwd=self.root, capture_output=True)
+        if head.returncode or status.returncode or status.stdout:
+            raise ValueError("无法确定当前提交或工作区在 workspace/ 外有未提交改动")
+        return head.stdout.strip()
 
     def document_blobs(self, req):
         """只索引当前提交中该需求的普通文件。读取二进制输出，保留中文路径和换行。"""
@@ -352,6 +364,12 @@ class Flow:
                 return name
         return None
 
+    def stage_config(self, name, flags):
+        cfg = self.stages[name]
+        if "legacy" in cfg and not flags.get("engineering"):
+            return {**cfg, **cfg["legacy"]}
+        return cfg
+
     @staticmethod
     def required_artifacts(cfg, flags):
         paths = list(cfg.get("artifacts", []))
@@ -461,6 +479,18 @@ class Flow:
                 warnings.append(f"工程：以下检查未在基线上验证：{'、'.join(unknown)}。提测结论会受影响")
         return blocks, warnings
 
+    def project_setup(self):
+        """接入路径取决于目标项目是否已有代码，和设计稿的来源无关。"""
+        blocks, _ = self.project_checks()
+        if not blocks:
+            return {}
+        return {"project_setup": {
+            "blocks": blocks, "guide": engineering_quality.GUIDE,
+            "new": ["volvra-project-bootstrap", "volvra-project-scaffold", "volvra-project-bootstrap"],
+            "existing": ["volvra-project-onboarding"],
+            "init": ["python", str(KB_SCRIPT), "--root", str(self.root), "init"],
+        }}
+
     def preflight(self, rid=None, has_ui=False, auto=False):
         """只读检查启动前的条件。给出需求标识时同时检查 PRD 与评审，has_ui 时还检查产品原型。返回 (阻断项, 提示项)。"""
         errors = []
@@ -491,6 +521,7 @@ class Flow:
             "documents": {"version": 1, "records": [], "objects": {}},
             "evidence": {"version": 1, "runs": {}},
             "design_guards": {"version": 1},
+            "engineering": engineering_quality.initial(),
             "quality": {"version": 2, "defects": {}},
             "completed": [], "runs": {}, "attempts": {}, "loops": {},
             "pause": None, "history": [],
@@ -506,6 +537,8 @@ class Flow:
             raise FlowError("不能用 --auto 修改已固定的半自动模式")
         auto = state["mode"] == "auto"
         flags = {"has_ui": has_ui, "existing_code": existing_code, "tech_grade": None}
+        if "engineering" in state:
+            flags["engineering"] = True
         if "quality" in state:
             flags["case_review"] = True
             if state["quality"]["version"] >= 2:
@@ -669,6 +702,8 @@ class Flow:
         if state.get("decision"):
             base["decision"] = state["decision"]
         if state["status"] == "preparing":
+            if "engineering" in state:
+                base.update(self.project_setup())
             if red_lines.active(state):
                 base["design_guards"] = {"guide": red_lines.GUIDE, "rules": "delivery-flow/red-lines.json"}
                 base["skills"] = ["volvra-redline-assessment", "volvra-product-analytics-design"]
@@ -685,7 +720,7 @@ class Flow:
         if state["status"] != "running":
             return {**base, "action": state["status"]}
         stage = state["stage"]
-        cfg = self.stages[stage]
+        cfg = self.stage_config(stage, state["flags"])
         attempt = state["runs"].get(stage, 0) + 1
         self.check_handoff(state)
         inputs = self.inputs(state)
@@ -755,6 +790,8 @@ class Flow:
                 quality_tasks.dispatch(self.req_dir(rid), action, state)
         if red_lines.active(state):
             red_lines.dispatch(action, state, cfg)
+        if "engineering" in state:
+            engineering_quality.dispatch(action, state, cfg)
         return action
 
     def inputs(self, state):
@@ -764,13 +801,13 @@ class Flow:
             if "ux-design" in state["completed"]:
                 paths.extend(material_paths(self.req_dir(state["requirement_id"]), "sources/design"))
         for name in state["completed"]:
-            paths.extend(self.required_artifacts(self.stages[name], state["flags"]))
+            paths.extend(self.required_artifacts(self.stage_config(name, state["flags"]), state["flags"]))
         if "technical_decisions" in state and state["stage"] != "ux-design":
             paths.extend(self.stages["tech-design"]["generated_artifacts"])
         for rel in state.get("feedback", []):
             if rel not in paths:
                 paths.append(rel)
-        outputs = self.required_artifacts(self.stages[state["stage"]], state["flags"])
+        outputs = self.required_artifacts(self.stage_config(state["stage"], state["flags"]), state["flags"])
         return [path for path in dict.fromkeys(paths) if path not in outputs]
 
     @staticmethod
@@ -794,8 +831,14 @@ class Flow:
         if "documents" not in state:
             return
         req = self.req_dir(state["requirement_id"])
-        outputs = self.required_artifacts(self.stages[state["stage"]], state["flags"])
-        for rel, (digest, number) in self.stage_versions(state).items():
+        outputs = self.required_artifacts(self.stage_config(state["stage"], state["flags"]), state["flags"])
+        versions = self.stage_versions(state)
+        if "engineering" in state and state["stage"] in engineering_quality.AUTHORS:
+            for rel in state.get("feedback", []):
+                if rel in (engineering_quality.REVIEW, engineering_quality.BUILD):
+                    record = next(r for r in reversed(state["documents"]["records"]) if rel in r["files"])
+                    versions[rel] = (record["files"][rel], record["id"])
+        for rel, (digest, number) in versions.items():
             if rel not in outputs and fingerprint(req / rel) != digest:
                 raise FlowError(f"{rel} 已变化或丢失，请用 restore 导出记录 {number} 后核对，"
                                 "恢复原件或按变更原因执行 revise")
@@ -813,6 +856,9 @@ class Flow:
             raise FlowError("旧流程未启用证据归档")
         self.check_baselines(state)
         try:
+            if "engineering" in state and state["stage"] == "verification":
+                engineering_quality.check_current(state, self.git)
+                engineering_quality.check_evidence(req, state)
             result = qa_evidence.collect(req, state, case, **options)
             self.save_state(rid, state)
             data = qa_evidence.manifest(req, state, verify=False)
@@ -839,6 +885,22 @@ class Flow:
         return data["cases"]
 
     @serialized
+    def engineering_check(self, rid, kind, environment, command):
+        state = self.load_state(rid)
+        if state["status"] != "running" or state["stage"] != "build-check" or "engineering" not in state:
+            raise FlowError("仅能在独立工程评审通过后的 build-check 阶段执行工程检查")
+        self.check_baselines(state)
+        self.check_handoff(state)
+        try:
+            engineering_quality.check_current(state, self.git)
+            result = engineering_evidence.run(self.root, self.req_dir(rid), state, kind, environment, command)
+        except ValueError as exc:
+            raise FlowError(str(exc)) from exc
+        state["engineering"]["results"][kind] = result
+        self.save_state(rid, state)
+        return result
+
+    @serialized
     def complete(self, rid, stage):
         state = self.load_state(rid)
         if state["status"] != "running":
@@ -847,7 +909,7 @@ class Flow:
             raise FlowError(f"当前阶段是 {state['stage']}，不是 {stage}")
         self.check_baselines(state)
         self.check_handoff(state)
-        cfg = self.stages[stage]
+        cfg = self.stage_config(stage, state["flags"])
         attempt = state["runs"].get(stage, 0) + 1
         state["runs"][stage] = attempt
         path = self.req_dir(rid) / self.receipt_rel(stage, attempt)
@@ -870,6 +932,11 @@ class Flow:
                             red_lines.validate(self.req_dir(rid), candidate, receipt)
                         except (OSError, ValueError) as exc:
                             errors = [f"技术方案校验失败：{exc}"]
+                if not errors:
+                    try:
+                        engineering_quality.validate(self.req_dir(rid), candidate, receipt, self.git)
+                    except (OSError, ValueError) as exc:
+                        errors = [f"工程质量校验失败：{exc}"]
         if errors:
             return self.reject(rid, state, stage, errors)
         return self.accept(rid, candidate, stage, cfg, receipt)
@@ -933,13 +1000,14 @@ class Flow:
             state["loops"][stage] = state["loops"].get(stage, 0) + 1
             exceeded = state["loops"][stage] > cfg.get("max_loops", 2)
             retry_target = (("quality" in state and stage in ("verification", "test-case-review", "quality-review"))
-                            or (red_lines.active(state) and stage in red_lines.REVIEWS))
+                            or (red_lines.active(state) and stage in red_lines.REVIEWS)
+                            or stage in engineering_quality.GATES)
             if cfg.get("terminal"):
                 state["status"] = "awaiting-decision"
             elif exceeded and not retry_target:
                 pause_reason = f"{stage} 回环超过 {cfg.get('max_loops', 2)} 次"
             else:
-                state["stage"] = cfg.get("on_fail", stage)
+                state["stage"] = engineering_quality.return_target(state, stage, cfg)
                 if cfg.get("on_fail"):
                     if state["stage"] == "test-planning":
                         state["completed"].remove("test-planning")
@@ -949,6 +1017,11 @@ class Flow:
                         state["completed"] = [s for s in state["completed"] if s not in ("tech-design", "tech-review")]
                     if state["stage"] == "fix":
                         state["completed"] = [s for s in state["completed"] if s not in ("verification", "ux-review")]
+                    if "engineering" in state and state["stage"] in engineering_quality.AUTHORS:
+                        state["completed"] = [s for s in state["completed"]
+                                              if s not in (*engineering_quality.GATES, state["stage"])]
+                        if stage in engineering_quality.GATES:
+                            defect_tracking.revise(state, f"{stage} 退回，须重新提交修复证据", now_text())
                     if stage == "quality-review":
                         state["completed"] = [s for s in state["completed"]
                                               if s not in ("verification", "ux-review", "product-acceptance")]
@@ -1292,6 +1365,8 @@ class Flow:
         state.pop("decision", None)
         state.update(revision=state["revision"] + 1, revision_reason=reason, completed=[], attempts={}, loops={},
                      pause=None, build_commit=None)
+        if "engineering" in state:
+            state["engineering"].pop("results", None)
         if "evidence" in state:
             state["evidence"].pop("plan", None)
         if "quality" in state:
@@ -1417,6 +1492,7 @@ class Flow:
             "skipped_skills": skipped,
             "blocking_issues": blocking,
             **({"design_guards": red_lines.summary(state)} if red_lines.current(state) else {}),
+            **({"engineering": engineering_metrics.summary(state["engineering"])} if "engineering" in state else {}),
             **({"quality": quality} if quality else {}),
         }
 
@@ -1448,6 +1524,8 @@ class Flow:
             f"知识库版本：{state.get('knowledge_commit') or '无'}",
         ]
         lines.extend(f"- 警告：{warning}" for warning in state.get("warnings", []))
+        if state.get("engineering", {}).get("trend"):
+            lines.extend(engineering_metrics.report(state["engineering"]))
         if state.get("evidence", {}).get("runs"):
             lines.append("测试证据：quality/evidence/index.html（历史记录见 manifest.json）")
         quality = metrics.get("quality", {})
@@ -1531,6 +1609,12 @@ def build_parser():
     preflight.add_argument("requirement", nargs="?", help="需求标识，给出时同时检查 PRD 与评审")
     preflight.add_argument("--ui", action="store_true", help="需求有用户可见界面，同时检查产品原型")
     preflight.add_argument("--auto", action="store_true", help="已有状态时沿用原模式")
+
+    check = sub.add_parser("engineering-check", help="从待提测提交的独立副本执行并归档一项工程检查")
+    check.add_argument("requirement")
+    check.add_argument("--kind", required=True, choices=engineering_evidence.REQUIRED + engineering_evidence.OPTIONAL)
+    check.add_argument("--environment", required=True)
+    check.add_argument("argv", nargs="+", help="用 -- 分隔后显式传入与设计一致的命令和参数")
 
     prepare = sub.add_parser("prepare", help="产品分析前保存运行模式")
     prepare.add_argument("requirement")
@@ -1618,7 +1702,8 @@ def dispatch(flow, args):
     rid = args.requirement
     if args.command == "preflight":
         errors, warnings = flow.preflight(rid, args.ui, args.auto)
-        print_json({"ok": not errors, "errors": errors, "warnings": warnings})
+        print_json({"ok": not errors, "errors": errors, "warnings": warnings,
+                    **(flow.project_setup() if errors else {})})
         return 0 if not errors else 1
     if args.command == "prepare":
         flow.prepare(rid, args.auto)
@@ -1628,13 +1713,17 @@ def dispatch(flow, args):
         errors = flow.start(rid, args.ui, args.existing_code, args.visual_source, auto=args.auto,
                             project=args.project, design_input=args.design_input, style=args.style)
         if errors:
-            print_json({"ok": False, "errors": errors})
+            print_json({"ok": False, "errors": errors, **flow.project_setup()})
             return 1
         print_json({"ok": True, "warnings": flow.load_state(rid)["warnings"], "next": flow.next_action(rid)})
         return 0
     if args.command == "next":
         print_json(flow.next_action(rid))
         return 0
+    if args.command == "engineering-check":
+        result = flow.engineering_check(rid, args.kind, args.environment, args.argv)
+        print_json(result)
+        return 0 if result["status"] == "passed" else 1
     if args.command == "history":
         print_json(flow.document_history(rid, args.path))
         return 0

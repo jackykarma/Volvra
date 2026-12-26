@@ -27,6 +27,8 @@
     "test-planning",
     "test-case-review",
     "implementation",
+    "engineering-review",
+    "build-check",
     "verification",
     "ux-review",
     "product-acceptance",
@@ -58,7 +60,11 @@
       "design_skills": ["volvra-architecture-design", "volvra-technical-spike", "volvra-data-safety-design", "volvra-privacy-security-design", "volvra-observability-design", "volvra-resilience-design"],
       "knowledge_domains": ["architecture", "code", "domain", "experience"],
       "artifacts": ["engineering/volvra-tech-design.md"],
-      "artifacts_when": { "existing_code": ["engineering/investigation.md"] },
+      "artifacts_when": {
+        "existing_code": ["engineering/investigation.md"],
+        "engineering": ["engineering/code-design.md"]
+      },
+      "engineering_skills": ["volvra-code-design"],
       "isolation": false,
       "max_loops": 2
     },
@@ -135,12 +141,41 @@
     "implementation": {
       "owner": "volvra-dev-owner",
       "scaffold_skill": "volvra-project-scaffold",
-      "skills": ["volvra-feature-development", "volvra-unit-testing", "volvra-code-review", "volvra-merge-check", "volvra-build-self-check"],
+      "skills": ["volvra-feature-development", "volvra-unit-testing", "volvra-code-simplification", "volvra-code-review"],
       "knowledge_domains": ["architecture", "code", "experience"],
-      "artifacts": ["engineering/build-readiness.md", "engineering/volvra-code-review.md"],
+      "artifacts": ["engineering/simplification.md", "engineering/volvra-code-review.md"],
+      "legacy": {
+        "skills": ["volvra-feature-development", "volvra-unit-testing", "volvra-code-review", "volvra-merge-check", "volvra-build-self-check"],
+        "artifacts": ["engineering/build-readiness.md", "engineering/volvra-code-review.md"],
+        "mention_build": ["engineering/build-readiness.md"]
+      },
       "commit_required": true,
+      "isolation": false,
+      "max_loops": 2
+    },
+    "engineering-review": {
+      "owner": "volvra-dev-owner",
+      "when": { "flag": "engineering", "equals": true },
+      "skills": ["volvra-engineering-code-review"],
+      "knowledge_domains": ["architecture", "code", "domain"],
+      "artifacts": ["engineering/engineering-review.md"],
+      "commit_required": true,
+      "commit_must_equal_build": true,
+      "isolation": true,
+      "on_fail": "implementation",
+      "max_loops": 2
+    },
+    "build-check": {
+      "owner": "volvra-dev-owner",
+      "when": { "flag": "engineering", "equals": true },
+      "skills": ["volvra-merge-check", "volvra-build-self-check"],
+      "knowledge_domains": ["architecture", "code", "experience"],
+      "artifacts": ["engineering/build-readiness.md"],
+      "commit_required": true,
+      "commit_must_equal_build": true,
       "mention_build": ["engineering/build-readiness.md"],
       "isolation": false,
+      "on_fail": "implementation",
       "max_loops": 2
     },
     "verification": {
@@ -188,13 +223,18 @@
     },
     "fix": {
       "owner": "volvra-dev-owner",
-      "skills": ["volvra-bug-fixing", "volvra-build-self-check"],
+      "skills": ["volvra-bug-fixing", "volvra-unit-testing", "volvra-code-simplification", "volvra-code-review"],
       "knowledge_domains": ["architecture", "code", "experience"],
-      "artifacts": ["engineering/build-readiness.md"],
+      "artifacts": ["engineering/simplification.md", "engineering/volvra-code-review.md"],
+      "legacy": {
+        "skills": ["volvra-bug-fixing", "volvra-build-self-check"],
+        "artifacts": ["engineering/build-readiness.md"],
+        "mention_build": ["engineering/build-readiness.md"],
+        "next": "verification"
+      },
       "commit_required": true,
       "commit_must_differ_from_build": true,
-      "mention_build": ["engineering/build-readiness.md"],
-      "next": "verification",
+      "next": "engineering-review",
       "isolation": false,
       "max_loops": 2
     },

@@ -1,4 +1,4 @@
-"""新需求的用例评审和逐单复验，使用临时项目及伪构建。"""
+"""用例评审和逐单复验，使用临时项目及伪构建。"""
 import json
 import re
 
@@ -78,7 +78,7 @@ class ReviewTest(FlowCase):
 class DefectTest(FlowCase):
     def setUp(self):
         super().setUp()
-        self.start()
+        self.start_legacy()
         self.advance("tech-design", tech_grade="light")
         for stage in ("test-planning", "test-case-review", "implementation"):
             ok, errors, _ = self.advance(stage)
@@ -246,7 +246,7 @@ class DefectTest(FlowCase):
 
 class WaiverTest(FlowCase):
     def test_p1_needs_recorded_decision_and_conditional_release(self):
-        self.start()
+        self.start_legacy()
         self.advance("tech-design", tech_grade="light")
         for stage in ("test-planning", "test-case-review", "implementation"):
             self.assertTrue(self.advance(stage)[0])

@@ -85,7 +85,7 @@
 
 ## 工程逐单修复
 
-验证失败后，总控派发 `fix`。工程读取 `quality.fix_ids`、原单、审查和验收报告。按原步骤复现，并为每张单提供根因、改动位置、回归测试标识、修复前后自测证据。新提交号写入回执 `commit` 和 `engineering/build-readiness.md`。以下为回执节选。
+验证失败后，总控派发 `fix`。工程读取 `quality.fix_ids`、原单、审查和验收报告。按原步骤复现，并为每张单提供根因、改动位置、回归测试标识、修复前后自测证据。新提交号写入回执 `commit`。收到 `engineering` 时先交简化和自审报告，通过[工程代码评审](engineering-quality.md)后在 `build-check` 提交 `engineering/build-readiness.md`。两阶段任一打回，待复验单重新打开，下一版须逐单更新修复依据。旧流程仍随修复交提测报告。以下为回执节选。
 
 ```json
 {

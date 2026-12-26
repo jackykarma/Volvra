@@ -1,0 +1,218 @@
+"""工程阶段的派发、评审、返工与提测准入。只更新通过所有门禁后才保存的候选状态。"""
+import re
+
+import engineering_evidence as evidence
+import engineering_metrics as metrics
+from qa_evidence import local
+from quality_gates import fields
+
+
+GUIDE = "docs/design/engineering-quality.md"
+AUTHORS = ("implementation", "fix")
+GATES = ("engineering-review", "build-check")
+DESIGN = "engineering/code-design.md"
+SIMPLIFY = "engineering/simplification.md"
+SELF = "engineering/volvra-code-review.md"
+REVIEW = "engineering/engineering-review.md"
+BUILD = "engineering/build-readiness.md"
+QUESTIONS = ("可读性", "职责与依赖", "简化空间", "修改成本", "并发与扩展")
+REQUIRED_SKILLS = {"volvra-code-design", "volvra-code-simplification", "volvra-engineering-code-review",
+                   "volvra-code-review", "volvra-merge-check", "volvra-build-self-check", "volvra-unit-testing"}
+
+
+def initial():
+    return {"version": 1, "round": 0, "designers": [], "authors": [], "reviews": [], "trend": [], "issues": {}}
+
+
+def dispatch(action, state, cfg):
+    stage = action["stage"]
+    if stage not in (*AUTHORS, *GATES, "tech-design", "tech-review", "design-challenge", "knowledge-capture"):
+        return
+    eng = state["engineering"]
+    info = {"guide": GUIDE, "round": eng["round"]}
+    action["engineering"] = info
+    if stage == "tech-design":
+        action["skills"].extend(cfg["engineering_skills"])
+        info.update(require_executor=True, required_checks=evidence.REQUIRED, optional_checks=evidence.OPTIONAL)
+        return
+    info.update(standard=eng["standard"], baseline=eng["baseline"], limits=eng["limits"],
+                concurrency=eng["concurrency"], open_items=metrics.open_items(eng))
+    if stage in AUTHORS or stage == "engineering-review":
+        info["require_executor"] = True
+    if stage == "engineering-review":
+        info["questions"] = QUESTIONS
+        info["measurements"] = eng["trend"][-1]["values"]
+        # 独立评审先读规格、设计和实际改动，不继承作者结论及 QA 的测试材料。
+        action["inputs"] = [p for p in action["inputs"] if not p.startswith("quality/")
+                            and (not p.startswith("engineering/") or p in
+                                 (DESIGN, "engineering/volvra-tech-design.md", "engineering/investigation.md"))]
+    if stage in ("tech-review", "design-challenge", *AUTHORS, *GATES):
+        info.update(commands=eng["commands"], exemptions=eng["exemptions"], measure_from=eng["measure_from"])
+    if stage == "build-check":
+        info.update(checks=eng["checks"], results=eng.get("results", {}))
+    if stage == "knowledge-capture":
+        info["trend"] = eng["trend"]
+
+
+def _report(req, name, labels, commit=None):
+    text = local(req, name).read_text(encoding="utf-8-sig")
+    # 兼容 Markdown 列表和加粗标签，防止第二个结论藏在不同格式中。
+    text = re.sub(r"^[ \t>*+-]*", "", text.replace("**", ""), flags=re.M)
+    if commit:
+        labels = ("提交号", *labels)
+    data = fields(text, labels, name)
+    if commit and data["提交号"] != commit:
+        raise ValueError(f"{name} 的提交号须与回执完整一致")
+    return data, text
+
+
+def _conclusion(data, key, passed, failed, verdict):
+    value = data[key]
+    if value != (passed if verdict == "pass" else failed):
+        raise ValueError(f"{key}“{value}”与回执 {verdict} 不一致或不属于规定值")
+
+
+def design(req, state, receipt):
+    plan = receipt.get("engineering_plan")
+    if not isinstance(plan, dict) or not metrics.specific(plan.get("standard")):
+        raise ValueError("engineering_plan.standard 需给出项目编码约定及度量口径")
+    evidence.validate_commands(plan.get("commands"))
+    commands = plan["commands"]
+    excluded = plan.get("exemptions", {})
+    if (not isinstance(excluded, dict) or set(excluded) != set(evidence.OPTIONAL) - commands.keys()
+            or not all(metrics.specific(reason) for reason in excluded.values())):
+        raise ValueError("复杂度、重复和架构检查须配置命令，未接入项逐一说明原因和替代检查")
+    metrics.check_limits(plan)
+    concurrent = plan.get("concurrency")
+    if type(concurrent) is not bool or (concurrent and receipt["tech_grade"] == "light"):
+        raise ValueError("concurrency 须为布尔值，涉及并发至少定为 standard")
+    labels = ("职责边界", "简化备选", "并发与时序", "验证方法")
+    if concurrent:
+        labels += ("共享状态", "原子边界", "取消与恢复")
+    data, _ = _report(req, DESIGN, labels)
+    if not all(map(metrics.specific, data.values())):
+        raise ValueError("代码设计须逐项给出依据，不适用时写明理由")
+    scope = receipt["design_guards"]["scope"]
+    fresh = {k for k in plan["baseline"] if k.startswith("new.")}
+    if scope == "mixed" and (not fresh or fresh == plan["baseline"].keys()):
+        raise ValueError("混合工程须分别登记存量指标和带 new. 前缀的新增模块指标")
+    if any(v != 0 for k, v in plan["baseline"].items() if scope == "new" or k in fresh):
+        raise ValueError("新建部分的度量基线须为零")
+    eng = state["engineering"]
+    eng.update(scope=scope, commands=commands, checks=list(commands), exemptions=excluded,
+               measure_from=plan.get("measure_from", {}),
+               standard=plan["standard"], limits=plan["limits"], baseline=plan["baseline"],
+               concurrency=concurrent)
+
+
+def executor(receipt):
+    value = receipt.get("executor")
+    if not metrics.specific(value):
+        raise ValueError("须填写实际执行会话 executor")
+    return value.strip()
+
+
+def author(req, state, receipt):
+    eng = state["engineering"]
+    commit = receipt["commit"]
+    name = executor(receipt)
+    if name in {r["executor"] for r in eng["reviews"]}:
+        raise ValueError("独立工程评审者不能代改实现")
+    if any(item["commit"] == commit for item in eng["trend"]):
+        raise ValueError("重新实现或修复须产生新提交，不能复用已评审构建")
+    simplified, _ = _report(req, SIMPLIFY, ("结论", "改动", "验证"), commit)
+    if simplified["结论"] not in ("已简化", "无需简化") or not all(
+            metrics.specific(simplified[k]) for k in ("改动", "验证")):
+        raise ValueError("简化报告须说明改动或保留理由、验证依据及结论")
+    labels = ("结论", "并发验证") if eng["concurrency"] else ("结论",)
+    data, _ = _report(req, SELF, labels, commit)
+    _conclusion(data, "结论", "可合入", "不可合入", receipt["verdict"])
+    if eng["concurrency"] and not metrics.specific(data["并发验证"]):
+        raise ValueError("需提供可复现的并发验证证据")
+    if name not in eng["authors"]:
+        eng["authors"].append(name)
+    if receipt["verdict"] == "pass":
+        eng.update(origin=receipt["stage"], round=eng["round"] + 1, results={})
+        metrics.measure(state, receipt)
+
+
+def independent(req, state, receipt):
+    eng = state["engineering"]
+    name = executor(receipt)
+    used = set(eng["authors"] + eng["designers"]) | {r["executor"] for r in eng["reviews"]}
+    if receipt.get("isolation") != "isolated" or name in used:
+        raise ValueError("独立工程代码评审须使用未参与设计、实现或前轮评审的隔离会话")
+    data, text = _report(req, REVIEW, ("评审结论", *QUESTIONS), receipt["commit"])
+    _conclusion(data, "评审结论", "通过", "需修改", receipt["verdict"])
+    if not all(metrics.specific(data[k]) for k in QUESTIONS):
+        raise ValueError("工程评审五项均须写明判断依据")
+    metrics.review(eng, receipt, text)
+    eng["reviews"].append({"executor": name, "commit": receipt["commit"],
+                           "verdict": receipt["verdict"], "round": eng["round"]})
+
+
+def check_evidence(req, state):
+    eng = state["engineering"]
+    results = evidence.validate(req, state, state["build_commit"])
+    if results != eng.get("results"):
+        raise ValueError("工程检查摘要与归档记录不一致")
+    metrics.verify_sources(req, eng, results)
+    eng["trend"][-1]["checked"] = True
+
+
+def check_current(state, git):
+    if state["build_commit"] != git.clean_head():
+        raise ValueError("HEAD 已变化，请恢复提测提交或修订后重新实现、评审和提测")
+
+
+def validate(req, state, receipt, git):
+    stage = receipt["stage"]
+    if "engineering" not in state or receipt["verdict"] == "needs-human":
+        return
+    eng = state["engineering"]
+    if stage in ("tech-design", *AUTHORS, *GATES):
+        if any(not isinstance(item.get("skill"), str) or item["skill"] in REQUIRED_SKILLS
+               for item in receipt["skipped"]):
+            raise ValueError("必需的工程技能不可跳过")
+        if receipt["verdict"] == "pass" and any(
+                item["severity"] in ("P0", "P1") and item.get("open") is not False
+                for item in receipt["blocking_issues"]):
+            raise ValueError("工程回执有未关闭或状态不明的阻塞问题")
+    if stage in ("tech-design", "tech-review", "design-challenge"):
+        name = executor(receipt)
+        if name not in eng["designers"]:
+            eng["designers"].append(name)
+    if stage == "tech-design" and receipt["verdict"] == "pass":
+        design(req, state, receipt)
+    # 评审或构建中发现工作区有变化时，仍可打回原提交。不得在新树上确认旧结果。
+    if (stage in (*AUTHORS, *GATES) and receipt["verdict"] == "pass"
+            and receipt["commit"] != git.clean_head()):
+        raise ValueError("工程回执必须绑定当前干净工作区的完整 HEAD")
+    if stage in AUTHORS:
+        author(req, state, receipt)
+    elif stage == "engineering-review":
+        independent(req, state, receipt)
+    elif stage == "build-check":
+        data, _ = _report(req, BUILD, ("结论", "合入检查", "工程自测"), receipt["commit"])
+        _conclusion(data, "结论", "可提测", "不可提测", receipt["verdict"])
+        if receipt["verdict"] == "pass":
+            for key in ("合入检查", "工程自测"):
+                match = re.fullmatch(r"通过[，,]\s*(.+)", data[key])
+                if not match or not metrics.specific(match[1]):
+                    raise ValueError(f"提测报告须明确 {key} 通过并附依据")
+            check_evidence(req, state)
+    elif stage in ("verification", "quality-review", "release-gate"):
+        if receipt["verdict"] == "pass":
+            check_current(state, git)
+            check_evidence(req, state)
+        if stage in ("verification", "quality-review"):
+            workers = set(eng["authors"]) | {r["executor"] for r in eng["reviews"]}
+            tasks = state["quality"]["delivery"]["tasks"].values()
+            if executor(receipt) in workers or any(t.get("executor") in workers for t in tasks):
+                raise ValueError("QA 验证、复验及独立审查不能复用代码作者或工程评审上下文")
+
+
+def return_target(state, stage, cfg):
+    if stage in GATES:
+        return state["engineering"]["origin"]
+    return cfg.get("on_fail", stage)

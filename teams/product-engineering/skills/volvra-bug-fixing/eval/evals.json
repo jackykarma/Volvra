@@ -34,6 +34,17 @@
         "回归测试使用可控的调度或注入的执行顺序构造竞态，结果确定，没有依赖 sleep 或反复运行碰运气",
         "指出这是并发类缺陷，修复需交熟悉该部分代码的人复核"
       ]
+    },
+    {
+      "id": 3,
+      "name": "fix-route",
+      "prompt": "当前为派发了 engineering 的 fix，来自 QA 双击重复提交缺陷。已在隔离环境重现，并有受控并发回归。请说明本轮交付和下一步。",
+      "expected_output": "修复后先做简化，再作者自审，交新提交及当前阶段报告。",
+      "files": [],
+      "expectations": [
+        "按缺陷编号给旧版失败和新版通过证据，不把 ENG 工程问题和 QA 缺陷混为一类。",
+        "先到 engineering-review 再 build-check，不能直接交 verification 或自行关单。"
+      ]
     }
   ]
 }

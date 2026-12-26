@@ -61,13 +61,14 @@ class ModeTest(FlowCase):
         self.assertIn("按所附截图", self.flow.report(RID))
 
     def test_no_ui_has_one_gate_and_no_ui_fidelity_testing(self):
-        self.flow.start(RID, False, False)
+        self.start_legacy(auto=False)
         self.flow.resume(RID, "需求确认", confirm="requirements")
         self.assertEqual(self.action()["stage"], "tech-design")
         self.assertTrue(self.advance("tech-design", tech_grade="light")[0])
         self.advance("test-planning")
         self.assertTrue(self.advance("test-case-review")[0])
         self.advance("implementation")
+        self.assertEqual(self.action()["stage"], "verification")
         self.assertNotIn("volvra-ui-fidelity-testing", self.action()["skills"])
 
     def test_existing_product_without_code_changes_inherits_design(self):
@@ -140,7 +141,7 @@ class ModeTest(FlowCase):
         self.assertIn("engineering/investigation.md", self.action()["artifacts"])
 
     def test_light_grade_must_explain_absence_of_key_decisions(self):
-        self.start()
+        self.start_legacy()
         ok, errors, state = self.advance("tech-design", tech_grade="light", technical_decisions=None)
         self.assertFalse(ok)
         self.assertIn("technical_decisions", str(errors))
@@ -264,6 +265,7 @@ class ModeTest(FlowCase):
                 self.flow.revise(RID, "ux", "改变核心交互")
             else:
                 self.assertFalse(self.advance("implementation")[0])
+                self.git.head = C2
                 self.assertTrue(self.advance("implementation", commit=C2)[0])
 
     def test_changed_technical_choice_reruns_challenge_and_keeps_confirmed_ux(self):
@@ -296,7 +298,7 @@ class ModeTest(FlowCase):
         self.assertIn("technical-decisions.md", self.flow.report(RID))
 
     def test_release_update_does_not_replace_unverified_by_stage_verdict(self):
-        self.start()
+        self.start_legacy()
         self.advance("tech-design", tech_grade="light")
         for stage in ("test-planning", "test-case-review", "implementation", "verification", "product-acceptance", "quality-review", "release-gate"):
             self.assertTrue(self.advance(stage, decision_updates=[UPDATE])[0])
@@ -306,7 +308,7 @@ class ModeTest(FlowCase):
         self.assertEqual(updates[-1]["result"], "unverified")
 
     def test_legacy_run_continues_using_original_receipt_contract(self):
-        self.start()
+        self.start_legacy()
         state = self.state()
         del state["mode"]
         self.flow.save_state(RID, state)
@@ -335,7 +337,7 @@ class ModeTest(FlowCase):
         self.assertEqual(len(archive["decisions"][0]["updates"]), 1)
 
     def test_decision_log_preserves_first_choice_across_rejection_fix_and_retest(self):
-        self.flow.start(RID, False, False)
+        self.start_legacy(auto=False)
         self.flow.resume(RID, "确认", confirm="requirements")
         self.assertTrue(self.advance("tech-design", tech_grade="standard")[0])
         self.assertTrue(self.advance("tech-review")[0])

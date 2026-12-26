@@ -83,6 +83,7 @@ class DocumentTest(FlowCase):
         self.flow.prepare(RID)
         state = self.state()
         state.pop("documents")
+        state.pop("engineering")
         self.flow.save_state(RID, state)
         self.assertEqual(self.flow.start(RID, False, False), [])
         self.flow.resume(RID, "已确认", confirm="requirements")
@@ -102,14 +103,14 @@ class DocumentTest(FlowCase):
         action = self.action()
         self.assertEqual(action["stage"], "tech-design")
         self.assertNotIn(name, action["inputs"])
-        self.assertTrue(self.advance("tech-design", tech_grade="standard", files={name: "已调整"})[0])
+        self.assertTrue(self.advance("tech-design", tech_grade="standard", files={**HAPPY["tech-design"], name: "已调整"})[0])
         self.assertEqual(self.action()["stage"], "tech-review")
         self.write("prd.md", PRD + "改动")
         self.assertEqual(self.action()["target"], "requirements")
 
     def test_ux_failure_drops_invalid_verification_inputs_after_fix(self):
         self.write_prototype()
-        self.start(ui=True)
+        self.start_legacy(ui=True)
         self.advance("ux-design", files=UX)
         self.advance("tech-design", tech_grade="light")
         for stage in ("test-planning", "test-case-review", "implementation", "verification"):
@@ -256,7 +257,7 @@ class DocumentTest(FlowCase):
         self.write(tech, "调整方案")
         self.assertEqual(self.action()["target"], "tech")
         self.flow.revise(RID, "tech", "修改技术选型")
-        self.assertTrue(self.advance("tech-design", files={tech: "调整方案"}, tech_grade="light")[0])
+        self.assertTrue(self.advance("tech-design", files={**HAPPY["tech-design"], tech: "调整方案"}, tech_grade="light")[0])
         self.write("experience/visual-spec.md", "新视觉规范")
         self.assertNotIn("entry", self.action()["affected_stages"])
         self.flow.revise(RID, "ux", "视觉调整")
@@ -266,7 +267,7 @@ class DocumentTest(FlowCase):
         self.assertEqual(len(self.flow.document_history(RID, "experience/visual-spec.md")), 1)
 
     def test_failed_and_passed_verification_saved_separately(self):
-        self.start()
+        self.start_legacy()
         self.advance("tech-design", tech_grade="light")
         self.advance("test-planning")
         self.assertTrue(self.advance("test-case-review")[0])

@@ -7,7 +7,7 @@ from test_flow import C1, RID, FlowCase, flow
 class FeedbackTest(FlowCase):
     def setUp(self):
         super().setUp()
-        self.start()
+        self.start_legacy()
         self.advance("tech-design", tech_grade="light")
         for stage in ("test-planning", "test-case-review", "implementation", "verification",
                       "product-acceptance", "quality-review", "release-gate", "knowledge-capture"):

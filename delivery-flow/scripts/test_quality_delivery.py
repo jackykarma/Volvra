@@ -5,7 +5,7 @@ from test_flow import C1, HAPPY, RID, SPECIALISTS, FlowCase, flow
 class DeliveryTest(FlowCase):
     def setUp(self):
         super().setUp()
-        self.start()
+        self.start_legacy()
         self.advance("tech-design", tech_grade="light")
 
     def ready(self, **options):

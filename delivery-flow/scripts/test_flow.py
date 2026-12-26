@@ -20,6 +20,7 @@
 """
 
 import base64
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -64,6 +65,24 @@ GUARDS = {
     "resilience": {"mode": "none", "reason": "静态文案可随版本回退"},
 }
 
+ENGINEERING_PLAN = {
+    "commands": {kind: [sys.executable, "-c", f"print('{kind}')"]
+                 for kind in ("build", "static", "unit", "regression")},
+    "exemptions": {"complexity": "临时项目未配置复杂度工具", "duplication": "仅有一个清理函数",
+                   "architecture": "单文件项目没有跨模块依赖"},
+    "standard": "项目约定按删除时间检查保留期，嵌套不超过四层",
+    "baseline": {"nesting": 0}, "limits": {"nesting": 4}, "concurrency": False,
+}
+
+IMPLEMENTATION = {
+    "engineering/simplification.md": """结论：无需简化
+提交号：{commit}
+改动：清理条件只判断删除时间，不再读取拍摄时间
+验证：覆盖满 30 天和未满 30 天两组记录
+""",
+    "engineering/volvra-code-review.md": "结论：可合入\n提交号：{commit}",
+}
+
 HAPPY = {
     "ux-design": {
         "experience/interaction-prototype.html": "<html>交互稿</html>",
@@ -71,7 +90,14 @@ HAPPY = {
         "experience/ux-copy.md": "文案表",
         "experience/a11y-adaptation-report.md": "无障碍报告",
     },
-    "tech-design": {"engineering/volvra-tech-design.md": "技术方案"},
+    "tech-design": {
+        "engineering/volvra-tech-design.md": "技术方案",
+        "engineering/code-design.md": """职责边界：由清理任务筛选到期记录，存储层执行删除
+简化备选：直接比较删除时间，无需添加缓存
+并发与时序：单线程按删除时间顺序处理
+验证方法：回读保留期边界两侧的记录与原件
+""",
+    },
     "tech-review": {"engineering/tech-review.md": "评审结论：通过"},
     "design-challenge": {"quality/design-challenge.md": "方案结论：通过"},
     "test-planning": {
@@ -104,10 +130,21 @@ HAPPY = {
 - 评审结论：通过
 """,
     },
-    "implementation": {
-        "engineering/build-readiness.md": "提测构建 {c7}",
-        "engineering/volvra-code-review.md": "自审",
-    },
+    "implementation": IMPLEMENTATION,
+    "fix": IMPLEMENTATION,
+    "engineering-review": {"engineering/engineering-review.md": """评审结论：通过
+提交号：{commit}
+可读性：筛选条件直接使用删除时间
+职责与依赖：清理任务只依赖存储接口
+简化空间：没有重复判断或额外缓存
+修改成本：可独立调整保留期阈值
+并发与扩展：单线程处理，不共享可变状态
+"""},
+    "build-check": {"engineering/build-readiness.md": """结论：可提测
+提交号：{commit}
+合入检查：通过，已核对主干与清理任务的查询条件
+工程自测：通过，本地核对满 30 天与未满 30 天的文件
+"""},
     "verification": {
         "quality/volvra-code-review.md": "审查结论：通过",
         "quality/acceptance-test.md": "结论：可交出\n构建 {c7}\n{results}",
@@ -130,6 +167,15 @@ HAPPY = {
 """},
     "release-gate": {"quality/volvra-release-gate.md": "准出建议：建议放行 绑定 {c7}\n{results}"},
     "knowledge-capture": {"knowledge/candidates.md": "候选条目"},
+}
+
+LEGACY_HAPPY = {
+    **HAPPY,
+    "tech-design": {"engineering/volvra-tech-design.md": "技术方案"},
+    "implementation": {
+        "engineering/build-readiness.md": "提测构建 {c7}",
+        "engineering/volvra-code-review.md": "自审",
+    },
     "fix": {"engineering/build-readiness.md": "修复构建 {c7}"},
 }
 
@@ -200,8 +246,12 @@ class FakeGit:
 
     def __init__(self, commits, knowledge_commit=None):
         self.commits = set(commits)
+        self.head = C1
         self.branches = []
         self.knowledge_commit = knowledge_commit
+
+    def clean_head(self):
+        return self.head
 
     def commit_exists(self, sha):
         return sha in self.commits
@@ -228,6 +278,25 @@ class FlowCase(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def run_command(self, *args):
+        result = subprocess.run(args, cwd=self.root, capture_output=True, encoding="utf-8")
+        self.assertEqual(result.returncode, 0, (args, result.stderr, result.stdout))
+        return result.stdout.strip()
+
+    def init_project(self):
+        """用临时 Git 项目运行工程检查，基线与知识库各有一个真实提交。"""
+        self.run_command("git", "init", "--quiet")
+        for index in (0, 1):
+            if index:
+                base = self.run_command("git", "rev-parse", "HEAD")
+                self.write_profile(profile_text(base=base))
+                self.run_command("git", "add", flow.KNOWLEDGE_DIR)
+            self.run_command("git", "-c", "user.name=FlowTest", "-c", "user.email=test@example.invalid",
+                             "-c", "commit.gpgsign=false", "commit", "--allow-empty", "--quiet",
+                             "-m", "test: 建立临时流程测试基线\n\n修改点：\n- 初始化测试项目")
+        self.flow.git = self.git = flow.GitOps(self.root)
+        return self.run_command("git", "rev-parse", "HEAD")
+
     def write_profile(self, text):
         path = self.root / flow.KNOWLEDGE_DIR / "profile.md"
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -242,6 +311,14 @@ class FlowCase(unittest.TestCase):
         errors = self.flow.start(RID, ui, existing, auto=True)
         self.assertEqual(errors, [])
 
+    def start_legacy(self, ui=False, existing=False, *, auto=True):
+        """模拟工程门禁升级前已准备好的需求，沿用原来的提测和修复回执。"""
+        self.flow.prepare(RID, auto=auto)
+        state = self.state()
+        del state["engineering"]
+        self.flow.save_state(RID, state)
+        self.assertEqual(self.flow.start(RID, ui, existing), [])
+
     def action(self):
         return self.flow.next_action(RID)
 
@@ -253,7 +330,7 @@ class FlowCase(unittest.TestCase):
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="))
         return dict(log=self.req / "output.log", readback=self.req / "query.json", screenshot=[png])
 
-    def stage_files(self, stage, action, files):
+    def write_stage_files(self, stage, action, files, commit):
         files = dict(files)
         if stage == "test-case-review":
             files = {p: text.replace("{plan}", action["plan_sha256"]) for p, text in files.items()}
@@ -271,16 +348,24 @@ class FlowCase(unittest.TestCase):
         for path, text in files.items():
             if "{results}" in text:
                 table = (self.req / "quality/evidence/results.md").read_text(encoding="utf-8")
-                files[path] = text.replace("{results}", table)
-        return files
+                text = text.replace("{results}", table)
+            self.write(path, text.replace("{c7}", commit[:7]).replace("{commit}", commit))
+        return list(files)
 
     def submit_tasks(self, stage, receipt, outcomes=None):
-        if stage in ("tech-design", "tech-review", "design-challenge"):
+        if stage in ("tech-design", "tech-review", "design-challenge", "verification", "quality-review"):
             receipt.setdefault("executor", stage + "-session")
+        if stage == "tech-design" and "engineering" in self.state():
+            receipt.setdefault("engineering_plan", ENGINEERING_PLAN)
+        if stage in ("implementation", "fix", "engineering-review") and "engineering" in self.state():
+            if stage == "engineering-review":
+                receipt.setdefault("executor", f"engineering-review-{receipt['attempt']}")
+                receipt.setdefault("findings", [])
+            else:
+                receipt.setdefault("executor", stage + "-session")
+                receipt.setdefault("measurements", {"nesting": 1})
         if stage == "test-planning":
             receipt.setdefault("specialists", SPECIALISTS)
-        if stage in ("verification", "quality-review"):
-            receipt.setdefault("executor", stage + "-session")
         if stage != "verification":
             return
         archive = self.req / "quality/evidence/manifest.json"
@@ -323,20 +408,20 @@ class FlowCase(unittest.TestCase):
             extra["commit"] = commit
         if cfg.get("isolation") and "isolation" not in extra:
             extra["isolation"] = "isolated"
-        files = HAPPY.get(stage, {}) if files is None else files
+        if files is None:
+            templates = HAPPY if "engineering" in self.state() else LEGACY_HAPPY
+            files = templates[stage]
         if collect and stage == "verification" and "evidence" in action:
             self.flow.record_evidence(RID, "TC-01", build=action["build_commit"], environment="临时测试环境",
                                       summary="核实保留记录", status="passed", **self.sample_evidence())
-        files = self.stage_files(stage, action, files)
-        for rel, text in files.items():
-            self.write(rel, text.replace("{c7}", (commit or C1)[:7]))
+        artifacts = self.write_stage_files(stage, action, files, commit or C1)
         receipt = {
             "stage": stage,
             "revision": action.get("revision", 0),
             "attempt": action["attempt"],
             "owner": cfg["owner"],
             "verdict": verdict,
-            "artifacts": list(files),
+            "artifacts": artifacts,
             "skipped": [],
             "human_decisions": [],
             "blocking_issues": [],
@@ -428,10 +513,12 @@ class FlowTest(FlowCase):
         self.assertEqual(self.action()["stage"], "tech-design")
 
     def test_execution_and_isolation_by_stage(self):
+        commit = self.init_project()
         self.write_prototype()
         self.assertEqual(self.flow.start(RID, True, False, visual_source="skip", auto=True), [])
         inline = {"ux-design", "product-acceptance", "knowledge-capture"}
-        isolated = {"tech-review", "design-challenge", "test-case-review", "verification", "ux-review", "quality-review"}
+        isolated = {"tech-review", "design-challenge", "test-case-review", "engineering-review",
+                    "verification", "ux-review", "quality-review"}
         for stage in self.flow.order:
             with self.subTest(stage=stage):
                 action = self.action()
@@ -444,8 +531,11 @@ class FlowTest(FlowCase):
                 self.assertEqual(skill.parts[-3:], ("skills", action["owner"], "SKILL.md"))
                 if stage == "ux-review":
                     self.assertEqual(action["skills"][0], "volvra-usability-walkthrough")
+                if stage == "build-check":
+                    for kind, command in ENGINEERING_PLAN["commands"].items():
+                        self.flow.engineering_check(RID, kind, "local", command)
                 extra = {"tech_grade": "standard"} if stage == "tech-design" else {}
-                ok, errors, _ = self.advance(stage, **extra)
+                ok, errors, _ = self.advance(stage, commit=commit, **extra)
                 self.assertTrue(ok, errors)
         self.assertEqual(self.action()["action"], "awaiting-decision")
 
@@ -476,11 +566,15 @@ class FlowTest(FlowCase):
         self.assertEqual(self.action()["execution"], "inline")
         self.assertTrue(self.action()["knowledge"]["include_restricted"])
 
-    def test_happy_path_ends_awaiting_decision(self):
-        self.start()
+    def test_legacy_happy_path_ends_awaiting_decision(self):
+        self.start_legacy()
+        self.assertNotIn("engineering/code-design.md", self.action()["artifacts"])
         self.assertTrue(self.advance("tech-design", tech_grade="standard")[0])
         self.assertEqual(self.action()["stage"], "tech-review")
         for stage in ("tech-review", "design-challenge", "test-planning", "test-case-review", "implementation", "verification", "product-acceptance", "quality-review"):
+            if stage == "implementation":
+                self.assertEqual(set(self.action()["artifacts"]), set(LEGACY_HAPPY[stage]))
+                self.assertIn("volvra-build-self-check", self.action()["skills"])
             ok, errors, _ = self.advance(stage)
             self.assertTrue(ok, (stage, errors))
         ok, errors, state = self.advance("release-gate")
@@ -499,7 +593,7 @@ class FlowTest(FlowCase):
             self.assertTrue(ok, (stage, errors))
 
     def test_release_rejection_still_captures_knowledge(self):
-        self.start()
+        self.start_legacy()
         self.run_to_release_gate()
         files = {"quality/volvra-release-gate.md": "准出建议：建议不放行 绑定 {c7}\n{results}"}
         ok, errors, state = self.advance("release-gate", verdict="fail", files=files)
@@ -639,7 +733,7 @@ class FlowTest(FlowCase):
         self.assertTrue(any("模板选项" in e for e in errors))
 
     def test_verification_requires_every_clause_result(self):
-        self.start()
+        self.start_legacy()
         self.advance("tech-design", tech_grade="light")
         self.advance("test-planning")
         self.assertTrue(self.advance("test-case-review")[0])
@@ -651,7 +745,7 @@ class FlowTest(FlowCase):
         self.assertTrue(any("4.1.2" in e for e in errors))
 
     def test_open_p0_forces_non_pass_verdict(self):
-        self.start()
+        self.start_legacy()
         self.advance("tech-design", tech_grade="light")
         self.advance("test-planning")
         self.assertTrue(self.advance("test-case-review")[0])
@@ -670,8 +764,8 @@ class FlowTest(FlowCase):
         self.assertFalse(ok)
         self.assertTrue(any("不存在" in e for e in errors))
 
-    def test_fix_must_produce_new_commit_then_returns_to_verification(self):
-        self.start()
+    def test_legacy_fix_must_produce_new_commit_then_returns_to_verification(self):
+        self.start_legacy()
         self.advance("tech-design", tech_grade="light")
         self.advance("test-planning")
         self.assertTrue(self.advance("test-case-review")[0])
@@ -686,6 +780,7 @@ class FlowTest(FlowCase):
         ok, _, _ = self.advance("verification", verdict="fail", files=failing, collect=False, blocking_issues=[ISSUE])
         self.assertTrue(ok)
         self.assertEqual(self.action()["stage"], "fix")
+        self.assertEqual(self.action()["artifacts"], ["engineering/build-readiness.md"])
         self.assertEqual(self.action()["execution"], "subagent")
         self.assertFalse(self.action()["isolation"])
 
@@ -699,7 +794,7 @@ class FlowTest(FlowCase):
         self.assertEqual(self.action()["stage"], "verification")
 
     def test_verification_must_test_the_current_build(self):
-        self.start()
+        self.start_legacy()
         self.advance("tech-design", tech_grade="light")
         self.advance("test-planning")
         self.assertTrue(self.advance("test-case-review")[0])
@@ -709,7 +804,7 @@ class FlowTest(FlowCase):
         self.assertTrue(any("不一致" in e for e in errors))
 
     def test_degraded_isolation_needs_visible_note(self):
-        self.start()
+        self.start_legacy()
         self.advance("tech-design", tech_grade="light")
         self.advance("test-planning")
         self.assertTrue(self.advance("test-case-review")[0])
@@ -732,7 +827,7 @@ class FlowTest(FlowCase):
         ok, _, state = self.advance("implementation", human_decisions=decisions)
         self.assertTrue(ok)
         self.assertEqual(state["status"], "paused")
-        self.assertEqual(state["stage"], "verification")
+        self.assertEqual(state["stage"], "engineering-review")
 
         decision_file = self.root / "decision.txt"
         decision_file.write_text("同意依赖 X", encoding="utf-8")
@@ -837,7 +932,7 @@ class FlowTest(FlowCase):
         self.assertEqual(self.flow.metrics(RID)["human_decisions"], 1)
 
     def test_product_acceptance_must_bind_current_build(self):
-        self.start()
+        self.start_legacy()
         self.advance("tech-design", tech_grade="light")
         self.advance("test-planning")
         self.assertTrue(self.advance("test-case-review")[0])
