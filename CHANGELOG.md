@@ -4,11 +4,18 @@
 
 ## [Unreleased]
 
+### 新增
+
+- `volvra-flow-owner` 默认半自动，依次确认需求规格与产品原型、最终 UX/UI。传 `--auto` 则自动完成两步。支持组合输入、正式稿补缺、存量规范复用、新项目自主设计或收集风格偏好。无界面需求跳过体验步骤。
+- `flow.py` 新增 `prepare`、`revise` 和分类型的确认恢复。状态保存模式、修订轮次和交付版本。新流程在技术方案回执中记录关键决策及理由，后续阶段追加证据，脚本生成 JSON 和 Markdown 档案。旧版在途需求沿用原回执和门禁。
+
 ### 移除
 
 - 停止支持 Claude Code，移除仓库中的 `.claude/`、`.claude-plugin/` 和 `CLAUDE.md`。版本脚本只校验和同步 Cursor、Codex 两份插件清单。
 
 ### 变更
+
+- 新流程不再仅因技术方案定级为完整而暂停。独立挑战照常执行，涉及不可逆操作时逐项核对授权。直接调用脚本的接入方请按[交付流程](docs/design/requirement-flow.md)和[技术决策回执](docs/design/technical-decisions.md)更新参数与字段。
 
 - 总控和五个团队 Owner 改为直接执行的技能，保留 `volvra-*-owner` 技能名，移除同名子代理注册。原先按代理类型调用的脚本需改用技能。重新安装时，安装器将带本插件安装标记的旧入口备份到 `~/.volvra/legacy-agents/<宿主>/`。
 - 五个团队 Owner 迁入各自的 `teams/<团队>/skills/`。总控技能、阶段配置和门禁脚本移到根目录 `delivery-flow/`。直接调用脚本时请将 `teams/delivery-flow/scripts/flow.py` 改为 `delivery-flow/scripts/flow.py`。移除 `.agents/skills/` 下的六个 Owner 链接。安装脚本统一将技能汇总到 Cursor 和 Codex 各自的 `skills/`，覆盖旧版前检查 Owner 是否齐全。

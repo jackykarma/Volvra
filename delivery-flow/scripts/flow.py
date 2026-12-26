@@ -5,7 +5,7 @@
  **
  ** File: - flow.py
  ** Description: 需求自动工作流的状态与门禁脚本。决定下一阶段，校验回执和产物，记录流程状态，固定知识库版本并检查上下文包。
- ** Version: 1.3
+ ** Version: 1.4
  ** Date: 2026/12/25
  ** Author: limao
  **
@@ -16,16 +16,21 @@
  ** limao 2026/12/25 1.1 接入项目知识库：固定知识库版本、存量项目画像警告、上下文包门禁、经验沉淀阶段
  ** limao 2026/12/25 1.2 入口检查项目知识库、测试环境与工程基线（阻断项与提示项），新增只读命令 preflight
  ** limao 2026/12/25 1.3 有界面的需求在入口检查产品 H5 原型，preflight 支持 --ui
+ ** Codex 2026/12/26 1.4 双模式、分阶段确认、版本保护、设计分流和技术决策档案
  *********************************************************************************/
 """
 
 import argparse
+import hashlib
 import json
 import re
+import shutil
 import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
+
+import technical_decisions
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_CONFIG = SCRIPT_DIR.parent / "stages.json"
@@ -35,6 +40,8 @@ VERDICTS = ("pass", "fail", "needs-human")
 ISOLATION_VALUES = ("isolated", "degraded")
 TECH_GRADES = ("light", "standard", "full")
 VISUAL_SOURCES = ("h5", "external", "skip")
+DESIGN_INPUTS = ("none", "both", "interaction", "visual", "partial")
+PROJECTS = ("existing", "new")
 DEGRADED_NOTE = "未完全隔离上下文，可信度受限"
 SEVERITIES = ("P0", "P1", "建议")
 CLAUSE_PATTERN = re.compile(r"\b\d+\.\d+\.\d+\b")
@@ -120,6 +127,47 @@ def write_json(path, data):
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     tmp.replace(path)
+
+
+def design_plan(project, supplied, style, visual_source, auto):
+    """正式稿决定补缺范围。风格参考不等同于已有视觉稿。"""
+    if project not in PROJECTS or supplied not in DESIGN_INPUTS:
+        raise FlowError("项目类型或设计输入无效")
+    if style is not None and not style.strip():
+        raise FlowError("风格偏好不能为空")
+    if visual_source not in (None, *VISUAL_SOURCES):
+        raise FlowError(f"visual_source 必须是 {' / '.join(VISUAL_SOURCES)} 之一")
+    if visual_source == "skip":
+        if supplied != "none" or style:
+            raise FlowError("有设计稿或风格偏好时不能跳过视觉设计")
+        strategy = "skip"
+    elif supplied != "none":
+        strategy = "provided"
+    elif project == "existing":
+        strategy = "existing"
+    elif style or not auto:
+        strategy = "preference"
+    else:
+        strategy = "autonomous"
+    covered = supplied in ("visual", "both")
+    if visual_source == "external" and not covered:
+        raise FlowError("缺少完整视觉稿，不能使用 external")
+    source = visual_source or ("external" if covered else "h5")
+    return {"project": project, "input": supplied, "strategy": strategy, "style": style}, source
+
+
+def material_paths(req, directory):
+    return sorted(p.relative_to(req).as_posix() for p in (req / directory).rglob("*") if p.is_file())
+
+
+def fingerprint(path):
+    if not path.is_file():
+        return None
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for data in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(data)
+    return digest.hexdigest()
 
 
 def section_text(text, number):
@@ -231,6 +279,8 @@ class Flow:
 
     def save_state(self, rid, state):
         write_json(self.state_path(rid), state)
+        if "technical_decisions" in state:
+            technical_decisions.export(self.req_dir(rid), state)
 
     @staticmethod
     def append_history(state, entry):
@@ -266,20 +316,22 @@ class Flow:
     def receipt_rel(self, stage, attempt):
         return f"flow/receipts/{stage}-{attempt}.json"
 
-    def check_entry(self, rid, has_ui=False):
+    def check_entry(self, rid, has_ui=False, auto=False, revision=0):
         entry = self.config["entry"]
         req = self.req_dir(rid)
         errors = []
         if has_ui:
             for rel in entry.get("ui_artifacts", []):
-                if not (req / rel).is_file():
+                if not (req / rel).is_file() or not read_text(req / rel).strip():
                     errors.append(f"有界面的需求缺少产品原型 {rel}。处理：由 volvra-product-owner 执行 volvra-h5-prototype（收敛阶段）")
         prd_path = req / "prd.md"
         if not prd_path.is_file():
             return errors + ["缺少 prd.md"]
         prd = read_text(prd_path)
-        if not re.search(r"状态\**\s*[：:]\**\s*已确认", "\n".join(prd.splitlines()[:15])):
-            errors.append("PRD 头部状态不是“已确认”")
+        allowed = ("已确认", "AI 已确认" if auto else "待确认")
+        status = re.search(r"状态\**[ \t]*[：:]\**[ \t]*([^｜|*\r\n]+)", "\n".join(prd.splitlines()[:15]))
+        if not status or status.group(1).strip() not in allowed:
+            errors.append(f"PRD 头部状态应为{'或'.join(allowed)}")
         if not prd_clause_ids(section_text(prd, "9")):
             errors.append("PRD 第 9 节“验收要点”没有引用任何条款编号")
         for item, assumption in table_column(section_text(prd, "8"), "当前假设"):
@@ -295,6 +347,10 @@ class Flow:
             r"(?m)^[ \t*-]*隔离情况\**[ \t]*[：:]\**[ \t]*未隔离", read_text(req / review_rule["file"])
         ):
             errors.append("PRD 评审标明未隔离作者上下文，请在独立上下文中重新评审")
+        elif revision and not re.search(
+            rf"(?m)^[ \t*-]*需求修订\**[ \t]*[：:][ \t]*{revision}[ \t]*$", read_text(req / review_rule["file"])
+        ):
+            errors.append(f"请对本轮需求独立复核，在评审中注明“需求修订：{revision}”")
         return errors
 
     def project_checks(self):
@@ -345,52 +401,140 @@ class Flow:
                 warnings.append(f"工程：以下检查未在基线上验证：{'、'.join(unknown)}。提测结论会受影响")
         return blocks, warnings
 
-    def preflight(self, rid=None, has_ui=False):
+    def preflight(self, rid=None, has_ui=False, auto=False):
         """只读检查启动前的条件。给出需求标识时同时检查 PRD 与评审，has_ui 时还检查产品原型。返回 (阻断项, 提示项)。"""
         errors = []
         if rid is not None:
             self.check_id(rid)
-            errors = self.check_entry(rid, has_ui)
+            state = self.load_state(rid) if self.state_path(rid).exists() else {}
+            if state:
+                auto = state.get("mode") == "auto"
+            errors = self.check_entry(rid, has_ui, auto, state.get("entry_revision", 0))
         blocks, warnings = self.project_checks()
         return errors + blocks, warnings
 
-    def start(self, rid, has_ui, existing_code, visual_source=None):
+    def prepare(self, rid, auto=False):
+        """澄清开始就固定模式，不要求 PRD 已存在。"""
         self.check_id(rid)
         if self.state_path(rid).exists():
+            raise FlowError(f"需求 {rid} 已经初始化，请用 next 继续")
+        state = self.initial_state(rid, auto)
+        self.append_history(state, {"stage": "entry", "result": "prepared"})
+        self.save_state(rid, state)
+
+    @staticmethod
+    def initial_state(rid, auto):
+        return {
+            "requirement_id": rid, "mode": "auto" if auto else "semi",
+            "status": "preparing", "stage": "entry", "revision": 0,
+            "flags": {}, "confirmations": {}, "baselines": {}, "build_commit": None,
+            "completed": [], "runs": {}, "attempts": {}, "loops": {},
+            "pause": None, "history": [],
+        }
+
+    def start(self, rid, has_ui, existing_code, visual_source=None, *, auto=False,
+              project=None, design_input=None, style=None):
+        self.check_id(rid)
+        state = self.load_state(rid) if self.state_path(rid).exists() else self.initial_state(rid, auto)
+        if state["status"] != "preparing":
             raise FlowError(f"需求 {rid} 已经启动过")
-        if not has_ui and visual_source is not None:
-            raise FlowError("--visual-source 仅在 --ui 时有效")
+        if auto and state["mode"] != "auto":
+            raise FlowError("不能用 --auto 修改已固定的半自动模式")
+        auto = state["mode"] == "auto"
+        flags = {"has_ui": has_ui, "existing_code": existing_code, "tech_grade": None}
+        if not has_ui and any(v is not None for v in (visual_source, design_input, style)):
+            raise FlowError("--visual-source、--design-input 和 --style 仅在 --ui 时有效")
+        errors = self.check_entry(rid, has_ui, auto, state.get("entry_revision", 0))
         if has_ui:
-            visual_source = visual_source or "h5"
-            if visual_source not in VISUAL_SOURCES:
-                raise FlowError(f"visual_source 必须是 {' / '.join(VISUAL_SOURCES)} 之一")
-        errors = self.check_entry(rid, has_ui)
+            project = project or ("existing" if existing_code else "new")
+            supplied = design_input or ("visual" if visual_source == "external" else "none")
+            design, source = design_plan(project, supplied, style, visual_source, auto)
+            flags.update(design=design, visual_source=source)
+            req = self.req_dir(rid)
+            materials = material_paths(req, "sources/design")
+            if supplied != "none" and (not materials or any(not (req / p).stat().st_size for p in materials)):
+                errors.append("请在 sources/design/ 保存非空正式稿或带版本的来源说明")
+            if materials and supplied == "none":
+                errors.append("sources/design/ 有正式稿，请指定 --design-input。风格参考请放在 sources/reference/")
         blocks, warnings = self.project_checks()
         errors = errors + blocks
         if errors:
             return errors
         self.git.ensure_branch(f"artifact/{rid}")
-        flags = {"has_ui": has_ui, "existing_code": existing_code, "tech_grade": None}
-        if has_ui:
-            flags["visual_source"] = visual_source
-        state = {
-            "requirement_id": rid,
-            "status": "running",
-            "stage": self.next_stage(flags, None),
-            "flags": flags,
-            "build_commit": None,
-            "knowledge_commit": self.git.last_commit(KNOWLEDGE_DIR),
-            "warnings": warnings,
-            "completed": [],
-            "runs": {},
-            "attempts": {},
-            "loops": {},
-            "pause": None,
-            "history": [],
-        }
+        state.update(status="running", stage=self.next_stage(flags, None), flags=flags, warnings=warnings)
+        state.setdefault("knowledge_commit", self.git.last_commit(KNOWLEDGE_DIR))
         self.append_history(state, {"stage": "entry", "result": "pass", "warnings": warnings})
+        self.capture_baseline(state, "requirements")
+        if has_ui:
+            self.capture_baseline(state, "sources")
+        self.schedule_confirmation(state)
         self.save_state(rid, state)
         return []
+
+    def confirmation_files(self, state, kind):
+        flags = state["flags"]
+        if kind == "requirements":
+            entry = self.config["entry"]
+            return entry["artifacts"] + (entry["ui_artifacts"] if flags["has_ui"] else [])
+        if kind == "ux":
+            return self.required_artifacts(self.stages["ux-design"], flags)
+        if kind == "sources":
+            return material_paths(self.req_dir(state["requirement_id"]), "sources/design")
+        return []
+
+    def capture_baseline(self, state, kind):
+        """两种模式均固定待交付的版本。仅半自动要求用户签认。"""
+        req = self.req_dir(state["requirement_id"])
+        paths = self.confirmation_files(state, kind)
+        if kind == "sources" and bool(paths) != (state["flags"]["design"]["input"] != "none"):
+            raise FlowError("正式稿与登记的设计来源不符，请恢复原件或修订需求输入")
+        snapshot = f"flow/baselines/{state['revision']}/{kind}"
+        hashes = {}
+        for rel in paths:
+            source, target = req / rel, req / snapshot / rel
+            if not source.stat().st_size:
+                raise FlowError(f"确认材料为空：{rel}")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, target)
+            hashes[rel] = fingerprint(target)
+        state["baselines"][kind] = {"snapshot": snapshot, "hashes": hashes}
+
+    def schedule_confirmation(self, state):
+        """只在正常推进时设置下一个确认点。普通授权暂停结束后仍需检查。"""
+        if state.get("mode") != "semi" or state["status"] != "running":
+            return
+        design = state["flags"].get("design", {})
+        if "requirements" not in state["confirmations"]:
+            kind = "requirements"
+        elif design.get("strategy") == "preference" and not design["style"]:
+            kind = "style"
+        elif "ux-design" in state["completed"] and "ux" not in state["confirmations"]:
+            kind = "ux"
+        else:
+            return
+        paths = self.confirmation_files(state, kind)
+        if kind == "ux":
+            paths += self.confirmation_files(state, "sources")
+        state["status"] = "paused"
+        state["pause"] = {
+            "kind": kind, "stage": "entry" if kind == "requirements" else "ux-design",
+            "reason": self.config["confirmations"][kind], "since": now_text(),
+            "artifacts": paths, "decisions": [],
+        }
+        self.append_history(state, {"stage": state["pause"]["stage"], "result": "waiting", "kind": kind})
+
+    def changed_material(self, state):
+        req = self.req_dir(state["requirement_id"])
+        for kind, baseline in state.get("baselines", {}).items():
+            hashes = {p: fingerprint(req / p) for p in self.confirmation_files(state, kind)}
+            if hashes != baseline["hashes"]:
+                return "ux" if kind == "sources" else kind
+        return None
+
+    def check_baselines(self, state):
+        changed = self.changed_material(state)
+        if changed:
+            raise FlowError(f"{changed} 材料已变化，请恢复确认版本或通过 revise 修订")
 
     def knowledge_task(self, rid, stage, cfg, state):
         """阶段声明了 knowledge_domains 且需求固定了知识库版本时，返回上下文包的组装命令。"""
@@ -416,7 +560,22 @@ class Flow:
 
     def next_action(self, rid):
         state = self.load_state(rid)
-        base = {"requirement_id": rid, "status": state["status"]}
+        if "technical_decisions" in state:
+            # 状态先于两份导出落盘。即使某次写入中断，也无需重放回执。
+            technical_decisions.export(self.req_dir(rid), state)
+        base = {"requirement_id": rid, "status": state["status"], "mode": state.get("mode", "legacy"),
+                "revision": state.get("revision", 0)}
+        if state.get("revision_reason"):
+            base["revision_reason"] = state["revision_reason"]
+        if state.get("decision"):
+            base["decision"] = state["decision"]
+        if state["status"] == "preparing":
+            return {**base, "action": "prepare", "stage": "entry", "owner": "volvra-product-owner",
+                    "owner_skill": str(owner_skill_path("volvra-product-owner"))}
+        if state["status"] in ("running", "paused"):
+            changed = self.changed_material(state)
+            if changed:
+                return {**base, "action": "revision-required", "target": changed, "pause": state["pause"]}
         if state["status"] == "paused":
             return {**base, "action": "paused", "pause": state["pause"]}
         if state["status"] != "running":
@@ -439,7 +598,7 @@ class Flow:
             "owner": owner,
             "owner_skill": str(owner_skill_path(owner)),
             "execution": "subagent" if delegate else "inline",
-            "skills": cfg["skills"],
+            "skills": [s for s in cfg["skills"] if state["flags"]["has_ui"] or s not in cfg.get("ui_only_skills", [])],
             "isolation": isolation,
             "inputs": inputs,
             "artifacts": self.required_artifacts(cfg, state["flags"]),
@@ -451,12 +610,34 @@ class Flow:
             action["knowledge"] = knowledge
         if stage == "ux-design" and state["flags"].get("visual_source"):
             action["visual_source"] = state["flags"]["visual_source"]
+            if "design" in state["flags"]:
+                action["design"] = state["flags"]["design"]
+        if stage in ("ux-design", "product-acceptance"):
+            inputs.extend(p for p in material_paths(self.req_dir(rid), "sources") if p not in inputs)
+        if owner == "volvra-dev-owner" and (self.flow_dir(rid) / DECISIONS_NAME).is_file():
+            inputs.append(f"flow/{DECISIONS_NAME}")
+        if "mode" in state:
+            if stage == "tech-design":
+                action["generated_artifacts"] = cfg["generated_artifacts"]
+            if stage == "tech-design" or stage in technical_decisions.UPDATE_STAGES:
+                records = state.get("technical_decisions", {}).get("decisions", [])
+                action["decision_ids"] = [item["id"] for item in records]
+                action["decision_field"] = "technical_decisions" if stage == "tech-design" else "decision_updates"
         return action
 
     def inputs(self, state):
         paths = ["prd.md"]
+        if state["flags"]["has_ui"]:
+            paths.extend(self.config["entry"]["ui_artifacts"])
+            if "ux-design" in state["completed"]:
+                paths.extend(material_paths(self.req_dir(state["requirement_id"]), "sources/design"))
         for name in state["completed"]:
             paths.extend(self.required_artifacts(self.stages[name], state["flags"]))
+        if "technical_decisions" in state and state["stage"] != "ux-design":
+            paths.extend(self.stages["tech-design"]["generated_artifacts"])
+        for rel in state.get("feedback", []):
+            if rel not in paths:
+                paths.append(rel)
         return paths
 
     def complete(self, rid, stage):
@@ -465,6 +646,7 @@ class Flow:
             raise FlowError(f"当前状态为 {state['status']}，不能完成阶段")
         if stage != state["stage"]:
             raise FlowError(f"当前阶段是 {state['stage']}，不是 {stage}")
+        self.check_baselines(state)
         cfg = self.stages[stage]
         attempt = state["runs"].get(stage, 0) + 1
         state["runs"][stage] = attempt
@@ -475,10 +657,12 @@ class Flow:
         else:
             try:
                 receipt = load_json(path)
-            except json.JSONDecodeError as exc:
+            except (json.JSONDecodeError, UnicodeError) as exc:
                 errors = [f"回执不是合法 JSON：{exc}"]
             else:
                 errors = self.validate_receipt(rid, state, stage, cfg, receipt)
+                if not errors and "mode" in state:
+                    errors = technical_decisions.update(state, receipt, now_text())
         if errors:
             return self.reject(rid, state, stage, errors)
         return self.accept(rid, state, stage, cfg, receipt)
@@ -503,6 +687,11 @@ class Flow:
         verdict = receipt["verdict"]
         decisions = receipt["human_decisions"]
         if verdict != "needs-human":
+            state.pop("decision", None)
+            state.pop("feedback", None)
+        if "mode" in state and stage == "ux-design" and verdict == "pass":
+            self.capture_baseline(state, "ux")
+        if verdict != "needs-human":
             if cfg.get("commit_required"):
                 state["build_commit"] = receipt["commit"]
             if stage == "tech-design":
@@ -518,6 +707,10 @@ class Flow:
                 pause_reason = f"{stage} 回环超过 {cfg.get('max_loops', 2)} 次"
             else:
                 state["stage"] = cfg.get("on_fail", stage)
+                if cfg.get("on_fail"):
+                    state["feedback"] = self.required_artifacts(cfg, flags)
+                    if stage == "verification" and (self.req_dir(rid) / "quality/defects.md").is_file():
+                        state["feedback"].append("quality/defects.md")
         else:
             state["attempts"][stage] = 0
             if stage not in state["completed"]:
@@ -530,14 +723,16 @@ class Flow:
                     state["status"] = "awaiting-decision"
                 else:
                     state["stage"] = following
-                if stage == "tech-design" and flags["tech_grade"] == "full":
+                if "mode" not in state and stage == "tech-design" and flags["tech_grade"] == "full":
                     pause_reason = "完整级技术方案需要人确认"
         if decisions and state["status"] == "running":
             pause_reason = pause_reason or "本阶段有需要人决定的事项"
         if pause_reason and state["status"] == "running":
             state["status"] = "paused"
-            state["pause"] = {"reason": pause_reason, "stage": stage, "decisions": decisions, "since": now_text()}
+            state["pause"] = {"reason": pause_reason, "stage": stage, "decisions": decisions,
+                              "needs_answer": verdict == "needs-human" or bool(decisions), "since": now_text()}
         self.append_history(state, {"stage": stage, "result": verdict, "commit": receipt.get("commit"), "decisions": decisions})
+        self.schedule_confirmation(state)
         self.save_state(rid, state)
         return True, [], state
 
@@ -549,6 +744,8 @@ class Flow:
         if missing:
             return [f"回执缺少字段：{', '.join(missing)}"]
         errors = []
+        if type(receipt.get("revision", 0)) is not int or receipt.get("revision", 0) != state.get("revision", 0):
+            errors.append("回执 revision 与当前修订版本不符")
         if receipt["stage"] != stage:
             errors.append(f"回执的 stage 是 {receipt['stage']}，应为 {stage}")
         if receipt["attempt"] != state["runs"][stage]:
@@ -577,7 +774,7 @@ class Flow:
         if stage == "tech-design":
             if receipt.get("tech_grade") not in TECH_GRADES:
                 errors.append("技术方案回执缺少 tech_grade（light、standard 或 full）")
-            elif receipt["tech_grade"] == "full" and not receipt["human_decisions"]:
+            elif "mode" not in state and receipt["tech_grade"] == "full" and not receipt["human_decisions"]:
                 errors.append("完整级方案必须列出需要人确认的决定")
         return errors
 
@@ -660,6 +857,12 @@ class Flow:
                 errors.append(f"验证的提交 {commit} 与构建 {build_ref} 不一致")
             if cfg.get("commit_must_differ_from_build") and commit == build_ref:
                 errors.append("修复必须产生新提交，当前提交与失败的构建相同")
+            if receipt["stage"] in ("implementation", "fix") and any(
+                entry.get("previous_build") and (commit.startswith(entry["previous_build"])
+                                                 or entry["previous_build"].startswith(commit))
+                for entry in state["history"]
+            ):
+                errors.append("修订后不能使用已作废的构建，请提交新构建")
             build_ref = commit
         if build_ref:
             req = self.req_dir(rid)
@@ -698,12 +901,27 @@ class Flow:
         self.save_state(rid, state)
         return state
 
-    def resume(self, rid, decision_text):
+    def resume(self, rid, decision_text, confirm=None):
         state = self.load_state(rid)
         if state["status"] != "paused":
             raise FlowError(f"当前状态为 {state['status']}，没有需要恢复的暂停")
         pause = state["pause"] or {}
         stage = pause.get("stage")
+        kind = pause.get("kind")
+        decision_text = decision_text.strip()
+        if kind != confirm or ((kind or pause.get("needs_answer") or pause.get("decisions")) and not decision_text):
+            raise FlowError("确认类型不符或缺少决定记录，请核对 pause.kind 并提供非空 --decision")
+        if kind:
+            self.check_baselines(state)
+        if kind == "style":
+            state["flags"]["design"]["style"] = decision_text
+        elif kind:
+            state["confirmations"][kind] = {
+                "snapshot": state["baselines"][kind]["snapshot"],
+                "at": now_text(), "decision": decision_text,
+            }
+        elif decision_text:
+            state["decision"] = decision_text
         if stage:
             state["attempts"][stage] = 0
             state["loops"][stage] = 0
@@ -711,10 +929,51 @@ class Flow:
             path = self.flow_dir(rid) / DECISIONS_NAME
             path.parent.mkdir(parents=True, exist_ok=True)
             with path.open("a", encoding="utf-8") as handle:
-                handle.write(f"\n## {now_text()}\n\n{decision_text.strip()}\n")
+                handle.write(f"\n## {now_text()} {kind or stage}\n\n{decision_text}\n")
         state["status"] = "running"
         state["pause"] = None
-        self.append_history(state, {"stage": stage, "result": "resumed"})
+        self.append_history(state, {"stage": stage, "result": "resumed", "kind": kind})
+        self.schedule_confirmation(state)
+        self.save_state(rid, state)
+        return state
+
+    def revise(self, rid, target, reason):
+        """仅废止受影响的确认及下游结果。保留回执序号、决策档案、知识库版本。"""
+        state = self.load_state(rid)
+        if "mode" not in state or state["status"] not in ("paused", "running"):
+            raise FlowError("只能修订已启动且尚未结束的双模式流程")
+        if state["pause"] and not state["pause"].get("kind"):
+            raise FlowError("请先处理当前异常或授权暂停")
+        if target not in ("requirements", "ux", "tech") or not reason.strip():
+            raise FlowError("必须指定修订对象和原因")
+        if target == "tech" and ("tech-design" not in state["completed"] or self.changed_material(state)):
+            raise FlowError("请先完成上游确认和首轮技术方案")
+        if target == "ux" and (not state["flags"]["has_ui"] or
+                               (state["mode"] == "semi" and "requirements" not in state["confirmations"]) or
+                               self.changed_material(state) == "requirements"):
+            raise FlowError("请先完成需求确认，且需求必须包含用户界面")
+        self.append_history(state, {
+            "stage": state["stage"], "result": "revised", "target": target, "reason": reason,
+            "revision": state["revision"], "previous_build": state["build_commit"],
+            "confirmations": state["confirmations"].copy(),
+        })
+        state.pop("feedback", None)
+        state.pop("decision", None)
+        state.update(revision=state["revision"] + 1, revision_reason=reason, completed=[], attempts={}, loops={},
+                     pause=None, build_commit=None)
+        state["flags"]["tech_grade"] = None
+        if target == "tech":
+            state.update(status="running", stage="tech-design",
+                         completed=["ux-design"] if state["flags"]["has_ui"] else [])
+        elif target == "requirements":
+            state.update(status="preparing", stage="entry", confirmations={}, baselines={},
+                         entry_revision=state["revision"])
+        else:
+            state["confirmations"].pop("ux", None)
+            state["baselines"].pop("ux", None)
+            self.capture_baseline(state, "sources")
+            state.update(status="running", stage="ux-design")
+            self.schedule_confirmation(state)
         self.save_state(rid, state)
         return state
 
@@ -727,6 +986,19 @@ class Flow:
         self.append_history(state, {"stage": state["stage"], "result": "aborted", "reason": reason})
         self.save_state(rid, state)
         return state
+
+    def report_receipts(self, rid):
+        """被拒绝的坏回执已在 history 中留痕，不应导致之后的报告不可读。"""
+        for path in sorted((self.flow_dir(rid) / "receipts").glob("*.json")):
+            try:
+                receipt = load_json(path)
+            except (json.JSONDecodeError, UnicodeError):
+                continue
+            if isinstance(receipt, dict) and all(
+                isinstance(receipt.get(key), list) and all(isinstance(x, dict) for x in receipt[key])
+                for key in ("skipped", "blocking_issues")
+            ):
+                yield receipt
 
     def metrics(self, rid):
         """汇总耗时、门禁与回环、暂停与人工决定、一次通过率等指标。人工等待只计入已恢复的暂停。"""
@@ -750,15 +1022,13 @@ class Flow:
         first_pass = [stage for stage in completed if stage not in failed_stages]
         skipped = 0
         blocking = 0
-        receipts_dir = self.flow_dir(rid) / "receipts"
-        if receipts_dir.is_dir():
-            for path in receipts_dir.glob("*.json"):
-                receipt = load_json(path)
-                skipped += len(receipt.get("skipped", []))
-                blocking += len(receipt.get("blocking_issues", []))
+        for receipt in self.report_receipts(rid):
+            skipped += len(receipt["skipped"])
+            blocking += len(receipt["blocking_issues"])
         return {
             "requirement_id": rid,
             "status": state["status"],
+            "mode": state.get("mode", "legacy"),
             "total_seconds": round(total),
             "human_wait_seconds": round(human_wait),
             "stage_seconds": {stage: round(seconds) for stage, seconds in stage_seconds.items()},
@@ -766,7 +1036,8 @@ class Flow:
             "gate_failures": results.count("gate-fail"),
             "loop_backs": results.count("fail"),
             "pauses": resumed + (1 if state["status"] == "paused" else 0),
-            "human_decisions": sum(len(entry.get("decisions", [])) for entry in history),
+            "human_decisions": sum(len(entry.get("decisions", [])) for entry in history)
+                               + sum(e["result"] == "resumed" and bool(e.get("kind")) for e in history),
             "first_pass_rate": round(len(first_pass) / len(completed) * 100, 1) if completed else None,
             "skipped_skills": skipped,
             "blocking_issues": blocking,
@@ -777,12 +1048,16 @@ class Flow:
         metrics = self.metrics(rid)
         lines = [
             f"需求：{rid}",
+            f"模式：{metrics['mode']}，修订轮次：{state.get('revision', 0)}",
             f"状态：{state['status']}，当前阶段：{state['stage']}",
             f"标志：{json.dumps(state['flags'], ensure_ascii=False)}",
             f"当前构建：{state['build_commit'] or '无'}",
             f"知识库版本：{state.get('knowledge_commit') or '无'}",
         ]
         lines.extend(f"- 警告：{warning}" for warning in state.get("warnings", []))
+        if "technical_decisions" in state:
+            count = len(state["technical_decisions"]["decisions"])
+            lines.append(f"技术决策：{count} 项，见 engineering/technical-decisions.md 和 .json")
         lines += [
             "",
             "## 指标",
@@ -800,15 +1075,14 @@ class Flow:
         ])
         for entry in state["history"]:
             lines.append(f"- {entry['at']} {entry.get('stage')} {entry['result']}")
+            if entry.get("reason"):
+                lines.append(f"    - {entry['reason']}")
             for reason in entry.get("reasons", []):
                 lines.append(f"    - {reason}")
-        receipts_dir = self.flow_dir(rid) / "receipts"
         skipped = []
-        if receipts_dir.is_dir():
-            for path in sorted(receipts_dir.glob("*.json")):
-                receipt = load_json(path)
-                for item in receipt.get("skipped", []):
-                    skipped.append(f"{receipt.get('stage')}: {item.get('skill')}（{item.get('reason')}）")
+        for receipt in self.report_receipts(rid):
+            for item in receipt["skipped"]:
+                skipped.append(f"{receipt.get('stage')}: {item.get('skill')}（{item.get('reason')}）")
         lines.extend(["", "## 跳过的技能"])
         lines.extend(f"- {item}" for item in skipped or ["无"])
         decisions = self.flow_dir(rid) / DECISIONS_NAME
@@ -829,6 +1103,11 @@ def build_parser():
     preflight = sub.add_parser("preflight", help="只读检查知识库、测试环境和工程基线，列出阻断项与提示项")
     preflight.add_argument("requirement", nargs="?", help="需求标识，给出时同时检查 PRD 与评审")
     preflight.add_argument("--ui", action="store_true", help="需求有用户可见界面，同时检查产品原型")
+    preflight.add_argument("--auto", action="store_true", help="已有状态时沿用原模式")
+
+    prepare = sub.add_parser("prepare", help="产品分析前保存运行模式")
+    prepare.add_argument("requirement")
+    prepare.add_argument("--auto", action="store_true", help="启用全自动模式，默认半自动")
 
     start = sub.add_parser("start", help="执行入口门禁并创建流程状态")
     start.add_argument("requirement")
@@ -836,6 +1115,10 @@ def build_parser():
     ui.add_argument("--ui", action="store_true", help="需求有用户可见界面")
     ui.add_argument("--no-ui", action="store_true", help="需求没有用户可见界面")
     start.add_argument("--existing-code", action="store_true", help="改动已有代码")
+    start.add_argument("--auto", action="store_true", help="启用全自动模式，默认沿用 prepare 或半自动")
+    start.add_argument("--project", choices=PROJECTS, help="设计依据使用新项目或存量项目，省略时根据 --existing-code 推断")
+    start.add_argument("--design-input", choices=DESIGN_INPUTS, help="正式稿覆盖范围，参考图不算正式稿")
+    start.add_argument("--style", help="已有的风格偏好或自由发挥授权")
     start.add_argument(
         "--visual-source",
         choices=VISUAL_SOURCES,
@@ -856,7 +1139,13 @@ def build_parser():
 
     resume = sub.add_parser("resume", help="人确认后恢复流程")
     resume.add_argument("requirement")
-    resume.add_argument("--decision", type=Path, help="决定记录文件")
+    resume.add_argument("--decision", type=Path, help="非空 UTF-8 决定记录文件")
+    resume.add_argument("--confirm", choices=("requirements", "style", "ux"), help="按 pause.kind 显式答复")
+
+    revise = sub.add_parser("revise", help="修订需求、体验设计或技术方案，撤销受影响的确认")
+    revise.add_argument("requirement")
+    revise.add_argument("target", choices=("requirements", "ux", "tech"))
+    revise.add_argument("--reason", required=True)
 
     abort = sub.add_parser("abort", help="人工终止流程")
     abort.add_argument("requirement")
@@ -867,11 +1156,16 @@ def build_parser():
 def dispatch(flow, args):
     rid = args.requirement
     if args.command == "preflight":
-        errors, warnings = flow.preflight(rid, args.ui)
+        errors, warnings = flow.preflight(rid, args.ui, args.auto)
         print_json({"ok": not errors, "errors": errors, "warnings": warnings})
         return 0 if not errors else 1
+    if args.command == "prepare":
+        flow.prepare(rid, args.auto)
+        print_json(flow.next_action(rid))
+        return 0
     if args.command == "start":
-        errors = flow.start(rid, args.ui, args.existing_code, args.visual_source)
+        errors = flow.start(rid, args.ui, args.existing_code, args.visual_source, auto=args.auto,
+                            project=args.project, design_input=args.design_input, style=args.style)
         if errors:
             print_json({"ok": False, "errors": errors})
             return 1
@@ -889,8 +1183,12 @@ def dispatch(flow, args):
         print_json(flow.next_action(rid))
         return 0
     if args.command == "resume":
-        decision = read_text(args.decision) if args.decision else ""
-        flow.resume(rid, decision)
+        decision = args.decision.read_text(encoding="utf-8-sig") if args.decision else ""
+        flow.resume(rid, decision, args.confirm)
+        print_json(flow.next_action(rid))
+        return 0
+    if args.command == "revise":
+        flow.revise(rid, args.target, args.reason)
         print_json(flow.next_action(rid))
         return 0
     if args.command == "abort":
@@ -916,7 +1214,7 @@ def main(argv=None):
         root = args.root if args.root is not None else Path.cwd()
         flow = Flow(root, load_json(DEFAULT_CONFIG), GitOps(root))
         return dispatch(flow, args)
-    except FlowError as exc:
+    except (FlowError, OSError, UnicodeError, json.JSONDecodeError) as exc:
         print_json({"ok": False, "errors": [str(exc)]})
         return 2
 

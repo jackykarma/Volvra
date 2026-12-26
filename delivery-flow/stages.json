@@ -2,6 +2,11 @@
   "schema_version": 1,
   "id_pattern": "REQ-[0-9]{8}-[a-z0-9]+(?:-[a-z0-9]+)*-[0-9A-Za-z]+",
   "max_gate_retries": 2,
+  "confirmations": {
+    "requirements": "请确认需求规格和适用的产品原型",
+    "style": "请提供参考截图、指定参考产品、描述风格或选择 AI 自由发挥",
+    "ux": "请确认最终交互和视觉设计"
+  },
   "subagent_owners": ["volvra-dev-owner", "volvra-qa-owner"],
   "entry": {
     "artifacts": ["prd.md", "volvra-prd-review.md"],
@@ -28,7 +33,7 @@
   "stages": {
     "ux-design": {
       "owner": "volvra-ux-owner",
-      "skills": ["volvra-interaction-design", "volvra-ux-writing", "volvra-visual-design", "volvra-accessibility-adaptation"],
+      "skills": ["volvra-interaction-design", "volvra-ux-writing", "volvra-design-system", "volvra-visual-design", "volvra-motion-design", "volvra-accessibility-adaptation"],
       "knowledge_domains": ["product", "domain", "ux", "ui"],
       "when": { "flag": "has_ui", "equals": true },
       "artifacts": ["experience/interaction-prototype.html", "experience/interaction-spec.md", "experience/ux-copy.md", "experience/a11y-adaptation-report.md"],
@@ -44,6 +49,7 @@
     },
     "tech-design": {
       "owner": "volvra-dev-owner",
+      "generated_artifacts": ["engineering/technical-decisions.json", "engineering/technical-decisions.md"],
       "skills": ["volvra-codebase-investigation", "volvra-tech-design", "volvra-api-design"],
       "knowledge_domains": ["architecture", "code", "domain", "experience"],
       "artifacts": ["engineering/volvra-tech-design.md"],
@@ -97,6 +103,7 @@
     },
     "verification": {
       "owner": "volvra-qa-owner",
+      "ui_only_skills": ["volvra-ui-fidelity-testing"],
       "skills": [
         "volvra-independent-code-review",
         "volvra-acceptance-testing",

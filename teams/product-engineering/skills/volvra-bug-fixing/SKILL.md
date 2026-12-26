@@ -5,6 +5,8 @@ description: 缺陷修复。从最小反例定位根因，在根因处做最小�
 
 # 缺陷修复
 
+收到 `decision_field=decision_updates` 时，按 `docs/design/technical-decisions.md` 在回执中逐项关联缺陷编号、根因证据、修复内容和返工情况。区分方案选择、编码、需求和环境问题。没有证据推翻原选择时，不把修复归因于技术决策。
+
 修复要回答一个问题：问题的根因是什么，消除它之后，这个问题的所有表现都会消失吗？
 
 合格标准见 `teams/product-engineering/standards/fix-and-merge-standard.md`（下称“标准”）第二、三节。判定依据见 `deepthinking/05-patch-vs-refactor.md`。

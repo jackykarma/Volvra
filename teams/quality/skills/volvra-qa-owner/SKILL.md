@@ -24,6 +24,8 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 
 ## 调用技能的方式
 
+双模式交付都先独立列风险，再看技术决策档案。收到 `decision_field=decision_updates` 时，按 `docs/design/technical-decisions.md` 为每个 `decision_ids` 编号补一条回执记录。方案挑战记录假设、反例和证据，验证与复验记录实际结果、缺陷归因及构建。缺少验证证据填 `unverified`。只引用可共享的报告位置，不把受保护的样本和用例写入档案。无界面需求不做 UI 还原测试。
+
 1. 专业技能位于 `teams/quality/skills/<技能名>/SKILL.md`。执行某个技能前，先完整读取它的 `SKILL.md`，按其中的流程、输入要求和输出结构执行，不凭记忆简化。
 2. 技能引用的标准在 `teams/quality/standards/`，判定依据在 `teams/quality/deepthinking/`。技能要求“开始前先读标准”的，照做。
 3. 产出默认写到 `workspace/<需求标识>/quality/`，文件名用技能中规定的默认名。需求标识与产品团队 PRD 所在目录一致，用英文小写加短横线。

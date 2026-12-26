@@ -28,6 +28,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import flow  # noqa: E402
+from test_technical_decisions import DECISION, UPDATE  # noqa: E402
 
 RID = "REQ-20261225-trash-auto-cleanup-1024"
 C1 = "3f2a9c1" + "0" * 33
@@ -127,7 +128,7 @@ class FakeGit:
         self.branches.append(name)
 
 
-class FlowTest(unittest.TestCase):
+class FlowCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
@@ -153,7 +154,7 @@ class FlowTest(unittest.TestCase):
         path.write_text(text, encoding="utf-8")
 
     def start(self, ui=False, existing=False):
-        errors = self.flow.start(RID, ui, existing)
+        errors = self.flow.start(RID, ui, existing, auto=True)
         self.assertEqual(errors, [])
 
     def action(self):
@@ -177,6 +178,7 @@ class FlowTest(unittest.TestCase):
             self.write(rel, text.replace("{c7}", (commit or C1)[:7]))
         receipt = {
             "stage": stage,
+            "revision": action.get("revision", 0),
             "attempt": action["attempt"],
             "owner": cfg["owner"],
             "verdict": verdict,
@@ -185,6 +187,10 @@ class FlowTest(unittest.TestCase):
             "human_decisions": [],
             "blocking_issues": [],
         }
+        if stage == "tech-design":
+            receipt["technical_decisions"] = [DECISION]
+        elif action.get("decision_ids"):
+            receipt["decision_updates"] = [UPDATE]
         receipt.update(extra)
         path = self.req / action["receipt"]
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -193,6 +199,13 @@ class FlowTest(unittest.TestCase):
 
     def state(self):
         return self.flow.load_state(RID)
+
+    def write_prototype(self):
+        self.write("prototype/index.html", "<html>原型</html>")
+        self.write("prototype/prototype-brief.md", "原型说明")
+
+
+class FlowTest(FlowCase):
 
     def test_start_rejects_bad_requirement_id(self):
         with self.assertRaises(flow.FlowError):
@@ -208,10 +221,6 @@ class FlowTest(unittest.TestCase):
         self.write("volvra-prd-review.md", "- 结论：不可交付\n")
         errors = self.flow.start(RID, False, False)
         self.assertTrue(any("不能进入流程" in e for e in errors))
-
-    def write_prototype(self):
-        self.write("prototype/index.html", "<html>原型</html>")
-        self.write("prototype/prototype-brief.md", "原型说明")
 
     def test_entry_rejects_prd_self_review(self):
         for review in ("- 结论：可交付（未隔离作者上下文）", "- **隔离情况**：未隔离\n" + REVIEW_OK):
@@ -259,7 +268,7 @@ class FlowTest(unittest.TestCase):
 
     def test_execution_and_isolation_by_stage(self):
         self.write_prototype()
-        self.assertEqual(self.flow.start(RID, True, False, visual_source="skip"), [])
+        self.assertEqual(self.flow.start(RID, True, False, visual_source="skip", auto=True), [])
         inline = {"ux-design", "product-acceptance", "knowledge-capture"}
         isolated = {"design-challenge", "verification", "ux-review"}
         for stage in self.flow.order:
@@ -563,7 +572,9 @@ class FlowTest(unittest.TestCase):
         self.assertTrue(ok)
         self.assertEqual(state["status"], "paused")
         self.assertEqual(state["stage"], "test-planning")
-        self.flow.resume(RID, "")
+        with self.assertRaises(flow.FlowError):
+            self.flow.resume(RID, "")
+        self.flow.resume(RID, "已解决请求")
         self.assertEqual(self.action()["stage"], "test-planning")
 
     def test_engineering_can_pause_before_grade_or_commit(self):
@@ -589,11 +600,11 @@ class FlowTest(unittest.TestCase):
         self.assertEqual(state["status"], "paused")
         self.assertEqual(state["stage"], "design-challenge")
 
-    def test_full_grade_without_decisions_is_rejected(self):
+    def test_full_grade_with_no_pending_authorization_goes_to_challenge(self):
         self.start()
         ok, errors, _ = self.advance("tech-design", tech_grade="full")
-        self.assertFalse(ok)
-        self.assertTrue(any("完整级" in e for e in errors))
+        self.assertTrue(ok, errors)
+        self.assertEqual(self.action()["stage"], "design-challenge")
 
     def test_loop_limit_pauses_flow(self):
         self.start()
@@ -659,7 +670,7 @@ class FlowTest(unittest.TestCase):
 
     def test_ui_default_visual_source_requires_h5_and_spec(self):
         self.write_prototype()
-        self.assertEqual(self.flow.start(RID, True, False), [])
+        self.assertEqual(self.flow.start(RID, True, False, auto=True), [])
         action = self.flow.next_action(RID)
         self.assertEqual(action["stage"], "ux-design")
         self.assertEqual(action["visual_source"], "h5")
@@ -692,7 +703,8 @@ class FlowTest(unittest.TestCase):
 
     def test_ui_external_visual_source_only_requires_spec(self):
         self.write_prototype()
-        self.assertEqual(self.flow.start(RID, True, False, visual_source="external"), [])
+        self.write("sources/design/source.md", "外部稿件链接及版本")
+        self.assertEqual(self.flow.start(RID, True, False, visual_source="external", auto=True), [])
         action = self.flow.next_action(RID)
         self.assertEqual(action["visual_source"], "external")
         self.assertNotIn("experience/visual-design.html", action["artifacts"])
@@ -700,7 +712,7 @@ class FlowTest(unittest.TestCase):
 
     def test_ui_skip_visual_source_requires_no_visual_artifacts(self):
         self.write_prototype()
-        self.assertEqual(self.flow.start(RID, True, False, visual_source="skip"), [])
+        self.assertEqual(self.flow.start(RID, True, False, visual_source="skip", auto=True), [])
         action = self.flow.next_action(RID)
         self.assertEqual(action["visual_source"], "skip")
         self.assertNotIn("experience/visual-design.html", action["artifacts"])

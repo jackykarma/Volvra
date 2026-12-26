@@ -23,6 +23,8 @@ description: 知识工程师团队 Owner，负责 Data 层的项目知识库。�
 
 ## 调用技能的方式
 
+双模式的 `knowledge-capture` 在准出建议之后执行。收到 `decision_field=decision_updates` 时，按 `docs/design/technical-decisions.md` 逐项汇总决策证据和归因，写入本轮回执。经验条目仍只作为候选，确认生效的权限不变。
+
 1. 专业技能位于 `teams/knowledge-data/skills/<技能名>/SKILL.md`。执行某个技能前，先完整读取它的 `SKILL.md`，按其中的流程、输入要求和输出结构执行，不凭记忆简化。
 2. 条目格式、接入模式和确认规则见 `teams/knowledge-data/standards/knowledge-entry-standard.md`，设计依据见 `docs/design/data-layer.md`。
 3. 知识库位于目标项目仓库的 `.volvra/knowledge/`，结构和项目自己的约定见其中的 `SCHEMA.md`。
