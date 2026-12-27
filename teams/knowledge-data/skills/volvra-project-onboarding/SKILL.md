@@ -53,7 +53,7 @@ description: 为存量工程建立项目知识库。从指定的基线提交验�
 
 - 状态写入点要找全：按存量代码调查第 3 步的方法，换关键词至少搜两遍。
 - 修改热点用 `git log --since=<区间> --name-only` 统计，写明统计区间。
-- 项目中可以使用 code-review-graph 时（负责人同意，且已用 pip 或 uv 安装），按 `teams/knowledge-data/standards/graph.md` 启用对应版本。运行 `kb.py graph ensure --commit <基线> --seed <文件或符号>` 核对基线并查调用方。不执行 `code-review-graph install`，它会写入 git 钩子和平台配置。图谱结果只算候选，回源码核实后才能标为“已验证”。没有安装时用 `rg` 加 `git log`，在代码地图中写明“未使用”。
+- 先按 `delivery-flow/skills/volvra-project-init/references/tools.md` 核对代码图谱选择和授权。安装或复用后，按 `teams/knowledge-data/standards/graph.md` 启用，运行 `kb.py graph ensure --commit <基线> --seed <文件或符号>` 核对基线并查调用方。图谱结果只算候选，回源码核实后才能标为“已验证”。未启用时用 `rg` 加 `git log`，在代码地图中写明原因。
 - 依赖注入、反射、动态路由等查不清的调用，写进“未知项”，不能当作不存在。
 
 ### 5. 收集红线和负责人

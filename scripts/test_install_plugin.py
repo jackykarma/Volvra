@@ -112,7 +112,7 @@ class OwnerSkillCase(unittest.TestCase):
                             self.assertIn("  allow_implicit_invocation: false", policy.splitlines())
                     for name in ("volvra-code-design", "volvra-code-simplification", "volvra-engineering-code-review"):
                         self.assertTrue((skills / name / "SKILL.md").is_file())
-                    for rel in ("references/questions.md", "references/survey.md"):
+                    for rel in ("references/questions.md", "references/survey.md", "references/tools.md"):
                         self.assertTrue((skills / "volvra-project-init" / rel).is_file())
                     for name in owners | ip.INIT_SKILLS:
                         entry = skills / name / "SKILL.md"

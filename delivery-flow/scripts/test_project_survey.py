@@ -103,7 +103,7 @@ class SurveyTest(FlowCase):
     def test_survey_checks_choices_before_accessing_device(self):
         args = ["survey", "--root", str(self.root), "demo", "record", "home", "--item", "U1",
                 "--steps", "进入首页", "--isolated", "--origin", "live", "--android", "test", "org.demo"]
-        selection = dict(kind="existing", goal="查看相册", platforms=["android"], baseline=self.sha,
+        selection = dict(kind="existing", platforms=["android"], baseline=self.sha,
                          scope=self.inventory["scope"], method="code", decision="survey")
         self.assertEqual(wizard(self.root, patch=selection)["next"], "survey-only")
         with patch.object(survey.sys, "argv", args), patch.object(survey, "android") as adb, \

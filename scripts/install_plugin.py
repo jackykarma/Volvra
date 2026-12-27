@@ -36,6 +36,8 @@ INIT_SKILLS = {"volvra-project-init", "volvra-product-reconstruction", "volvra-a
 INIT_RESOURCES = (
     "delivery-flow/skills/volvra-project-init/references/questions.md",
     "delivery-flow/skills/volvra-project-init/references/survey.md",
+    "delivery-flow/skills/volvra-project-init/references/tools.md",
+    "delivery-flow/scripts/project_tools.py",
     "delivery-flow/scripts/project_init.py", "delivery-flow/scripts/project_survey.py",
     "delivery-flow/scripts/survey_html.py", "delivery-flow/scripts/evidence_media.py",
 )

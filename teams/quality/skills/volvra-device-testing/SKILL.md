@@ -51,7 +51,7 @@ description: 真机测试。按风险设计设备矩阵（系统版本、厂商�
 
 记录：机型、系统版本和厂商系统版本、构建号或包哈希、安装方式（全新安装还是从旧版本升级）、关键设置（省电模式、后台白名单、通知权限、自动时间）。初始状态要写清楚，否则结果不可复现。
 
-项目采用 Artemis（Android 真机测试框架）时，测试前先运行 `uv run artemis doctor` 确认 ADB 设备、工具链和模型 API Key 正常，结果附在记录中。首次在某台设备上运行时，Artemis 会安装 Accessibility Helper 应用，需确认设备允许安装。
+Android 项目接入或补配 Artemis 时，先按 `delivery-flow/skills/volvra-project-init/references/tools.md` 检测、推荐和验证。用户只要求配置工具时，交付选项、版本、诊断状态、缺口和替代方式后停止，不自动开始应用测试。已有项目使用获准的 CLI 路径运行 `doctor --json`，不加 `--fix`。测试前核对 ADB 设备、工具链和模型配置。首次运行可能安装 Accessibility Helper，需另行确认。诊断结果不代替真机测试。
 
 ### 4. 执行真机场景
 

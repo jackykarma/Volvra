@@ -9,6 +9,8 @@ import subprocess
 import sys
 import tempfile
 
+from project_tools import TOOL_CHOICES, discover, tool_questions
+
 TOOLS = {
     "android": "java adb emulator gradle", "ios": "xcodebuild xcrun swift",
     "web": "node npm", "windows": "dotnet", "macos": "xcodebuild swift",
@@ -18,7 +20,7 @@ TOOLS = {
 DOMAINS = {"product", "domain", "ux", "ui"}
 SOURCE_MODES = ("链接", "聚合", "共建", "待定")
 STEPS = {
-    "project": ("kind", "platforms", "goal"),
+    "project": ("kind", "platforms"),
     "scope": ("baseline", "scope", "method"),
     "knowledge": ("storage", "sources", "content"),
     "engineering": ("stack", "constraints", "architecture"),
@@ -33,7 +35,8 @@ OPTIONS = {
     "missing": ("local", "assist", "guide", "defer"),
     "isolation": ("branch", "worktree", "project", "custom"),
     "commits": ("local", "ask", "manual", "project"),
-    "decision": ("execute", "knowledge", "survey", "pause"),
+    "decision": ("execute", "knowledge", "survey", "pause", "tools"),
+    "graph": TOOL_CHOICES, "artemis": TOOL_CHOICES,
 }
 IGNORED = {".git", ".volvra", "workspace", "node_modules", ".gradle", ".venv", "__pycache__",
            ".idea", "build", "dist", "target", "vendor", "Pods"}
@@ -129,7 +132,12 @@ def update(previous, patch, detected, root):
         steps.pop("scope")
     if patch.get("storage", previous.get("storage")) == "site":
         steps["knowledge"] += ("site",)
-    fields = {key for keys in steps.values() for key in keys}
+    platforms = patch.get("platforms", previous.get("platforms"))
+    optional = {"knowledge": "graph"}
+    if isinstance(platforms, list) and "android" in platforms:
+        optional["verification"] = "artemis"
+    # 兼容 3.1.0 的进度和批量输入。旧 goal 不参与提问、推荐或步骤重置。
+    fields = {key for keys in steps.values() for key in keys} | {"goal"} | set(optional.values())
     if patch.keys() - fields:
         raise ValueError("当前步骤不接受这些字段：" + ", ".join(sorted(patch.keys() - fields)))
     saved = {k: v for k, v in previous.items() if k in fields}
@@ -139,7 +147,7 @@ def update(previous, patch, detected, root):
                 for key in steps[later]:
                     saved.pop(key, None)
             break
-    if patch and set(patch) != {"decision"}:
+    if patch.keys() - {"decision", "goal"}:
         saved.pop("decision", None)
     if isinstance(saved.get("sources"), dict) and isinstance(patch.get("sources"), dict):
         patch = {**patch, "sources": {**saved["sources"], **patch["sources"]}}
@@ -158,6 +166,12 @@ def update(previous, patch, detected, root):
         raise ValueError("已发现工程文件，请先核对项目类型，不能覆盖已有实现")
     if saved.get("decision") == "survey" and saved.get("kind") != "existing":
         raise ValueError("专项调查需要已有工程")
+    if saved.get("decision") == "tools":
+        if not all(key in saved for key in steps["project"]):
+            raise ValueError("仅配置工具须确认项目类型、平台及本轮工具选项")
+        if not saved.keys() & set(optional.values()):
+            raise ValueError("请选择要配置的工具")
+        return saved, "tools-only", []
     if "baseline" in saved and (not re.fullmatch("[0-9a-f]{40}|[0-9a-f]{64}", saved["baseline"])
                                 or git(root, "rev-parse", "--verify", saved["baseline"] + "^{commit}") != saved["baseline"]):
         raise ValueError("请选择仓库内可核实的完整基线提交号")
@@ -171,6 +185,10 @@ def update(previous, patch, detected, root):
             if saved.get("decision") in ("execute", "knowledge", "survey"):
                 raise ValueError(f"确认前需补齐 {step} 的配置")
             return saved, step, missing
+        # 主问题答完后再询问该组工具。兼容已确认的旧进度，不从缺省值推导安装许可。
+        tool = optional.get(step)
+        if tool and tool not in saved and saved.get("decision") not in ("knowledge", "execute"):
+            return saved, step, [tool]
     return saved, "execute" if saved["decision"] == "execute" else "confirm", []
 
 
@@ -185,18 +203,33 @@ def wizard(root, mode=None, patch=None):
     mode = mode or prior.get("mode", "recommended")
     answers, step, missing = update(prior.get("answers", {}), patch if patch is not None else {}, detected, root)
     result = {"mode": mode, "answers": answers}
+    if step == "tools-only":
+        # 明确限制单独配置的范围，防止之前选过的其他工具也被本轮执行。
+        scope = prior.get("tool_scope", []) if not patch else sorted({"graph", "artemis"} & patch.keys())
+        if not isinstance(scope, list) or not scope or any(k not in ("graph", "artemis") or k not in answers for k in scope):
+            raise ValueError("请在本轮明确选择要配置的工具")
+        result["tool_scope"] = scope
     if patch is not None:
         write_text(state, json.dumps(result, ensure_ascii=False, indent=2) + "\n")
     names = {name for p in answers.get("platforms", []) for name in TOOLS[p].split()}
     if "platforms" in answers and "flutter" in answers.get("stack", "").lower():
         names.update(("flutter", "dart"))
     tools = {name: shutil.which(name) for name in sorted(names)}
+    extras = {}
+    if answers.get("kind") and answers.get("platforms") and step not in ("scope", "survey-only", "knowledge-only"):
+        platforms = [] if step in ("knowledge", "engineering") else answers["platforms"]
+        extras = tool_questions(answers, detected, discover(root, platforms))
+        if step == "tools-only":
+            extras = {k: extras[k] for k in result["tool_scope"]}
     remaining = DOMAINS - answers.get("sources", {}).keys()
     choices = {**OPTIONS, "platforms": tuple(TOOLS), "sources": {k: SOURCE_MODES for k in sorted(remaining)}}
-    if answers.get("kind") != "existing":
-        choices["decision"] = tuple(v for v in OPTIONS["decision"] if v != "survey")
+    # 专项工具配置由独立请求触发，不挤入常规初始化的最终确认选项。
+    choices["decision"] = tuple(v for v in OPTIONS["decision"] if v != "tools"
+                                and (v != "survey" or answers.get("kind") == "existing"))
+    hints = suggestions(detected, answers, missing)
+    hints.update({k: v["suggestion"] for k, v in extras.items() if k in missing})
     return {**result, "next": step, "missing": missing, "detected": detected, "tools": tools,
-            "suggestions": suggestions(detected, answers, missing),
+            "optional_tools": extras, "suggestions": hints,
             "choices": {key: choices[key] for key in missing if key in choices}}
 
 

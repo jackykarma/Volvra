@@ -39,6 +39,7 @@ description: 知识工程师团队 Owner，负责项目知识库初始化、项�
 
 | 触发情况 | 执行的技能 | 说明 |
 | :--- | :--- | :--- |
+| 知识库配置或单独调整代码图谱 | 按 `teams/knowledge-data/standards/graph.md` 与 `delivery-flow/skills/volvra-project-init/references/tools.md` 执行 | 盘点和引导选装 code-review-graph，按仓库授权，核对版本、建图提交和可用性，记录替代方式 |
 | 已有代码的项目第一次接入 Volvra | `volvra-project-onboarding` | 先运行 `kb.py init`；按领域判断接入模式，交负责人确定 |
 | 新项目立项，还没有代码 | `volvra-project-bootstrap` | 分骨架搭建前、后两步，与工程团队的 `volvra-project-scaffold` 衔接 |
 | 聚合或共建模式的领域需要起草知识，或 `raw/` 中新增了资料 | `volvra-knowledge-intake` | 链接模式只生成引用候选，保留原文位置和修订 |

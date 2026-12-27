@@ -691,12 +691,12 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
           <p>在 Cursor 或 Codex 中打开<strong>准备放代码的空目录或已有工程的仓库根目录</strong>，调用 <code>volvra-project-init</code>。它先检查项目现状，在你确认执行后才会在独立的新项目目录运行 <code>git init</code>。不需要先写 PRD 或创建需求分支。</p>
 
           <h3>在会话里接入项目</h3>
-          <p>下面以相册应用为例。新项目说清平台和第一步要跑通的功能，已有工程可以指定基线和首批模块。</p>
+          <p>新项目只需说明项目类型和目标平台。已有工程可以指定基线和首批调查的模块。首版功能和用户流程留到需求交付时讨论。</p>
           <div class="prompt" style="--c:var(--data)">
             <div class="prompt-who">新项目 · 还没有代码</div>
-            <div class="prompt-text">请 volvra-project-init 初始化一个 Android 本地相册。先跑通从本地读取并显示照片列表的功能，技术方案由你推荐。</div>
+            <div class="prompt-text">请 volvra-project-init 用推荐模式初始化一个新的 Android 工程。</div>
           </div>
-          <p>你先选目标平台、资料来源和工程限制，再核对测试环境。工程团队按约定搭建并提交最小可运行工程，数据团队在这次提交上实测构建和测试，再把项目画像交给你确认。画像生效并单独提交后，入口会复查项目是否就绪。</p>
+          <p>确认 Android 后，向导会先问哪些领域已有资料，帮你选择知识库形式，随后核对技术栈、工程约束和测试环境。工程团队验证空工程能否构建、安装、启动并通过基础测试。数据团队在骨架提交上实测，再把项目画像交给你确认。画像生效并单独提交后，入口会复查项目是否就绪。</p>
           <div class="prompt" style="--c:var(--data)">
             <div class="prompt-who">存量项目 · 已有代码或可运行的骨架</div>
             <div class="prompt-text">请 volvra-project-init 把这个项目接入 Volvra。以当前 HEAD 为基线，先覆盖回收站和它直接依赖的模块。请核对代码入口、资料来源和测试环境，实跑项目检查，把画像和接入报告交给我确认。</div>
@@ -706,12 +706,14 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
           <h3>向导会问什么</h3>
           <p>默认用<strong>推荐模式</strong>，每组列出已发现的配置、推荐项和理由。想逐项选可用自定义模式。想一次核对可用快速模式。已有明确答案的项目会沿用原设置。</p>
           <ol>
-            <li><strong>做什么、在哪运行？</strong> 新项目先定第一条能验证的用户路径，平台可以多选。已有工程先核对识别出的平台、基线提交、首批模块和调查方式。</li>
+            <li><strong>是新项目还是已有工程？运行在哪些平台？</strong> 平台可以多选。新项目直接进入知识库配置。已有工程还会核对基线提交、首批模块和调查方式。</li>
             <li><strong>各领域有没有现成资料？</strong> 产品、业务、UX、UI 可分别选链接、聚合、共建或待定。可用仓库内 Markdown、独立 Git 仓库、外部平台、文档站或混合方式。文档站可选 VitePress、Docusaurus、MkDocs 或现有框架。可先建模板、整理资料、起草候选，或随需求积累。</li>
-            <li><strong>工程有哪些限制？</strong> 例如相册要不要离线运行、原图能否覆盖、最低系统版本是多少。你可以指定技术栈或让工程团队推荐。架构细节和实现方案由工程团队设计、评审。</li>
-            <li><strong>在哪里测试和开发？</strong> Android 核对 SDK、模拟器或测试机，iOS 核对 Xcode 和可用设备，Web 核对运行时和隔离浏览器。再选需求分支或独立工作树、基准分支和提交方式。查到工具后还要实测。</li>
+            <li><strong>知识库是否启用代码图谱？</strong> 数据团队先检查 code-review-graph，帮助查找调用方和评估变更影响。新项目等骨架提交后建图，已有工程按基线核对。不启用时用源码和 Git 调查。</li>
+            <li><strong>工程有哪些限制？</strong> 例如最低系统版本、应用标识和团队指定的 SDK。你可以指定技术栈或让工程团队按平台推荐。工程团队负责设计和评审实现方案。</li>
+            <li><strong>在哪里测试和开发？</strong> Android 核对 SDK、模拟器或测试机，并单独询问是否配置 Artemis。iOS 核对 Xcode 和可用设备，Web 核对运行时和隔离浏览器。再选需求分支或独立工作树、基准分支和提交方式。</li>
             <li><strong>本次执行到哪一步？</strong> 核对写入目录和计划执行的操作，选择执行、局部修改、仅建知识库或暂停。只建库可以跳过工程和环境问题。进度保存在 <code>workspace/project-init/wizard.json</code>。</li>
           </ol>
+          <p>两项工具均可选择安装并配置、复用已有工具、仅查看指南、暂不启用或稍后配置。安装前会列出来源、版本和写入目录。图谱按仓库授权，设备操作另行确认。已接入项目可以说“请 volvra-project-init 只配置代码图谱”。<a href="../../delivery-flow/skills/volvra-project-init/references/tools.md">查看工具配置与验证步骤</a></p>
           <p><a href="../../delivery-flow/skills/volvra-project-init/references/questions.md">查看完整问题和选项</a></p>
 
           <h3>给已有项目补齐产品和界面知识</h3>
@@ -758,7 +760,7 @@ python $kb --root $project check</code></pre>
             <div class="prompt-text">请 volvra-data-owner 核对画像里的基线提交，按项目现有配置验证构建、单测、静态检查和测试设备。把命令、版本、结果和缺口写入画像。需要安装全局工具或改本机配置时，先列出步骤等我确认。</div>
           </div>
           <p>在 <code>profile.md</code> 第二节“构建与检查”记录构建、单测和静态检查结果。第八节“测试工具与环境”每项填一行，保留模板的表头和“类别”列。只写账号、网络、设备和密钥的要求，不写凭据。</p>
-          <p>例如，采用 Artemis 的 Android 项目在配置好 ADB 设备和模型密钥后，运行 <code>uv run artemis doctor</code>。用 Python 自带的 unittest 且测试位于 <code>tests/</code> 时，在业务仓库根目录运行 <code>python -m unittest discover -s tests</code>，核对实际执行的用例数和结果。</p>
+          <p>采用 Artemis 的 Android 项目可以用已核实的 CLI 执行 <code>artemis doctor --json</code>，再在获准的隔离设备上实测。使用 Python 自带的 unittest 且测试位于 <code>tests/</code> 时，在业务仓库根目录运行 <code>python -m unittest discover -s tests</code>，核对实际执行的用例数和结果。</p>
           <ul>
             <li><strong>已验证</strong>表示校验实际通过。记录工具版本、安装方式、校验命令和结果。</li>
             <li><strong>未知</strong>表示缺少设备、账号等条件，暂时无法验证。写明缺口，补齐后重跑。校验失败也要保留失败原因。</li>

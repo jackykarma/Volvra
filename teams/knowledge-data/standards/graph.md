@@ -1,6 +1,6 @@
 # 可选代码图谱
 
-图谱默认关闭。项目负责人同意使用 [code-review-graph](https://github.com/tirth8205/code-review-graph/blob/main/docs/COMMANDS.md) 并选定版本后，在本机为目标仓库授权。工具需已安装在仓库外。Volvra 不安装工具，不执行 `code-review-graph install`，也不配置 Git 钩子或宿主。
+图谱默认关闭，由数据团队负责。项目负责人同意使用 [code-review-graph](https://github.com/tirth8205/code-review-graph/blob/main/docs/COMMANDS.md) 并选定版本后，按[初始化工具引导](../../../delivery-flow/skills/volvra-project-init/references/tools.md)复用仓库外的可信 CLI，或经授权安装到独立的本机虚拟环境。只有单独批准当前项目建图后才执行 `graph enable`。不执行 `code-review-graph install`，不配置 Git 钩子或宿主。
 
 ## 启用与撤销
 

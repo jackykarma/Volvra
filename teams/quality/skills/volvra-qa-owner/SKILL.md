@@ -67,6 +67,7 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 
 | 触发情况 | 执行的技能 | 说明 |
 | :--- | :--- | :--- |
+| Android 项目选择配置或复用 Artemis | `volvra-device-testing` | 执行 `delivery-flow/skills/volvra-project-init/references/tools.md` 的工具引导，检查本机环境并分别确认安装与设备授权 |
 | 项目接入需运行应用、采集多状态截图或核对录屏 | `volvra-app-exploration` | 使用隔离样本探索指定路径，记录步骤、环境和无法验证的分支 |
 | 收到 `design-challenge`，或单独评审标准级、完整级及含单向门决定的方案 | `volvra-tech-design-challenge` | 编码前执行。若实际风险与定级不符，交总控复核 |
 | 方案含 Spec 中的高风险不变量（并发与状态迁移、撤不回的批量操作、账务守恒、幂等与重试），且方案挑战已执行 | `volvra-formal-verification` | 设计阶段建模检查方案，在方案挑战之后执行。方案挑战看思路，本技能看不变量。不满足启用条件的，在测试策略中注明 |
