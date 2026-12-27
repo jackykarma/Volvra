@@ -70,6 +70,7 @@ RESULT_PATTERN = re.compile(r"通过|未验证")
 EMPTY_CELLS = ("", "-", "—")
 KNOWLEDGE_DIR = ".volvra/knowledge"
 KB_SCRIPT = TEAMS_DIR / "knowledge-data" / "scripts" / "kb.py"
+PROJECT_INIT = "volvra-project-init"
 RESTRICTED_OWNER = "volvra-qa-owner"
 TEST_ENV_OK = ("已验证", "不适用")
 BUILD_OK = ("已验证",)
@@ -397,9 +398,8 @@ class Flow:
         profile_path = self.root / KNOWLEDGE_DIR / "profile.md"
         if not profile_path.is_file():
             blocks.append(
-                f"知识库：缺少项目画像 {KNOWLEDGE_DIR}/profile.md。处理：运行 "
-                "python teams/knowledge-data/scripts/kb.py --root <项目根目录> init，"
-                "再请 volvra-data-owner 完成新项目初始化或存量项目接入"
+                f"知识库：缺少项目画像 {KNOWLEDGE_DIR}/profile.md。请用 {PROJECT_INIT} 初始化或接入项目。"
+                "单独运行 kb.py init 只会建立知识库模板"
             )
             return blocks, warnings
         try:
@@ -408,7 +408,7 @@ class Flow:
             return [f"知识库：无法读取项目画像，请检查 profile.md 的权限和 UTF-8 编码。{exc}"], warnings
         profile = knowledge_flow.run(KB_SCRIPT, self.root, "check-profile", "--fields-only", input_text=text)
         if profile.get("errors"):
-            blocks.extend(f"知识库：{error}。处理：请由 volvra-data-owner 核对画像并重新确认" for error in profile["errors"])
+            blocks.extend(f"知识库：{error}。请用 {PROJECT_INIT} 继续接入" for error in profile["errors"])
         elif profile.get("ok") is not True:
             blocks.append("知识库：项目画像校验未完成。处理：请检查插件安装，并在项目根目录运行 kb.py check-profile")
         elif not profile.get("base_commit") or not self.git.commit_exists(profile["base_commit"]):
@@ -432,8 +432,8 @@ class Flow:
             unverified = [name for name, category in test_rows if category not in TEST_ENV_OK]
             if unverified:
                 blocks.append(
-                    f"测试环境：以下工具或环境未实测通过：{'、'.join(unverified)}。处理：在基线提交上运行校验命令"
-                    "（如 uv run artemis doctor），结果写入第八节并把类别改为“已验证”；缺设备、账号或需要宿主机变更的，交负责人确认"
+                    f"测试环境：以下工具或环境未实测通过：{'、'.join(unverified)}。请在基线提交上运行对应平台的校验命令，"
+                    "把实测结果写入画像第八节。通过后标为“已验证”。缺设备、账号或需要改宿主配置时，交负责人确认"
                 )
 
         build_rows = table_column(section_text(text, PROFILE_BUILD_SECTION), "类别")
@@ -451,6 +451,8 @@ class Flow:
         if not blocks:
             return {}
         return {"project_setup": {
+            "skill": PROJECT_INIT,
+            "skill_path": str(SCRIPT_DIR.parent / "skills" / PROJECT_INIT / "SKILL.md"),
             "blocks": blocks, "guide": engineering_quality.GUIDE,
             "new": ["volvra-project-bootstrap", "volvra-project-scaffold", "volvra-project-bootstrap"],
             "existing": ["volvra-project-onboarding"],
@@ -1581,6 +1583,11 @@ def build_parser():
     preflight.add_argument("--ui", action="store_true", help="需求有用户可见界面，同时检查产品原型")
     preflight.add_argument("--auto", action="store_true", help="已有状态时沿用原模式")
 
+    workspace = sub.add_parser("workspace", help="在 prepare 前按指定基准新建需求分支或独立工作树")
+    workspace.add_argument("requirement")
+    workspace.add_argument("--base", default="HEAD", help="本地基准分支，默认 HEAD")
+    workspace.add_argument("--worktree", action="store_true", help="在仓库旁创建独立工作树")
+
     check = sub.add_parser("engineering-check", help="从待提测提交的独立副本执行并归档一项工程检查")
     check.add_argument("requirement")
     check.add_argument("--kind", required=True, choices=engineering_evidence.REQUIRED + engineering_evidence.OPTIONAL)
@@ -1675,6 +1682,12 @@ def build_parser():
 
 def dispatch(flow, args):
     rid = args.requirement
+    if args.command == "workspace":
+        flow.check_id(rid)
+        if flow.state_path(rid).exists() or (args.worktree and flow.req_dir(rid).exists()):
+            raise FlowError("已有需求状态或材料，请在原目录继续，避免重复建单")
+        print_json(flow.git.create_workspace(engineering_quality.target_branch(rid), args.base, args.worktree))
+        return 0
     if args.command == "preflight":
         errors, warnings = flow.preflight(rid, args.ui, args.auto)
         print_json({"ok": not errors, "errors": errors, "warnings": warnings,

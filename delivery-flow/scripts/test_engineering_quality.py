@@ -2,7 +2,7 @@
 import sys
 from unittest.mock import patch
 
-from test_flow import (C1, C2, DEFECT, ENGINEERING_PLAN, FIX, GUARDS, HAPPY, ISSUE, RID, FlowCase, flow)
+from test_flow import (C1, C2, DEFECT, ENGINEERING_PLAN, FIX, GUARDS, HAPPY, ISSUE, RID, FlowCase, flow, profile_text)
 
 
 REVIEW = "engineering/engineering-review.md"
@@ -172,12 +172,19 @@ class EngineeringTest(FlowCase):
 
     def test_prepare_explains_both_setup_paths_without_activating_profile(self):
         (self.root / flow.KNOWLEDGE_DIR / "profile.md").unlink()
-        self.flow.prepare(RID)
+        self.flow.prepare(RID, auto=True)
+        prepared = self.state()
         setup = self.action()["project_setup"]
+        self.assertEqual(setup["skill"], "volvra-project-init")
         self.assertEqual(setup["new"][1], "volvra-project-scaffold")
         self.assertEqual(setup["existing"], ["volvra-project-onboarding"])
         self.assertTrue(self.flow.start(RID, False, False))
         self.assertFalse((self.root / flow.KNOWLEDGE_DIR / "profile.md").exists())
+        self.write_profile(profile_text())
+        self.assertNotIn("project_setup", self.action())
+        self.assertEqual(self.state(), prepared)
+        self.assertEqual(self.flow.start(RID, False, False), [])
+        self.assertEqual(self.state()["mode"], "auto")
 
     def test_concurrent_change_requires_challenge_and_reproducible_case(self):
         self.start()

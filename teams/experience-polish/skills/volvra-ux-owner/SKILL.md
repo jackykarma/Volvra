@@ -53,6 +53,8 @@ description: 体验精修师团队 Owner。需要补齐交互状态、做视觉�
 
 | 触发情况 | 执行的技能 | 说明 |
 | :--- | :--- | :--- |
+| 需要补齐现有导航、交互状态和异常恢复 | `volvra-ux-reconstruction` | 从现有入口和运行记录还原旅程，标明未走通的路径 |
+| 需要整理已有组件和设计变量 | `volvra-design-system-extraction` | 对照样式源码、设计稿和渲染结果，保留差异和出处 |
 | 收到可交付的 PRD / Spec，涉及用户可见的界面或流程 | `volvra-interaction-design` | 设计阶段最先做，必须产出可交互 H5 交互稿 `interaction-prototype.html`。以产品原型 `prototype/index.html` 为底稿，覆盖加载、空态、失败、取消、恢复和退出 |
 | 有界面提示、按钮、错误信息、确认弹窗 | `volvra-ux-writing` | 在交互状态确定后写，每个状态的提示都要覆盖 |
 | 需要定义视觉层级、布局和极端内容表现 | `volvra-visual-design` | 用真实和极端内容检验，不用整齐的短样例 |
@@ -115,6 +117,8 @@ description: 体验精修师团队 Owner。需要补齐交互状态、做视觉�
 
 | 阶段 | 技能 | 中文名 | 要解决的核心问题 |
 | :--- | :--- | :--- | :--- |
+| 接入 | `volvra-ux-reconstruction` | 存量交互还原 | 从现有入口和运行记录还原旅程，标明未走通的路径 |
+| 接入 | `volvra-design-system-extraction` | 设计系统提取 | 对照样式源码、设计稿和渲染结果，保留差异和出处 |
 | 设计 | `volvra-interaction-design` | 交互设计 | 防止只设计成功态，完整定义加载/空态/失败/取消/恢复，清晰回答“点到了吗、退出会丢吗、下一步做什么” |
 | 设计 | `volvra-visual-design` | 视觉设计 | 防止用整齐短样例做视觉或审美无依据，用真实与极端内容检验信息层级、布局稳定性与品牌表达 |
 | 设计 | `volvra-design-system` | 设计系统与 Token | 防止存量迭代另起风格或写死数值，复用并维护组件与 Design Token，破例时说明代价 |

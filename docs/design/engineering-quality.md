@@ -4,7 +4,9 @@
 
 ## 1. 登记项目基线
 
-在目标项目根目录运行 `flow.py preflight`。缺少项目画像或测试环境时，`prepare`、`preflight` 或启动失败的输出会给出 `project_setup`。总控按实际项目选择接入路径。
+首次接入时，在目标项目根目录调用 [`volvra-project-init`](../../delivery-flow/skills/volvra-project-init/SKILL.md)。它先运行 `flow.py preflight`，再根据实际代码和已有画像协调数据与工程团队。只想检查时可单独运行 `preflight`，无需需求编号。
+
+项目条件不满足时，`prepare`、准备阶段的 `next`、`preflight` 和启动失败的输出会给出 `project_setup`。`skill` 和 `skill_path` 指向初始化入口，`blocks` 列出阻断项。`new` 和 `existing` 分别列出两条路径的专业技能。`init` 命令只补知识库模板。需求总控按同一入口补齐项目条件，保留原需求标识和模式。
 
 | 项目 | 开工前 | 代码质量基线 |
 | --- | --- | --- |

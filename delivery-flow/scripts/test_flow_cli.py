@@ -2,9 +2,10 @@
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 from test_flow import (C1, DECISION, DEFECT, ENGINEERING_PLAN, FIX, GUARDS, HAPPY, ISSUE, PRD, RETEST, RID,
-                       UPDATE, FlowCase, flow)
+                       UPDATE, FlowCase, flow, profile_text)
 from test_modes import UX
 
 
@@ -18,6 +19,54 @@ class FlowCliTest(FlowCase):
             result = self.cli("engineering-check", "--kind", kind, "--environment", "local", "--", *command)
             self.assertEqual((result["kind"], result["commit"], result["status"]), (kind, commit, "passed"))
             self.assertIn(kind.encode(), (self.req / result["log"]).read_bytes().splitlines())
+
+    def test_project_setup_from_empty_directory_to_ready_without_requirement(self):
+        project = self.root / "空项目 demo"
+        project.mkdir()
+        script = flow.SCRIPT_DIR / "flow.py"
+
+        def preflight(expected_code):
+            result = subprocess.run([sys.executable, script, "--root", project, "preflight"],
+                                    cwd=self.root, capture_output=True)
+            self.assertEqual(result.returncode, expected_code, result.stdout)
+            return json.loads(result.stdout)
+
+        setup = preflight(1)["project_setup"]
+        self.assertEqual(setup["skill"], "volvra-project-init")
+        entry = Path(setup["skill_path"])
+        self.assertEqual(entry, flow.SCRIPT_DIR.parent / "skills" / setup["skill"] / "SKILL.md")
+        self.assertTrue(entry.is_file())
+        self.assertEqual(list(project.iterdir()), [])
+
+        git = ("git", "-C", project)
+        self.run_command(*git, "init", "--quiet", "--template=")
+        branch = self.run_command(*git, "branch", "--show-current")
+        self.run_command(sys.executable, *setup["init"][1:])
+        profile = project / flow.KNOWLEDGE_DIR / "profile.md"
+        draft = profile.read_bytes()
+        self.assertEqual(preflight(1)["project_setup"]["skill_path"], str(entry))
+        self.assertEqual(profile.read_bytes(), draft)
+
+        def commit(path, title):
+            self.run_command(*git, "add", "--", path)
+            self.run_command(*git, "-c", "user.name=FlowTest", "-c", "user.email=test@example.invalid",
+                             "-c", "commit.gpgsign=false", "commit", "--quiet", "-m",
+                             f"test: {title}\n\n修改点：\n- 在测试项目中添加 {path}")
+
+        (project / "main.py").write_text("print('demo')\n", encoding="utf-8")
+        commit("main.py", "模拟工程骨架")
+        base = self.run_command(*git, "rev-parse", "HEAD")
+        self.assertIn("project_setup", preflight(1))
+        profile.write_text(profile_text(base=base), encoding="utf-8")
+        for command in ("check", "check-profile"):
+            self.run_command(sys.executable, flow.KB_SCRIPT, "--root", project, command)
+        self.assertIn("project_setup", preflight(1))
+        commit(flow.KNOWLEDGE_DIR, "模拟负责人确认后的知识库")
+        self.assertNotIn("project_setup", preflight(0))
+        self.assertTrue(preflight(0)["ok"])
+        self.assertFalse((project / "workspace").exists())
+        self.assertEqual(self.run_command(*git, "branch", "--show-current"), branch)
+        self.assertEqual(self.run_command(*git, "status", "--porcelain"), "")
 
     def test_restore_git_blob_after_head_moves_preserves_bytes_and_index(self):
         self.init_project()

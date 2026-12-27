@@ -467,8 +467,8 @@
       <p>首次使用时，先<a href="#install">安装插件</a>，再<a href="#setup">接入项目</a>。已接入的项目可以直接做<a href="#preflight">启动前检查</a>。</p>
       <ul class="hero-facts">
         <li><b>5 + 1</b>团队 Owner 与总控</li>
-        <li><b>52</b>项专业技能</li>
-        <li><b>13</b>个流程阶段</li>
+        <li><b>72</b>项团队专业技能</li>
+        <li><b>16</b>个流程阶段定义</li>
         <li><b>4</b>个支持的宿主</li>
       </ul>
 
@@ -671,11 +671,11 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
             </div>
             <div class="panel" role="tabpanel" id="p-cursor" aria-labelledby="t-cursor">
               <div class="kv"><span><b>插件清单</b><code>.cursor-plugin/plugin.json</code></span><span><b>子 Agent</b><span class="pill ok">支持</span></span></div>
-              <p>运行 <code>python scripts/install_plugin.py --target cursor</code>，在 Cursor 执行 <code>Developer: Reload Window</code>。打开目标项目，在新会话输入 <code>/volvra-flow-owner</code> 启动流程，或输入 <code>/volvra-</code> 选择一个团队。</p>
+              <p>运行 <code>python scripts/install_plugin.py --target cursor</code>，在 Cursor 执行 <code>Developer: Reload Window</code>。打开目标项目，在新会话输入 <code>/volvra-project-init</code> 接入项目，输入 <code>/volvra-flow-owner</code> 启动需求。</p>
             </div>
             <div class="panel" role="tabpanel" id="p-codex" aria-labelledby="t-codex" hidden>
               <div class="kv"><span><b>插件清单</b><code>.codex-plugin/plugin.json</code></span><span><b>Owner 入口</b><span class="pill ok">6 个技能</span></span></div>
-              <p>运行 <code>python scripts/install_plugin.py --target codex</code> 后重启 Codex。打开目标项目，在新会话输入 <code>$volvra</code>，选择 <code>volvra:volvra-flow-owner</code> 启动流程。</p>
+              <p>运行 <code>python scripts/install_plugin.py --target codex</code> 后重启 Codex。打开目标项目，在新会话输入 <code>$volvra</code>。首次接入选 <code>volvra:volvra-project-init</code>，启动需求选 <code>volvra:volvra-flow-owner</code>。</p>
               <p>只调用一个团队时，按下方的技能名选择对应 Owner。候选中的 <code>volvra:</code> 是插件前缀。</p>
               <p>升级时，安装脚本会把带本插件安装标记的旧版 Owner 代理备份到 <code>~/.volvra/legacy-agents/</code>。原先通过代理类型调用的任务请改用同名技能。</p>
             </div>
@@ -688,20 +688,40 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
 
         <section id="setup">
           <h2>项目初始化与接入</h2>
-          <p>在 Cursor 或 Codex 中打开<strong>业务项目的 Git 仓库根目录</strong>。新项目若只有一个空目录，先在该目录运行 <code>git init</code>。后续需求沿用仓库里的 <code>.volvra/knowledge/</code>，无需重复初始化。</p>
+          <p>在 Cursor 或 Codex 中打开<strong>准备放代码的空目录或已有工程的仓库根目录</strong>，调用 <code>volvra-project-init</code>。它先检查项目现状，在你确认执行后才会在独立的新项目目录运行 <code>git init</code>。不需要先写 PRD 或创建需求分支。</p>
 
           <h3>在会话里接入项目</h3>
-          <p>按项目现状选一段发给知识工程师。下面以相册应用为例，换成你的平台、核心功能或模块即可。</p>
+          <p>下面以相册应用为例。新项目说清平台和第一步要跑通的功能，已有工程可以指定基线和首批模块。</p>
           <div class="prompt" style="--c:var(--data)">
             <div class="prompt-who">新项目 · 还没有代码</div>
-            <div class="prompt-text">请 volvra-data-owner 初始化这个 Android 相册项目的知识库。第一步要能从本地读取并显示照片列表。请先和我确认隐私红线、技术选型、测试设备和资料来源，列出搭建工程前还缺的信息。</div>
+            <div class="prompt-text">请 volvra-project-init 初始化一个 Android 本地相册。先跑通从本地读取并显示照片列表的功能，技术方案由你推荐。</div>
           </div>
-          <p>新项目分两步初始化。确认约束后，请 <code>volvra-dev-owner</code> 用 <code>volvra-project-scaffold</code> 跑通这条路径并提交最小工程。再请 <code>volvra-data-owner</code> 以这次提交为基线，继续执行 <code>volvra-project-bootstrap</code>，运行构建和测试，补齐项目画像。</p>
+          <p>你先选目标平台、资料来源和工程限制，再核对测试环境。工程团队按约定搭建并提交最小可运行工程，数据团队在这次提交上实测构建和测试，再把项目画像交给你确认。画像生效并单独提交后，入口会复查项目是否就绪。</p>
           <div class="prompt" style="--c:var(--data)">
             <div class="prompt-who">存量项目 · 已有代码或可运行的骨架</div>
-            <div class="prompt-text">请 volvra-data-owner 把这个项目接入 Volvra。以当前 HEAD 为基线，先覆盖回收站和它直接依赖的模块。请核对代码入口、资料来源和测试环境，实跑项目检查，把画像和接入报告交给我确认。</div>
+            <div class="prompt-text">请 volvra-project-init 把这个项目接入 Volvra。以当前 HEAD 为基线，先覆盖回收站和它直接依赖的模块。请核对代码入口、资料来源和测试环境，实跑项目检查，把画像和接入报告交给我确认。</div>
           </div>
-          <p>存量项目由知识工程师执行 <code>volvra-project-onboarding</code>。先核对基线提交和覆盖范围，再看 <code>code-map.md</code> 和 <code>wiki/onboarding-report.md</code> 中的未知项。已有知识库时只补缺项，保留原有编号、负责人和有效基线。</p>
+          <p>已有工程沿用原代码和有效基线。接入报告放在 <code>.volvra/knowledge/wiki/onboarding-report.md</code>。中断后可以说“请 volvra-project-init 继续接入当前项目”。它会核对已有记录和提交，只补缺项。项目就绪后，后续需求直接用 <code>volvra-flow-owner</code>。</p>
+
+          <h3>向导会问什么</h3>
+          <p>默认用<strong>推荐模式</strong>，每组列出已发现的配置、推荐项和理由。想逐项选可用自定义模式。想一次核对可用快速模式。已有明确答案的项目会沿用原设置。</p>
+          <ol>
+            <li><strong>做什么、在哪运行？</strong> 新项目先定第一条能验证的用户路径，平台可以多选。已有工程先核对识别出的平台、基线提交、首批模块和调查方式。</li>
+            <li><strong>各领域有没有现成资料？</strong> 产品、业务、UX、UI 可分别选链接、聚合、共建或待定。可用仓库内 Markdown、独立 Git 仓库、外部平台、文档站或混合方式。文档站可选 VitePress、Docusaurus、MkDocs 或现有框架。可先建模板、整理资料、起草候选，或随需求积累。</li>
+            <li><strong>工程有哪些限制？</strong> 例如相册要不要离线运行、原图能否覆盖、最低系统版本是多少。你可以指定技术栈或让工程团队推荐。架构细节和实现方案由工程团队设计、评审。</li>
+            <li><strong>在哪里测试和开发？</strong> Android 核对 SDK、模拟器或测试机，iOS 核对 Xcode 和可用设备，Web 核对运行时和隔离浏览器。再选需求分支或独立工作树、基准分支和提交方式。查到工具后还要实测。</li>
+            <li><strong>本次执行到哪一步？</strong> 核对写入目录和计划执行的操作，选择执行、局部修改、仅建知识库或暂停。只建库可以跳过工程和环境问题。进度保存在 <code>workspace/project-init/wizard.json</code>。</li>
+          </ol>
+          <p><a href="../../delivery-flow/skills/volvra-project-init/references/questions.md">查看完整问题和选项</a></p>
+
+          <h3>给已有项目补齐产品和界面知识</h3>
+          <div class="prompt" style="--c:var(--data)">
+            <div class="prompt-who">专项调查 · 不重建工程</div>
+            <div class="prompt-text">请 volvra-project-init 补齐回收站的产品、UX 和 UI 知识。以 HEAD 为准，先列清单。只用隔离模拟器和合成照片，走查空态、多选和恢复，保留脱敏截图。永久删除只查代码。</div>
+          </div>
+          <p>可选只查代码、结合文档、结合运行走查、三者都用、提供已有截图或录屏，也可暂缓。选运行走查后，质量团队才会按授权启动测试应用，核对操作前后状态。用户提供的截图单独标注来源，不能证明现场已走通。</p>
+          <p>产品团队从入口、代码和可用资料还原功能地图、现状规格和业务规则。比如代码写了保留 30 天，团队还会核对这是业务承诺、默认配置，还是历史实现。体验团队整理用户旅程、交互状态、组件和设计变量，列出实现与设计资料的差异。</p>
+          <p>打开 <code>workspace/project-init/&lt;批次&gt;/index.html</code> 可查样本和来源。<code>coverage.json</code> 按本次清单统计已核实、待确认和未覆盖项。现场取证单独计数。原图和录屏留在本地，只有获准留存的脱敏观察才用于起草候选。<a href="../../delivery-flow/skills/volvra-project-init/references/survey.md">查看调查清单、取证命令和报告格式</a></p>
 
           <h3 id="knowledge">建立和维护知识库</h3>
           <p>在会话里接入时，知识工程师会运行建库命令。手动操作时，在 <strong>Volvra 仓库根目录</strong>打开 PowerShell，把 <code>$project</code> 改成业务仓库的绝对路径。后续命令沿用同一窗口。先做一次只读预检，无需 PRD 或需求编号。</p>
@@ -712,7 +732,7 @@ $kb = 'teams/knowledge-data/scripts/kb.py'
 $flow = 'delivery-flow/scripts/flow.py'
 python $flow --root $project preflight</code></pre>
           </div>
-          <p>如果提示缺少 <code>profile.md</code>，查看输出里的 <code>project_setup</code>。其中 <code>new</code> 和 <code>existing</code> 分别列出新项目和存量项目的接入步骤。首次建库运行下面三行。已有知识库先运行后两行，缺模板时再用 <code>init</code> 补齐，已有文件会保留。</p>
+          <p>如果提示缺少 <code>profile.md</code>，可以直接调用 <code>project_setup.skill</code> 指定的 <code>volvra-project-init</code>。手动接入时，<code>new</code> 和 <code>existing</code> 分别列出新项目和存量项目的接入步骤。首次建库运行下面三行。已有知识库先运行后两行，缺模板时再用 <code>init</code> 补齐，已有文件会保留。</p>
           <div class="code">
             <div class="code-bar"><span>PowerShell · 首次建库</span><button class="copy" type="button">复制</button></div>
             <pre><code>python $kb --root $project init
@@ -796,28 +816,28 @@ python $flow --root $project preflight</code></pre>
               <div class="role-name">产品设计<span class="role-id">volvra-product-owner</span></div>
               <div>
                 <p>把想法整理成可交付的 PRD：分析和澄清需求、发散方案、评估价值、出 H5 原型，上线前做产品验收。需要拍板的产品决定，整理成决策简报交给你。</p>
-                <div class="skills"><span>需求分析</span><span>需求澄清</span><span>方案发散</span><span>价值评估</span><span>影响分析</span><span>H5 原型</span><span>PRD 编写</span><span>PRD 评审</span><span>变更评估</span><span>决策简报</span><span>产品验收</span><span>另 2 项</span></div>
+                <div class="skills"><span>需求分析</span><span>需求澄清</span><span>方案发散</span><span>价值评估</span><span>影响分析</span><span>H5 原型</span><span>PRD 编写</span><span>PRD 评审</span><span>变更评估</span><span>决策简报</span><span>产品验收</span><span>产品现状还原</span><span>另 3 项</span></div>
               </div>
             </div>
             <div class="role" style="--c:var(--ux);--t:var(--ux-tint)">
               <div class="role-name">体验精修<span class="role-id">volvra-ux-owner</span></div>
               <div>
                 <p>补齐交互状态、视觉规格和界面文案，处理无障碍与多端适配；新项目出视觉稿前先向你确认视觉来源；开发完成后走查设计还原度和可用性。不改产品范围，也不改工程架构。</p>
-                <div class="skills"><span>交互设计</span><span>视觉设计</span><span>设计系统</span><span>动效</span><span>界面文案</span><span>无障碍适配</span><span>还原走查</span><span>可用性走查</span></div>
+                <div class="skills"><span>存量交互还原</span><span>设计系统提取</span><span>交互设计</span><span>视觉设计</span><span>设计系统</span><span>动效</span><span>界面文案</span><span>无障碍适配</span><span>还原走查</span><span>可用性走查</span></div>
               </div>
             </div>
             <div class="role" style="--c:var(--eng);--t:var(--eng-tint)">
               <div class="role-name">产品化工程<span class="role-id">volvra-dev-owner</span></div>
               <div>
                 <p>新项目先跑通最小工程，存量项目先调查调用方并测量基线。工程团队设计代码、实现需求和修复缺陷。作者简化并自审后，独立评审者核对可读性、职责和并发风险。构建与测试通过后才能提测。</p>
-                <div class="skills"><span>代码调查</span><span>技术方案</span><span>代码设计</span><span>接口设计</span><span>功能开发</span><span>单元测试</span><span>缺陷修复</span><span>重构</span><span>性能优化</span><span>代码简化</span><span>作者自审</span><span>独立工程代码评审</span><span>提测自检</span><span>合入检查</span><span>项目脚手架</span></div>
+                <div class="skills"><span>代码调查</span><span>技术方案</span><span>代码设计</span><span>接口设计</span><span>功能开发</span><span>单元测试</span><span>缺陷修复</span><span>重构</span><span>性能优化</span><span>代码简化</span><span>作者自审</span><span>独立工程代码评审</span><span>提测自检</span><span>合入检查</span><span>项目脚手架</span><span>另 7 项</span></div>
               </div>
             </div>
             <div class="role" style="--c:var(--qa);--t:var(--qa-tint)">
               <div class="role-name">质量<span class="role-id">volvra-qa-owner</span></div>
               <div>
                 <p>独立于实现者：挑战技术方案、制定测试策略、审查代码、按 PRD 条款做验收测试与真机测试（Android 真机支持 Artemis），必要时对高风险不变量做形式化验证，最后给出准出建议。不修改被测代码。</p>
-                <div class="skills"><span>方案挑战</span><span>测试策略</span><span>用例设计</span><span>独立代码审查</span><span>验收测试</span><span>集成测试</span><span>回归测试</span><span>UI 还原测试</span><span>探索测试</span><span>真机测试</span><span>形式化验证</span><span>缺陷报告</span><span>缺陷复验</span><span>准出评估</span></div>
+                <div class="skills"><span>存量应用探索</span><span>方案挑战</span><span>测试策略</span><span>用例设计</span><span>独立代码审查</span><span>验收测试</span><span>集成测试</span><span>回归测试</span><span>UI 还原测试</span><span>探索测试</span><span>真机测试</span><span>形式化验证</span><span>缺陷报告</span><span>缺陷复验</span><span>准出评估</span><span>另 5 项</span></div>
               </div>
             </div>
             <div class="role" style="--c:var(--data);--t:var(--data-tint)">
@@ -839,7 +859,7 @@ python $flow --root $project preflight</code></pre>
           <p>需求还在早期，或者只想完成其中一步时，直接在对话里点名对应的 Owner：</p>
           <div class="prompt" style="--c:var(--data)">
             <div class="prompt-who">知识工程师</div>
-            <div class="prompt-text">请 volvra-data-owner 把当前存量项目接入 Volvra，生成项目画像并盘点测试工具与环境。</div>
+            <div class="prompt-text">请 volvra-data-owner 核对当前项目画像，列出尚未验证的测试工具与环境。</div>
           </div>
           <div class="prompt" style="--c:var(--product)">
             <div class="prompt-who">产品设计</div>
@@ -871,7 +891,7 @@ python $flow --root $project preflight</code></pre>
             <li><code>prd.md</code> 的头部状态可用“已确认”。默认半自动模式也接受“待确认”，全自动模式也接受“AI 已确认”。第 9 节“验收要点”至少引用一条条款编号，第 8 节每条待决事项都要填“当前假设”。</li>
             <li><code>prd-review.md</code> 的独立评审结论为“可交付”或“修改后交付”。已有 <code>volvra-prd-review.md</code> 时沿用旧文件，两份不能并存。</li>
           </ul>
-          <p>有界面的需求还需产品原型 <code>prototype/index.html</code> 和 <code>prototype/prototype-brief.md</code>。如果总控返回 <code>project_setup</code>，按<a href="#setup">项目初始化与接入</a>补齐条件，<a href="#preflight">预检</a>通过后沿用原需求标识继续。启动时，流程把知识库最近一次提交记为 <code>knowledge_commit</code>，后续各阶段使用这个版本。</p>
+          <p>有界面的需求还需产品原型 <code>prototype/index.html</code> 和 <code>prototype/prototype-brief.md</code>。遇到 <code>project_setup</code> 时，总控会调用 <a href="#setup"><code>volvra-project-init</code></a> 补齐项目条件，<a href="#preflight">预检</a>通过后沿用原需求标识和模式继续。启动时，流程把知识库最近一次提交记为 <code>knowledge_commit</code>，后续各阶段使用这个版本。</p>
 
           <h3>2. 启动</h3>
           <p>按你的起点，在会话里直接告诉总控即可（例如传一句话需求、现成 PRD 路径，或已就绪的需求标识）：</p>
@@ -910,6 +930,7 @@ python $flow --root $project preflight</code></pre>
               <thead><tr><th>命令</th><th>作用</th></tr></thead>
               <tbody>
                 <tr><td><code>preflight [ID] [--ui]</code></td><td>只读检查<a href="#preflight">项目启动条件</a>。带需求标识时同时检查 PRD 和评审，加 <code>--ui</code> 再查产品原型</td></tr>
+                <tr><td><code>workspace ID [--base 本地分支] [--worktree]</code></td><td>新需求可在 prepare 前指定基准创建分支。加 --worktree 时，在仓库旁新建工作树，后续都在返回的 root 目录执行。默认由 start 从当前提交创建需求分支</td></tr>
                 <tr><td><code>start &lt;ID&gt; --ui|--no-ui [--existing-code]</code></td><td>检查入口材料、知识库与测试环境，固定知识库版本，创建状态文件和需求分支</td></tr>
                 <tr><td><code>next &lt;ID&gt;</code></td><td>输出团队技能路径、执行方式、隔离要求、专业技能、输入、上下文包、产物和回执路径</td></tr>
                 <tr><td><code>complete &lt;ID&gt; &lt;阶段&gt;</code></td><td>检查回执和产物，推进、打回或暂停；不通过时返回非零退出码</td></tr>

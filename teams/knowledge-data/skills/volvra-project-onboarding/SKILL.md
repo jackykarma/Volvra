@@ -1,6 +1,6 @@
 ---
 name: volvra-project-onboarding
-description: 存量项目接入。已有代码的项目第一次接入 Volvra 时，从负责人指定的基线提交建立项目知识库：按领域判断产品、业务、UX、UI 的接入模式（链接、聚合、共建），在基线上实际运行构建和测试，整理项目画像和首批模块的代码地图，交负责人确认。凡是“把这个老项目接进来”“给现有工程建知识库”“初始化项目画像”“先摸清这个项目再做需求”这类说法，都使用本技能。
+description: 为存量工程建立项目知识库。从指定的基线提交验证构建和测试，核对资料来源，整理项目画像、首批模块的代码地图和接入报告。由数据团队执行，整个项目的接入由 volvra-project-init 协调。
 ---
 
 # 存量项目接入
@@ -24,7 +24,7 @@ description: 存量项目接入。已有代码的项目第一次接入 Volvra �
 ### 1. 确定基线和范围
 
 - 向负责人确认基线提交（通常是主干最新提交）和首批覆盖的模块。负责人没有指定模块时，提出建议：近期需求最集中的模块，加上它直接依赖的模块。
-- 运行 `python teams/knowledge-data/scripts/kb.py --root <项目根目录> init`。已有知识库先运行 `status` 和 `check`，保留编号、负责人和有效基线。以下各步只补缺项、复核变化。
+- 首次建库运行 `python teams/knowledge-data/scripts/kb.py --root <项目根目录> init`。已有知识库先运行 `status` 和 `check`，保留编号、负责人和有效基线。以下各步只补缺项、复核变化。
 
 ### 2. 判断各领域的接入模式
 
@@ -66,13 +66,15 @@ description: 存量项目接入。已有代码的项目第一次接入 Volvra �
 
 ### 6. 起草聚合和共建领域的首批知识
 
+由初始化入口协调专项调查时，先按 `delivery-flow/skills/volvra-project-init/references/survey.md` 核对本轮范围、构建、取证和缺口。产品、体验和质量团队各自交付调查结果，数据团队汇总来源与冲突。接入报告按类别列出已核实、待确认、未覆盖和现场取证项数，以及可复查的报告位置。只登记基线、暂缓调查时写明原因与后续补齐条件。
+
 对第 2 步确定为聚合或共建的领域，按 `volvra-knowledge-intake` 起草首批候选。接入时只覆盖首批模块涉及的内容，其余随需求补。链接来源按 `teams/knowledge-data/standards/intake.md` 使用 `source-sync`，试读通过后带 `reference_id` 和 `applies_when` 生成引用候选。仅登记来源不会向阶段投递原文。
 
 ### 7. 检查和交确认
 
 - 更新 `index.md`，在 `log.md` 追加 `## [日期] init | 存量项目接入`。
 - 运行 `kb.py check`，修正全部问题。
-- 把画像、各领域接入模式和候选条目交确认人。确认后，画像的 `status` 改为 `active`、`profile_version` 记为 1，条目按确认结果改状态，再运行一次 `kb.py check`。
+- 把画像、各领域接入模式和候选条目交确认人。确认后将画像设为 `active`，首次生效时 `profile_version` 记为 1，修订时递增。条目按确认结果改状态，再运行一次 `kb.py check`。
 - 写接入报告。
 
 ## 停止条件

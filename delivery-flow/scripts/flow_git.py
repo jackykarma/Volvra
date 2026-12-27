@@ -76,6 +76,37 @@ class GitOps:
         sha = result.stdout.strip()
         return sha if result.returncode == 0 and sha else None
 
+    def create_workspace(self, name, base, worktree):
+        """按显式选择准备新需求。已存在的分支、工作树和需求材料由原会话继续。"""
+        root = self.root.resolve()
+        top = self._run("rev-parse", "--show-toplevel")
+        if top.returncode or Path(top.stdout.strip()).resolve() != root or not self.current_branch():
+            raise FlowError("请从目标仓库根目录的本地分支准备工作区")
+        ref = "HEAD" if base == "HEAD" else f"refs/heads/{base}"
+        if base != "HEAD" and self._run("check-ref-format", ref).returncode:
+            raise FlowError("基准分支只接受本地分支名或 HEAD")
+        head = self._run("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+        if head.returncode:
+            raise FlowError(f"找不到本地基准分支 {base} 的提交")
+        commit = head.stdout.strip()
+        if not self._run("show-ref", "--verify", "--quiet", f"refs/heads/{name}").returncode:
+            raise FlowError(f"{name} 已存在，请核对 git worktree list 后从原目录继续")
+        if worktree:
+            target = root.with_name(root.name + "-" + name.split("/")[-1])
+            if target.exists() or target.is_symlink():
+                raise FlowError(f"目标路径已存在：{target}")
+            result = self._run("worktree", "add", "-b", name, str(target), commit)
+        else:
+            target = root
+            try:
+                self.clean_head(tracked_only=True)
+            except ValueError as exc:
+                raise FlowError(str(exc)) from exc
+            result = self._run("switch", "--no-guess", "--no-overwrite-ignore", "-c", name, commit)
+        if result.returncode or GitOps(target).current_branch() != name:
+            raise FlowError(f"无法创建需求工作区，请核对 git status 和 git worktree list。{result.stderr.strip()}")
+        return {"root": str(target), "branch": name, "base": base, "commit": commit, "worktree": worktree}
+
     def ensure_branch(self, name):
         current = self.current_branch()
         if current == name:

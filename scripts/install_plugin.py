@@ -31,6 +31,14 @@ PLUGIN_NAME = "volvra"
 MARKETPLACE_NAME = "volvra-local"
 CURSOR_MANIFEST = ".cursor-plugin/plugin.json"
 CODEX_MANIFEST = ".codex-plugin/plugin.json"
+INIT_SKILLS = {"volvra-project-init", "volvra-product-reconstruction", "volvra-app-exploration",
+               "volvra-ux-reconstruction", "volvra-design-system-extraction"}
+INIT_RESOURCES = (
+    "delivery-flow/skills/volvra-project-init/references/questions.md",
+    "delivery-flow/skills/volvra-project-init/references/survey.md",
+    "delivery-flow/scripts/project_init.py", "delivery-flow/scripts/project_survey.py",
+    "delivery-flow/scripts/survey_html.py", "delivery-flow/scripts/evidence_media.py",
+)
 LEGACY_ROLES = ("flow", "product", "ux", "dev", "qa", "data")
 ALIAS_DIRS = {".codebuddy", ".workbuddy"}
 SKIP_NAMES = {".git", "__pycache__", ".pytest_cache"}
@@ -134,23 +142,26 @@ def skill_dirs(root):
     return [skills] if isinstance(skills, str) else list(skills)
 
 
-def check_owner_sources(root, files, directories):
-    """覆盖旧安装之前，确认总控和各阶段的 Owner 都能从待安装文件中找到。"""
+def check_entry_sources(root, files, directories):
+    """覆盖旧安装之前，确认两个流程入口和各阶段的 Owner 都在待安装文件中。"""
     stages = load_json(root / "delivery-flow/stages.json")["stages"]
-    owners = {"volvra-flow-owner"} | {stage["owner"] for stage in stages.values()}
+    required = INIT_SKILLS | {"volvra-flow-owner"} | {stage["owner"] for stage in stages.values()}
     tracked = set(files)
-    for owner in sorted(owners):
-        entries = [Path(directory) / owner / "SKILL.md" for directory in directories]
+    for name in sorted(required):
+        entries = [Path(directory) / name / "SKILL.md" for directory in directories]
         matches = [path for path in entries if path.as_posix() in tracked and (root / path).is_file()]
         if not matches:
-            raise InstallError(f"缺少 {owner}，请检查插件清单的 skills 路径和 Git 跟踪的文件")
+            raise InstallError(f"缺少 {name}，请检查插件清单的 skills 路径和 Git 跟踪的文件")
         if len(matches) > 1:
-            raise InstallError(f"技能重名：{owner}（{' 与 '.join(str(path) for path in matches)}）")
+            raise InstallError(f"技能重名：{name}（{' 与 '.join(str(path) for path in matches)}）")
         header, sep, _ = (root / matches[0]).read_text(encoding="utf-8").partition("\n---\n")
         fields = header.splitlines()
         has_description = any(line.startswith("description:") and line.partition(":")[2].strip() for line in fields)
-        if not header.startswith("---\n") or not sep or f"name: {owner}" not in fields or not has_description:
+        if not header.startswith("---\n") or not sep or f"name: {name}" not in fields or not has_description:
             raise InstallError(f"{matches[0]} 缺少有效的技能名称或描述")
+    for rel in INIT_RESOURCES:
+        if rel not in tracked or not (root / rel).is_file():
+            raise InstallError(f"缺少初始化资源 {rel}，请检查 Git 跟踪的文件")
 
 
 def flatten_skills(plugin_dir, rel_dirs):
@@ -231,7 +242,7 @@ def read_version(root):
 def prepare_plugin(root, plugin_dir, files, manifest_path):
     """两个宿主都从安装副本的 skills/ 发现技能，原目录保留给流程脚本和技能间引用。"""
     directories = skill_dirs(root)
-    check_owner_sources(Path(root), files, directories)
+    check_entry_sources(Path(root), files, directories)
     materialize(root, plugin_dir, files)
     annotated = annotate_tree(plugin_dir, cursor=manifest_path == CURSOR_MANIFEST)
     skills = flatten_skills(plugin_dir, directories)
@@ -301,9 +312,9 @@ def main(argv=None):
         return 1
     print(json.dumps(result, ensure_ascii=False, indent=2))
     if "cursor" in result:
-        print("Cursor 执行 Developer: Reload Window，在新会话输入 /volvra-flow-owner。")
+        print("Cursor 执行 Developer: Reload Window。首次接入用 /volvra-project-init，交付需求用 /volvra-flow-owner。")
     if "codex" in result:
-        print("重启 Codex，在新会话输入 $volvra，选择 volvra:volvra-flow-owner。")
+        print("重启 Codex，在新会话输入 $volvra。首次接入选 volvra:volvra-project-init，交付需求选 volvra:volvra-flow-owner。")
     return 0
 
 

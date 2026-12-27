@@ -50,6 +50,7 @@ description: 产品设计师团队 Owner。需要发现机会、分析需求、�
 
 | 触发情况 | 执行的技能 | 说明 |
 | :--- | :--- | :--- |
+| 存量工程需要梳理功能和业务规则 | `volvra-product-reconstruction` | 从入口和证据整理现有规格，待定承诺交产品或业务负责人 |
 | 手里是数据、用户反馈、访谈记录，要找值得做的问题 | `volvra-opportunity-discovery` | 机会写成“谁在什么场景下遇到什么问题”，不写成功能 |
 | 手里是某个人提的需求或方案 | `volvra-requirement-analysis` | 分开记录用户任务、用户提出的方案、原因假设和已定事项 |
 | 需求模糊、需求分析留有待澄清问题，或 PRD 撰写、评审发现缺少产品信息 | `volvra-requirement-clarification` | 按运行模式处理，直到可以写出合格 Spec |
@@ -121,6 +122,7 @@ description: 产品设计师团队 Owner。需要发现机会、分析需求、�
 
 | 阶段 | 技能 | 中文名 | 要解决的核心问题 |
 | :--- | :--- | :--- | :--- |
+| 接入 | `volvra-product-reconstruction` | 产品现状还原 | 从入口和证据整理现有规格，待定承诺交产品或业务负责人 |
 | 发现 | `volvra-opportunity-discovery` | 需求发现 | 防止凭空编造或把个别意见当普遍需求，基于可追溯证据主动发现有价值的问题与机会 |
 | 发现 | `volvra-requirement-analysis` | 需求分析 | 防止把用户给的方案直接当目标或在转述中改写原意，分清用户任务、原因假设与已定事项 |
 | 发现 | `volvra-requirement-clarification` | 需求澄清 | 防止带着空白写 PRD 或替需求方补决定，逐个追问产品问题直至足以写出合格 Spec，技术与视觉问题授权给对应团队 |

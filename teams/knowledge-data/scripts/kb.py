@@ -336,7 +336,7 @@ class Knowledge:
         if status not in PROFILE_STATUSES:
             errors.append(f"profile.md：status 应为 {' 或 '.join(PROFILE_STATUSES)}")
         elif require_active and status != "active":
-            errors.append("profile.md：项目画像尚未经负责人确认生效，请确认后将 status 改为 active")
+            errors.append("profile.md：项目画像尚未经负责人确认生效，请先核实基线提交和测试环境，再将实测结果与画像交负责人确认")
         base = meta["base_commit"]
         if not isinstance(base, str) or (is_none(base) and (require_active or status == "active")):
             errors.append("profile.md：生效的画像必须写明 base_commit")

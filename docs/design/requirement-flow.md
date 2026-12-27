@@ -4,7 +4,9 @@
 
 ## 1. 运行模式与输入
 
-在主会话选择 `volvra-flow-owner`。两个模式共享独立评审、质量门禁、打回修复、技术决策档案和交付标准。
+项目首次接入时，可在主会话调用 [`volvra-project-init`](../../delivery-flow/skills/volvra-project-init/SKILL.md)，无需需求标识。已有需求时也可以直接调用 `volvra-flow-owner`。总控遇到 `project_setup` 时转入同一初始化入口，通过[项目预检](engineering-quality.md)后继续原需求。
+
+需求交付的两种模式共享独立评审、质量门禁、打回修复、技术决策档案和交付标准。
 
 | 调用示例 | 运行方式 |
 | --- | --- |
@@ -192,6 +194,7 @@ PRD 中每条要求验收的条款都要有明确结果，“未验证”也要�
 
 | 命令 | 作用 |
 | :--- | :--- |
+| `flow.py workspace <需求标识> [--base <本地分支名>] [--worktree]` | 可选。新需求在准备材料前指定本地基准或新建独立工作树 |
 | `flow.py prepare <需求标识> [--auto]` | 产品分析前固定模式。已有完整材料也可直接 start |
 | `flow.py preflight [需求标识] [--ui] [--auto]` | 只读检查项目和适用的入口材料 |
 | `flow.py start <需求标识> --ui \| --no-ui [--auto] [--existing-code]` | 校验入口并切换到需求分支，分支不存在时创建。沿用已保存的模式。设计参数见第 1 节 |
@@ -211,6 +214,8 @@ PRD 中每条要求验收的条款都要有明确结果，“未验证”也要�
 | `flow.py quality-feedback <需求标识> --file <反馈.json>` | 登记已核实的上线反馈。`metrics` 与 `report` 展示最新累计快照，保留历史和原准出建议 |
 
 在目标项目根目录运行 `python <Volvra目录>/delivery-flow/scripts/flow.py <命令>`，或在命令前加 `--root <项目根目录>`。流程状态保存在 `workspace/<需求标识>/flow/`。脚本不调用宿主的代理接口。
+
+默认在当前目录准备材料，`start` 从当前提交创建 `artifact/<需求标识>`。若已约定独立工作树或其他本地基准，先运行 `workspace`。它会提前创建需求分支。加 `--worktree` 时在仓库旁创建 `<仓库名>-<需求标识>`，原目录保持原分支。核对返回的提交和 `root`，后续准备、执行、复查和继续需求都使用这个目录。已有需求沿用原工作区。
 
 `start` 只自动切换到同一提交。若当前 HEAD 游离、`workspace/` 外有未提交的已跟踪改动，或目标分支指向其他提交，先按提示核对并保存工作。工程及验证任务派发的 `target_branch` 是本需求的目标分支。收到 `branch-required` 时检查 `git status` 和提交位置，切回目标分支后重跑 `next`。切错分支不消耗门禁重试次数，提交仍须与回执一致。
 
@@ -260,7 +265,7 @@ PRD 中每条要求验收的条款都要有明确结果，“未验证”也要�
 
 Cursor 源清单列出公共、总控和团队技能目录。安装脚本先检查总控及各阶段的 Owner，再将技能汇总到两个宿主各自的 `skills/`。安装副本的清单只声明这个目录，`flow.py next` 仍从 `teams/` 查找各团队的源文件。
 
-在 Volvra 根目录运行 `python scripts/install_plugin.py` 后，重载 Cursor 窗口或重启 Codex。在新会话中，Cursor 输入 `/volvra-flow-owner`，Codex 输入 `$volvra` 并选择 `volvra:volvra-flow-owner`。调用单个团队时选择对应的 Owner 技能。安装脚本将带本插件安装标记的旧入口移至 `~/.volvra/legacy-agents/<宿主>/`，保留用户自建文件。
+在 Volvra 根目录运行 `python scripts/install_plugin.py` 后，重载 Cursor 窗口或重启 Codex。在新会话中，Cursor 输入 `/volvra-project-init` 接入项目，输入 `/volvra-flow-owner` 交付需求。Codex 输入 `$volvra` 后选择 `volvra:volvra-project-init` 或 `volvra:volvra-flow-owner`。调用单个团队时选择对应的 Owner 技能。安装脚本将带本插件安装标记的旧入口移至 `~/.volvra/legacy-agents/<宿主>/`，保留用户自建文件。
 
 各平台都需要本机能运行 Python 3.10 及以上版本。
 

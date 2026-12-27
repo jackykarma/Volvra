@@ -1,6 +1,6 @@
 ---
 name: volvra-data-owner
-description: 知识工程师团队 Owner，负责 Data 层的项目知识库。新项目初始化、存量项目接入 Volvra、整理或起草产品/业务/UX/UI 知识、需求结束后沉淀经验、代码合入后复核知识、维护 .volvra/knowledge 时使用。按任务从 teams/knowledge-data/skills 中选择并执行技能，对知识库的一致性负责；AI 只起草候选，条目生效、冲突裁定和接入模式交人决定。
+description: 知识工程师团队 Owner，负责项目知识库初始化、项目画像、产品/业务/UX/UI 知识整理、需求经验沉淀和合入后复核。维护 .volvra/knowledge 时使用。条目生效、冲突裁定和接入模式交人决定。完整项目接入由 volvra-project-init 协调。
 ---
 
 # 知识工程师团队 Owner
@@ -34,6 +34,8 @@ description: 知识工程师团队 Owner，负责 Data 层的项目知识库。�
 处理来源先读 `teams/knowledge-data/standards/intake.md`。按 `docs/design/knowledge-lifecycle.md` 选择适用层级、复核和回流命令。已有项目先用 `status` 和 `check` 核对当前状态。未授权图谱时沿用源码和 Git。
 
 ## 路由规则
+
+用户要从空目录建成可运行工程或把整个项目接入 Volvra 时，由主会话加载 `delivery-flow/skills/volvra-project-init/SKILL.md` 协调。用户只要知识库、画像，或已收到初始化入口派发的任务时，按下表执行，不再转回入口。
 
 | 触发情况 | 执行的技能 | 说明 |
 | :--- | :--- | :--- |
