@@ -17,7 +17,7 @@ description: 在存量项目接入时，启动隔离的测试构建，沿已授�
 
 | 平台 | 在授权的测试环境实际执行 |
 | --- | --- |
-| Android | 用 `adb devices -l` 核对序列号和目标包。按项目命令安装测试包，用 `adb -s <设备> shell am start -n <包名>/<入口>` 启动。用已接入的自动化工具、Artemis 或 ADB 操作。用 `record --android` 截图，录屏优先用项目工具 |
+| Android | 核对已授权的设备序列号和目标包，按项目命令启动。优先复用已有工具，Artemis 无模型凭据时按 `docs/design/test-evidence.md` 用 `android_ui.py --inspect` 核对目标控件，由宿主 Agent 操作并回读。控件树不可用时仅按已核准的坐标使用 ADB，无法核实时转人工。按原调查范围用 `record --android` 截图 |
 | iOS | 选择明确的模拟器 UDID，用 `xcrun simctl launch <UDID> <bundle-id>` 启动。用项目 UI 测试执行操作，用 `xcrun simctl io <UDID> screenshot <文件>` 采集。真机沿用项目工具 |
 | Web | 启动测试服务，用隔离浏览器打开测试地址。根据可访问名称操作，记录路由、视口、主题和可见反馈，导出页面截图或录屏 |
 | 桌面及其他 | 使用项目启动命令和宿主允许的界面工具，只采集目标窗口。无界面项目跳过页面采集，交工程团队记录接口、命令行或测试回读 |

@@ -114,6 +114,7 @@ class OwnerSkillCase(unittest.TestCase):
                         self.assertTrue((skills / name / "SKILL.md").is_file())
                     for rel in ("references/questions.md", "references/survey.md", "references/tools.md"):
                         self.assertTrue((skills / "volvra-project-init" / rel).is_file())
+                    self.assertTrue((plugin / "delivery-flow/scripts/android_ui.py").is_file())
                     for name in owners | ip.INIT_SKILLS:
                         entry = skills / name / "SKILL.md"
                         self.assertTrue(entry.is_file() and not entry.is_symlink())

@@ -9,6 +9,7 @@ import subprocess
 import sys
 
 COMMANDS = {"graph": "code-review-graph", "artemis": "artemis"}
+ANDROID_FALLBACK = ("uiautomator", "adb", "manual")
 TOOL_CHOICES = ("install", "existing", "guide", "skip", "later")
 ARTEMIS_URL = "https://github.com/google/artemis.git"
 GRAPH_LANGUAGES = {".py", ".kt", ".java", ".js", ".jsx", ".ts", ".tsx", ".swift",
@@ -79,7 +80,7 @@ def tool_questions(answers, detected, found):
             else:
                 choice, reason = "later", "待核对项目语言和解析支持后再启用，期间使用源码搜索和 Git"
         else:
-            choice, reason = "install", "可辅助 Android 走查和测试，需隔离设备和获准的模型配置"
+            choice, reason = "later", "没有可用模型时可先用 UI Automator 和 ADB，无需为测试单独申请密钥"
         questions[name] = {
             "tool": COMMANDS[name], "step": "knowledge" if graph else "verification",
             "owner": "volvra-data-owner" if graph else "volvra-qa-owner",
@@ -87,6 +88,8 @@ def tool_questions(answers, detected, found):
             "paths": paths, "selected": answers.get(name),
             "suggestion": {"value": choice, "reason": reason},
         }
+        if not graph:
+            questions[name]["fallback"] = ANDROID_FALLBACK
     return questions
 
 
@@ -94,6 +97,8 @@ def run(args, cwd, timeout=60):
     # 不把命令输出、诊断详情或凭据写入向导、终端与共享画像。
     env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "PYTHON", "UV_"))}
     env.update(GIT_TERMINAL_PROMPT="0", PYTHONSAFEPATH="1", PYTHONUTF8="1", UV_NO_PYTHON_DOWNLOADS="1")
+    if Path(args[0]).stem.lower() == "artemis":
+        env["ARTEMIS_HELPER_AUTO_INSTALL"] = "false"
     result = subprocess.run(args, cwd=cwd, env=env, stdin=subprocess.DEVNULL, capture_output=True,
                             timeout=timeout, encoding="utf-8", errors="replace")
     if result.returncode and not (args[1:] == ["doctor", "--json"] and result.stdout):
@@ -123,6 +128,8 @@ def plan(root, name, version=None, python=None):
     if name == "artemis":
         report["prerequisites"] = {cmd: find_external(root, cmd) for cmd in ("git", "uv", "adb")}
         report["python"] = python or "由 uv 从本机选择"
+        report["fallback"] = ANDROID_FALLBACK
+        report["uiautomator"] = "not_probed"
     return report
 
 
@@ -190,7 +197,15 @@ def verify(root, name, path, version):
     status = data["verdict"]
     if code or any(c.get("required") is not False for c in failed):
         status = "blocked"
-    return {"status": status, "version": revision, "checked": len(checks), "not_passed": len(failed)}
+    # 该探针检查所有模型供应商。OCR 密钥是另一项可选检查。只返回枚举，不传递诊断原文。
+    credential = next((c for c in checks if c.get("id") == "gemini_api_key"), None)
+    model = "unknown"
+    if credential:
+        model = "configured" if credential.get("status") == "pass" else "unavailable"
+        if model == "unavailable":
+            status = "blocked"
+    return {"status": status, "version": revision, "checked": len(checks), "not_passed": len(failed),
+            "model": model}
 
 
 def execute(args):

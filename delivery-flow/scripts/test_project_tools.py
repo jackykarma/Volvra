@@ -62,6 +62,15 @@ class ToolTest(unittest.TestCase):
             run.assert_not_called()
         self.assertFalse((self.home / ".volvra").exists())
 
+    def test_android_fallback_is_visible_before_device_access(self):
+        with patch.object(tools, "run") as external:
+            report = tools.plan(self.root, "artemis")
+            choice = self.select(artemis="later")["optional_tools"]["artemis"]
+            self.assertEqual(report["fallback"], ("uiautomator", "adb", "manual"))
+            self.assertEqual(choice["fallback"], report["fallback"])
+            self.assertEqual(report["uiautomator"], "not_probed")
+            external.assert_not_called()
+
     def test_tools_only_never_replays_an_earlier_choice(self):
         self.select(graph="install")
         result = self.select(artemis="guide")

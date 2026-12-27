@@ -40,6 +40,8 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 
 收到 `evidence` 时先读 `docs/design/test-evidence.md`。该约定优先于各技能的默认归档路径和判定表格式。
 
+Android UI 验证先复用项目已有的等价自动化用例。缺少合适用例时，按 `docs/design/test-evidence.md` 的 Android UI 章节准备等价本地步骤，默认使用 `flow.py evidence --android <序列号> --ui-plan <计划>`。Artemis 可选时，模型不可用就自动改用 UI Automator，再按条件使用 ADB。不得反复索要密钥、用工具切换掩盖失败或跳过必需工具。未能执行时保留原因，转人工验证。
+
 新需求进入验证前，总控按 `docs/design/engineering-quality.md` 核对提测提交和工程检查记录。各验证任务、缺陷复验、汇总和质量交付验收必须与编码者、工程代码评审者隔离。QA 独立审查只读任务派发的输入，先按规格和实际代码推导风险，不能沿用工程自审或工程独审的判断。涉及并发时用可控顺序覆盖交错写入、取消和恢复，按不变量风险决定是否安排形式化验证。
 
 - 规划时在 `quality/test-cases.md` 中按条款登记用例和取证类型。不同设备和条件要分别判定时分开编号。

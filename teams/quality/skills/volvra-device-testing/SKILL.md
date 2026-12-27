@@ -64,7 +64,9 @@ Android 项目接入或补配 Artemis 时，先按 `delivery-flow/skills/volvra-
 - **低存储**：在隔离测试卷限制可用容量或模拟写入失败，记录故障是否实际触发。不得耗尽宿主设备存储。
 - **系统与设备安全（R07）**：对照资源预算，实测前后台、重复触发及停止后的 CPU、内存、存储、网络和耗电等相关指标。出现异常时按预设限值停止测试并核对设备恢复。涉及观测或远程止损时，补测断网和旧配置下的资源开销、在途任务及重连恢复。
 
-界面操作、权限弹窗流转和常规步骤可以用 Artemis（`uv run artemis run` 或已接入的 MCP）在 Android 真机上执行，并保存执行回放和截图作为过程证据。每个场景仍须回读事实来源（文件、MediaStore、通知栏、`adb shell dumpsys`），不只看界面或 Artemis 的文字总结。
+Android UI 用例先复用项目已有测试。需自动选择工具时，由宿主 Agent 按 `docs/design/test-evidence.md` 的 Android UI 章节检查控件、编写同一用例的等价步骤和断言，用 `flow.py evidence --android <设备> --ui-plan <文件>` 取证。获准的 Artemis 在模型和设备就绪时优先使用。缺模型凭据、未配置或未授权时，按 UI Automator、具备等价回读的 ADB、人工验证的顺序处理。画像第八节必需的 Artemis 不允许自动替代。
+
+本地控件操作限于授权的前台应用。跨应用、系统权限弹窗等场景用项目已有的专用测试或按批准范围人工验证。操作开始后不更换工具重试。每个场景仍须核对事实来源（文件、MediaStore、通知栏、`adb shell dumpsys`），保留原始证据。
 
 ### 5. 记录证据
 

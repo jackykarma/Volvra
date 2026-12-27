@@ -34,8 +34,12 @@ def _adb(adb, *args, stdout=subprocess.PIPE, timeout=15):
     return result.stdout
 
 
-def _screenshot(adb, path):
+def _screenshot(adb, path, guard=None):
+    if guard:
+        guard()
     data = _adb(adb, "exec-out", "screencap", "-p")
+    if guard:
+        guard()
     if not data.startswith(b"\x89PNG\r\n\x1a\n") or not data.endswith(b"IEND\xaeB\x60\x82"):
         raise ValueError(f"{path.name} 截图未返回完整的 PNG")
     with path.open("xb") as image:
@@ -94,8 +98,10 @@ def _record(stack, adb, path, log):
         stack.callback(_stop, process)
 
 
-def _run(command, directory, log, timeout):
+def _run(command, directory, log, timeout, serial=None):
     env = dict(os.environ, VOLVRA_EVIDENCE_DIR=str(directory.resolve()))
+    if serial:
+        env["ANDROID_SERIAL"] = serial
     try:
         result = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=timeout, env=env)
     except subprocess.TimeoutExpired as exc:
@@ -106,25 +112,37 @@ def _run(command, directory, log, timeout):
     return result.returncode
 
 
-def capture(directory: Path, command: list[str], *, android: str | None = None,
-            record: bool = False, timeout: int = 300) -> int:
+def capture(directory: Path, command: list[str] | None, *, android: str | None = None,
+            record: bool = False, timeout: int = 300, ui=None) -> int:
     """返回测试进程的退出码。采集或执行异常写入日志后抛出。"""
     with (directory / "execution.log").open("xb", buffering=0) as log:
         code = None
         try:
-            if not command or not command[0] or timeout <= 0:
+            if (not command and not ui) or (command and not command[0]) or timeout <= 0:
                 raise ValueError("需提供测试命令和正数超时时间")
             if (record and not android) or (android is not None and not android.strip()):
                 raise ValueError("需指定 Android 设备序列号")
+            if ui:
+                try:
+                    ui.prepare(bool(command))
+                finally:
+                    _note(log, f"Android UI {ui.report['backend']} {','.join(ui.report['reasons'])}")
             with ExitStack() as stack:
                 if android:
-                    adb = ["adb", "-s", android]
-                    _screenshot(adb, directory / "before.png")
+                    adb = ui.device.adb if ui else ["adb", "-s", android]
+                    guard = ui.device.guard if ui else None
+                    _screenshot(adb, directory / "before.png", guard)
                     if record:
                         _record(stack, adb, directory / "recording.mp4", log)
-                    stack.callback(_screenshot, adb, directory / "after.png")
+                    stack.callback(_screenshot, adb, directory / "after.png", guard)
                 _note(log, "开始执行测试")
-                code = _run(command, directory, log, timeout)
+                if ui:
+                    started = monotonic()
+                    code = ui.perform(timeout)
+                    _note(log, f"UI 操作及控件断言退出码 {code}")
+                    timeout = max(0, timeout - (monotonic() - started))
+                if command and not code:
+                    code = _run(command, directory, log, timeout, android if ui else None)
                 return code
         except (ValueError, OSError) as exc:
             # 收尾可能接连失败，保留最初的执行或采集错误。

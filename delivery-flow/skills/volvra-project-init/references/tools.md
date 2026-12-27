@@ -36,7 +36,7 @@ python delivery-flow/scripts/project_tools.py graph verify --path <CLI绝对路�
 
 ## Android 测试环境中的 Artemis
 
-质量团队使用 `teams/quality/skills/volvra-device-testing/SKILL.md`。依据 [Google Artemis](https://github.com/google/artemis) 的获准上游提交核对系统要求。检查 Git、uv、兼容的 Python、ADB 和隔离设备。缺少宿主依赖时列出安装方式及影响，按选择协助配置或给指南，未获准时不改宿主。模型或设备条件暂不具备时推荐稍后配置，沿用已有测试框架、ADB 或人工走查。
+质量团队使用 `teams/quality/skills/volvra-device-testing/SKILL.md`。依据 [Google Artemis](https://github.com/google/artemis) 的获准提交核对系统要求。检查 Git、uv、兼容的 Python 和 ADB。未确认设备授权时只盘点本机工具，UI Automator 记为待实测。获准后可按 `docs/design/test-evidence.md` 用 `android_ui.py --android <序列号> --package <包名> --confirm-device` 检查隔离设备上已在前台的测试应用。新项目没有应用时等首个需求再实测，不为此选型或搭工程。
 
 ```bash
 python delivery-flow/scripts/project_tools.py artemis plan
@@ -51,6 +51,8 @@ python delivery-flow/scripts/project_tools.py artemis verify --path <CLI绝对�
 Windows 上若依赖缺少对应的二进制包，可能需要编译工具。先检查已有 Python 版本。经确认，可以在 plan 和 install 时都附加 `--python 3.12` 等本机版本，在另一目录安装。不要静默安装编译工具或修改系统 Python。
 
 由用户在工具的本机安全配置中设置所选模型的凭据，不在对话中索取密钥。确认诊断所涉及的设备访问后运行 verify。它调用 `doctor --json`，只返回结论和计数。诊断为 `ready` 仅说明本次环境检查通过。标记测试可用还需在授权的隔离环境实际跑通样例并核对结果。降级、阻塞或无法解析时登记缺口。勿自动执行修复、启动脚本、安装 Accessibility Helper、更改设备权限、向模型发送画面或写入宿主 MCP 与规则，涉及这些动作时单独说明并取得许可。
+
+`verify` 返回脱敏的 `model` 状态。`configured` 只表示诊断识别出凭据，`unavailable` 或 `unknown` 时不让用户重复配置。可选 Artemis 不可用时，在画像第三节记录替代路径。测试时优先复用项目用例，其余按 `docs/design/test-evidence.md` 的 `--ui-plan` 依次尝试 UI Automator、具备等价回读的 ADB，必要时转人工。不得用降级路径代替画像第八节明确要求的工具。
 
 ## 交回项目画像
 

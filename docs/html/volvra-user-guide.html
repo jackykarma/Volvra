@@ -715,6 +715,7 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
             <li><strong>本次执行到哪一步？</strong> 核对写入目录和计划执行的操作，选择执行、局部修改、仅建知识库或暂停。只建库可以跳过工程和环境问题。进度保存在 <code>workspace/project-init/wizard.json</code>。</li>
           </ol>
           <p>两项工具均可选择安装并配置、复用已有工具、仅查看指南、暂不启用或稍后配置。安装前会列出来源、版本和写入目录。图谱按仓库授权，设备操作另行确认。已接入项目可以说“请 volvra-project-init 只配置代码图谱”。<a href="../../delivery-flow/skills/volvra-project-init/references/tools.md">查看工具配置与验证步骤</a></p>
+          <p>Android 测试优先使用已有用例。无需为基础 UI 测试另配模型密钥。使用 <code>--ui-plan</code> 时，若可选的 Artemis 不可用，向导会在操作前改选 UI Automator。读取不到控件树时，只有预先核准坐标并能独立核实结果的用例才会改用 ADB。无法覆盖的部分标记为未验证。<a href="../design/test-evidence.md">查看 Android UI 测试与取证步骤</a></p>
           <p><a href="../../delivery-flow/skills/volvra-project-init/references/questions.md">查看完整问题和选项</a></p>
 
           <h3>给已有项目补齐产品和界面知识</h3>

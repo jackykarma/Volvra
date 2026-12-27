@@ -205,7 +205,7 @@ def recover(req, state):
 
 
 def collect(req, state, case, *, build, environment, summary, status=None, command=None, android=None,
-            record=False, timeout=300, log=None, readback=None, screenshot=(), recording=()):
+            record=False, timeout=300, log=None, readback=None, screenshot=(), recording=(), ui=None):
     """先分配独占目录。采集故障和失败一并入账，避免重跑抹掉失败。"""
     if state["stage"] != "verification" or state["status"] != "running":
         raise ValueError("只能在验证阶段采集证据")
@@ -214,13 +214,21 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
     cases = {item["id"]: item for item in check_plan(req, state)}
     if case not in cases or not environment.strip() or not summary.strip():
         raise ValueError("请指定已规划的用例、执行环境和判定说明")
-    if command:
+    if command or ui:
+        if command is not None and (not command or not command[0]):
+            raise ValueError("--exec 后需提供测试或回读命令")
         if status or log or readback or screenshot or recording:
             raise ValueError("命令模式从 VOLVRA_EVIDENCE_DIR 采集本次输出，已有附件请改用 --status 导入")
         if timeout <= 0 or (record and not android):
             raise ValueError("超时需为正数，录屏需指定 Android 设备")
+        if ui and (not android or android != ui.device.serial):
+            raise ValueError("操作与取证必须使用同一台 Android 设备")
+        if ui and "readback" in cases[case]["requires"] and not command:
+            raise ValueError("此用例必须提供独立的 --exec 回读命令，界面断言不能代替事实来源")
+        if ui and "recording" in cases[case]["requires"] and not record:
+            raise ValueError("此用例要求录屏，请先核对录屏授权并提供 --record")
     elif status not in ("passed", "failed", "unverified") or android or record:
-        raise ValueError("导入已有记录须指定 --status，Android 自动采集须指定 --exec")
+        raise ValueError("导入记录须指定 --status，执行用例须指定 --exec 或 Android 的 --ui-plan")
     root = local(req, ROOT)
     revision = state["revision"]
     index = state["evidence"]["runs"]
@@ -233,18 +241,21 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
     result = {"case": case, "definition": cases[case], "revision": revision, "build": build, "run": number,
               "time": datetime.now().astimezone().isoformat(timespec="seconds"),
               "environment": environment, "summary": summary, "exit_code": None, "files": [],
-              "source": "command" if command else "import", "device": android}
+              "source": "command" if command or ui else "import", "device": android}
     errors = []
     files = {}
-    if command:
+    if command or ui:
         try:
-            code = capture(directory, command, android=android, record=record, timeout=timeout)
+            code = capture(directory, command, android=android, record=record, timeout=timeout, ui=ui)
             result["exit_code"] = code
             status = "passed" if code == 0 else "failed"
         except (ValueError, OSError) as exc:
             errors.append(str(exc))
             result["exit_code"] = getattr(exc, "exit_code", None)
             status = "failed" if result["exit_code"] else "unverified"
+        if ui:
+            result["android_ui"] = ui.report
+            result["summary"] += f"（Android UI，{ui.summary()}）"
         for path in sorted(directory.iterdir()):
             if path.name == "execution.log":
                 files[path.name] = "log"
@@ -279,6 +290,8 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
         except (ValueError, OSError) as exc:
             errors.append(str(exc))
     missing = set(cases[case]["requires"]) - {f["kind"] for f in result["files"]}
+    if ui and command and not any(f["kind"] == "readback" for f in result["files"]):
+        missing.add("readback")
     if missing and status != "unverified":
         errors.append(f"{case} 缺少 {', '.join(sorted(missing))}")
     if errors:

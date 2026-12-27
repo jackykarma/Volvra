@@ -41,6 +41,7 @@ import engineering_quality
 import knowledge_flow
 import product_records
 import qa_evidence
+import android_ui
 import quality_gates
 import quality_tasks
 import quality_feedback
@@ -891,8 +892,28 @@ class Flow:
         # 没有取证版本的在途需求沿用启动时的门禁。
         return "mode" in state and "evidence" in state and cfg.get("evidence_gate")
 
+    def requires_artemis(self, state):
+        """本次需求固定的画像和当前画像均不得被可选工具策略绕过。"""
+        relative = f"{KNOWLEDGE_DIR}/profile.md"
+        profiles = [read_text(self.root / relative)]
+        commit = state.get("knowledge_commit")
+        if commit and isinstance(self.git, GitOps):
+            pinned = subprocess.run(["git", "show", f"{commit}:{relative}"], cwd=self.root,
+                                    capture_output=True, encoding="utf-8-sig")
+            if pinned.returncode:
+                raise ValueError("无法核实需求固定的测试工具约定")
+            profiles.append(pinned.stdout)
+        for profile in profiles:
+            rows = table_column(section_text(profile, PROFILE_TEST_SECTION), "类别")
+            if not rows:
+                raise ValueError("缺少画像第八节，无法确认必需测试工具")
+            if any("artemis" in name.lower() and category != "不适用" for name, category in rows):
+                return True
+        return False
+
     @serialized
-    def record_evidence(self, rid, case, **options):
+    def record_evidence(self, rid, case, *, ui_plan=None, artemis=None, artemis_version=None,
+                        allow_model=False, **options):
         state = self.load_state(rid)
         req = self.req_dir(rid)
         if "evidence" not in state:
@@ -902,6 +923,13 @@ class Flow:
             if "engineering" in state and state["stage"] == "verification":
                 engineering_quality.check_current(state, self.git)
                 engineering_quality.check_evidence(req, state)
+            if artemis or artemis_version or allow_model:
+                if not ui_plan or not artemis or not allow_model:
+                    raise ValueError("启用模型须同时提供 --ui-plan、--artemis 和 --allow-model")
+            if ui_plan:
+                options["ui"] = android_ui.Session(
+                    self.root, options.get("android"), ui_plan, artemis=artemis, version=artemis_version,
+                    allow_model=allow_model, required=self.requires_artemis(state))
             result = qa_evidence.collect(req, state, case, **options)
             self.save_state(rid, state)
             data = qa_evidence.manifest(req, state, verify=False)
@@ -1648,9 +1676,13 @@ def build_parser():
     collect.add_argument("--recording", type=Path, action="append", help="MP4/WebM 录屏，可多次指定")
     collect.add_argument("--log", type=Path, help="手动导入的原始执行日志")
     collect.add_argument("--android", help="使用 adb 在指定序列号的设备上截取前后画面")
+    collect.add_argument("--ui-plan", type=Path, help="获准的 Android 操作计划 JSON，先选工具再执行，--exec 只作回读")
+    collect.add_argument("--artemis", type=Path, help="本次批准使用的 Artemis CLI 绝对路径")
+    collect.add_argument("--artemis-version", help="获准的 Artemis 源码提交号")
+    collect.add_argument("--allow-model", action="store_true", help="已批准 Artemis 处理本次任务和设备画面")
     collect.add_argument("--record", action="store_true", help="为 Android 测试录屏")
     collect.add_argument("--timeout", type=int, default=300, help="命令超时秒数")
-    source = collect.add_mutually_exclusive_group(required=True)
+    source = collect.add_mutually_exclusive_group()
     source.add_argument("--status", choices=("passed", "failed", "unverified"), help="导入执行判定")
     source.add_argument("--exec", dest="test_command", nargs=argparse.REMAINDER,
                         help="末尾指定测试程序和参数，自动采集日志与退出码")
@@ -1728,6 +1760,7 @@ def dispatch(flow, args):
         result = flow.record_evidence(
             rid, args.case, build=args.build, environment=args.environment, summary=args.summary,
             status=args.status, command=args.test_command, android=args.android, record=args.record,
+            ui_plan=args.ui_plan, artemis=args.artemis, artemis_version=args.artemis_version, allow_model=args.allow_model,
             timeout=args.timeout, log=args.log, readback=args.readback,
             screenshot=args.screenshot, recording=args.recording)
         print_json(result)

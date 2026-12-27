@@ -97,7 +97,7 @@
 
 缺失时 `missing` 选只配项目内依赖（local）、协助配置宿主（assist）、生成指南（guide）、稍后补齐（defer）。全局安装或改宿主设置要列明影响并获准。必需环境缺失记“未知”，不能填“不适用”。
 
-- **是否配置 Android 测试工具 Artemis？** 目标包含 Android 时才展示 `optional_tools.artemis`，由质量团队接入，用于隔离环境的应用走查、截图和测试。按[工具引导](tools.md)保存 `artemis`，可选安装并配置、复用已有工具、仅查看指南、暂不启用或稍后配置。
+- **是否配置 Android 测试工具 Artemis？** 仅 Android 展示 `optional_tools.artemis`。先说明不额外配置模型密钥也可以用 UI Automator 和 ADB 测试。没有可用模型时推荐稍后配置，已有选择就沿用。按[工具引导](tools.md)保存 `artemis`，可选安装并配置、复用已有工具、仅查看指南、暂不启用或稍后配置。不要额外出题要求用户选择降级顺序。
 - **新项目**沿用明确约定，否则在摘要展示 `git_defaults`，无需提问。初始化留在当前分支。后续需求默认独立分支，基准优先用当前的 main 或 master，其他情况按 HEAD。空仓库等有实际提交后再创建需求分支。用户可主动指定工作树或其他基准。提交授权单独问，不附带工程骨架、分支策略或推送授权。
 - **已有项目怎么隔离开发？** `isolation` 优先沿用规范（project），也可选独立分支（branch）、独立工作树（worktree）或自定（custom）。
 - **已有项目从哪个 Git 基准开始？** `base` 选 HEAD、本地主分支、develop、其他本地分支或每次指定（ask）。
