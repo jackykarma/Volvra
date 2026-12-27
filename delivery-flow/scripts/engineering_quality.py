@@ -4,6 +4,7 @@ import re
 import engineering_evidence as evidence
 import engineering_metrics as metrics
 import engineering_tdd as tdd
+import review_cycle
 from qa_evidence import local
 from quality_gates import fields
 
@@ -52,7 +53,7 @@ def dispatch(action, state, cfg):
             if stage == "engineering-review":
                 info["tdd"]["slices"] = eng["trend"][-1]["tdd"]
     if stage == "engineering-review":
-        info["questions"] = QUESTIONS
+        info["questions"] = ("复验范围",) if review_cycle.previous_commit(state) else QUESTIONS
         info["measurements"] = eng["trend"][-1]["values"]
         # 独立评审先读规格、设计和实际改动，不继承作者结论及 QA 的测试材料。
         action["inputs"] = [p for p in action["inputs"] if not p.startswith("quality/")
@@ -160,12 +161,13 @@ def independent(req, state, receipt):
     used = set(eng["authors"] + eng["designers"]) | {r["executor"] for r in eng["reviews"]}
     if receipt.get("isolation") != "isolated" or name in used:
         raise ValueError("独立工程代码评审须使用未参与设计、实现或前轮评审的隔离会话")
-    data, text = _report(req, REVIEW, ("评审结论", *QUESTIONS), receipt["commit"])
+    questions = ("复验范围",) if review_cycle.previous_commit(state) else QUESTIONS
+    data, text = _report(req, REVIEW, ("评审结论", *questions), receipt["commit"])
     _conclusion(data, "评审结论", "通过", "需修改", receipt["verdict"])
-    if not all(metrics.specific(data[k]) for k in QUESTIONS):
-        raise ValueError("工程评审五项均须写明判断依据")
+    if not all(metrics.specific(data[k]) for k in questions):
+        raise ValueError("工程评审须逐项写明判断依据")
     metrics.review(eng, receipt, text)
-    eng["reviews"].append({"executor": name, "commit": receipt["commit"],
+    eng["reviews"].append({"executor": name, "commit": receipt["commit"], "revision": state["revision"],
                            "verdict": receipt["verdict"], "round": eng["round"]})
 
 

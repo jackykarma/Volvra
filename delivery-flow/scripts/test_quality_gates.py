@@ -40,17 +40,23 @@ class ReviewTest(FlowCase):
         self.assertFalse(self.advance("test-case-review", isolation="degraded")[0])
         name = "quality/test-cases-review.md"
         rejected = {name: HAPPY["test-case-review"][name].replace("评审结论：通过", "评审结论：需修改")}
-        ok, errors, state = self.advance("test-case-review", "fail", files=rejected)
+        rejected[name] += "\nCR-01 缺少跨日场景"
+        issue = {"id": "CR-01", "severity": "P0", "open": True}
+        ok, errors, state = self.advance("test-case-review", "fail", files=rejected, blocking_issues=[issue])
         self.assertTrue(ok, errors)
         self.assertNotIn("plan", state["evidence"])
         self.assertNotIn("test-planning", state["completed"])
         self.assertIn(name, self.action()["inputs"])
         files = dict(HAPPY["test-planning"])
         files["quality/test-cases.md"] += "\n补充边界\n"
-        self.assertTrue(self.advance("test-planning", files=files)[0])
+        self.assertFalse(self.advance("test-planning", files=files)[0])
+        self.assertTrue(self.advance("test-planning", files=files, repairs={"CR-01": "TC-01 增加跨日边界"})[0])
+        self.assertEqual(self.action()["review"]["mode"], "verify")
         stale = {name: HAPPY["test-case-review"][name].replace("{plan}", action["plan_sha256"])}
         self.assertFalse(self.advance("test-case-review", files=stale)[0])
-        self.assertTrue(self.advance("test-case-review")[0])
+        verified = {name: HAPPY["test-case-review"][name] + "\nCR-01 跨日场景已覆盖"}
+        self.assertFalse(self.advance("test-case-review", files=verified)[0])
+        self.assertTrue(self.advance("test-case-review", files=verified, resolved={"CR-01": "核对 TC-01 跨日断言"})[0])
         self.assertEqual(self.action()["stage"], "implementation")
         self.assertNotIn(name, self.action()["inputs"])
         self.assertNotIn("quality/test-cases.md", self.action()["inputs"])

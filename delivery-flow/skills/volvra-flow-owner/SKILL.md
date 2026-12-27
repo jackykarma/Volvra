@@ -31,12 +31,12 @@ description: 在主会话启动或继续 Volvra 需求交付。默认半自动�
 
 半自动逐项澄清影响目标、范围和业务规则的问题。全自动依据材料和项目事实自主决定可逆事项，在规格中区分事实、假设和取舍，记录依据及验证方法。仅在关键冲突无法消解或缺少必要资源、授权时交人处理。自动化不赋予发布、合入、知识生效或不可逆操作权限。
 
-### PRD 评审轮次
+### PRD 全量评审与修复验证
 
 每次独立评审都按产品 Owner 技能的隔离规则，开一个不继承写作对话的通用子代理。让它读取产品 Owner 技能，只执行 `volvra-prd-review`。首轮先封存 `flow/review/原意清单.md`，再读工作稿。每轮在 `prd-review.md` 末尾追加 `## 评审记录 N`，保留前文。已有 `volvra-prd-review.md` 时沿用它。不要让评审者撰写或修订 PRD 和原型。无法隔离时，列出另开会话所需的材料，等独立评审完成再启动。
 
-1. 第 1 轮全量评审为“不可交付”时，在主会话按原模式解决评审问题，一次修订 PRD 和原型。
-2. 第 2 轮只做增量复核，传入轮次和产品技能要求的复核材料。
+1. 同一需求只做一轮全量评审。要求评审者一次列齐阻塞项，逐项编号，另列建议。结论为“不可交付”时，在主会话按原模式集中修订 PRD 和原型。
+2. 第 2 轮是修复验证。交接原编号、修改位置和依据，只核对阻塞项、改动条款及直接引用，逐项记录结果。
 3. 第 2 轮仍不通过时，用 `volvra-decision-brief` 汇总未决项。全自动先按依据处理可自主决定的问题，剩余阻塞集中交人。半自动集中收集答复。按决定修订后只做落实核对，不开第 3 轮评审。
 
 ### 启动检查
@@ -78,17 +78,22 @@ python delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--auto] 
 
 `engineering-review` 必须启动未参与本次设计、编码或之前工程代码评审的新通用子代理，隔离作者对话，只传本轮 `inputs`、代码基线、完整提交号和派发的工程约定。无法隔离时交 `needs-human`。工程报告不能代替后续 QA 审查和复验，两团队不得复用执行会话。
 
-`build-check` 先核实合入条件和每条命令的实际用途，按授权范围逐条显式执行 `engineering-check`，核对日志，再在目标环境自测。命令有风险或与项目不符时先修订计划。代码改动必须重新评审。两阶段打回均按脚本返回的原实现或修复任务处理，保留原单与评审编号。在途需求没有 `engineering` 时沿用原回执。
+`build-check` 先核实合入条件和每条命令的实际用途，按授权范围逐条显式执行 `engineering-check`，核对日志，再在目标环境自测。命令有风险或与项目不符时先修订计划。新提交先按 `review.mode` 验证修改及影响，再重做提测检查。两阶段打回均按脚本返回的原实现或修复任务处理，保留原单与评审编号。在途需求没有 `engineering` 时沿用原回执。
 
 收到 `design_guards` 时，标准级和完整级的 `tech-design`、`tech-review` 和 `design-challenge` 还要各自登记回执顶层 `executor`，填实际执行会话标识。三者不得复用同一会话。
 
 收到 `design_guards` 时按 `docs/design/design-guards.md` 组织交接。工程在 `tech-design` 评估范围、红线、预研、产品埋点、技术观测和故障应对，分别给出取舍依据。轻量任务可简写。按风险调用专项技能，无需统一引入采集、开关或容灾设施。未派发该字段的在途需求沿用原回执。
 
-标准级和完整级先由独立工程评审者执行 `tech-review`，再由独立质量评审者执行 `design-challenge`。两次分别新开不继承作者或前一评审对话的通用子代理。先给原始规格和项目事实，独立记录风险后再给方案、决策档案及 `design_guards`。质量评审先作出自身判断，再读工程评审结论。不能隔离时提交 `needs-human`。任一评审打回均重做方案和两轮独立评审。
+标准级和完整级方案只做一轮全量评审。按 `review` 派发，不能隔离时提交 `needs-human`。没有 `review` 的在途需求按原阶段、输入顺序和回执继续。
+
+- `parallel_review` 是同版方案的另一份完整任务。分别组装两个知识包，工程和质量各派一个独立会话，可同时执行。只给各自的任务，去掉嵌套任务，不互传报告。宿主只能串行时沿用同一版方案。
+- `review.mode=full` 时先给 `inputs`，让评审者在 `review.report` 写下风险，再给同一会话 `review_inputs`、`design_guards`、工程计划及决策编号。一次列齐阻塞项与建议，风险、发现和验证都写在指定报告，禁止另建风险清单、分步稿或按轮次命名的报告。
+- 只对当前阶段执行 `complete`。先登记工程回执，即使工程打回也等质量结论。按返回的阶段、`revision`、`attempt`、`review.design_attempt` 和回执路径核对已派任务，同一任务在运行或已交回执时不要重复派发。暂停时先处理暂停。
+- `repair` 时把 `review.issues` 和两方报告一起交给作者，合并同因问题，保留全部编号。`verify` 时只按 `review.repairs`、`review.impact` 和派发的 `decision_ids` 核对原阻塞及修改影响，直接交接本次输入，跳过全量步骤。工程代码复验对照 `review.previous_commit` 和当前提交。具体回执见 `docs/design/design-guards.md`。
 
 收到 `design_guards.review_guide` 时按 `docs/design/red-line-review.md` 分三次独立交接。规划和用例评审均记录 `executor`。用例评审者先判定八类红线，再读工程及规划材料。验证时每个红线编号派发独立会话，先交原始输入，写完反例再交 `review_inputs` 和该任务的用例、保护决策及证据。验收任务等待专项交付。质量交付验收另派独立评审者，先交 `risk_inputs`，再给完整材料。隔离做不到时提交 `needs-human`。旧流程仍按 `additional_skills` 派发。
 
-关键决定被推翻或漏判红线时，按 `revise tech` 修订并重新规划。适用范围涉及需求变更时先修订需求。缺少红线证据或独立复核阻塞时只能建议不放行。
+方案评审中发现反证或遗漏，由两方收齐后集中修订。进入测试规划后发现关键决定被推翻或漏判红线时，按 `revise tech` 修订并重新规划。适用范围涉及需求变更时先修订需求。缺少红线证据或独立复核阻塞时只能建议不放行。
 
 按 `docs/design/document-history.md` 管理文件。需求分析和澄清按需生成，澄清问答只追加，现行 PRD 引用有效澄清编号。阶段只读本次派发的交付物和适用依据，在 `artifacts` 指定的路径更新当前文件，回执列齐这些路径。不得按文件时间或目录搜索结果选择版本。当前回执和报告只写本次结论。历史报告、测试原件、技术决策和阶段回执分别保留。
 
@@ -98,7 +103,7 @@ python delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--auto] 
 
 收到 `quality` 时，将该字段原样传给本阶段 Owner，按 `docs/design/quality-gates.md` 执行。工程按 `quality.fix_ids` 逐单修复，质量按 `quality.retest_ids` 逐单复验。不能用提测说明代替关单证据。未派发 `quality` 的在途需求沿用原门禁。
 
-`test-case-review` 必须新开不继承设计者对话的通用子代理。第一步只传入 `inputs`、质量 Owner、评审技能、质量约定及阶段回执要求。评审者将独立风险写入 `quality/test-cases-review.md` 后，再给同一评审者 `review_inputs`、`plan_sha256` 和本轮 `quality.specialists`。不能提前提供用例、工程方案或作者解释。评审需修改时交回 `test-planning`，下一轮重新独立评审。用例评审和缺陷关单无法隔离时提交 `needs-human`，不得用 `degraded` 通过。
+`test-case-review` 必须新开不继承设计者对话的通用子代理。全量评审时，第一步只传入 `inputs`、质量 Owner、评审技能、质量约定及阶段回执要求。评审者将独立风险写入 `quality/test-cases-review.md` 后，再给同一评审者 `review_inputs`、`plan_sha256` 和本轮 `quality.specialists`。不能提前提供用例、工程方案或作者解释。有阻塞时交回 `test-planning` 集中修改。`verify` 直接交付本版输入和 `plan_sha256`，只验证修改及其影响，按本版摘要更新红线范围报告。用例评审和缺陷关单无法隔离时提交 `needs-human`，不得用 `degraded` 通过。
 
 `quality.version=2` 时按 `docs/design/quality-delivery.md` 组织交接。验证先核对准入并安排用例取证。主会话按 `quality.ready` 为各任务指派不继承对话的通用子代理，只传该任务、指定输入、构建、取证要求和技能路径。没有依赖且资源互不干扰的工作可以并行。取证串行写入，汇总者统一登记缺陷和提交阶段回执。每批完成后重读 `next`，不可跳过等待中的任务。额外派发的专项技能按其约定交给验收任务汇总。
 
@@ -106,9 +111,9 @@ python delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--auto] 
 
 - `execution=inline` 时，在主会话中按团队技能执行，写完回执后回到调度。体验设计、产品验收和经验沉淀默认这样执行。
 - `execution=subagent` 时，主会话为本次尝试启动通用子代理。工程、质量默认委派，`isolation=true` 的阶段也一律优先使用新上下文。子代理直接执行任务，不递归派发同一阶段。不要把 `owner` 填成代理类型。
-- 传入目标项目根目录、用户授权范围、`receipt_version`、`conclusion_options`、`mode`、`revision`、`requirement_id`、`stage`、`attempt`、`owner`、`owner_skill`、`skills`、`inputs`、`artifacts`、`receipt`、回执要求和 `isolation`。有 `design`、`visual_source`、`decision_field`、`decision_ids` 或 `build_commit` 时一并传入。按需提供本阶段适用的 `decision` 和 `revision_reason`。输入只给所需文件路径，有 `context/<阶段>.md` 时只用其中条目作为项目知识依据。不得把受限测试内容交给工程团队，不转述上游推理或总结。
-- 委派时使用不继承父对话的新上下文。在 Codex 中用 `spawn_agent`，选 `agent_type="default"` 和 `fork_turns="none"`。其他宿主使用等效能力。评审、验证和盲测还要按团队技能限制材料。方案挑战先读 Spec 并独立列风险，验证时先独立审查再看研发自测材料。
-- `ux-review` 分两步给材料。先只给体验 Owner 技能、盲测技能、用户角色、场景、目标、构建和报告路径。盲测报告落盘后再给设计稿和其余阶段材料，完成还原走查并汇总一份阶段回执。不得提前传入原型、技术决策档案或含操作路径的上下文包。方案挑战和独立代码审查也须先独立列风险，再给决策档案。
+- 传入目标项目根目录、用户授权范围、`receipt_version`、`conclusion_options`、`mode`、`revision`、`requirement_id`、`stage`、`attempt`、`owner`、`owner_skill`、`skills`、`inputs`、`artifacts`、`receipt`、回执要求和 `isolation`。有 `review`、`design`、`visual_source`、`decision_field`、`decision_ids` 或 `build_commit` 时一并传入。按需提供本阶段适用的 `decision` 和 `revision_reason`。输入只给所需文件路径，有 `context/<阶段>.md` 时只用其中条目作为项目知识依据。不得把受限测试内容交给工程团队，不转述上游推理或总结。
+- 委派时使用不继承父对话的新上下文。在 Codex 中用 `spawn_agent`，选 `agent_type="default"` 和 `fork_turns="none"`。其他宿主使用等效能力。评审、验证和盲测还要按团队技能限制材料。方案挑战首轮先读 Spec 并独立列风险，验证时先独立审查再看研发自测材料。
+- `ux-review` 分两步给材料。先只给体验 Owner 技能、盲测技能、用户角色、场景、目标、构建和报告路径。盲测报告落盘后再给设计稿和其余阶段材料，完成还原走查并汇总一份阶段回执。不得提前传入原型、技术决策档案或含操作路径的上下文包。全量方案挑战和独立代码审查也须先独立列风险，再给决策档案。
 - 宿主无法委派时，普通阶段在当前会话执行。要求隔离时优先使用独立新会话。确实无法隔离时，按下文记录 `degraded`，不得声称独立完成。技能有更严格的隔离要求时遵守该要求。
 
 ### 确认、修订和异常
@@ -152,7 +157,8 @@ python delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--auto] 
 - 有 `knowledge` 时回执可附 `knowledge_feedback` 数组，每项填 `id`、`result` 和 `reason`。`used`、`error`、`unused` 必须对应已投递条目，`missed` 只填漏检编号。不推测未反馈条目的使用情况。
 - 有 `decision_field` 的阶段按 `docs/design/technical-decisions.md` 增补回执。技术方案交 `technical_decisions`，后续按 `decision_ids` 逐项写 `decision_updates`。脚本从状态生成 `generated_artifacts`，团队不手改两份档案。缺乏决策验证证据时填 `unverified`，不能将阶段通过当成决策正确。
 - 当 `receipt_version=2` 且 `conclusion_options` 非空时，按派发的产物路径逐项填写 `conclusions`。例如 `{"conclusions":{"quality/volvra-release-gate.md":"conditional"}}`。只选该路径允许的枚举，任何一项为 `fail` 都不能报通过。报告可只写判断依据。单独列出结论时只写对应中文值，理由和构建号另起一行。旧流程按原有结论行校验。详见 `docs/design/requirement-flow.md` 第 5.1 节。
-- `format-error` 只补交格式，保留证据和业务判定。按下一轮路径提交，不能原样重复错误。遇到相同错误先核对本轮派发契约。
+- `format-error` 只补交格式，保留证据和业务判定。若误建分稿，把本次新增内容并入所派报告，只清理本任务自行创建的分稿，保留已有文件。按下一轮路径提交，不能原样重复错误。遇到相同错误先核对本轮派发契约。
+- 方案评审与挑战回执顶层照填 `design_attempt=review.design_attempt`。方案和用例的阻塞项写入 `blocking_issues`，作者按编号填 `repairs`，独立复验者按编号填 `resolved`。遗漏编号不能通过。
 - 派发 `engineering.tdd` 时，工程作者按 `docs/design/engineering-quality.md` 逐片用脚本记录测试，在实现或修复的通过回执填写 `tdd`。独立评审核对同一测试在实现前后及最终提交的表现。
 - `verdict` 为 `needs-human` 时，写明待决事项。尚无定级或提交时省略 `tech_grade` 或 `commit`，脚本暂停在当前阶段。
 - `isolation=true` 的阶段必须填 `isolated` 或 `degraded`。只在实际隔离了上下文和输入时填 `isolated`。降级时在产物顶部写明“未完全隔离上下文，可信度受限”，并将缺口交给准出评估。普通委派无需填写此字段。

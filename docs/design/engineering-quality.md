@@ -122,7 +122,7 @@ python $tdd --root D:/Product $rid verify $case -- @run
 
 总控单独派发 `engineering-review`，仅传指定材料和实际提交。由未参与设计、实现或前轮工程代码评审的新会话执行，填真实 `executor` 和 `isolation=isolated`。无法隔离时提交 `needs-human`。脚本可查标识复用，宿主负责真正隔离上下文。评审者需核查检查命令是否真实覆盖目标模块、是否漏跑用例，不能仅凭退出码判断测试充分。
 
-在 `engineering/engineering-review.md` 分行填写提交号、评审结论（通过或需修改）、可读性、职责与依赖、简化空间、修改成本、并发与扩展。五项均附具体依据。阻塞项必须退回，允许延期的技术债记录负责人和重评条件。每项以稳定编号在正文引用，回执示例如下。
+首轮在 `engineering/engineering-review.md` 分行填写提交号、评审结论（通过或需修改）、可读性、职责与依赖、简化空间、修改成本、并发与扩展。五项均附具体依据。阻塞项必须退回，允许延期的技术债记录负责人和重评条件。每项以稳定编号在正文引用，回执示例如下。
 
 ```json
 {
@@ -141,11 +141,13 @@ python $tdd --root D:/Product $rid verify $case -- @run
 }
 ```
 
+同一需求修订内，首个候选提交做一次完整工程评审。`review.mode=verify` 时对比 `review.previous_commit` 和当前提交，核对原问题、修复差异及直接受影响的路径。报告写完整提交号、唯一评审结论和 `复验范围` 一行，注明变更及依据，省去首轮五项。复验同样检查当前提交的测试证据。
+
 `findings` 只列新问题，无新增填空列表。`level=debt` 另填 `owner` 和 `trigger`。复审在报告里逐项引用编号，回执顶层用 `"resolved": {"ENG-01": "新提交在两种交错顺序下都保留了恢复成功的原件"}` 记录复验。未结阻塞不能因漏写而消失。独立工程评审通过后，QA 仍要在隔离上下文中执行风险审查和复验。
 
 ## 5. 合入检查、执行取证和工程自测
 
-只在 `build-check` 执行。先核对主干变化。若合入会改变代码，退回原工程阶段，交新提交重新评审。确认命令可信、项目授权和执行环境后，按 `engineering.commands` 每次显式传入一条命令。以下示例假定从插件仓库调用。
+只在 `build-check` 执行。先核对主干变化。若合入会改变代码，退回原工程阶段，交新提交验证差异。确认命令可信、项目授权和执行环境后，按 `engineering.commands` 每次显式传入一条命令。以下示例假定从插件仓库调用。
 
 ```powershell
 python delivery-flow/scripts/flow.py --root D:/Product engineering-check REQ-20261226-retention-001 --kind unit --environment "Windows Python 3.12" -- python -m unittest discover -s tests
@@ -162,7 +164,7 @@ python delivery-flow/scripts/flow.py --root D:/Product engineering-check REQ-202
 工程自测：通过，目标设备覆盖保留期边界、升级和清理中途恢复，附记录位置。
 ```
 
-无法提测写“不可提测”，两项分别写实际结果和未执行原因，提交 `fail`。工程评审或提测打回后，原 `implementation` 或 `fix` 收到反馈，修复提交关联的待复验单重新打开。新提交必须重走简化、自审、独立评审及全部工程检查。误填回执由原阶段更正。QA 通过及准出时重新核对证据，准出还核对历次执行记录的摘要。摘要可检测文件与流程索引不一致，不能防止同时改写状态及原件。
+无法提测写“不可提测”，两项分别写实际结果和未执行原因，提交 `fail`。工程评审或提测打回后，原 `implementation` 或 `fix` 收到反馈，修复提交关联的待复验单重新打开。新提交必须完成简化、自审、独立修复验证及全部工程检查。误填回执由原阶段更正。QA 通过及准出时重新核对证据，准出还核对历次执行记录的摘要。摘要可检测文件与流程索引不一致，不能防止同时改写状态及原件。
 
 ## 6. 跟踪质量变化
 

@@ -88,6 +88,8 @@ class FlowCliTest(FlowCase):
                 receipt.update(tech_grade="full", technical_decisions=[DECISION], design_guards=GUARDS)
             elif action.get("decision_ids"):
                 receipt["decision_updates"] = [UPDATE]
+            if stage in ("tech-review", "design-challenge"):
+                receipt["design_attempt"] = action["review"]["design_attempt"]
             self.submit_tasks(stage, receipt)
             flow.write_json(self.req / action["receipt"], receipt)
             action = self.cli("complete", stage)["next"]

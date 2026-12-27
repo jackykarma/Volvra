@@ -185,6 +185,7 @@ SPECIALISTS = {"formal": {"required": False, "reason": "无跨进程共享状态
                "exploration": {"required": False, "reason": "本轮无探索预算"}}
 
 ISSUE = {"id": "BUG-01", "severity": "P0", "open": True, "blocks_release": True, "source": "quality/defects.md"}
+CHALLENGE = {"id": "DC-01", "severity": "P1", "open": True, "blocks_release": True}
 DEFECT = """## BUG-01 提前清理照片
 - 构建：{c7}
 - 级别：P0
@@ -373,6 +374,10 @@ class FlowCase(unittest.TestCase):
                     result = "适用，检查写入和中断恢复" if key in rules else "不适用，已核实无相关数据流"
                     lines.append(f"- {key}：{result}")
                 files.setdefault("quality/red-line-scope.md", "\n".join(lines))
+        if stage == "engineering-review" and action.get("review", {}).get("mode") == "verify":
+            path = "engineering/engineering-review.md"
+            if path in files and "复验范围" not in files[path]:
+                files[path] += "\n复验范围：核对恢复和清理的提交差异与时序"
         if stage == "test-planning" and self.state()["flags"]["has_ui"] and "quality/test-cases.md" in files:
             files["quality/test-cases.md"] = files["quality/test-cases.md"].replace("取证：data\n", "取证：data,ui\n")
         if stage == "verification":
@@ -497,8 +502,10 @@ class FlowCase(unittest.TestCase):
             if "design_guards" in action:
                 scope = "existing" if action["design_guards"]["existing_code"] else "new"
                 receipt["design_guards"] = dict(GUARDS, scope=scope)
-        elif action.get("decision_ids"):
-            receipt["decision_updates"] = [UPDATE]
+        elif "decision_ids" in action:
+            receipt["decision_updates"] = [dict(UPDATE, id=key) for key in action["decision_ids"]]
+        if "design_attempt" in action.get("review", {}):
+            receipt["design_attempt"] = action["review"]["design_attempt"]
         submit = extra.pop("submit", True)
         outcomes = extra.pop("outcomes", None)
         receipt.update(extra)
@@ -783,7 +790,8 @@ class FlowTest(FlowCase):
         ok, _, _ = self.advance(
             "design-challenge",
             verdict="fail",
-            files={"quality/design-challenge.md": "方案结论：需修改后重新挑战"},
+            files={"quality/design-challenge.md": "方案结论：需修改后重新挑战\nDC-01 内存超限"},
+            blocking_issues=[CHALLENGE],
             conclusions={"quality/design-challenge.md": "fail"},
         )
         self.assertTrue(ok)
@@ -947,17 +955,20 @@ class FlowTest(FlowCase):
 
     def test_loop_limit_pauses_flow(self):
         self.start()
-        failing = {"quality/design-challenge.md": "方案结论：需修改后重新挑战"}
-        for _ in range(2):
-            self.advance("tech-design", tech_grade="standard")
-            self.assertTrue(self.advance("tech-review")[0])
-            self.advance("design-challenge", verdict="fail", files=failing)
+        failing = {"quality/design-challenge.md": "方案结论：需修改后重新挑战\nDC-01 内存超限"}
         self.advance("tech-design", tech_grade="standard")
         self.assertTrue(self.advance("tech-review")[0])
-        ok, _, state = self.advance("design-challenge", verdict="fail", files=failing)
+        for _ in range(2):
+            self.assertTrue(self.advance("design-challenge", "fail", files=failing, blocking_issues=[CHALLENGE])[0])
+            self.assertTrue(self.advance("tech-design", tech_grade="standard", repairs={"DC-01": "缩小窗口"})[0])
+            self.assertEqual(self.action()["review"]["mode"], "verify")
+        ok, _, state = self.advance("design-challenge", "fail", files=failing, blocking_issues=[CHALLENGE])
         self.assertTrue(ok)
         self.assertEqual(state["status"], "paused")
         self.assertIn("回环超过", state["pause"]["reason"])
+        self.flow.resume(RID, "允许按原编号继续处理")
+        self.assertEqual(self.action()["review"]["issues"], {"design-challenge": ["DC-01"]})
+        self.assertEqual(self.state()["loops"]["tech-design"], 0)
 
     def test_metrics_on_clean_run(self):
         self.start()

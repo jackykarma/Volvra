@@ -75,9 +75,9 @@ def _check_update(item):
     return errors
 
 
-def _validate(receipt, records, design):
+def _validate(receipt, records, design, review_ids=None):
     key = "technical_decisions" if design else "decision_updates"
-    items = receipt.get(key, [] if not design and not records else None)
+    items = receipt.get(key, [] if not design and (not records or review_ids == []) else None)
     if not isinstance(items, list):
         return [f"{key} 必须是列表"]
     if design and not items:
@@ -104,7 +104,10 @@ def _validate(receipt, records, design):
             errors.append(f"{prefix} 含未知字段 {'、'.join(sorted(unknown))}")
         problems = _check_design(item, records.get(ident)) if design else _check_update(item)
         errors.extend(f"{prefix} {ident} 的 {message}" for message in problems)
-    missing = records.keys() - seen
+    required = records.keys() if review_ids is None else set(review_ids)
+    if seen - required and review_ids is not None:
+        errors.append(f"decision_updates 超出修复验证范围 {sorted(seen - required)}")
+    missing = required - seen
     if missing:
         errors.append(f"{key} 缺少决策 {'、'.join(sorted(missing))}")
     return errors
@@ -131,7 +134,7 @@ def _record_design(archive, records, receipt, metadata):
     return errors
 
 
-def update(state, receipt, now):
+def update(state, receipt, now, *, review_ids=None):
     """普通回执门禁通过后调用。全部校验成功才替换状态中的档案。"""
     stage = receipt["stage"]
     design = stage == "tech-design"
@@ -142,7 +145,7 @@ def update(state, receipt, now):
         "requirement_id": state["requirement_id"], "mode": state["mode"], "decisions": [],
     })
     records = {record["id"]: record for record in archive["decisions"]}
-    errors = _validate(receipt, records, design)
+    errors = _validate(receipt, records, design, review_ids)
     if errors or (not design and not records):
         return errors
 
@@ -156,7 +159,7 @@ def update(state, receipt, now):
     if design:
         errors = _record_design(archive, records, receipt, metadata)
     else:
-        for item in receipt["decision_updates"]:
+        for item in receipt.get("decision_updates", []):
             record = records[item["id"]]
             record["updates"].append({**deepcopy(item), **metadata, "revision": len(record["revisions"])})
     if not errors:

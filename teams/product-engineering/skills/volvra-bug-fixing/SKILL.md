@@ -72,7 +72,7 @@ description: 缺陷修复。从最小反例定位根因，在根因处做最小�
 
 按标准 A 至 C 组（含重构时加 D 组）逐项检查，阻塞项不通过就继续改。
 
-收到 `engineering` 时先核对主干变化并完成必要同步。对修复差异用 `volvra-code-simplification` 检查是否引入重复分支或无依据的兜底，保留原反例与同源场景的证据。最后用 `volvra-code-review` 自审，按 `docs/design/engineering-quality.md` 交新提交的实测指标和两份报告。工程评审打回时针对原 `ENG-` 编号给出修复与复验线索，不能代签解决。经新一轮独立工程代码评审和提测检查后再交 QA。旧流程按原派发完成提测自检。
+收到 `engineering` 时先核对主干变化并完成必要同步。对修复差异用 `volvra-code-simplification` 检查是否引入重复分支或无依据的兜底，保留原反例与同源场景的证据。最后用 `volvra-code-review` 自审，按 `docs/design/engineering-quality.md` 交新提交的实测指标和两份报告。工程评审打回时针对原 `ENG-` 编号给出修复与复验线索，不能代签解决。经独立修复验证和提测检查后再交 QA。旧流程按原派发完成提测自检。
 
 ## 不要做的事
 

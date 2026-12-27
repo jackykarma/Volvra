@@ -68,7 +68,7 @@ def metrics(state, receipts):
         "runs": dict(state["runs"]),
         "format_errors": results.count("format-error"),
         "gate_failures": results.count("gate-fail"),
-        "loop_backs": results.count("fail"),
+        "loop_backs": sum(e.get("review_return", e["result"] == "fail") for e in history),
         "pauses": resumed + (1 if state["status"] == "paused" else 0),
         "human_decisions": sum(len(entry.get("decisions", [])) for entry in history)
                            + sum(e["result"] == "resumed" and bool(e.get("kind")) for e in history),

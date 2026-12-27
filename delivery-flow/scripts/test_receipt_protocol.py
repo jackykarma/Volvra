@@ -1,6 +1,6 @@
 """结构化回执、人工报告与门禁计数的边界。"""
 import unittest
-from test_flow import FlowCase, RID, flow
+from test_flow import CHALLENGE, FlowCase, RID, flow
 
 REPORT = "quality/design-challenge.md"
 RELEASE = "quality/volvra-release-gate.md"
@@ -33,10 +33,11 @@ class ProtocolTest(FlowCase):
             self.assertNotIn("design-challenge", state["loops"])
         self.assertEqual(self.flow.metrics(RID)["format_errors"], 5)
         ok, errors, state = self.advance("design-challenge", "fail",
-            files={REPORT: "写入顺序会破坏一致性，请调整。"}, conclusions={REPORT: "fail"})
+            files={REPORT: "DC-01 写入顺序会破坏一致性，请调整。"}, conclusions={REPORT: "fail"},
+            blocking_issues=[CHALLENGE])
         self.assertTrue(ok, errors)
         self.assertEqual(state["stage"], "tech-design")
-        self.assertEqual(state["loops"]["design-challenge"], 1)
+        self.assertEqual(state["loops"]["tech-design"], 1)
 
     def test_ordinary_prose_needs_no_fixed_phrase(self):
         self.assertTrue(self.advance("tech-review", files={"engineering/tech-review.md": "方案与约束相符。"})[0])

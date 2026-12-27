@@ -58,7 +58,7 @@ class GuardsTest(FlowCase):
         design["red_lines"] = dict(design["red_lines"], R02="TD-001")
         self.accept("tech-design", tech_grade="full", files=files, design_guards=design, engineering_plan=plan)
         self.assertEqual(self.action()["design_guards"]["scope"], "mixed")
-        self.assertIn("engineering/investigation.md", self.action()["inputs"])
+        self.assertIn("engineering/investigation.md", self.action()["review_inputs"])
         self.assertEqual(self.flow.metrics(RID)["design_guards"]["red_lines"], design["red_lines"])
 
     def test_prd_project_references_do_not_mask_the_last_global_rule(self):
@@ -130,24 +130,30 @@ class GuardsTest(FlowCase):
         with self.assertRaisesRegex(ValueError, "红线编号"):
             flow.red_lines.case_fields("TC-01", "- 红线：R01；项目红线 KB-architecture-0002", {"data"}, "P0")
 
-    def test_review_isolated_unique_and_repeated_after_rejection(self):
+    def test_refuted_choice_requires_revision_and_targeted_checks(self):
         self.start()
         self.accept("tech-design", tech_grade="standard")
         name = "engineering/tech-review.md"
         self.reject("tech-review", "隔离", isolation="degraded",
                     files={name: flow.DEGRADED_NOTE + "\n评审结论：通过"})
         self.reject("tech-review", "只能有一行", files={name: "评审结论：通过\n评审结论：需修改"})
-        self.accept("tech-review", "fail", files={name: "评审结论：需修改"}, decision_updates=[REFUTED])
+        issue = {"id": "TR-01", "severity": "P0", "open": True}
+        self.accept("tech-review", "fail", files={name: "评审结论：需修改\nTR-01 内存超限"},
+                    decision_updates=[REFUTED], blocking_issues=[issue])
+        self.accept("design-challenge")
         self.assertIn(name, self.action()["inputs"])
         self.reject("tech-design", "已被推翻", tech_grade="standard")
         changed = dict(DECISION, choice="分页释放", revision_reason="依据试验结果限制并发解码")
         self.reject("tech-design", "重新独立评审", tech_grade="light", technical_decisions=[changed])
-        self.accept("tech-design", tech_grade="standard", technical_decisions=[changed])
+        self.accept("tech-design", tech_grade="standard", technical_decisions=[changed],
+                    repairs={"TR-01": "改为分页释放"})
         self.assertEqual(self.action()["stage"], "tech-review")
+        self.assertEqual(self.action()["parallel_review"]["review"]["mode"], "verify")
         self.reject("tech-review", "已被推翻", decision_updates=[REFUTED])
-        self.accept("tech-review")
+        self.accept("tech-review", files={name: "评审结论：通过\nTR-01 已修正"}, resolved={"TR-01": "分页释放后峰值符合预算"})
         self.reject("design-challenge", "已被推翻", decision_updates=[REFUTED])
-        self.accept("design-challenge", "fail", files={"quality/design-challenge.md": "方案结论：需修改后重新挑战"})
+        self.accept("design-challenge", "fail", files={"quality/design-challenge.md": "方案结论：需修改后重新挑战\nDC-01 分页时序"},
+                    blocking_issues=[dict(issue, id="DC-01", change="新分页方案导致跨页结果重复")])
         self.assertNotIn("tech-review", self.state()["completed"])
         self.assertEqual(len(self.state()["technical_decisions"]["assessments"]), 2)
 

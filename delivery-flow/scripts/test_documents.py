@@ -144,15 +144,17 @@ class DocumentTest(FlowCase):
         self.start()
         self.advance("tech-design", tech_grade="standard")
         self.assertTrue(self.advance("tech-review")[0])
-        rejected = {"quality/design-challenge.md": "方案结论：需修改后重新挑战"}
-        self.assertTrue(self.advance("design-challenge", "fail", files=rejected)[0])
+        rejected = {"quality/design-challenge.md": "方案结论：需修改后重新挑战\nDC-01 缺少上限"}
+        self.assertTrue(self.advance("design-challenge", "fail", files=rejected,
+                                     blocking_issues=[{"id": "DC-01", "severity": "P0", "open": True}])[0])
         name = "engineering/volvra-tech-design.md"
         self.write(name, "已调整")
         action = self.action()
         self.assertEqual(action["stage"], "tech-design")
         self.assertNotIn(name, action["inputs"])
-        self.assertTrue(self.advance("tech-design", tech_grade="standard", files={**HAPPY["tech-design"], name: "已调整"})[0])
-        self.assertEqual(self.action()["stage"], "tech-review")
+        self.assertTrue(self.advance("tech-design", tech_grade="standard", repairs={"DC-01": "限制峰值"},
+                                     files={**HAPPY["tech-design"], name: "已调整"})[0])
+        self.assertEqual(self.action()["stage"], "design-challenge")
         self.write("prd.md", PRD + "改动")
         self.assertEqual(self.action()["target"], "requirements")
 

@@ -47,6 +47,7 @@ import quality_feedback
 import technical_decisions
 import red_lines
 import red_line_review
+import review_cycle
 from flow_git import FlowError, GitOps
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -487,6 +488,7 @@ class Flow:
             "documents": {"version": 1, "records": [], "objects": {}},
             "evidence": {"version": 1, "runs": {}},
             "design_guards": {"version": 2},
+            "review_cycle": {},
             "engineering": engineering_quality.initial(),
             "quality": {"version": 2, "defects": {}},
             "completed": [], "runs": {}, "attempts": {}, "loops": {},
@@ -722,8 +724,18 @@ class Flow:
                 engineering_quality.check_branch(rid, self.git)
             except engineering_quality.BranchError as exc:
                 return {**base, "action": "branch-required", "stage": stage, "reason": str(exc)}
-        attempt = state["runs"].get(stage, 0) + 1
         self.check_handoff(state)
+        action = self.stage_action(rid, state, base, cfg)
+        if (review_cycle.enabled(state) and stage == "tech-review"
+                and len(state["review_cycle"]["design"]["queue"]) == 2):
+            other = "design-challenge"
+            action["parallel_review"] = self.stage_action(
+                rid, {**state, "stage": other}, base, self.stage_config(other, state["flags"]))
+        return action
+
+    def stage_action(self, rid, state, base, cfg):
+        stage = state["stage"]
+        attempt = state["runs"].get(stage, 0) + 1
         inputs = self.inputs(state)
         if stage == "knowledge-capture" and state.get("knowledge_usage"):
             write_json(self.req_dir(rid) / "knowledge/feedback.json", knowledge_flow.capture(state))
@@ -807,6 +819,7 @@ class Flow:
                 red_line_review.dispatch(action, state)
         if "engineering" in state:
             engineering_quality.dispatch(action, state, cfg)
+        review_cycle.dispatch(action, state)
         return action
 
     def inputs(self, state):
@@ -849,8 +862,13 @@ class Flow:
         outputs = self.required_artifacts(self.stage_config(state["stage"], state["flags"]), state["flags"])
         versions = self.stage_versions(state)
         # 退回时原阶段不在 completed 中，仍要核对交给下一阶段的评审和验收意见。
-        for rel in state.get("feedback", []):
-            if rel in ("acceptance.md", engineering_quality.REVIEW, engineering_quality.BUILD):
+        protected = set(state.get("feedback", []))
+        if review_cycle.enabled(state):
+            # 评审未收齐或只需一方复验时，另一份报告仍是后续交接依据。
+            protected.update(review_cycle.protected_reports(state))
+        for rel in protected:
+            if (rel in ("acceptance.md", engineering_quality.REVIEW, engineering_quality.BUILD)
+                    or (review_cycle.enabled(state) and rel in review_cycle.REPORTS.values())):
                 record = next((r for r in reversed(state["documents"]["records"]) if rel in r["files"]), None)
                 if not record:
                     raise FlowError(f"{rel} 缺少交付记录，请核对文档历史")
@@ -938,6 +956,8 @@ class Flow:
                 receipt = receipt_protocol.read_receipt(path)
                 errors = (receipt_protocol.format_errors(self.req_dir(rid), cfg, receipt)
                           if receipt_protocol.structured(state) else [])
+                if not errors:
+                    errors = review_cycle.report_errors(self.req_dir(rid), state, stage, receipt)
             except (ValueError, OSError) as exc:
                 errors = [f"无法读取回执或报告：{exc}"]
             malformed = bool(errors) and receipt_protocol.structured(state)
@@ -947,7 +967,8 @@ class Flow:
                 candidate["runs"][stage] = attempt
                 errors = self.validate_receipt(rid, candidate, stage, cfg, receipt)
                 if not errors and "mode" in state:
-                    errors = technical_decisions.update(candidate, receipt, now_text())
+                    errors = technical_decisions.update(candidate, receipt, now_text(),
+                                                        review_ids=review_cycle.decision_ids(candidate, stage))
                     if not errors:
                         try:
                             red_lines.validate(self.req_dir(rid), candidate, receipt)
@@ -956,6 +977,7 @@ class Flow:
                 if not errors:
                     try:
                         engineering_quality.validate(self.req_dir(rid), candidate, receipt, self.git)
+                        review_cycle.validate(self.req_dir(rid), candidate, receipt)
                     except (OSError, ValueError) as exc:
                         errors = [f"工程质量校验失败：{exc}"]
         if errors:
@@ -1034,8 +1056,11 @@ class Flow:
                         flags["red_line_checks"] = bool(receipt["design_guards"]["red_lines"])
             self.record_stage_documents(rid, state, stage, cfg, verdict)
         pause_reason = None
+        review_return = None
         if verdict == "needs-human":
             pause_reason = "本阶段需要人决定"
+        elif review_cycle.enabled(state) and stage in red_lines.REVIEWS:
+            pause_reason, review_return = review_cycle.finish_design(state, self.stages["tech-design"]["max_loops"])
         elif verdict == "fail" and not cfg.get("fail_continues"):
             state["loops"][stage] = state["loops"].get(stage, 0) + 1
             exceeded = state["loops"][stage] > cfg.get("max_loops", 2)
@@ -1082,6 +1107,8 @@ class Flow:
                     state["status"] = "awaiting-decision"
                 else:
                     state["stage"] = following
+                if stage == "tech-design" and flags.get("tech_review") and review_cycle.enabled(state):
+                    state["stage"] = state["review_cycle"]["design"]["queue"][0]
                 if "mode" not in state and stage == "tech-design" and flags["tech_grade"] == "full":
                     pause_reason = "完整级技术方案需要人确认"
         usage = state.get("knowledge_usage", [])
@@ -1096,6 +1123,8 @@ class Flow:
                               "needs_answer": verdict == "needs-human" or bool(decisions)
                                               or bool(usage and usage[-1].get("needs_review")), "since": now_text()}
         event = {"stage": stage, "result": verdict, "commit": receipt.get("commit"), "decisions": decisions}
+        if review_return is not None:
+            event["review_return"] = review_return
         if receipt_protocol.structured(state) and verdict != "needs-human" and receipt.get("conclusions"):
             event["conclusions"] = receipt["conclusions"]
         self.append_history(state, event)
@@ -1371,7 +1400,12 @@ class Flow:
             state["decision"] = decision_text
         if stage:
             state["attempts"][stage] = 0
-            state["loops"][stage] = 0
+            if review_cycle.enabled(state) and state["stage"] == "tech-design" and state["review_cycle"].get("design"):
+                # 普通暂停不能重置同一需求修订的返工次数。
+                if state["loops"].get("tech-design", 0) > self.stages["tech-design"]["max_loops"]:
+                    state["loops"]["tech-design"] = 0
+            else:
+                state["loops"][stage] = 0
         if decision_text:
             path = self.flow_dir(rid) / DECISIONS_NAME
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -1438,6 +1472,8 @@ class Flow:
         state["flags"].pop("red_line_checks", None)
         if red_lines.active(state):
             state["design_guards"].pop("executors", None)
+        if review_cycle.enabled(state):
+            review_cycle.reset(state)
         state["baselines"].pop("tech", None)
         if target == "tech":
             state.update(status="running", stage="tech-design",

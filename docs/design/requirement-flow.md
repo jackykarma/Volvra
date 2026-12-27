@@ -37,7 +37,7 @@
 
 [查看交互版](../diagrams/requirement-flow/requirement-flow.html)
 
-图中展示有界面需求的主要路径。完整阶段及适用条件见下表。无界面需求从入口进入技术方案，质量验证后直接做产品验收。新需求采用标准级或完整级方案时，先进行独立工程评审，再由质量团队独立挑战。轻量方案跳过这两个阶段。
+图中展示有界面需求的主要路径。完整阶段及适用条件见下表。无界面需求从入口进入技术方案，质量验证后直接做产品验收。新需求采用标准级或完整级方案时，工程与质量独立评审同一版方案，可并行执行。收齐意见后集中修改，按原编号验证修复。轻量方案跳过这两个阶段。详见[评审与修复验证](design-guards.md#一轮评审和修复验证)。
 
 系统由四部分组成：
 
@@ -138,7 +138,7 @@
 
 技术方案回执交 `technical_decisions`。后续收到 `decision_field=decision_updates` 的阶段按编号追加结果、归因和证据。脚本生成两份可重建的档案，保留原始选择、修订理由、构建和验证历史。未验证的选择不计入成功。字段和完整示例见[技术决策档案](technical-decisions.md)。
 
-`next` 返回 `quality` 时，按[用例评审与缺陷追踪](quality-gates.md)补齐交接材料。独立评审先看 `inputs`，写完风险再看 `review_inputs`。验证时 `blocking_issues` 只登记新单。工程按 `quality.fix_ids` 逐单提交 `fixes`，质量按 `quality.retest_ids` 逐单给出结论。旧需求沿用原有交接方式。
+`next` 返回 `quality` 时，按[用例评审与缺陷追踪](quality-gates.md)补齐交接材料。全量评审先看 `inputs`，写完风险再看 `review_inputs`。验证时 `blocking_issues` 只登记新单。工程按 `quality.fix_ids` 逐单提交 `fixes`，质量按 `quality.retest_ids` 逐单给出结论。旧需求沿用原有交接方式。
 
 `quality.version=2` 时，按[质量团队交接与验收](quality-delivery.md)登记专业任务及会话标识。`next` 列出本轮可执行任务，报告和上游摘要均匹配后才能完成交接。产品验收后独立复核，通过后才进入准出评估。
 
@@ -146,7 +146,7 @@
 
 字段说明
 
-- `verdict`：`pass`、`fail` 或 `needs-human`。`fail` 走打回路径，`needs-human` 转为暂停。
+- `verdict`：`pass`、`fail` 或 `needs-human`。`fail` 走打回路径，方案评审先收齐同版意见，`needs-human` 转为暂停。
 - `human_decisions`：本阶段产生的、需要人拍板的事项，每项写摘要和简报位置。非空时，脚本把流程转为暂停，与 `verdict` 无关。
 - `isolation`：要求隔离的阶段必须填写，取值为 `isolated` 或 `degraded`。`degraded` 的含义见第 9 节。
 
@@ -269,7 +269,7 @@ Cursor 源清单列出公共、总控和团队技能目录。安装脚本先检�
 | 编号 | 问题 | 决定 |
 | :--- | :--- | :--- |
 | 1 | 总控放在哪里 | 主会话加载 `delivery-flow/skills/volvra-flow-owner/SKILL.md` |
-| 2 | 重试上限 | 同一阶段出现 `gate-fail` 后可补交 2 次，`format-error` 不计入重试。阶段返回 `fail` 时另按 `max_loops` 计数。验证和体验走查各可打回 3 次，经验沉淀可补交 1 次，准出评估直接进入沉淀，其余阶段各 2 次 |
+| 2 | 重试上限 | 同一阶段出现 `gate-fail` 后可补交 2 次，`format-error` 不计入重试。阶段返回 `fail` 时另按 `max_loops` 计数。新需求的工程评审和质量挑战共用 2 次方案返工额度。验证和体验走查各可打回 3 次，经验沉淀可补交 1 次，准出评估直接进入沉淀，其余阶段各 2 次 |
 | 3 | 隔离降级时是否继续 | 严格要求隔离的评审无法隔离时暂停。允许降级的阶段须在报告中注明限制，准出时按第 6 节处理 |
 | 4 | 代码提交位置 | 每个需求使用独立分支 `artifact/<需求标识>` |
 | 5 | 测试规划与技术方案是否并行 | 串行。技术方案及适用的评审、挑战通过后再做测试规划 |
@@ -290,6 +290,7 @@ Cursor 源清单列出公共、总控和团队技能目录。安装脚本先检�
 | :--- | :--- |
 | 总控与五个团队的派发规则 | [总控技能](../../delivery-flow/skills/volvra-flow-owner/SKILL.md)和 [stages.json](../../delivery-flow/stages.json) 定义执行者、产物、隔离要求和回环上限。[安装测试](../../scripts/test_install_plugin.py)检查两个宿主的技能清单和 Owner 入口 |
 | 半自动与全自动流程 | [flow.py](../../delivery-flow/scripts/flow.py) 管理确认、修订、打回、重试和暂停。[模式测试](../../delivery-flow/scripts/test_modes.py)覆盖跨会话继续、修订和旧状态兼容 |
+| 评审与修复验证 | [评审调度](../../delivery-flow/scripts/review_cycle.py)收齐双方意见并派发复验。[评审测试](../../delivery-flow/scripts/test_review_cycle.py)覆盖独立交接、集中修改、漏验和旧需求兼容 |
 | 阶段回执 | [回执校验脚本](../../delivery-flow/scripts/receipt_protocol.py)按产物路径核对新需求的 JSON 结论。旧协议的在途需求和入口 PRD 评审仍读取报告结论行。[回执测试](../../delivery-flow/scripts/test_receipt_protocol.py)覆盖格式错误和报告与回执不一致的情形 |
 | 知识投递和经验沉淀 | [命令行集成测试](../../delivery-flow/scripts/test_flow_cli.py)在临时 Git 仓库中调用 `flow.py` 和 `kb.py`，用样例产物验证自动流程能否走到 `awaiting-decision`。投递规则见[项目知识库设计](data-layer.md) |
 

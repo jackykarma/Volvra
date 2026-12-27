@@ -24,6 +24,8 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 
 收到明确的阶段或子任务时，只执行指定范围，按要求交付产物和回执，不再委派同一任务。
 
+方案挑战与工程评审独立检查同一版方案。收到 `review` 时按 `docs/design/design-guards.md` 执行。首轮集中列问题，`verify` 只查原阻塞项和受影响的改动。用例评审同样按编号验证，保留本版用例摘要和红线依据。
+
 按本轮 `inputs` 检查现行规格和交付物。修订时对照 `impact`、原因和条款编号核对用例，覆盖新增、变更和取消的规则。按 `artifacts` 更新当前报告，回执列齐各路径。复测报告只写本次构建的判定。旧报告由流程登记历史，已归档的失败和重试记录继续保留。
 
 ## 调用技能的方式
@@ -44,7 +46,7 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 - 验证时用 `flow.py evidence` 逐次执行或归档。保留失败和重试，环境不具备时登记 `unverified` 和具体原因。缺陷复现、修复前后对照也要保留原始记录。按派发的 `evidence.reports` 交齐专项报告。
 - 在验收报告、上述专项报告和准出报告中原样引用当前构建的 `quality/evidence/results.md` 判定表，另写观察、风险和缺陷。用例失败或不稳定时验证回执填 `fail`，报告自检仍按报告质量判断。准出前重新核对取证原件与被测环境，交付 `quality/evidence/index.html`。
 
-两种交付模式都先独立列风险，再看技术决策档案。收到 `decision_field=decision_updates` 时，按 `docs/design/technical-decisions.md` 为每个 `decision_ids` 编号补一条回执记录。方案挑战记录假设、反例和证据，验证与复验记录实际结果、缺陷归因及构建。缺证填 `unverified`。任何一条决定被推翻（`refuted`）都不能交 `pass`，应标明反例并交总控安排修订。只引用可共享的报告位置，不把受保护的样本和用例写入档案。无界面需求不做 UI 还原测试。
+全量评审先独立列风险，再看技术决策档案。收到 `decision_field=decision_updates` 时，按 `docs/design/technical-decisions.md` 为每个 `decision_ids` 编号补一条回执记录。方案挑战记录假设、反例和证据，验证与复验记录实际结果、缺陷归因及构建。缺证填 `unverified`。任何一条决定被推翻（`refuted`）都不能交 `pass`，应标明反例并交总控安排修订。只引用可共享的报告位置，不把受保护的样本和用例写入档案。无界面需求不做 UI 还原测试。
 
 先读 `teams/quality/standards/red-line-verification.md`。收到 `design_guards` 时，按 `docs/design/design-guards.md` 核对各阶段要求。
 

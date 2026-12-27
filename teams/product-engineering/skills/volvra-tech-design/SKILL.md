@@ -81,7 +81,7 @@ description: 编写技术方案、实现方案或比较技术选型。按新项�
 
 ### 7. 自检
 
-按标准第四节自检并处理阻塞项。标准级和完整级先交独立工程评审 `volvra-tech-design-review`，通过后再交质量团队 `volvra-tech-design-challenge`。两次均须隔离作者上下文。方案作者只交方案和回执，不替后续阶段签结论。旧流程按派发顺序执行。
+按标准第四节自检并处理阻塞项。标准级和完整级交工程与质量各自独立评审同一版方案。收到 `review.mode=repair` 时，合并同因问题，修订原方案和必要的决定，按全部原编号在回执 `repairs` 中写明改动位置和依据。涉及核心架构或数据安全边界变化时，用 `review_impact` 写明影响范围。作者不代签复验。
 
 中文正文按 `.agents/skills/humanizer-zh/SKILL.md` 润色。需要画架构图、时序图时，先读 `.agents/skills/doc-diagrams/SKILL.md`。
 

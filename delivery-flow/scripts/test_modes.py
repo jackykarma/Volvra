@@ -372,12 +372,16 @@ class ModeTest(FlowCase):
                 self.advance("tech-design", tech_grade="full")
         self.assertEqual(self.action()["stage"], "tech-review")
         self.assertEqual(self.action()["decision_ids"], ["TD-001"])
-        self.assertIn("engineering/technical-decisions.json", self.action()["inputs"])
+        self.assertIn("engineering/technical-decisions.json", self.action()["review_inputs"])
         self.assertTrue((self.req / "engineering/technical-decisions.md").exists())
         self.assertFalse(self.advance("tech-review", decision_updates=[])[0])
         self.assertTrue(self.advance("tech-review")[0])
         archive = flow.load_json(self.req / "engineering/technical-decisions.json")
-        self.assertEqual(len(archive["decisions"][0]["updates"]), 1)
+        self.assertEqual(archive["decisions"][0]["updates"], [])
+        self.assertTrue(self.advance("design-challenge")[0])
+        archive = flow.load_json(self.req / "engineering/technical-decisions.json")
+        self.assertEqual([u["stage"] for u in archive["decisions"][0]["updates"]],
+                         ["tech-review", "design-challenge"])
 
     def test_decision_log_preserves_first_choice_across_rejection_fix_and_retest(self):
         self.start_legacy(auto=False)

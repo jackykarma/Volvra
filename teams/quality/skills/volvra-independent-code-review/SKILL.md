@@ -7,6 +7,8 @@ description: 独立代码与架构审查。与作者隔离，从 Spec 和用户�
 
 研发团队已经有自己的代码评审（`volvra-code-review`），质量团队的审查不是再做一遍。研究显示，不加引导的代码审查发现的问题大多是可维护性问题，功能缺陷少于预期（见 `teams/quality/deepthinking/04-beyond-passing-tests.md`）。本技能专门找测试难以覆盖、出事后果严重的问题，并且要与作者隔离：不从作者的总结出发，不被作者的解释说服，结论可以打回。
 
+同一需求修订内，首轮一次列齐已知阻塞项。缺陷修复后的代码审查只检查原反例、修复差异及直接受影响路径，核对本次构建证据。履行用例、红线专项及缺陷复验要求。
+
 合格标准见 `teams/quality/standards/independent-review-standard.md`（下称“标准”），判定依据见 `teams/quality/deepthinking/03-shift-left-and-independence.md`、`04-beyond-passing-tests.md` 和 `06-who-checks-quality.md`。开始前先读标准。
 
 ## 输入与输出

@@ -274,9 +274,12 @@ class EngineeringTest(FlowCase):
         self.reject("implementation", "新提交")
         self.git.head = C2
         self.accept("implementation", commit=C2, measurements={"nesting": 0})
+        self.assertEqual(self.action()["review"], {"mode": "verify", "previous_commit": C1})
+        self.assertEqual(tuple(self.action()["engineering"]["questions"]), ("复验范围",))
         self.reject("engineering-review", "隔离", commit=C2, executor="first")
         self.reject("engineering-review", "阻塞项", commit=C2, executor="second")
-        self.accept("engineering-review", files=with_issue(False), commit=C2, executor="second",
+        self.accept("engineering-review", files={REVIEW: "提交号：{commit}\n评审结论：通过\n复验范围：ENG-01 恢复与清理时序"},
+                    commit=C2, executor="second",
                     resolved={"ENG-01": "逆序操作已验证，恢复后未删除"})
         eng = self.flow.metrics(RID)["engineering"]
         self.assertEqual([r["commit"] for r in eng["trend"]], [C1, C2])

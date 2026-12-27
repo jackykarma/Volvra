@@ -28,6 +28,8 @@ description: 产品化工程师团队 Owner。负责存量调查、新工程架�
 
 进入 `tech-review` 阶段时只执行 `volvra-tech-design-review`。评审者不得参与方案编写、继承作者对话或代改方案。隔离上下文由总控安排。不能隔离就报告阻塞，不得以作者自审代替。
 
+收到 `review` 时按 `docs/design/design-guards.md` 处理。首轮一次列齐阻塞项。`repair` 集中修订，`verify` 只验证原问题及受影响的选择，不另建中间报告。工程代码复验按 `engineering.questions` 核对差异。
+
 收到 `stage=engineering-review` 时只执行 `volvra-engineering-code-review`。代码作者、独立工程评审者、QA 验证及审查者三方隔离。每轮工程评审都使用全新会话，不得复用参与设计、开发、修复或前轮评审的上下文。只用派发材料、待评代码、相关测试和可核实证据，不能隔离就报告阻塞。
 
 ### 工程阶段的交接
@@ -38,10 +40,10 @@ description: 产品化工程师团队 Owner。负责存量调查、新工程架�
 | --- | --- | --- |
 | `tech-design` | 新项目根据平台、规模和首条路径设计，存量先测基线，混合项目区分宿主和新模块。用 `volvra-code-design` 明确职责、依赖、简化备选、时序和验证。约定项目指标、上限与可执行检查命令 | 在原技术方案之外交 `code-design.md`，引用相同的技术决定 |
 | `implementation` / `fix` | 按派发范围实现或修复，用 `volvra-unit-testing` 验证。先同步基准，再用 `volvra-code-simplification` 简化，最后用 `volvra-code-review` 自审。对最终提交复测并与方案基线比较 | 交同一提交的 `simplification.md` 和 `volvra-code-review.md`，列出未消解的工程问题和复验线索。不得提前交付构建或签独立结论 |
-| `engineering-review` | 独立核对完整候选提交，逐项复验未解决问题，按编号区分阻塞项和技术债 | 只交 `engineering-review.md`。存在未解决阻塞项时退回 |
+| `engineering-review` | 首轮核对完整候选提交，复验只查未解决问题及提交差异，按编号区分阻塞项和技术债 | 只交 `engineering-review.md`。存在未解决阻塞项时退回 |
 | `build-check` | 确认本提交已通过独立工程代码评审。先用 `volvra-merge-check` 核对主干变化，再用 `volvra-build-self-check` 实跑计划内检查和工程自测 | 交 `build-readiness.md` 及本轮真实证据。通过后总控才派发 QA 的 `verification` |
 
-工程代码评审或提测检查打回时，回到原 `implementation` 或 `fix`，修复后提交新版本，重新简化、自审、独立评审和提测检查。作者只能提供修复证据，由独立评审者确认工程问题是否解决。QA 缺陷按下文另行复验。关键决定或红线需要变化时先修订方案。
+工程代码评审或提测检查打回时，回到原 `implementation` 或 `fix`，修复后提交新版本，简化、自审后独立验证修复及影响，再做提测检查。作者只能提供修复证据，由独立评审者确认工程问题是否解决。QA 缺陷按下文另行复验。关键决定或红线需要变化时先修订方案。
 
 工程团队对新增行为、行为变更和缺陷修复强制执行测试驱动开发（TDD）。每片先写测试并看到预期断言失败，再写最少实现使其通过，最后简化并复测。未看到预期失败就停止写实现。纯重构和范围有限的例外按编码标准 D7 处理。收到 `engineering.tdd` 时按工程质量契约用 `engineering_tdd.py` 实跑取证，在通过回执交 `tdd`。独立调用也要交命令、失败原因和复测结果。旧流程沿用派发的回执格式。
 
@@ -88,7 +90,7 @@ description: 产品化工程师团队 Owner。负责存量调查、新工程架�
 `volvra-tech-design` 按 `teams/product-engineering/standards/tech-design-standard.md` 从高到低判定。先看实际影响，调查或实验改变结论时重新定级。
 
 - 任一单向门决定或适用红线定为完整级。逐项写明防护、验证和执行授权。
-- 跨模块、改共享模块或接口、新增依赖、性能、并发、关键预研、新增埋点、选用止损措施等至少标准级。标准级和完整级先由独立工程评审者执行 `volvra-tech-design-review`，通过后再由质量团队执行 `volvra-tech-design-challenge`。两者各用独立上下文。旧流程沿用实际派发的阶段和回执。
+- 跨模块、改共享模块或接口、新增依赖、性能、并发、关键预研、新增埋点、选用止损措施等至少标准级。标准级和完整级由独立工程评审者执行 `volvra-tech-design-review`，质量团队对同版方案执行 `volvra-tech-design-challenge`。两者各用独立上下文。旧流程沿用实际派发的阶段和回执。
 - 轻量仅限可撤回的局部改动，且不改接口、数据，无上述风险。写清范围、影响和验证即可。
 
 接口与数据契约交 `volvra-api-design`。关键假设缺证据时用 `volvra-technical-spike`。按风险调用 `volvra-data-safety-design`、`volvra-privacy-security-design`。用 `volvra-observability-design` 分别判断产品和技术埋点需求，用 `volvra-resilience-design` 选择停用、降级或灾备措施。结论并入同一方案，已有证据直接引用。
