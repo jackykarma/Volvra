@@ -61,6 +61,75 @@ class GuardsTest(FlowCase):
         self.assertIn("engineering/investigation.md", self.action()["inputs"])
         self.assertEqual(self.flow.metrics(RID)["design_guards"]["red_lines"], design["red_lines"])
 
+    def test_prd_project_references_do_not_mask_the_last_global_rule(self):
+        prd = PRD + ("\n- 适用红线：R01、R02、R03、R04、R05、R07、R08；项目红线 "
+                     "KB-architecture-0002、KB-architecture-0003\n- 判断：R06 不适用。\n")
+        self.write("prd.md", prd)
+        self.assertEqual(self.flow.start(RID, False, False), [])
+        self.flow.resume(RID, "确认", "requirements")
+        confirmed = self.state()["confirmations"]
+        rules = dict.fromkeys(("R01", "R02", "R03", "R04", "R05", "R07"), "TD-001")
+        self.reject("tech-design", "技术方案未覆盖 PRD 红线 ['R08']", tech_grade="full",
+                    design_guards=dict(SAFE, red_lines=rules))
+        rules["R08"] = "TD-001"
+        self.accept("tech-design", tech_grade="full", design_guards=dict(SAFE, red_lines=rules))
+        self.assertEqual(self.action()["design_guards"]["red_lines"], rules)
+        self.assertEqual(self.state()["confirmations"], confirmed)
+        self.assertEqual(flow.read_text(self.req / "prd.md"), prd)
+
+    def test_prd_red_line_errors_block_preflight_and_start_before_confirmation(self):
+        self.write("prd.md", PRD + "\n- 适用红线：R01、R09\n")
+        errors, _ = self.flow.preflight(RID)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("R09", errors[0])
+        self.assertIn("R01 至 R08", errors[0])
+        self.assertEqual(self.flow.start(RID, False, False), errors)
+        self.assertFalse(self.flow.state_path(RID).exists())
+        self.assertEqual(self.git.branches, [])
+
+    def test_prd_red_line_errors_identify_the_field_and_bad_value(self):
+        for value, detail in (
+            ("R1", "R1"), ("R01、R01", "重复"), ("", "空"),
+            ("R01\n- 适用红线：R02", "一行"), ("R01；不含 R02", "不含"),
+            ("R01、、R02", "空"), ("R01；项目红线：", "空"),
+            ("R01、KB-architecture-0002", "判断段"),
+            ("R01；项目红线 KB-architecture-0002、KB-architecture-0002", "重复"),
+            ("R01；项目红线 KB-architecture-002", "KB-architecture-002"),
+            ("R01；项目红线 KB-architecture-0002、R08", "R08"),
+        ):
+            with self.subTest(value=value):
+                self.write("prd.md", PRD + "\n- 适用红线：" + value + "\n")
+                errors = self.flow.check_entry(RID)
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn("适用红线", errors[0])
+                self.assertIn(detail, errors[0])
+
+    def test_prd_field_format_cannot_hide_an_unknown_rule(self):
+        for line in ("- **适用红线**：R09", "- **适用红线：** R09", "- 适用红线 R09", "适用红线：R09"):
+            with self.subTest(line=line):
+                self.write("prd.md", PRD + "\n" + line + "\n")
+                errors = self.flow.check_entry(RID)
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn("适用红线", errors[0])
+                self.assertIn("R09", errors[0])
+
+    def test_prd_separate_project_constraints_and_judgments_are_not_global_rules(self):
+        self.write("prd.md", PRD + "\n- 适用红线：R01\n- 判断：R08 不适用。\n"
+                   "- 项目红线：不得修改原件（KB-architecture-0002）。\n")
+        self.start()
+        self.accept("tech-design", tech_grade="full", design_guards=SAFE)
+        self.assertEqual(self.action()["design_guards"]["red_lines"], {"R01": "TD-001"})
+
+    def test_prd_rule_separators_and_project_notes_are_not_case_syntax(self):
+        self.write("prd.md", PRD + "\n- 适用红线: R01, R02，R03 R04; 项目红线: KB-architecture-0002\n")
+        self.start()
+        rules = dict.fromkeys(("R01", "R02", "R03", "R04"), "TD-001")
+        self.reject("tech-design", "R01 至 R08", tech_grade="full",
+                    design_guards=dict(SAFE, red_lines={**rules, "KB-architecture-0002": "TD-001"}))
+        self.accept("tech-design", tech_grade="full", design_guards=dict(SAFE, red_lines=rules))
+        with self.assertRaisesRegex(ValueError, "红线编号"):
+            flow.red_lines.case_fields("TC-01", "- 红线：R01；项目红线 KB-architecture-0002", {"data"}, "P0")
+
     def test_review_isolated_unique_and_repeated_after_rejection(self):
         self.start()
         self.accept("tech-design", tech_grade="standard")

@@ -351,6 +351,11 @@ class Flow:
         if not prd_path.is_file():
             return errors + ["缺少 prd.md"]
         prd = read_text(prd_path)
+        if not state or red_lines.active(state):
+            try:
+                red_lines.prd_rules(prd)
+            except ValueError as exc:
+                errors.append(str(exc))
         allowed = ("已确认", "AI 已确认" if auto else "待确认")
         status = re.search(r"状态\**[ \t]*[：:]\**[ \t]*([^｜|*\r\n]+)", "\n".join(prd.splitlines()[:15]))
         if not status or status.group(1).strip() not in allowed:

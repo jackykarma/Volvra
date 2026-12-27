@@ -98,6 +98,49 @@ def _ids(text, field, label):
     return ids
 
 
+def _prd_ids(value, label):
+    value = value.strip()
+    if not value:
+        raise ValueError(f"{label}不能为空，无适用项时省略该字段")
+    ids = re.split(r"\s*[,，、；;]\s*|\s+", value)
+    if not all(ids):
+        raise ValueError(f"{label}含空编号，请用顿号分隔编号")
+    unique = set(ids)
+    if len(ids) != len(unique):
+        raise ValueError(f"{label}编号重复，请核对“{value}”")
+    return unique
+
+
+def prd_rules(text):
+    """项目红线留在 PRD 中供评审核对，只有全局编号要与回执的 red_lines 比对。"""
+    rules = set()
+    for number, line in enumerate(text.lstrip("\ufeff").splitlines(), 1):
+        if "适用红线" not in line:
+            continue
+        line = re.sub(r"\*\*(适用红线[：:]?)\*\*", r"\1", line)
+        field = re.match(r"^\s*(?:[-*+]\s*)?适用红线\s*[：:](.*)$", line)
+        label = f"PRD 第 {number} 行的适用红线"
+        if not field:
+            if re.match(r"^\s*[-*+]\s*适用红线(?:\s|$)", line):
+                raise ValueError(f"{label}缺少冒号，请核对“{line.strip()}”")
+            continue
+        if rules:
+            raise ValueError(f"{label}重复声明，请将适用编号合写在一行")
+        # 兼容已确认的“R08；项目红线 KB-architecture-0002”，不能截掉分号后的未知内容。
+        parts = re.split(r"[；;]\s*项目红线(?:\s*[：:]|\s+|$)", field[1], maxsplit=1)
+        rules = _prd_ids(parts[0], label)
+        unknown = rules - RULES.keys()
+        if unknown:
+            raise ValueError(f"{label}含未知编号“{'、'.join(sorted(unknown))}”。"
+                             "只填 R01 至 R08，项目红线和说明另写在判断段")
+        if len(parts) == 2:
+            refs = _prd_ids(parts[1], f"{label}中的项目红线")
+            invalid = sorted(ref for ref in refs if not re.fullmatch(r"KB-[a-z]+-[0-9]{4}", ref))
+            if invalid:
+                raise ValueError(f"{label}中的项目红线编号“{'、'.join(invalid)}”无效，应为 KB-<领域>-<四位序号>")
+    return rules
+
+
 def check_design(req, state, receipt):
     if receipt["tech_grade"] == "light" and state["flags"].get("tech_review"):
         raise ValueError("标准或完整方案被打回后须重新独立评审，不可改报 light")
@@ -123,7 +166,7 @@ def check_design(req, state, receipt):
         if not isinstance(decision, str) or decision not in decisions:
             raise ValueError(f"{rule} 缺少有效保护决策")
     prd = (req / "prd.md").read_text(encoding="utf-8-sig")
-    missing = set(_ids(prd, "适用红线", "PRD")) - rules.keys()
+    missing = prd_rules(prd) - rules.keys()
     if missing:
         raise ValueError(f"技术方案未覆盖 PRD 红线 {sorted(missing)}")
     spike = design.get("spike")
