@@ -31,10 +31,12 @@ from datetime import datetime
 from functools import wraps
 from pathlib import Path
 
+import receipt_protocol
+from receipt_protocol import evaluate_conclusion
 import defect_tracking
 import document_history
 import engineering_evidence
-import engineering_metrics
+import flow_reporting
 import engineering_quality
 import knowledge_flow
 import product_records
@@ -45,6 +47,7 @@ import quality_feedback
 import technical_decisions
 import red_lines
 import red_line_review
+from flow_git import FlowError, GitOps
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_CONFIG = SCRIPT_DIR.parent / "stages.json"
@@ -63,7 +66,6 @@ RETIRED_CLAUSE = re.compile(
 )
 COMMIT_PATTERN = re.compile(r"[0-9a-f]{7,40}")
 RESULT_PATTERN = re.compile(r"通过|未验证")
-PLACEHOLDER_SEPARATOR = " / "
 EMPTY_CELLS = ("", "-", "—")
 KNOWLEDGE_DIR = ".volvra/knowledge"
 KB_SCRIPT = TEAMS_DIR / "knowledge-data" / "scripts" / "kb.py"
@@ -74,10 +76,6 @@ PROFILE_BUILD_SECTION = "二"
 PROFILE_TEST_SECTION = "八"
 
 
-class FlowError(Exception):
-    """流程命令无法执行时抛出，main 会把它转成失败输出。"""
-
-
 def owner_skill_path(owner):
     """直接定位团队定义，插件安装后不依赖项目级符号链接。"""
     matches = [path for path in TEAMS_DIR.glob(f"*/skills/{owner}/SKILL.md") if path.is_file()]
@@ -86,105 +84,8 @@ def owner_skill_path(owner):
     return matches[0]
 
 
-class GitOps:
-    """通过 git 命令检查提交和创建需求分支。"""
-
-    def __init__(self, root):
-        self.root = Path(root)
-
-    def _run(self, *args):
-        return subprocess.run(["git", *args], cwd=self.root, capture_output=True, encoding="utf-8", errors="replace")
-
-    def commit_exists(self, sha):
-        return self._run("cat-file", "-e", f"{sha}^{{commit}}").returncode == 0
-
-    def current_branch(self):
-        ref = self._run("symbolic-ref", "--quiet", "HEAD")
-        if ref.returncode == 1:
-            return None
-        if ref.returncode or not ref.stdout.startswith("refs/heads/"):
-            raise FlowError("无法确定当前分支，请运行 git status 核对仓库状态")
-        return ref.stdout.strip().removeprefix("refs/heads/")
-
-    def clean_head(self, branch=None, *, tracked_only=False):
-        """工作流只会在 workspace 下写入材料。其他代码、配置和测试必须已提交。"""
-        refs = ["HEAD^{commit}"]
-        if branch:
-            refs.append(f"refs/heads/{branch}^{{commit}}")
-        head = self._run("rev-parse", *refs)
-        untracked = "no" if tracked_only else "normal"
-        status = subprocess.run(["git", "status", "--porcelain", "-z", f"--untracked-files={untracked}",
-                                 "--", ".", ":(exclude)workspace"], cwd=self.root, capture_output=True)
-        commits = head.stdout.splitlines()
-        if head.returncode or len(commits) != len(refs) or status.returncode or status.stdout:
-            raise ValueError("无法确定当前提交或工作区在 workspace/ 外有未提交改动")
-        if branch and commits[0] != commits[1]:
-            raise ValueError(f"HEAD 与 {branch} 指向不同，请运行 git status 核对提交")
-        return commits[0]
-
-    def document_blobs(self, req):
-        """只索引当前提交中该需求的普通文件。读取二进制输出，保留中文路径和换行。"""
-        directory = req.relative_to(self.root).as_posix() + "/"
-        tree = subprocess.run(["git", "ls-tree", "-rz", "HEAD", "--", directory],
-                              cwd=self.root, capture_output=True)
-        if tree.returncode:
-            return {}
-        blobs = {}
-        for item in tree.stdout.split(b"\0"):
-            if item.startswith(b"100"):
-                meta, name = item.split(b"\t", 1)
-                rel = name.decode("utf-8", errors="surrogateescape").removeprefix(directory)
-                blobs[rel] = meta.split()[-1].decode("ascii")
-        return blobs
-
-    def read_blob(self, oid):
-        result = subprocess.run(["git", "cat-file", "blob", oid], cwd=self.root, capture_output=True)
-        return result.stdout if result.returncode == 0 else None
-
-    def last_commit(self, path):
-        """返回最近一次改动 path 的提交号，没有提交过时返回 None。"""
-        result = self._run("log", "-1", "--format=%H", "--", path)
-        sha = result.stdout.strip()
-        return sha if result.returncode == 0 and sha else None
-
-    def ensure_branch(self, name):
-        current = self.current_branch()
-        if current == name:
-            return
-        if not current:
-            raise FlowError(f"HEAD 游离，未切换到 {name}。请先保存当前提交，再用 git switch 切回基准分支，重试 start")
-        try:
-            head = self.clean_head(tracked_only=True)
-        except ValueError as exc:
-            raise FlowError(f"{exc}。请用 git status 核对，保存改动后重试 start") from exc
-        target = self._run("rev-parse", "--verify", "--quiet", f"refs/heads/{name}")
-        if not target.returncode and target.stdout.strip() != head:
-            raise FlowError(f"{name} 与当前 HEAD 不同，请先用 git log --oneline --left-right HEAD...{name} "
-                            f"核对差异，确认后自行 git switch {name}，重试 start")
-        # 只切到同一提交。新建失败时不覆盖已有引用，也不允许 Git 猜测远端分支。
-        args = ("-c", name, head) if target.returncode else (name,)
-        result = self._run("switch", "--no-guess", "--no-overwrite-ignore", *args)
-        if result.returncode or self.current_branch() != name:
-            raise FlowError(f"无法切换到 {name}，请用 git status 和 git worktree list 核对后重试 start。"
-                            f"{result.stderr.strip()}")
-
-
 def now_text():
     return datetime.now().astimezone().isoformat(timespec="seconds")
-
-
-def parse_time(text):
-    return datetime.fromisoformat(text)
-
-
-def format_duration(seconds):
-    if seconds is None:
-        return "无"
-    minutes, sec = divmod(int(seconds), 60)
-    hours, minutes = divmod(minutes, 60)
-    if hours:
-        return f"{hours} 时 {minutes} 分"
-    return f"{minutes} 分 {sec} 秒"
 
 
 def read_text(path):
@@ -312,30 +213,6 @@ def table_column(section, column):
     return rows
 
 
-def evaluate_conclusion(path, rule, text=None):
-    """返回 (pass 或 fail 或 None, 原始取值, 错误信息)。"""
-    if not path.is_file():
-        return None, None, f"缺少 {path.name}"
-    matches = re.finditer(rule["pattern"], read_text(path) if text is None else text, re.M)
-    match = next(matches, None)
-    if rule.get("unique") and next(matches, None):
-        return None, None, f"{path.name} 中只能有一行{rule.get('label', '准出建议')}"
-    if not match:
-        return None, None, f"{path.name} 中找不到结论行"
-    value = match.group(1).strip().strip("*").strip()
-    if rule.get("exact") and value not in rule["pass"] + rule["fail"]:
-        return None, value, f"{path.name} 的结论不属于规定值"
-    if PLACEHOLDER_SEPARATOR in value:
-        return None, value, f"{path.name} 的结论仍是模板选项：{value}"
-    for word in rule["pass"]:
-        if value.startswith(word):
-            return "pass", value, None
-    for word in rule["fail"]:
-        if value.startswith(word):
-            return "fail", value, None
-    return None, value, f"{path.name} 的结论“{value}”不在允许的取值中"
-
-
 def validate_config(config):
     stages = config["stages"]
     delegates = config.get("subagent_owners", [])
@@ -346,6 +223,15 @@ def validate_config(config):
         if name not in stages:
             raise FlowError(f"stages.json 的 order 引用了未定义的阶段：{name}")
     for name, cfg in stages.items():
+        rules = cfg.get("conclusions", [])
+        for rule in rules:
+            codes = rule.get("codes", {})
+            if (not {"pass", "fail"} <= codes.keys() <= {"pass", "conditional", "fail"}
+                    or not rule.get("labels") or len(set(codes.values())) != len(codes)
+                    or rule.get("file") not in cfg.get("artifacts", [])):
+                raise FlowError(f"阶段 {name} 的结论枚举或报告路径不合法")
+        if len(receipt_protocol.options(cfg)) != len(rules):
+            raise FlowError(f"阶段 {name} 的结论报告重复")
         for key in ("on_fail", "next"):
             target = cfg.get(key)
             if target is not None and target not in stages:
@@ -592,7 +478,7 @@ class Flow:
             "requirement_id": rid, "mode": "auto" if auto else "semi",
             "status": "preparing", "stage": "entry", "revision": 0,
             "flags": {}, "confirmations": {}, "baselines": {}, "build_commit": None,
-            "knowledge_usage": [],
+            "receipt_version": receipt_protocol.VERSION, "knowledge_usage": [],
             "documents": {"version": 1, "records": [], "objects": {}},
             "evidence": {"version": 1, "runs": {}},
             "design_guards": {"version": 2},
@@ -859,6 +745,9 @@ class Flow:
             "attempt": attempt,
             "build_commit": state["build_commit"],
         }
+        if receipt_protocol.structured(state):
+            action["receipt_version"] = state["receipt_version"]
+            action["conclusion_options"] = receipt_protocol.options(cfg)
         if knowledge:
             action["knowledge"] = knowledge
         if stage == "test-case-review":
@@ -1036,14 +925,18 @@ class Flow:
         attempt = state["runs"].get(stage, 0) + 1
         path = self.req_dir(rid) / self.receipt_rel(stage, attempt)
         receipt = None
+        malformed = False
         if not path.is_file():
             errors = [f"缺少回执 {self.receipt_rel(stage, attempt)}"]
         else:
             try:
-                receipt = load_json(path)
-            except (json.JSONDecodeError, UnicodeError) as exc:
-                errors = [f"回执不是合法 JSON：{exc}"]
-            else:
+                receipt = receipt_protocol.read_receipt(path)
+                errors = (receipt_protocol.format_errors(self.req_dir(rid), cfg, receipt)
+                          if receipt_protocol.structured(state) else [])
+            except (ValueError, OSError) as exc:
+                errors = [f"无法读取回执或报告：{exc}"]
+            malformed = bool(errors) and receipt_protocol.structured(state)
+            if not errors:
                 # 规划、缺陷和技术决策必须一起生效。被拒回执只保留本轮错误和尝试编号。
                 candidate = deepcopy(state)
                 candidate["runs"][stage] = attempt
@@ -1068,6 +961,10 @@ class Flow:
                     # 切回后仍可使用原回执。即使回执缺失或另有错误，也不消耗重试次数。
                     return False, errors, state
             state["runs"][stage] = attempt
+            if malformed:
+                self.append_history(state, {"stage": stage, "result": "format-error", "reasons": errors})
+                self.save_state(rid, state)
+                return False, errors, state
             return self.reject(rid, state, stage, errors)
         return self.accept(rid, candidate, stage, cfg, receipt)
 
@@ -1193,7 +1090,10 @@ class Flow:
             state["pause"] = {"reason": pause_reason, "stage": stage, "decisions": decisions,
                               "needs_answer": verdict == "needs-human" or bool(decisions)
                                               or bool(usage and usage[-1].get("needs_review")), "since": now_text()}
-        self.append_history(state, {"stage": stage, "result": verdict, "commit": receipt.get("commit"), "decisions": decisions})
+        event = {"stage": stage, "result": verdict, "commit": receipt.get("commit"), "decisions": decisions}
+        if receipt_protocol.structured(state) and verdict != "needs-human" and receipt.get("conclusions"):
+            event["conclusions"] = receipt["conclusions"]
+        self.append_history(state, event)
         self.schedule_confirmation(state)
         self.save_state(rid, state)
         return True, [], state
@@ -1227,6 +1127,11 @@ class Flow:
             errors.append("artifacts 必须是列表")
         if receipt["verdict"] == "needs-human":
             return errors
+        if receipt_protocol.structured(state):
+            codes = receipt.get("conclusions", {})
+        else:
+            codes, legacy_errors = receipt_protocol.legacy_results(self.req_dir(rid), cfg)
+            errors.extend(legacy_errors)
         errors.extend(self.check_artifacts(rid, state, cfg, receipt))
         blocking_errors, must_fail = self.check_blocking(receipt["blocking_issues"], guarded=red_lines.active(state))
         errors.extend(blocking_errors)
@@ -1296,14 +1201,13 @@ class Flow:
                     deferred = defect_tracking.pending(bugs, "deferred")
                     if deferred and receipt["verdict"] == "pass":
                         report = self.req_dir(rid) / qa_evidence.RELEASE
-                        _, value, _ = evaluate_conclusion(report, cfg["conclusions"][0])
-                        if value and value.startswith("建议放行"):
+                        if codes.get(qa_evidence.RELEASE) == "pass":
                             raise ValueError("有延期 P1 时不能建议无条件放行")
                         if set(deferred) - set(re.findall(defect_tracking.ID, read_text(report))):
                             raise ValueError(f"准出报告需逐项说明延期 P1 {deferred}")
             except (ValueError, OSError) as exc:
                 errors.append(str(exc))
-        errors.extend(self.check_conclusions(rid, cfg, receipt, must_fail, test_statuses,
+        errors.extend(receipt_protocol.check_results(codes, receipt["verdict"], must_fail, test_statuses,
                                              tracked="quality" in state and stage == "verification"))
         if stage == "tech-design":
             if receipt.get("tech_grade") not in TECH_GRADES:
@@ -1376,28 +1280,6 @@ class Flow:
             if issue.get("open") and (issue["severity"] == "P0" or blocking_p1):
                 must_fail = True
         return [], must_fail
-
-    def check_conclusions(self, rid, cfg, receipt, must_fail, test_statuses, *, tracked=False):
-        errors = []
-        classes = []
-        for rule in cfg.get("conclusions", []):
-            cls, value, error = evaluate_conclusion(self.req_dir(rid) / rule["file"], rule)
-            if error:
-                errors.append(error)
-            else:
-                classes.append(cls)
-                if rule["file"] == qa_evidence.RELEASE and "unverified" in test_statuses:
-                    if value.startswith("建议放行") or (test_statuses == {"unverified"} and cls == "pass"):
-                        errors.append("有未验证项不能直接建议放行，全部未验证时只能建议不放行")
-        verdict = receipt["verdict"]
-        if classes and verdict != "needs-human":
-            failed = "fail" in classes or {"failed", "unstable"} & test_statuses or (tracked and must_fail)
-            derived = "fail" if failed else "pass"
-            if verdict != derived:
-                errors.append(f"回执 verdict 为 {verdict}，但产物结论推出 {derived}")
-        if must_fail and verdict == "pass":
-            errors.append("存在未关闭的阻塞问题，verdict 不能为 pass")
-        return errors
 
     def check_build(self, rid, state, cfg, receipt):
         """校验提交号本身，并确认声明的产物绑定了当前构建。"""
@@ -1619,60 +1501,7 @@ class Flow:
         return quality_feedback.summary(state)
 
     def metrics(self, rid):
-        """汇总耗时、门禁与回环、暂停与人工决定、一次通过率等指标。人工等待只计入已恢复的暂停。"""
-        state = self.load_state(rid)
-        history = state["history"]
-        stage_seconds = {}
-        human_wait = 0.0
-        for prev, cur in zip(history, history[1:]):
-            seconds = (parse_time(cur["at"]) - parse_time(prev["at"])).total_seconds()
-            if cur["result"] == "resumed":
-                human_wait += seconds
-            else:
-                stage_seconds[cur["stage"]] = stage_seconds.get(cur["stage"], 0.0) + seconds
-        total = 0.0
-        if history:
-            total = (parse_time(history[-1]["at"]) - parse_time(history[0]["at"])).total_seconds()
-        results = [entry["result"] for entry in history]
-        resumed = results.count("resumed")
-        failed_stages = {entry["stage"] for entry in history if entry["result"] in ("gate-fail", "fail")}
-        completed = state["completed"]
-        first_pass = [stage for stage in completed if stage not in failed_stages]
-        skipped = 0
-        blocking = 0
-        for receipt in self.report_receipts(rid):
-            skipped += len(receipt["skipped"])
-            blocking += len(receipt["blocking_issues"])
-        quality = defect_tracking.metrics(state) if "quality" in state else {}
-        if state.get("quality", {}).get("feedback"):
-            quality["feedback"] = quality_feedback.summary(state)
-        if state["flags"].get("red_line_scope") and red_lines.current(state):
-            quality["red_lines"] = red_line_review.metrics(state)
-        if state.get("quality", {}).get("delivery") and "verification" in completed:
-            delivery = state["quality"]["delivery"]
-            quality["tasks"] = {k: t.get("result", "skipped") for k, t in delivery["tasks"].items()}
-            quality["review_returns"] = sum(e["stage"] == "quality-review" and e["result"] == "fail" for e in history)
-        return {
-            "requirement_id": rid,
-            "status": state["status"],
-            "mode": state.get("mode", "legacy"),
-            "total_seconds": round(total),
-            "human_wait_seconds": round(human_wait),
-            "stage_seconds": {stage: round(seconds) for stage, seconds in stage_seconds.items()},
-            "runs": dict(state["runs"]),
-            "gate_failures": results.count("gate-fail"),
-            "loop_backs": results.count("fail"),
-            "pauses": resumed + (1 if state["status"] == "paused" else 0),
-            "human_decisions": sum(len(entry.get("decisions", [])) for entry in history)
-                               + sum(e["result"] == "resumed" and bool(e.get("kind")) for e in history),
-            "first_pass_rate": round(len(first_pass) / len(completed) * 100, 1) if completed else None,
-            "skipped_skills": skipped,
-            "blocking_issues": blocking,
-            **({"design_guards": red_lines.summary(state)} if red_lines.current(state) else {}),
-            **({"engineering": engineering_metrics.summary(state["engineering"])} if "engineering" in state else {}),
-            **({"quality": quality} if quality else {}),
-            **({"knowledge": knowledge_flow.summary(state)} if "knowledge_usage" in state else {}),
-        }
+        return flow_reporting.metrics(self.load_state(rid), self.report_receipts(rid))
 
     def current_documents(self, state):
         """从当前基线和有效阶段选取文件。旧稿仍在磁盘时也不会列入清单。"""
@@ -1692,91 +1521,9 @@ class Flow:
 
     def report(self, rid):
         state = self.load_state(rid)
-        metrics = self.metrics(rid)
-        lines = [
-            f"需求：{rid}",
-            f"模式：{metrics['mode']}，修订轮次：{state.get('revision', 0)}",
-            f"状态：{state['status']}，当前阶段：{state['stage']}",
-            f"标志：{json.dumps(state['flags'], ensure_ascii=False)}",
-            f"当前构建：{state['build_commit'] or '无'}",
-            f"知识库版本：{state.get('knowledge_commit') or '无'}",
-        ]
-        lines.extend(f"- 警告：{warning}" for warning in state.get("warnings", []))
-        if stats := metrics.get("knowledge"):
-            lines.append(f"知识投递 {stats['delivered']} 条次，预算未容纳 {stats['omitted']} 条次。"
-                         f"反馈采纳 {stats['used']}，有误 {stats['error']}，漏检 {stats['missed']}，未用 {stats['unused']}")
-        if state.get("engineering", {}).get("trend"):
-            lines.extend(engineering_metrics.report(state["engineering"]))
-        if state.get("evidence", {}).get("runs"):
-            lines.append("测试证据：quality/evidence/index.html（历史记录见 manifest.json）")
-        quality = metrics.get("quality", {})
-        if "red_lines" in quality:
-            lines.extend(red_line_review.report(quality["red_lines"]))
-        if guards := metrics.get("design_guards"):
-            modes = {key: red_lines.MODES[value] for key, value in guards["modes"].items()}
-            lines.append(f"工程范围 {red_lines.SCOPES[guards['scope']]}，适用红线 {'、'.join(guards['red_lines']) or '无'}，"
-                         f"必验决定 {'、'.join(guards['required_decisions']) or '无'}")
-            lines.append(f"产品埋点 {modes['product']}，技术观测 {modes['technical']}，故障应对 {modes['resilience']}")
-        if tasks := quality.get("tasks"):
-            lines.append("专项任务：" + "、".join(f"{k} {v}" for k, v in tasks.items()))
-            lines.append(f"质量交付退回补正 {quality['review_returns']} 次")
-        if feedback := quality.get("feedback"):
-            lines += ["", f"## 上线反馈 {feedback['version']}（{feedback['released_on']} 至 {feedback['through']}）"]
-            for key, item in feedback["rates"].items():
-                value = "无样本" if item["rate"] is None else f"{item['rate']:.1%}"
-                lines.append(f"- {quality_feedback.LABELS[key]} {value}（{item['numerator']}/{item['denominator']}）")
-            for item in feedback["actions"]:
-                lines.append(f"- {item['id']} {item.get('owner', '')} {item['action']}")
-        if plan := quality.get("plan"):
-            lines.append(f"用例规划：{plan['clauses']} 条验收条款，{plan['cases']} 条用例，"
-                         f"{plan['rules']} 条关键规则，{plan['faults']} 种错误实现")
-        if verified := quality.get("verified"):
-            lines.append(f"当前构建验证：通过 {verified.get('passed', 0)}，失败 {verified.get('failed', 0)}，"
-                         f"不稳定 {verified.get('unstable', 0)}，未验证 {verified.get('unverified', 0)}")
-        bugs = state.get("quality", {}).get("defects", {})
-        if bugs:
-            lines += ["", "## 缺陷追踪"]
-            for key, bug in bugs.items():
-                events = "、".join(f"{defect_tracking.LABELS[e['status']]}（{e['build'][:7]}）" for e in bug["history"])
-                lines.append(f"- {key} {bug['severity']} {bug['report']['title']} {events}")
-        if "technical_decisions" in state:
-            count = len(state["technical_decisions"]["decisions"])
-            lines.append(f"技术决策：{count} 项，见 engineering/technical-decisions.md 和 .json")
-        if "documents" in state:
-            lines += ["", "## 当前交付文件", *self.current_documents(state)]
-        lines += [
-            "",
-            "## 指标",
-            f"- 总耗时：{format_duration(metrics['total_seconds'])}，其中人工等待 {format_duration(metrics['human_wait_seconds'])}（不含当前暂停）",
-        ]
-        for stage, seconds in metrics["stage_seconds"].items():
-            lines.append(f"- 阶段耗时 {stage}：{format_duration(seconds)}")
-        rate = metrics["first_pass_rate"]
-        lines.extend([
-            f"- 门禁不通过 {metrics['gate_failures']} 次，打回 {metrics['loop_backs']} 次，暂停 {metrics['pauses']} 次",
-            f"- 人工决定 {metrics['human_decisions']} 项，阻塞问题记录 {metrics['blocking_issues']} 条，跳过技能 {metrics['skipped_skills']} 项",
-            f"- 一次通过率：{'无' if rate is None else f'{rate}%'}（按已完成阶段计算）",
-            "",
-            "## 历史",
-        ])
-        for entry in state["history"]:
-            lines.append(f"- {entry['at']} {entry.get('stage')} {entry['result']}")
-            if entry.get("reason"):
-                lines.append(f"    - {entry['reason']}")
-            if entry.get("affected_stages"):
-                lines.append("    - 影响阶段：" + "、".join(entry["affected_stages"]))
-            for reason in entry.get("reasons", []):
-                lines.append(f"    - {reason}")
-        skipped = []
-        for receipt in self.report_receipts(rid):
-            for item in receipt["skipped"]:
-                skipped.append(f"{receipt.get('stage')}: {item.get('skill')}（{item.get('reason')}）")
-        lines.extend(["", "## 跳过的技能"])
-        lines.extend(f"- {item}" for item in skipped or ["无"])
-        decisions = self.flow_dir(rid) / DECISIONS_NAME
-        lines.extend(["", "## 人工决定"])
-        lines.append(read_text(decisions).strip() if decisions.is_file() else "无")
-        return "\n".join(lines)
+        documents = self.current_documents(state) if "documents" in state else []
+        return flow_reporting.report(state, list(self.report_receipts(rid)), documents,
+                                     self.flow_dir(rid) / DECISIONS_NAME)
 
 
 def print_json(data):

@@ -24,6 +24,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from functools import cache
 from pathlib import Path
 from unittest import mock
 
@@ -165,7 +166,7 @@ HAPPY = {
 - 风险披露：通过，逐项核对不测范围和延期单
 - 交付结论：通过
 """},
-    "release-gate": {"quality/volvra-release-gate.md": "准出建议：建议放行 绑定 {c7}\n{results}"},
+    "release-gate": {"quality/volvra-release-gate.md": "准出建议：建议放行\n绑定 {c7}\n{results}"},
     "knowledge-capture": {"knowledge/candidates.md": "候选条目"},
 }
 
@@ -240,6 +241,32 @@ confirmed_at: 2026-12-25
 """
 
 
+@cache
+def _project_template():
+    """每个测试进程只建一次基线仓库。缓存只含路径和字节，临时仓库随即删除。"""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+
+        def git(*args):
+            return subprocess.run(["git", *args], cwd=root, capture_output=True, check=True,
+                                  encoding="utf-8").stdout.strip()
+
+        git("init", "--quiet", "--template=")
+        commit = ("-c", "user.name=FlowTest", "-c", "user.email=test@example.invalid",
+                  "-c", "commit.gpgsign=false", "commit", "--allow-empty", "--quiet",
+                  "-m", "test: 建立临时流程测试基线\n\n修改点：\n- 初始化测试项目")
+        git(*commit)
+        profile = root / flow.KNOWLEDGE_DIR / "profile.md"
+        profile.parent.mkdir(parents=True)
+        profile.write_text(profile_text(base=git("rev-parse", "HEAD")), encoding="utf-8")
+        git("add", flow.KNOWLEDGE_DIR)
+        git(*commit)
+        head = git("rev-parse", "HEAD")
+        files = tuple((path.relative_to(root), None if path.is_dir() else path.read_bytes())
+                      for path in sorted(root.rglob("*")))
+        return head, files
+
+
 class FakeGit:
     def document_blobs(self, req):
         return {}
@@ -253,7 +280,9 @@ class FakeGit:
     def current_branch(self):
         return self.branches[-1] if self.branches else "main"
 
-    def clean_head(self, branch=None):
+    def clean_head(self, branch=None, *, validate_branch=None):
+        if validate_branch:
+            validate_branch(self.current_branch())
         return self.head
 
     def commit_exists(self, sha):
@@ -287,18 +316,16 @@ class FlowCase(unittest.TestCase):
         return result.stdout.strip()
 
     def init_project(self):
-        """用临时 Git 项目运行工程检查，基线与知识库各有一个真实提交。"""
-        self.run_command("git", "init", "--quiet")
-        for index in (0, 1):
-            if index:
-                base = self.run_command("git", "rev-parse", "HEAD")
-                self.write_profile(profile_text(base=base))
-                self.run_command("git", "add", flow.KNOWLEDGE_DIR)
-            self.run_command("git", "-c", "user.name=FlowTest", "-c", "user.email=test@example.invalid",
-                             "-c", "commit.gpgsign=false", "commit", "--allow-empty", "--quiet",
-                             "-m", "test: 建立临时流程测试基线\n\n修改点：\n- 初始化测试项目")
+        """每个用例独享 Git 对象、分支、暂存区和工作区。"""
+        head, files = _project_template()
+        for rel, data in files:
+            path = self.root / rel
+            if data is None:
+                path.mkdir(exist_ok=True)
+            else:
+                path.write_bytes(data)
         self.flow.git = self.git = flow.GitOps(self.root)
-        return self.run_command("git", "rev-parse", "HEAD")
+        return head
 
     def write_profile(self, text):
         path = self.root / flow.KNOWLEDGE_DIR / "profile.md"
@@ -318,6 +345,7 @@ class FlowCase(unittest.TestCase):
         """模拟工程门禁升级前已准备好的需求，沿用原来的提测和修复回执。"""
         self.flow.prepare(RID, auto=auto)
         state = self.state()
+        state.pop("receipt_version", None)
         del state["engineering"]
         state["design_guards"]["version"] = 1
         self.flow.save_state(RID, state)
@@ -372,6 +400,16 @@ class FlowCase(unittest.TestCase):
         return list(files)
 
     def submit_tasks(self, stage, receipt, outcomes=None):
+        state = self.state()
+        if state.get("receipt_version") == 2 and self.flow.stages[stage].get("conclusions"):
+            choices = self.flow.stages[stage]["conclusions"]
+            default = "fail" if len(choices) == 1 and receipt["verdict"] == "fail" else "pass"
+            receipt.setdefault("conclusions", {r["file"]: default for r in choices})
+        if (state.get("engineering", {}).get("tdd_version") and stage in ("implementation", "fix")
+                and receipt["verdict"] == "pass" and "tdd" not in receipt):
+            from test_engineering_tdd import seed_tdd
+            seed_tdd(self.req, state, receipt)
+            self.flow.save_state(RID, state)
         if stage in ("tech-design", "tech-review", "design-challenge", "test-planning", "test-case-review",
                      "verification", "quality-review"):
             receipt.setdefault("executor", stage + "-session")
@@ -733,6 +771,7 @@ class FlowTest(FlowCase):
             "design-challenge",
             verdict="pass",
             files={"quality/design-challenge.md": "方案结论：需修改后重新挑战"},
+            conclusions={"quality/design-challenge.md": "fail"},
         )
         self.assertFalse(ok)
         self.assertTrue(any("推出 fail" in e for e in errors))
@@ -745,6 +784,7 @@ class FlowTest(FlowCase):
             "design-challenge",
             verdict="fail",
             files={"quality/design-challenge.md": "方案结论：需修改后重新挑战"},
+            conclusions={"quality/design-challenge.md": "fail"},
         )
         self.assertTrue(ok)
         self.assertEqual(self.action()["stage"], "tech-design")

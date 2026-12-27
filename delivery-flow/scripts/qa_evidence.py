@@ -365,6 +365,20 @@ def reports(state):
     return paths
 
 
+def report_references(line, verdicts):
+    """优先核对用例。版本号也有三段数字，只把已登记编号和明确的条款引用当作判定对象。"""
+    cases = re.findall(r"TC-\d+", line)
+    if cases:
+        return cases
+    refs = []
+    for match in quality_gates.CLAUSE_PATTERN.finditer(line):
+        ref = match.group()
+        prefix = line[:match.start()].strip(" \t|>*-`")
+        if ref in verdicts or not prefix or prefix.endswith(("条款", "条款号", "规格", "§")):
+            refs.append(ref)
+    return refs
+
+
 def check_report(req, name, data):
     path = local(req, name)
     text = path.read_text(encoding="utf-8-sig")
@@ -382,7 +396,7 @@ def check_report(req, name, data):
     aliases = {"已验证": "通过", "不通过": "未通过", "失败": "未通过", "不稳定": "未通过"}
     for line in text.replace(expected, "").splitlines():
         line = line.replace("**", "").replace("（不稳定）", "")
-        for case in re.findall(r"TC-\d+", line) or quality_gates.CLAUSE_PATTERN.findall(line):
+        for case in report_references(line, verdicts):
             for word in re.findall(r"未通过|不通过|通过|未验证|已验证|不稳定|失败(?!后|时|重试)", line):
                 if aliases.get(word, word) != verdicts.get(case):
                     raise ValueError(f"{name} 中的 {case} 判定与执行记录不一致")

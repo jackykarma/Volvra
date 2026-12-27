@@ -1,6 +1,6 @@
 # 需求自动工作流设计
 
-> 已确认 ｜ 2026/12/26
+> 更新于 2026/12/27
 
 ## 1. 运行模式与输入
 
@@ -75,7 +75,7 @@
 | `quality-review` 质量交付验收 | 独立质量评审者 | 质量交付验收 | `quality.version=2` | `quality/delivery-review.md` | 逐项复核八个维度，任一阻塞退回验证 | 是 |
 | `release-gate` 准出评估 | 质量 Owner | 准出评估 | 总是 | `quality/volvra-release-gate.md` | 建议为三种之一，评估版本与当前提交号一致；建议不放行时也进入下一阶段 | 否 |
 | `knowledge-capture` 经验沉淀 | 知识 Owner | 经验沉淀 | 总是 | `knowledge/candidates.md` | 回执为通过 | 否 |
-| `done` 等待放行决定 | 人 | 无 | 总是 | 无 | 人给出放行决定 | — |
+| `awaiting-decision` 等待放行决定 | 人 | 无 | 总是 | 无 | 人给出放行决定 | — |
 
 补充说明：
 
@@ -127,6 +127,7 @@
   "owner": "volvra-qa-owner",
   "commit": "3f2a9c1",
   "verdict": "fail",
+  "conclusions": {"quality/volvra-code-review.md":"pass", "quality/acceptance-test.md":"fail"},
   "artifacts": ["quality/acceptance-test.md", "quality/volvra-code-review.md", "quality/defects.md"],
   "skipped": [{ "skill": "volvra-device-testing", "reason": "会话环境没有真机，列为未验证" }],
   "blocking_issues": [{ "id": "D-003", "severity": "P0", "source": "quality/defects.md", "open": true }],
@@ -149,6 +150,14 @@
 - `human_decisions`：本阶段产生的、需要人拍板的事项，每项写摘要和简报位置。非空时，脚本把流程转为暂停，与 `verdict` 无关。
 - `isolation`：要求隔离的阶段必须填写，取值为 `isolated` 或 `degraded`。`degraded` 的含义见第 9 节。
 
+### 5.1 结构化结论
+
+新需求的 `next` 返回 `receipt_version=2` 和 `conclusion_options`。按产物路径在回执的 `conclusions` 中逐项选择枚举。选项为空或 `verdict=needs-human` 时可省略。每个路径只能出现一次。工程自审、质量交付验收等另有专门的证据字段，仍按各阶段约定提交。
+
+- `pass` 表示通过，`conditional` 表示附条件通过，`fail` 表示拒绝。以本轮派发的可选项为准。任一项为 `fail`，或验证有失败、不稳定用例或阻塞缺陷，阶段就不能报通过。
+- Markdown 写依据、风险和限制。可省略结论行。需要突出显示结论时，单独一行填写本轮枚举对应的完整中文值，理由、提交号和缺陷编号另起一行。脚本只核对显式字段，不从段落推断决定。入口 PRD 评审及没派发上述协议的在途需求仍按原约定交付。
+- 准出建议分别对应“建议放行”“建议有条件放行”“建议不放行”。有未验证项时不能直接放行，全部未验证时只能建议不放行。已延期的 P1、红线和取证缺口仍须通过各自的门禁。放行由人决定。
+
 ## 6. 门禁规则
 
 新需求按[工程质量门禁](engineering-quality.md)登记基线、审查代码和归档命令。轻量方案也要隔离评审实际代码。未启用 `engineering` 的在途流程沿用原产物，开发和修复在本阶段交提测说明，直接转验证。
@@ -159,7 +168,7 @@
 
 1. 回执存在，字段齐全，`stage`、`attempt` 及 `revision` 与状态一致。首次未修订时可省略 `revision`。
 2. 检查本阶段必须产出的文件存在且非空。启用文档历史后，回执须列齐本次派发的 `artifacts`，包括适用的专项报告。脚本生成的 `generated_artifacts` 无需人工预写或声明。
-3. 回执的 `verdict` 与产物中的结论行一致。比如独立审查报告写“审查结论：打回”，回执就不能是 `pass`。结论行的匹配规则写在 `stages.json` 中。
+3. 按第 5.1 节核对 `conclusions`、`verdict` 和验证结果。实现与修复还须按派发的 `engineering.tdd` 交切片测试记录。
 4. 要求隔离的阶段，`isolation` 字段必须存在。
 5. 跳过的技能都写了理由。
 
@@ -221,6 +230,8 @@ PRD 中每条要求验收的条款都要有明确结果，“未验证”也要�
 
 两种方式都由执行者写回执，主会话运行 `flow.py complete`。按返回的 `next` 继续。需要补齐时，保留原始错误并使用新的轮次、回执路径和执行方式。状态为 `paused` 时交用户决定，收到决定再运行 `resume`。遇到 `awaiting-decision` 或 `aborted` 时停止。
 
+新协议把 JSON 解析失败、基础字段格式不合法、枚举缺失或结论行冲突记为 `format-error`。执行者按新的回执路径补交。该记录只增加 `runs` 和指标 `format_errors`，保留已发生的门禁错误和业务打回次数。缺少回执、提交不符、证据不足等仍按门禁失败处理。
+
 ## 9. 确认、修订和异常恢复
 
 半自动流程即使复用“已确认”的 PRD 也要核对本次范围和原型。展示 `pause.artifacts`，用户明确同意后，用 `resume --confirm requirements` 或 `resume --confirm ux`，并用 `--decision` 提供本次答复。遇到 `style` 用相同命令提交偏好，不把它当成最终设计确认。普通恢复、错误类型或空答复不能替代确认。
@@ -245,7 +256,7 @@ PRD 中每条要求验收的条款都要有明确结果，“未验证”也要�
 
 ## 10. 平台适配
 
-主会话和通用子代理使用同一组 Owner 技能。五个团队的定义各自保存在 `teams/<团队>/skills/`，总控与阶段配置、门禁脚本同属根目录下的 `delivery-flow/`。`.agents/skills/` 只存放公共技能，WorkBuddy 通过 `.workbuddy/skills/` 读取这些公共技能。
+主会话和通用子代理使用同一组 Owner 技能。五个团队的技能保存在 `teams/<团队>/skills/`，总控、阶段配置和门禁脚本都在 `delivery-flow/`。`.agents/skills/` 只存放公共技能。仓库已移除 `.workbuddy/skills` 链接，安装脚本只处理 Cursor 和 Codex。
 
 Cursor 源清单列出公共、总控和团队技能目录。安装脚本先检查总控及各阶段的 Owner，再将技能汇总到两个宿主各自的 `skills/`。安装副本的清单只声明这个目录，`flow.py next` 仍从 `teams/` 查找各团队的源文件。
 
@@ -258,46 +269,42 @@ Cursor 源清单列出公共、总控和团队技能目录。安装脚本先检�
 | 编号 | 问题 | 决定 |
 | :--- | :--- | :--- |
 | 1 | 总控放在哪里 | 主会话加载 `delivery-flow/skills/volvra-flow-owner/SKILL.md` |
-| 2 | 重试上限 | 方案挑战和用例评审各回环 2 次，验证打回修复 3 次，单阶段门禁补齐 2 次 |
-| 3 | 隔离降级时是否继续 | 依照各阶段隔离要求执行，允许降级的阶段在准出报告中列为未验证缺口 |
-| 4 | 代码提交位置 | 每个需求一个分支：`artifact/<需求标识>` |
-| 5 | 测试规划与技术方案是否并行 | 初期串行 |
+| 2 | 重试上限 | 同一阶段出现 `gate-fail` 后可补交 2 次，`format-error` 不计入重试。阶段返回 `fail` 时另按 `max_loops` 计数。验证和体验走查各可打回 3 次，经验沉淀可补交 1 次，准出评估直接进入沉淀，其余阶段各 2 次 |
+| 3 | 隔离降级时是否继续 | 严格要求隔离的评审无法隔离时暂停。允许降级的阶段须在报告中注明限制，准出时按第 6 节处理 |
+| 4 | 代码提交位置 | 每个需求使用独立分支 `artifact/<需求标识>` |
+| 5 | 测试规划与技术方案是否并行 | 串行。技术方案及适用的评审、挑战通过后再做测试规划 |
 
 ### 11.1 需求标识格式
 
-需求标识格式为 `REQ-<日期>-<需求英文名>-<需求ID>`，例如 `REQ-20261225-trash-auto-cleanup-1024`：
+需求标识格式为 `REQ-<日期>-<需求英文名>-<需求ID>`，例如 `REQ-20261225-trash-auto-cleanup-1024`。
 
-- `<日期>`：立项日期，格式 `yyyyMMdd`。是否需要精确到时分，待确认。
-- `<需求英文名>`：英文小写，单词之间用短横线连接。
-- `<需求ID>`：需求管理系统中的编号。
+- `<日期>` 用 8 位数字表示立项日期，格式为 `yyyyMMdd`，精确到日，不含时分。
+- `<需求英文名>` 由小写英文字母和数字组成，单词之间用单个短横线连接。
+- `<需求ID>` 使用需求管理系统中的编号，只含大小写英文字母和数字。
 
-同一需求的 `workspace/<需求标识>/` 目录、`artifact/<需求标识>` 分支，都使用这个标识，第一次确定后不再更改。`flow.py start` 会校验标识格式。
-
-该格式只适用于进入需求自动工作流的需求，即 `flow.py start` 接受的需求标识。其他文件中“需求标识用英文小写加短横线”的规则不变，不需要同步修改。
-
-需求的产物目录仍是 `workspace/<需求标识>/`，不改为 `artifacts/`。
+`flow.py prepare` 和 `start` 按 [stages.json](../../delivery-flow/stages.json) 的 `id_pattern` 校验格式。日期部分只校验位数和数字。需求首次确定标识后，产物目录 `workspace/<需求标识>/` 和分支 `artifact/<需求标识>` 始终沿用同一标识。单独调用技能时，仍按该技能的命名约定执行。
 
 ## 12. 实施状态
 
-已实现：
+| 已实现的内容 | 仓库依据与验证范围 |
+| :--- | :--- |
+| 总控与五个团队的派发规则 | [总控技能](../../delivery-flow/skills/volvra-flow-owner/SKILL.md)和 [stages.json](../../delivery-flow/stages.json) 定义执行者、产物、隔离要求和回环上限。[安装测试](../../scripts/test_install_plugin.py)检查两个宿主的技能清单和 Owner 入口 |
+| 半自动与全自动流程 | [flow.py](../../delivery-flow/scripts/flow.py) 管理确认、修订、打回、重试和暂停。[模式测试](../../delivery-flow/scripts/test_modes.py)覆盖跨会话继续、修订和旧状态兼容 |
+| 阶段回执 | [回执校验脚本](../../delivery-flow/scripts/receipt_protocol.py)按产物路径核对新需求的 JSON 结论。旧协议的在途需求和入口 PRD 评审仍读取报告结论行。[回执测试](../../delivery-flow/scripts/test_receipt_protocol.py)覆盖格式错误和报告与回执不一致的情形 |
+| 知识投递和经验沉淀 | [命令行集成测试](../../delivery-flow/scripts/test_flow_cli.py)在临时 Git 仓库中调用 `flow.py` 和 `kb.py`，用样例产物验证自动流程能否走到 `awaiting-decision`。投递规则见[项目知识库设计](data-layer.md) |
 
-- `delivery-flow/stages.json`：阶段定义、结论行取值、回环上限。
-- `delivery-flow/scripts/flow.py`：状态机和门禁，命令见第 7 节，另有 `abort`。
-- `delivery-flow/scripts/test_flow.py`：门禁测试，运行 `python -m unittest discover -s delivery-flow/scripts`。
-- 接入项目知识库：入口核实已提交的画像并固定 `knowledge_commit`，`next` 输出上下文包命令，`complete` 核对投递清单的版本，`release-gate` 之后新增 `knowledge-capture` 阶段。设计见 `docs/design/data-layer.md`。
-- `delivery-flow/skills/volvra-flow-owner/SKILL.md` 定义主会话调度方式。五个团队 Owner 技能负责选择并执行专业技能。
-- `AGENTS.md`：补充总控的位置说明。
+在仓库根目录运行 `python -m unittest discover -s delivery-flow/scripts` 可复查流程门禁。[双模式自检记录](../../workspace/REQ-20261226-flow-modes-001/engineering/build-readiness.md)记载的是当时版本的命令行试跑，团队产物由样例模拟。第 13 节单列真实宿主试跑的条件和结果。
 
-与设计的差异和未完成项：
+入口能检查 PRD 第 8 节已列事项的“当前假设”，并拒绝澄清记录中明确标为阻塞开工的挂起项。独立评审者仍需核实是否漏列阻塞问题，以及决定是否出自有权确认的人。
 
-- 阻塞级待决事项是否已有决定，当前无法机器检查。PRD 模板的待决表没有“决定”列，脚本只检查“当前假设”非空。
-- 结论行的匹配模式来自各技能的描述，还没有用真实产出验证。试跑时需要校对 `stages.json` 中的 `pattern` 和取值。
-- 仍需在各宿主中用真实需求验证委派、隔离和降级路径。
+## 13. 宿主试跑与待验证项
 
-## 13. 实施步骤
+2026 年 12 月 27 日，在 Windows 11 的 Codex 会话中使用仓库源码执行 `REQ-20261227-duration-001`。样例是独立 Git 工程的本地命令行工具，使用测试画像。主会话按 `--auto` 调度，工程、质量和独立评审由新上下文执行。13 个适用阶段均已通过，最终状态为 `awaiting-decision`。本地记录见 `workspace/duration-auto/workspace/REQ-20261227-duration-001/` 下的 `report.md`、`metrics.json` 和 `flow/receipts/`。
 
-1. 编写 `stages.json` 和 `flow.py`，用构造的产物文件为每条门禁规则写测试。
-2. 维护总控和团队 Owner 技能，更新 `AGENTS.md`。需求标识格式只在 `flow.py` 中校验，其他文件不需要同步修改（见第 11.1 节）。
-3. 选一个小需求在 Cursor 中完整跑一遍，记录门禁误判和团队产物格式不一致的地方。
-4. 根据试跑结果，调整结论行匹配规则和各团队技能中的产物约定。
-5. 在 Codex 和 WorkBuddy 中各试跑一次，确认通用子代理的上下文隔离能力并更新第 10 节。
+准出报告曾将系统版本和“没有失败”写在同一行，取证门禁误把版本号当成条款。修正 [qa_evidence.py](../../delivery-flow/scripts/qa_evidence.py) 后，保留原句和取证记录，第二次提交通过。[回归测试](../../delivery-flow/scripts/test_evidence.py)同时核对了真正的条款冲突。试跑期间修过脚本，结果不能当作固定版本的无干预成功率。
+
+后续仍需核实以下场景。
+
+1. 在 Cursor 和安装后的 Codex 插件中分别试跑固定版本，记录宿主和插件版本、执行会话及结果。在获准的存量业务项目核对项目接入和知识投递。
+2. 核对独立评审者能看到的输入和上下文。分别验证无法隔离时必须暂停的路径，以及允许降级时如何披露缺口、限制准出建议。
+3. 对照实际报告和回执复查误判。将可复现的差异补成回归用例，再同步调整门禁、团队技能和第 10 节的宿主说明。

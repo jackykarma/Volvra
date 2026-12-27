@@ -60,7 +60,56 @@
 
 ## 3. 实现或修复
 
-按行为切分、测试先行。存量行为先有特征测试。完成后用 `volvra-code-simplification` 比较更短、更直观的方案，重跑同一组测试，再用 `volvra-code-review` 自审。按[编码标准](../../teams/product-engineering/standards/coding-and-test-standard.md)逐项核对。提交代码后在回执填实际 `executor`、完整 `commit` 和 `measurements`，例如 `{"nesting": 4}`。涉及缺陷仍需逐单交 [fixes](quality-gates.md)。
+按[编码标准 D7](../../teams/product-engineering/standards/coding-and-test-standard.md)执行测试驱动开发（TDD）。存量行为缺少保护时先补特征测试。新增行为、行为变更和缺陷修复按可观察的行为切片。每片只改到测试通过，随后用 `volvra-code-simplification` 简化并复测，再用 `volvra-code-review` 自审。
+
+### 每个切片怎样留证
+
+新需求的工程状态带有 `tdd_version=1`。收到 `engineering.tdd` 时，在目标项目的需求分支上用以下命令取证。旧状态没有此标志，沿用原回执。示例从插件仓库调用，项目路径、测试标识和测试命令按实际情况替换。先核对命令可信，输出中不得含凭据或用户原件。
+
+```powershell
+$tdd = "delivery-flow/scripts/engineering_tdd.py"
+$rid = "REQ-20261226-retention-001"
+$case = "test_keep_day_29"
+$run = @("python", "-m", "unittest", "-v", "tests.test_retention.Retention.test_keep_day_29")
+
+# 写好测试，尚未改实现。打开返回的 log，核对目标断言确实失败。
+python $tdd --root D:/Product $rid red $case -- @run
+# 写最少实现后，用原命令验证通过。
+python $tdd --root D:/Product $rid green $case -- @run
+# 简化、自审并提交后，在同一干净的最终提交上复测所有切片。
+python $tdd --root D:/Product $rid verify $case -- @run
+```
+
+脚本在目标工作区直接执行显式传入的命令，返回原退出码。红灯应为测试断言失败，首次运行已通过、未找到测试、跳过、环境或编译错误都要先查清原因。绿灯和复测必须返回 0。三次使用同一测试标识和参数，开启详细输出，让日志含独立的测试标识。简化未改代码也要复测。重跑上一步后须重跑后续步骤。每次提交变化都要重新采集全部切片的最终复测。
+
+每次只运行目标用例。比如 unittest 使用完整的模块、类和方法名，pytest 使用 `tests/test_retention.py::test_keep_day_29`。另跑全量测试。unittest 的红灯日志须显示只跑了一个用例，且 `FAIL` 详情属于该用例。测试准备出错、用例通过但其他测试失败，都不能作为红灯。其他框架也要核对目标用例与失败详情的对应关系。
+
+误填标识且该标识下的命令从未启动时，改用正确标识重新采集即可。失败日志保留供复查，误填的标识不用写进回执。命令一旦启动，该切片就不能漏报。超时或重跑失败时，需查明原因并按顺序重新验证。
+
+在 `implementation` 或 `fix` 通过回执的顶层填 `tdd`，逐片写明行为、唯一的测试标识及红灯日志中的断言原文。缺陷仍需逐单交 [fixes](quality-gates.md)，每单的 `regression` 对应一个走完三步的 `test`。
+
+```json
+{
+  "tdd": [
+    {"behavior": "删除后第 29 天仍保留照片", "test": "test_keep_day_29", "failure": "AssertionError: False is not true"}
+  ]
+}
+```
+
+纯重构与例外同样要交 `behavior` 和 `test`，另填下表的 `kind`，省略 `failure`。三类例外还要填 `reason`，说明适用范围和替代验证的依据。涉及状态、数据、接口或业务判断的变更单独走红灯、绿灯和复测。修复不能用例外或纯重构代替回归测试。
+
+| kind | 范围 | 执行方式 |
+| --- | --- | --- |
+| `refactor` | 只调整结构，行为不变 | 改前用 `baseline` 运行特征测试，提交后用 `verify` 重跑，均须通过 |
+| `visual` | 只变外观 | 用 `alternative` 执行截图比对等视觉检查 |
+| `scaffold` | 空骨架，不含业务规则 | 用 `alternative` 验证构建和启动 |
+| `spike` | 不进入交付代码的隔离实验 | 用 `alternative` 复跑实验，保留条件和观察结果 |
+
+替代验证也须在最终提交上通过。命令、退出码、测试标识、阶段、修订、轮次及日志摘要随流程状态保存。原始输出在需求目录的 `engineering/tdd/r<修订>-<轮次>/<序号>.log`。红灯和绿灯可在开发中采集，最终复测绑定完整提交。脚本核对顺序、原文和摘要，独立评审者还要对照差异核实切片是否完整、失败原因是否正确、断言是否被削弱。记录本身无法证明第一次编辑实现的时点。
+
+### 提交工程报告
+
+提交代码后在回执填实际 `executor`、完整 `commit` 和 `measurements`，例如 `{"nesting": 4}`。
 
 | 文件 | 独占行字段 |
 | --- | --- |

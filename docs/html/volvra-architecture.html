@@ -20,7 +20,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Volvra 2.2.1 架构设计说明书。从流程状态、五个团队到工程、质量与知识投递，按问题查阅设计决策与源码。">
+<meta name="description" content="Volvra 3.0.0 架构设计说明书。从流程状态、五个团队到工程、质量与知识投递，按问题查阅设计决策与源码。">
 <title>Volvra 架构设计与模块详解</title>
 <style>
 :root {
@@ -620,13 +620,13 @@ mark { background:#ffe7aa; color:inherit }
 <div class="group">贯穿案例</div>
 <a href="#example"><span>12</span>拦截一次误删</a>
 </nav>
-<div class="nav-bottom">Volvra 2.2.1<br>源码版本 <code>c2bd992</code></div>
+<div class="nav-bottom">Volvra 3.0.0<br>源码标签 <code>v3.0.0</code></div>
 </aside>
 <main>
 <section id="overview" aria-labelledby="title">
 <div class="hero">
 <div class="hero-copy">
-<div class="stamp"><b>v2.2.1</b>12 篇专题　33 项设计决策</div>
+<div class="stamp"><b>v3.0.0</b>12 篇专题　33 项设计决策</div>
 <h1 id="title">Volvra 架构设计<br>与模块详解</h1>
 <p>三层架构支撑五个团队交付需求。EVAL 检验流程与技能，RSI 根据失败项提出改进，再用独立复测结果决定是否保留。</p>
 <div class="jump"><a class="read" href="#layers">查看三层架构 <svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a><a href="#loops">看团队协作回路 <svg aria-hidden="true" class="icon"><use href="#i-next"/></svg></a></div>
@@ -1087,7 +1087,7 @@ mark { background:#ffe7aa; color:inherit }
 <h2>状态机与阶段回执</h2>
 <p class="lead">程序读到了回执，能否据此进入下一步？答案取决于回执是否合法、结论是什么，以及这个阶段如何处理失败。</p>
 <h3 id="d04" data-no="决策 04">用配置描述路径，由脚本处理例外</h3>
-<code>stages.json</code> 的 <code>order</code> 列出 15 个候选阶段。<code>Flow.next_stage</code> 顺序查找第一个满足 <code>when</code> 的阶段。<code>artifacts_when</code> 追加条件产物，<code>conclusions</code> 定义报告结论行的读法。跨文件一致性、构建、证据与缺陷检查由 Python 模块处理。
+<code>stages.json</code> 的 <code>order</code> 列出 15 个候选阶段。<code>Flow.next_stage</code> 顺序查找第一个满足 <code>when</code> 的阶段。<code>artifacts_when</code> 追加条件产物，<code>conclusions</code> 为每份报告列出可用的回执枚举。新需求以结构化回执为准，旧需求沿用结论行。跨文件一致性、构建、证据与缺陷检查由 Python 模块处理。
 <p>入口检查 <code>entry</code> 在主流程之前执行。只有独立验证或体验走查打回时才进入 <code>fix</code> 分支。新流程中的修复通过后直接转到工程代码评审。若调整阶段顺序，还要联查失败去向、交接输入和修订后保留的结果。</p>
 <table class="stack">
 <thead><tr><th scope="col">状态或动作</th><th scope="col">产生条件</th><th scope="col">总控如何继续</th></tr></thead>
@@ -1104,6 +1104,10 @@ mark { background:#ffe7aa; color:inherit }
 <figure><pre>{
   "stage": "verification", "attempt": 2, "revision": 0,
   "owner": "volvra-qa-owner", <b>"verdict": "fail"</b>,
+  "conclusions": {
+    "quality/volvra-code-review.md": "pass",
+    "quality/acceptance-test.md": "fail"
+  },
   "blocking_issues": [{
     "id": "BUG-001", "severity": "P0", "open": true,
     "blocks_release": true, "source": "quality/defects.md"
@@ -1113,7 +1117,8 @@ mark { background:#ffe7aa; color:inherit }
 <h3 id="d06" data-no="决策 06">为材料错误和业务打回分别计数</h3>
 <table class="stack">
 <thead><tr><th scope="col">返回结果</th><th scope="col">示例</th><th scope="col">状态变化</th></tr></thead>
-<tbody><tr><td data-label="返回结果">门禁拒绝</td><td data-label="示例">报告写“打回”，回执却写 <code>pass</code>。</td><td data-label="状态变化">在原阶段补交，记录 <code>gate-fail</code>。连续第 3 次拒绝时暂停。</td></tr>
+<tbody><tr><td data-label="返回结果">格式补交</td><td data-label="示例">新需求的回执缺少必填枚举，或报告的结论行与对应枚举冲突。</td><td data-label="状态变化">记录 <code>format-error</code>，按新的回执序号补交。保留已有门禁失败次数，不消耗重试次数。</td></tr>
+<tr><td data-label="返回结果">门禁拒绝</td><td data-label="示例">回执填了 <code>pass</code>，却有未关闭的阻塞缺陷。</td><td data-label="状态变化">在原阶段补交，记录 <code>gate-fail</code>。连续第 3 次拒绝时暂停。</td></tr>
 <tr><td data-label="返回结果">有效的 <code>fail</code></td><td data-label="示例">验证确认存在阻塞缺陷，报告与回执一致。</td><td data-label="状态变化">保留失败证据，按 <code>on_fail</code> 转入修复。验证最多回环 3 次。</td></tr>
 <tr><td data-label="返回结果"><code>needs-human</code></td><td data-label="示例">无法取得独立评审环境，或缺少授权。</td><td data-label="状态变化">保留待决事项，暂停在当前阶段，处理后再执行。</td></tr>
 <tr><td data-label="返回结果">有效的 <code>pass</code></td><td data-label="示例">结论与产物一致，各项检查通过。</td><td data-label="状态变化">通常进入下一个适用阶段。还有人工待决项时可以暂停。</td></tr>
@@ -1121,7 +1126,7 @@ mark { background:#ffe7aa; color:inherit }
 <code>runs</code> 用于生成下一份回执的序号，<code>attempts</code> 统计连续门禁错误，<code>loops</code> 跟踪有效打回。方案挑战与用例评审各允许回环 2 次。分支不符时先恢复目标分支，原回执仍可用，不消耗门禁重试。
 <div class="note"><strong>调度时要读返回动作</strong>准出评估设置了 <code>fail_continues</code>。一份合法的“建议不放行”报告仍会触发经验沉淀。只查看命令退出码，会把“回执已受理”误读为“允许发布”。</div>
 </div>
-<aside class="margin"><nav aria-label="第 2 篇决策"><a href="#d04">用配置描述路径，由脚本处理例外</a><a href="#d05">先验证候选状态，再保存本轮结果</a><a href="#d06">为材料错误和业务打回分别计数</a></nav><h4>对照源码</h4><code>delivery-flow/stages.json</code><code>flow.py</code><code>Flow.applicable</code><code>Flow.next_action</code><code>Flow.complete</code><code>Flow.validate_receipt</code><code>Flow.accept</code><code>Flow.reject</code><code>test_flow.py</code><code>test_modes.py</code></aside>
+<aside class="margin"><nav aria-label="第 2 篇决策"><a href="#d04">用配置描述路径，由脚本处理例外</a><a href="#d05">先验证候选状态，再保存本轮结果</a><a href="#d06">为材料错误和业务打回分别计数</a></nav><h4>对照源码</h4><code>delivery-flow/stages.json</code><code>flow.py</code><code>receipt_protocol.py</code><code>Flow.applicable</code><code>Flow.next_action</code><code>Flow.complete</code><code>Flow.validate_receipt</code><code>Flow.accept</code><code>Flow.reject</code><code>test_flow.py</code><code>test_modes.py</code></aside>
 </article>
 <article class="chapter" id="history">
 <div class="text">
@@ -1248,14 +1253,14 @@ mark { background:#ffe7aa; color:inherit }
 <p>绑定 <code>measure_from</code> 后，脚本将命令日志的 <code>VOLVRA_METRICS</code> 与填报值核对。未绑定时由作者给出测量依据，评审者复核。把长函数拆成多个转发函数即使降低了数值，仍要解释职责是否更清楚。</p>
 <h3 id="d17" data-no="决策 17">让作者和独立评审者面对同一份提交</h3>
 <figure><div class="pathline"><div>实现或修复<small>简化与自审</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>代码评审<small>独立复核</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>提测检查<small>命令与自测</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>质量验证<small>用户结果</small></div></div><figcaption>评审、提测和验证都跟随同一份代码。返工改了代码，必须用新提交重走这条路径。</figcaption></figure>
-<code>implementation</code> 和 <code>fix</code> 负责改代码。作者先用测试固定行为，再简化、自审并提交，回执填完整提交号和度量。独立工程评审者另开会话，核对可读性、职责与依赖、简化空间、修改成本、并发与扩展。
+<code>implementation</code> 和 <code>fix</code> 负责改代码。新需求增加、改变或修复行为时，作者先用测试复现问题，确认目标断言失败。实现通过后，简化代码、自审并提交，再用同一命令复测最终提交。脚本保留每次执行的退出码和原始日志。回执用 <code>tdd</code> 列出行为、测试标识和失败断言，另填完整提交号和度量。独立工程评审者另开会话，核对可读性、职责与依赖、简化空间、修改成本、并发与扩展。
 <p>每个新问题有稳定编号。阻塞项写明位置、证据、建议改法、风险和复核办法。可延期的债务还要有负责人和重评条件。后续评审用 <code>resolved</code> 逐项回应。若评审或提测打回修复提交，原单重新打开，工程需更新修复依据。</p>
 <h3 id="d18" data-no="决策 18">在独立副本重做每一项提测检查</h3>
 <code>build-check</code> 先核对主干变化。若处理合入条件会改变代码，先退回作者。对照已登记计划，执行者逐条显式调用 <code>engineering-check</code>。每项从候选提交创建独立的临时 Git 副本，归档命令输出、退出码和结果。检查之间不共享临时产物，所以准备依赖也要写入项目命令。
 <p>工程记录位于 <code>engineering/evidence/r&lt;修订&gt;-&lt;轮次&gt;/&lt;检查项&gt;/&lt;序号&gt;/</code>。环境故障可在同一提交重试，旧记录保留。最近一次失败或中断时不能沿用旧成功。全部通过后还要在目标环境自测，把未验证项和日志位置写进 <code>engineering/build-readiness.md</code>。</p>
 <div class="note"><strong>临时副本的边界</strong>独立副本可以排除工作区里未提交文件的影响。命令仍继承宿主权限和环境，执行者必须核对命令用途和授权范围。脚本也无法从退出码判断测试是否漏掉了目标模块。</div>
 </div>
-<aside class="margin"><nav aria-label="第 6 篇决策"><a href="#d16">写代码之前固定检查口径</a><a href="#d17">让作者和独立评审者面对同一份提交</a><a href="#d18">在独立副本重做每一项提测检查</a></nav><h4>对照源码</h4><code>engineering_quality.py</code><code>engineering_metrics.py</code><code>engineering_evidence.py</code><code>test_engineering_quality.py</code><code>test_engineering_evidence.py</code><code>docs/design/engineering-quality.md</code></aside>
+<aside class="margin"><nav aria-label="第 6 篇决策"><a href="#d16">写代码之前固定检查口径</a><a href="#d17">让作者和独立评审者面对同一份提交</a><a href="#d18">在独立副本重做每一项提测检查</a></nav><h4>对照源码</h4><code>engineering_quality.py</code><code>engineering_tdd.py</code><code>engineering_metrics.py</code><code>engineering_evidence.py</code><code>test_engineering_quality.py</code><code>test_engineering_evidence.py</code><code>docs/design/engineering-quality.md</code></aside>
 </article>
 <article class="chapter" id="quality">
 <div class="text">
@@ -1457,7 +1462,7 @@ mark { background:#ffe7aa; color:inherit }
 }</pre>
 <p class="hint">TC-02 的示例回读。即使随后在同一构建重试成功，仍要保留不稳定判定。</p></section>
 <section><h3>按原单修复，在构建 B 独立复验</h3>
-<p>工程让旧入口也经过同一处条件检查，添加回归测试并交新提交。独立工程评审和提测检查通过后，质量团队在旧版复现，再对新版重复原反例，补测批量恢复和其他入口，同时重跑 TC-01。只有原件、索引和相邻行为都有依据，才能关单并对本版决定登记支持证据。</p></section>
+<p>工程先写回归测试复现旧入口的问题，再让旧入口也经过同一处条件检查，提交后复测。独立工程评审和提测检查通过后，质量团队在旧版复现，再对新版重复原反例，补测批量恢复和其他入口，同时重跑 TC-01。只有原件、索引和相邻行为都有依据，才能关单并对本版决定登记支持证据。</p></section>
 <section><h3>从准出报告反查原件</h3>
 <p>评审者从构建 B 的 R01 复核记录找到 TC-02、对应的执行目录和回读，核对本轮验证对 TD-001 的结果，再看 BUG-001 的关单依据。若还有其他红线或必验决定缺证，仅凭这一单通过仍不能建议放行。知识团队可将“在扫描后插入一次恢复”写成候选反例，交负责人复核。</p></section>
 </div>
@@ -1488,7 +1493,7 @@ mark { background:#ffe7aa; color:inherit }
 <section><h3>11　插件、EVAL 与 RSI</h3><a href="#d31"><span>31</span>源码按责任归属，安装时汇总技能</a><a href="#d32"><span>32</span>让已启动的需求沿用原交付约定</a><a href="#d33"><span>33</span>EVAL 与 RSI 如何独立于交付运行</a></section>
 </div>
 <h3 id="sources">源码与验证入口</h3>
-<p class="guide">本书依据 Volvra 2.2.1 源码及仓库内的设计文档编写。各篇旁列出对应文件或符号，省略路径的流程脚本位于 <code>delivery-flow/scripts/</code>，知识库的 <code>kb*.py</code> 位于 <code>teams/knowledge-data/scripts/</code>。需求内的产物路径均相对目标项目的 <code>workspace/&lt;需求标识&gt;/</code>。</p>
+<p class="guide">本书依据 Volvra 3.0.0 源码及仓库内的设计文档编写。各篇旁列出对应文件或符号，省略路径的流程脚本位于 <code>delivery-flow/scripts/</code>，知识库的 <code>kb*.py</code> 位于 <code>teams/knowledge-data/scripts/</code>。需求内的产物路径均相对目标项目的 <code>workspace/&lt;需求标识&gt;/</code>。</p>
 <table>
 <thead><tr><th scope="col">查阅主题</th><th scope="col">仓库内的位置与核验方法</th></tr></thead>
 <tbody><tr><td>总控与阶段</td><td>从 <code>docs/design/requirement-flow.md</code> 看全程，核对 <code>delivery-flow/stages.json</code> 和 <code>flow.py</code>。各团队的 <code>standards/</code> 说明专业判断依据。</td></tr>
@@ -1498,7 +1503,7 @@ mark { background:#ffe7aa; color:inherit }
 </tbody></table>
 <p class="guide">首页路径图展示本版新需求在各阶段首次通过时的顺序。确认、暂停、修订和专项任务都可能增加实际工作量。对于旧版在途需求，按该需求的 <code>next</code> 返回值判断适用约定。</p>
 </section>
-<footer class="foot"><span>Volvra 架构设计说明书　v2.2.1</span><a href="#overview">返回架构总览</a></footer>
+<footer class="foot"><span>Volvra 架构设计说明书　v3.0.0</span><a href="#overview">返回架构总览</a></footer>
 </main>
 </div>
 <dialog id="search" aria-label="搜索全文">

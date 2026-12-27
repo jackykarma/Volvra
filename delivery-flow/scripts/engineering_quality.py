@@ -3,6 +3,7 @@ import re
 
 import engineering_evidence as evidence
 import engineering_metrics as metrics
+import engineering_tdd as tdd
 from qa_evidence import local
 from quality_gates import fields
 
@@ -23,7 +24,8 @@ REQUIRED_SKILLS = {"volvra-code-design", "volvra-code-simplification", "volvra-e
 
 
 def initial():
-    return {"version": 1, "round": 0, "designers": [], "authors": [], "reviews": [], "trend": [], "issues": {}}
+    return {"version": 1, "round": 0, "designers": [], "authors": [], "reviews": [], "trend": [], "issues": {},
+            "tdd_version": 1}
 
 
 def dispatch(action, state, cfg):
@@ -41,6 +43,14 @@ def dispatch(action, state, cfg):
                 concurrency=eng["concurrency"], open_items=metrics.open_items(eng))
     if stage in AUTHORS or stage == "engineering-review":
         info["require_executor"] = True
+        if "tdd_version" in eng:
+            number = eng["round"] + int(stage in AUTHORS)
+            info["tdd"] = {"version": eng["tdd_version"], "round": number,
+                           "script": "delivery-flow/scripts/engineering_tdd.py",
+                           "runs": [r for r in eng.get("tdd_runs", [])
+                                    if r["round"] == number and r["revision"] == state["revision"]]}
+            if stage == "engineering-review":
+                info["tdd"]["slices"] = eng["trend"][-1]["tdd"]
     if stage == "engineering-review":
         info["questions"] = QUESTIONS
         info["measurements"] = eng["trend"][-1]["values"]
@@ -131,15 +141,21 @@ def author(req, state, receipt):
     _conclusion(data, "结论", "可合入", "不可合入", receipt["verdict"])
     if eng["concurrency"] and not metrics.specific(data["并发验证"]):
         raise ValueError("需提供可复现的并发验证证据")
+    if receipt["verdict"] == "pass" and "tdd_version" in eng:
+        tdd.validate(req, state, receipt)
     if name not in eng["authors"]:
         eng["authors"].append(name)
     if receipt["verdict"] == "pass":
         eng.update(origin=receipt["stage"], round=eng["round"] + 1, results={})
         metrics.measure(state, receipt)
+        if "tdd_version" in eng:
+            eng["trend"][-1]["tdd"] = receipt["tdd"]
 
 
 def independent(req, state, receipt):
     eng = state["engineering"]
+    if receipt["verdict"] == "pass":
+        tdd.recheck(req, state)
     name = executor(receipt)
     used = set(eng["authors"] + eng["designers"]) | {r["executor"] for r in eng["reviews"]}
     if receipt.get("isolation") != "isolated" or name in used:
@@ -155,6 +171,7 @@ def independent(req, state, receipt):
 
 def check_evidence(req, state):
     eng = state["engineering"]
+    tdd.recheck(req, state)
     results = evidence.validate(req, state, state["build_commit"])
     if results != eng.get("results"):
         raise ValueError("工程检查摘要与归档记录不一致")
@@ -171,8 +188,11 @@ def target_branch(rid):
 
 
 def check_branch(rid, git):
+    return _require_branch(rid, git.current_branch())
+
+
+def _require_branch(rid, current):
     target = target_branch(rid)
-    current = git.current_branch()
     if current != target:
         raise BranchError(f"当前为 {current or '游离 HEAD'}，请先用 git status 核对并保存改动，"
                           f"执行 git switch {target}，核对实现提交后重跑 next {rid}")
@@ -180,7 +200,8 @@ def check_branch(rid, git):
 
 
 def checked_head(state, git):
-    return git.clean_head(check_branch(state["requirement_id"], git))
+    rid = state["requirement_id"]
+    return git.clean_head(target_branch(rid), validate_branch=lambda current: _require_branch(rid, current))
 
 
 def check_current(state, git):

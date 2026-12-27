@@ -106,7 +106,7 @@ python delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--auto] 
 
 - `execution=inline` 时，在主会话中按团队技能执行，写完回执后回到调度。体验设计、产品验收和经验沉淀默认这样执行。
 - `execution=subagent` 时，主会话为本次尝试启动通用子代理。工程、质量默认委派，`isolation=true` 的阶段也一律优先使用新上下文。子代理直接执行任务，不递归派发同一阶段。不要把 `owner` 填成代理类型。
-- 传入目标项目根目录、用户授权范围、`mode`、`revision`、`requirement_id`、`stage`、`attempt`、`owner`、`owner_skill`、`skills`、`inputs`、`artifacts`、`receipt`、回执要求和 `isolation`。有 `design`、`visual_source`、`decision_field`、`decision_ids` 或 `build_commit` 时一并传入。按需提供本阶段适用的 `decision` 和 `revision_reason`。输入只给所需文件路径，有 `context/<阶段>.md` 时只用其中条目作为项目知识依据。不得把受限测试内容交给工程团队，不转述上游推理或总结。
+- 传入目标项目根目录、用户授权范围、`receipt_version`、`conclusion_options`、`mode`、`revision`、`requirement_id`、`stage`、`attempt`、`owner`、`owner_skill`、`skills`、`inputs`、`artifacts`、`receipt`、回执要求和 `isolation`。有 `design`、`visual_source`、`decision_field`、`decision_ids` 或 `build_commit` 时一并传入。按需提供本阶段适用的 `decision` 和 `revision_reason`。输入只给所需文件路径，有 `context/<阶段>.md` 时只用其中条目作为项目知识依据。不得把受限测试内容交给工程团队，不转述上游推理或总结。
 - 委派时使用不继承父对话的新上下文。在 Codex 中用 `spawn_agent`，选 `agent_type="default"` 和 `fork_turns="none"`。其他宿主使用等效能力。评审、验证和盲测还要按团队技能限制材料。方案挑战先读 Spec 并独立列风险，验证时先独立审查再看研发自测材料。
 - `ux-review` 分两步给材料。先只给体验 Owner 技能、盲测技能、用户角色、场景、目标、构建和报告路径。盲测报告落盘后再给设计稿和其余阶段材料，完成还原走查并汇总一份阶段回执。不得提前传入原型、技术决策档案或含操作路径的上下文包。方案挑战和独立代码审查也须先独立列风险，再给决策档案。
 - 宿主无法委派时，普通阶段在当前会话执行。要求隔离时优先使用独立新会话。确实无法隔离时，按下文记录 `degraded`，不得声称独立完成。技能有更严格的隔离要求时遵守该要求。
@@ -151,7 +151,9 @@ python delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--auto] 
 
 - 有 `knowledge` 时回执可附 `knowledge_feedback` 数组，每项填 `id`、`result` 和 `reason`。`used`、`error`、`unused` 必须对应已投递条目，`missed` 只填漏检编号。不推测未反馈条目的使用情况。
 - 有 `decision_field` 的阶段按 `docs/design/technical-decisions.md` 增补回执。技术方案交 `technical_decisions`，后续按 `decision_ids` 逐项写 `decision_updates`。脚本从状态生成 `generated_artifacts`，团队不手改两份档案。缺乏决策验证证据时填 `unverified`，不能将阶段通过当成决策正确。
-- `verdict` 必须与产物中的结论行一致。脚本会读取结论行并核对，不一致就拒绝。
+- 当 `receipt_version=2` 且 `conclusion_options` 非空时，按派发的产物路径逐项填写 `conclusions`。例如 `{"conclusions":{"quality/volvra-release-gate.md":"conditional"}}`。只选该路径允许的枚举，任何一项为 `fail` 都不能报通过。报告可只写判断依据。单独列出结论时只写对应中文值，理由和构建号另起一行。旧流程按原有结论行校验。详见 `docs/design/requirement-flow.md` 第 5.1 节。
+- `format-error` 只补交格式，保留证据和业务判定。按下一轮路径提交，不能原样重复错误。遇到相同错误先核对本轮派发契约。
+- 派发 `engineering.tdd` 时，工程作者按 `docs/design/engineering-quality.md` 逐片用脚本记录测试，在实现或修复的通过回执填写 `tdd`。独立评审核对同一测试在实现前后及最终提交的表现。
 - `verdict` 为 `needs-human` 时，写明待决事项。尚无定级或提交时省略 `tech_grade` 或 `commit`，脚本暂停在当前阶段。
 - `isolation=true` 的阶段必须填 `isolated` 或 `degraded`。只在实际隔离了上下文和输入时填 `isolated`。降级时在产物顶部写明“未完全隔离上下文，可信度受限”，并将缺口交给准出评估。普通委派无需填写此字段。
 

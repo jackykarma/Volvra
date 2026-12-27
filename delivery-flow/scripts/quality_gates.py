@@ -68,7 +68,11 @@ def check_review(req, state, receipt):
     if receipt.get("isolation") != "isolated":
         raise ValueError("用例评审须隔离设计者上下文，无法隔离时请提交 needs-human")
     text = (req / REVIEW).read_text(encoding="utf-8-sig")
-    data = fields(text, REVIEW_FIELDS, REVIEW)
+    structured = state.get("receipt_version") == 2
+    names = REVIEW_FIELDS[:-1] if structured else REVIEW_FIELDS
+    data = fields(text, names, REVIEW)
+    if structured:
+        data["评审结论"] = "通过" if receipt["conclusions"][REVIEW] == "pass" else "需修改"
     if data["用例版本"] != state["evidence"]["plan"]["sha256"]:
         raise ValueError("用例评审版本与本轮规划不一致")
     if data["评审结论"] not in ("通过", "需修改"):

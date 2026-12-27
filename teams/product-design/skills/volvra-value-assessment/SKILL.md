@@ -7,7 +7,7 @@ description: 价值评估。判断一个机会或方案值不值得做：列出�
 
 价值评估要回答的是：同一支团队、同一段时间，做这件事是否比不做或做别的更好，以及这个判断有多可靠。多数想法上线后并不能改善它要改善的指标（依据见 `teams/product-design/deepthinking/02-opportunity-and-planning.md` 第二节第 5 条），所以评估的重点不是给方案找理由，而是说清判断依赖哪些假设、哪些证据会推翻它。
 
-合格标准见 `teams/product-design/standards/opportunity-and-roadmap-standard.md`（下称“标准”），判定依据见 `deepthinking/01-value-and-responsibility.md` 和 `02-opportunity-and-planning.md`。标准未完成时，以这两份判定依据为准。
+合格标准见 `teams/product-design/standards/opportunity-and-roadmap-standard.md`（下称“标准”）。判定依据见 `teams/product-design/deepthinking/01-value-and-responsibility.md` 和 `teams/product-design/deepthinking/02-opportunity-and-planning.md`。
 
 ## 输入与输出
 
@@ -69,7 +69,7 @@ description: 价值评估。判断一个机会或方案值不值得做：列出�
 
 ### 6. 自检后交付
 
-1. 按标准逐项自检（标准未完成时，按 `02-opportunity-and-planning.md` 第一节的五个判断条件检查）。
+1. 按标准第二节的交付门槛和第三节 D 组逐项自检。涉及 AI 能力时，加查 F1–F3。
 2. 核对每个数字都能追溯到材料，材料没有的阈值都标了“建议，待确认”。
 3. 中文正文按 `.agents/skills/humanizer-zh/SKILL.md` 润色。
 4. 交付时告诉用户：文件位置、结论、最关键的未验证假设，以及最先该收集的推翻证据。

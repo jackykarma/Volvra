@@ -79,8 +79,8 @@
         "file": "engineering/tech-review.md",
         "unique": true, "exact": true, "label": "评审结论",
         "pattern": "^[ \\t>*-]*评审结论\\**[ \\t]*[：:]\\**[ \\t]*(.+)",
-        "pass": ["通过"],
-        "fail": ["需修改"]
+        "labels": ["评审结论"],
+        "codes": {"pass": "通过", "fail": "需修改"}
       }],
       "on_fail": "tech-design",
       "max_loops": 2
@@ -96,8 +96,8 @@
         {
           "file": "quality/design-challenge.md",
           "pattern": "方案结论\\**\\s*[：:]\\**\\s*(.+)",
-          "pass": ["通过", "有条件通过"],
-          "fail": ["需修改后重新挑战"]
+          "labels": ["方案结论"],
+          "codes": {"pass": "通过", "conditional": "有条件通过", "fail": "需修改后重新挑战"}
         }
       ],
       "on_fail": "tech-design",
@@ -114,8 +114,8 @@
         {
           "file": "quality/volvra-test-strategy.md",
           "pattern": "结论\\**\\s*[：:]\\**\\s*(.+)",
-          "pass": ["可交出", "修改后交出"],
-          "fail": ["不可交出"]
+          "labels": ["结论"],
+          "codes": {"pass": "可交出", "conditional": "修改后交出", "fail": "不可交出"}
         }
       ],
       "max_loops": 2
@@ -132,8 +132,8 @@
         {
           "file": "quality/test-cases-review.md",
           "pattern": "^-?[ \\t]*评审结论[：:][ \\t]*(.+)$",
-          "pass": ["通过"],
-          "fail": ["需修改"]
+          "labels": ["评审结论"],
+          "codes": {"pass": "通过", "fail": "需修改"}
         }
       ],
       "on_fail": "test-planning",
@@ -205,14 +205,14 @@
         {
           "file": "quality/volvra-code-review.md",
           "pattern": "审查结论\\**\\s*[：:]\\**\\s*(.+)",
-          "pass": ["通过", "有条件通过"],
-          "fail": ["打回"]
+          "labels": ["审查结论"],
+          "codes": {"pass": "通过", "conditional": "有条件通过", "fail": "打回"}
         },
         {
           "file": "quality/acceptance-test.md",
           "pattern": "结论\\**\\s*[：:]\\**\\s*(.+)",
-          "pass": ["可交出", "修改后交出"],
-          "fail": ["不可交出"]
+          "labels": ["结论"],
+          "codes": {"pass": "可交出", "conditional": "修改后交出", "fail": "不可交出"}
         }
       ],
       "commit_required": true,
@@ -250,14 +250,14 @@
         {
           "file": "experience/volvra-design-fidelity-review.md",
           "pattern": "验收结论\\**\\s*[：:]\\**\\s*(.+)",
-          "pass": ["通过", "修复 P1 后建议发布"],
-          "fail": ["阻断发布"]
+          "labels": ["验收结论"],
+          "codes": {"pass": "通过", "conditional": "修复 P1 后建议发布", "fail": "阻断发布"}
         },
         {
           "file": "experience/usability-walkthrough-report.md",
           "pattern": "发布结论\\**\\s*[：:]\\**\\s*(.+)",
-          "pass": ["可发布", "修复 P1 后建议发布"],
-          "fail": ["阻断发布"]
+          "labels": ["发布结论"],
+          "codes": {"pass": "可发布", "conditional": "修复 P1 后建议发布", "fail": "阻断发布"}
         }
       ],
       "on_fail": "fix",
@@ -298,8 +298,8 @@
           "file": "quality/volvra-release-gate.md",
           "pattern": "^[ \\t>*-]*(?:准出建议|建议|结论)\\**[ \\t]*[：:]\\**[ \\t]*(.+)$",
           "unique": true,
-          "pass": ["建议放行", "建议有条件放行"],
-          "fail": ["建议不放行"]
+          "labels": ["准出建议", "建议", "结论"],
+          "codes": {"pass": "建议放行", "conditional": "建议有条件放行", "fail": "建议不放行"}
         }
       ],
       "fail_continues": true,

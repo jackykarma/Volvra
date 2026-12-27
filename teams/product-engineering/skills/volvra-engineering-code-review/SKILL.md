@@ -32,6 +32,8 @@ description: 在 engineering-review 阶段独立评审实现或修复提交，�
 
 有阻塞项或关键路径缺证据时必须写“需修改”，不得有条件通过。建议项说明收益与代价，可登记技术债。原设计被推翻或发现遗漏红线时明确标出，交总控修订，评审者不得改选方案。
 
+收到 `engineering.tdd` 时，对照实际差异逐片核查测试和日志。确认红灯来自目标断言，绿灯和复测没有放宽断言或更换样本。按标准 D7 检查纯重构与例外边界，遗漏行为、虚假结果或替代验证无效均须阻塞。
+
 ## 交付
 
 按 `docs/design/engineering-quality.md` 提交 `stage=engineering-review`、`owner=volvra-dev-owner` 的回执。填实际评审会话的 `executor`，确已隔离才填 `isolation=isolated`。在 `engineering/engineering-review.md` 各写一行，结论只取一个值。正文附问题清单、范围与未验证项。

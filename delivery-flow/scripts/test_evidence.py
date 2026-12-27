@@ -165,6 +165,21 @@ class EvidenceTest(FlowCase):
             self.assertFalse(ok)
             self.assertIn("判定与执行记录不一致", str(errors))
 
+    def test_release_environment_versions_are_not_clause_verdicts(self):
+        self.ready()
+        self.record(**self.sample_evidence())
+        data = flow.qa_evidence.manifest(self.req, self.state())
+        table = flow.qa_evidence.table(data)
+        note = ("本轮在 Windows 11 10.0.26300、Python 3.14.2 上执行。复核了[清单](evidence/manifest.json)、"
+                "[索引](evidence/index.html)和 12 份原件，72 项实测值与日志和预期一致。没有失败、重试、跳过或隔离的用例。")
+        body = f"构建 {C1}\n{table}\n{note}"
+        self.write(flow.qa_evidence.RELEASE, body)
+        flow.qa_evidence.check_report(self.req, flow.qa_evidence.RELEASE, data)
+        for claim in ("Python 3.14.2 上条款 4.1.1 未通过", "条款 9.9.9 通过", "TC-999 通过", "9.9.9 未验证"):
+            with self.subTest(claim=claim), self.assertRaisesRegex(ValueError, "判定与执行记录不一致"):
+                self.write(flow.qa_evidence.RELEASE, body + "\n" + claim)
+                flow.qa_evidence.check_report(self.req, flow.qa_evidence.RELEASE, data)
+
     def test_parallel_writer_cannot_overwrite_prior_state(self):
         self.ready()
         save = self.flow.save_state

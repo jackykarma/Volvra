@@ -1,6 +1,6 @@
 # Data 层设计：项目知识库
 
-> 2026/12/26 更新。五层知识、来源接入、检索和复核已接入脚本。新增命令与回执详见[项目知识分层与维护](knowledge-lifecycle.md)。实际项目的检索收益仍需评测。
+> 2026/12/27 更新。脚本已支持五层知识、来源接入、检索和复核。命令与回执见[项目知识分层与维护](knowledge-lifecycle.md)。检索能否减少实际项目中的返工，仍需对照验证。
 
 ## 1. 目标与边界
 
@@ -280,16 +280,17 @@ LLM Wiki 的三种维护操作分别落在：读入由 `volvra-knowledge-intake`
 
 ### 9.3 上下文投递
 
-`stages.json` 的每个阶段增加可选字段 `knowledge_domains`，列出该阶段需要的领域。`flow.py next` 输出的 `inputs` 加上 `context/<阶段>.md`，由主会话在执行阶段前运行 `kb.py pack` 生成。
+需求已固定知识版本且阶段声明了 `knowledge_domains` 时，`flow.py next` 在 `inputs` 中列出 `context/<阶段>.md`。主会话在派发前原样执行 `knowledge.command`，调用 `kb.py pack` 生成上下文包。下表列出 [stages.json](../../delivery-flow/stages.json) 中各阶段的检索领域。
 
 | 阶段 | 投递的领域 |
 | :--- | :--- |
 | `ux-design` | product、domain、ux、ui |
 | `tech-design` | architecture、code、domain、experience |
+| `tech-review`、`engineering-review` | architecture、code、domain |
 | `design-challenge` | architecture、domain、quality |
 | `test-planning` | domain、quality、experience |
-| `implementation`、`fix` | architecture、code、experience |
-| `verification` | domain、quality |
+| `test-case-review`、`verification`、`quality-review` | domain、quality |
+| `implementation`、`fix`、`build-check` | architecture、code、experience |
 | `ux-review` | ux、ui |
 | `product-acceptance` | product、domain |
 | `release-gate` | quality |
@@ -306,11 +307,11 @@ LLM Wiki 的三种维护操作分别落在：读入由 `volvra-knowledge-intake`
 
 ### 9.4 经验沉淀阶段
 
-`release-gate` 之后、`done` 之前，增加 `knowledge-capture` 阶段，默认在主会话加载 `volvra-data-owner`，执行 `volvra-knowledge-capture`。必须产出 `knowledge/candidates.md`，列出本需求提炼的候选条目。
+`release-gate` 配置了 `fail_continues: true`。准出回执通过校验后，即使结论为 `fail`（建议不放行），也会进入 `knowledge-capture`。主会话默认加载 `volvra-data-owner`，执行 `volvra-knowledge-capture`，在 `knowledge/candidates.md` 中列出候选。没有新增候选时也要写明原因。
 
-这个阶段只产出候选，不改变准出建议，也不阻塞放行。候选可通过 `intake` 导入 `.volvra/knowledge/`。负责人在流程外确认，只有生效条目才能投递。
+沉淀阶段首次返回 `fail` 后可补交一次，连续两次返回 `fail` 则暂停。沉淀通过后，流程才进入 `awaiting-decision`，等待负责人决定是否放行。沉淀不改变准出建议。
 
-准出建议为不放行时，经验同样值得沉淀。为此 `release-gate` 去掉了 `terminal`，改为 `fail_continues: true`：结论为 `fail` 时不回环，照常进入 `knowledge-capture`，准出结论仍保留在报告中交人决定。
+负责人同意收录后，在流程外按[来源与候选导入规则](../../teams/knowledge-data/standards/intake.md)运行 `kb.py intake --candidates`。由确认人决定哪些条目生效，生效后才能投递。
 
 ### 9.5 合入后复核
 
@@ -320,7 +321,7 @@ LLM Wiki 的三种维护操作分别落在：读入由 `volvra-knowledge-intake`
 
 | 编号 | 问题 | 决定 |
 | :--- | :--- | :--- |
-| 1 | 知识库放在哪里 | 目标项目仓库的 `.volvra/knowledge/`，随代码一起提交，版本就是 git 提交号 |
+| 1 | 知识库放在哪里 | 目标项目仓库的 `.volvra/knowledge/`，与代码分开提交，以 Git 提交号标识版本 |
 | 2 | Data 层的形态 | 第五个团队，设 Owner `volvra-data-owner`，有技能和脚本 |
 | 3 | 业务知识怎样接入 | 按领域登记链接、聚合、共建三种模式，接入和初始化按模式走不同流程 |
 | 4 | 知识库的组织方式 | LLM Wiki 结构，分整理层和依据层，只投递依据层 |
@@ -328,48 +329,36 @@ LLM Wiki 的三种维护操作分别落在：读入由 `volvra-knowledge-intake`
 
 ## 11. 版本影响
 
-最初引入知识层时，新增团队、技能和阶段，按 `AGENTS.md` 的插件版本规则升 MINOR。`stages.json` 增加的 `knowledge_domains` 是可选字段，`state.json` 增加的 `knowledge_commit` 是新字段，回执格式不变。
+[0.2.0 版](../../CHANGELOG.md)引入知识团队、技能和经验沉淀阶段，按 `AGENTS.md` 的规则升 MINOR。`stages.json` 中的 `knowledge_domains` 可选，`state.json` 中的 `knowledge_commit` 固定知识版本。2.1.0 版增加来源接入、检索排序和[投递反馈](knowledge-lifecycle.md)，阶段回执可用 `knowledge_feedback` 记录条目的使用情况。
 
-知识团队的职责和路由维护在 `teams/knowledge-data/skills/volvra-data-owner/SKILL.md`。安装脚本从 `teams/knowledge-data/skills/` 收录知识团队技能，供 Cursor 和 Codex 会话直接调用。流程按 `stages.json` 中的 `owner` 加载知识团队技能。维护时同步检查以下内容。
+安装脚本按 Cursor 清单从 `teams/knowledge-data/skills/` 收录知识团队技能，供 Cursor 和 Codex 调用。流程按 `stages.json` 的 `owner` 加载[知识团队 Owner](../../teams/knowledge-data/skills/volvra-data-owner/SKILL.md)。修改接入规则时，同步核对 `volvra-codebase-investigation` 的图谱用法、`AGENTS.md` 的团队和测试说明，并在 `CHANGELOG.md` 的 `[Unreleased]` 下记录影响。
 
-- `volvra-codebase-investigation` 中补充 code-review-graph 的可选用法。
-- `AGENTS.md` 中团队与脚本测试的说明。
-- `CHANGELOG.md` 的 `[Unreleased]`。
+## 12. 执行规则与项目决定
 
-## 12. 待确认事项
-
-| 编号 | 问题 | 当前假设 |
+| 事项 | 现行规则 | 项目仍需核实或决定的内容 |
 | :--- | :--- | :--- |
-| 2 | 上下文包的长度上限 | 按字符数设置，首版默认 60000，试跑后再定 |
-| 3 | 经验候选由谁确认 | 项目负责人。业务知识类候选转交业务方 |
-| 4 | `.volvra/knowledge/` 的修改是否单独提交 | 单独提交，提交说明按 `AGENTS.md` 的规范写明新增或修改了哪些条目 |
-| 5 | 链接模式下读取飞书、Confluence 等外部知识库的方式 | 宿主通过获准的连接试读。离线材料需核实许可、定位和版本，无法确认版本时记录 `unversioned` |
-| 6 | code-review-graph 的固定版本 | 由项目负责人选定版本，本机按仓库记录授权。升级后重新授权并重建图谱 |
+| 上下文包长度 | [kb.py](../../teams/knowledge-data/scripts/kb.py) 的 `pack` 默认上限为 60000 字符，可用 `--max-chars` 调整 | 结合实际投递清单中的遗漏和必需依据缺口，评估默认值是否合适 |
+| 候选确认人 | 按[条目标准](../../teams/knowledge-data/standards/knowledge-entry-standard.md)分工。项目知识交项目负责人，业务知识交业务方，共建的产品、UX、UI 知识交对应领域负责人 | 由有权确认的人逐条核对依据，决定是否采纳及适用范围 |
+| 知识库提交 | [知识团队 Owner](../../teams/knowledge-data/skills/volvra-data-owner/SKILL.md) 要求单独提交 `.volvra/knowledge/` 的修改，按项目 `AGENTS.md` 写明条目变动 | 提交前核对变更范围和 `kb.py check` 结果 |
+| 外部来源 | 宿主通过已授权的连接试读飞书、Confluence 等来源，脚本按[接入规则](../../teams/knowledge-data/standards/intake.md)登记结果。无法识别修订时标为 `unversioned`，不能据此起草新候选 | 由负责人确认来源和读取范围。离线材料也要核实留存许可、定位和版本 |
+| 代码图谱 | [code-review-graph](../../teams/knowledge-data/standards/graph.md) 默认关闭。授权按本机仓库路径记录，工具文件或版本变化后需重新授权、重建图谱 | 项目负责人决定是否启用及批准哪个版本。插件不统一指定版本 |
 
-## 13. 实施步骤
+## 13. 待验证的项目场景
 
-1. 编写规约模板、条目格式和 `kb.py` 的 `init`、`check`、`status`，为每条检查规则写测试。
-2. 编写 `volvra-data-owner`、`volvra-project-onboarding`、`volvra-project-bootstrap` 和 `volvra-knowledge-intake`，同步更新清单和 `AGENTS.md`。
-3. 选一个存量项目完成一次接入，至少包含一个链接领域和一个共建领域。记录负责人改动最多的部分，以及装与不装 code-review-graph 时代码地图的差异，据此调整技能。
-4. 实现 `kb.py pack`，在 `stages.json` 中加 `knowledge_domains`，修改 `flow.py` 的 `start` 和 `next`，加 `knowledge-capture` 阶段。
-5. 实现 `kb.py stale`，编写 `volvra-knowledge-capture` 和 `volvra-knowledge-refresh`。
-6. 用一个小需求完整跑一遍工作流，对比有无上下文包时技术方案和存量代码调查的返工次数。
+1. 在获准接入的存量项目中，选一个链接领域和一个共建领域，记录负责人修改最多的内容。项目负责人同意使用图谱时，在同一代码版本上比较启用和未启用图谱时的代码地图。
+2. 用同一小需求、同一代码基线和相同权限做对照，比较使用上下文包和仅提供原始资料时，存量代码调查与技术方案各自的返工次数。正式流程仍按第 9 节执行投递门禁。
 
 ## 14. 实施状态
 
-第 13 节的第 1、2、4、5 步已完成，第 3、6 步需要在真实项目上试跑，目前还没做。
-
-| 内容 | 位置 |
+| 已实现的内容 | 仓库依据 |
 | :--- | :--- |
 | Owner 与条目标准 | `teams/knowledge-data/skills/volvra-data-owner/SKILL.md`、`teams/knowledge-data/standards/knowledge-entry-standard.md` |
 | 知识团队技能及评测 | `teams/knowledge-data/skills/` |
 | 知识库模板 | `teams/knowledge-data/templates/` |
-| 知识库脚本及测试 | `teams/knowledge-data/scripts/` 下的 `kb.py`、`kb_*.py` 和 `test_kb*.py` |
-| 工作流接入 | `delivery-flow/stages.json`、`delivery-flow/scripts/flow.py`、`delivery-flow/scripts/test_flow.py`、`delivery-flow/skills/volvra-flow-owner/SKILL.md` |
+| 初始化、检查、来源登记、投递与复核 | [知识库脚本和测试](../../teams/knowledge-data/scripts/)，包括 `kb.py`、`kb_*.py` 和 `test_kb*.py` |
+| 固定知识版本、校验投递清单、收集反馈和沉淀经验 | [工作流知识测试](../../delivery-flow/scripts/test_knowledge_flow.py)、[命令行集成测试](../../delivery-flow/scripts/test_flow_cli.py)及[流程总控](../../delivery-flow/skills/volvra-flow-owner/SKILL.md) |
 | 其他团队的衔接 | 四个团队 Owner 的“调用技能的方式”，`volvra-codebase-investigation` |
 
-与前文设计的差别：
+`kb.py check` 还核对生效条目的确认人和确认日期、编号格式 `KB-<领域>-<四位序号>` 与所在目录。生效条目的 `supersedes` 须指向已替代条目。链接模式的领域至少登记一个来源。
 
-- `kb.py check` 还会检查：生效条目要有确认人和确认日期；编号格式为 `KB-<领域>-<四位序号>`，且与所在目录一致；`supersedes` 指向的旧条目状态为已替代；链接模式的领域至少登记一个来源。
-- `release-gate` 改为 `fail_continues`，见 9.4 节。
-- `flow.py` 与 `kb.py` 不互相导入。启动时通过子进程检查图谱，检查在途变更时调用 `impact`。`next` 输出 `knowledge.command`，总控原样执行。
+`flow.py` 与 `kb.py` 通过命令行交接，互不导入。启动时通过子进程检查图谱，在途变更由 `impact` 检查。命令行集成测试在临时 Git 仓库里实际执行打包和门禁，团队产物使用样例。[图谱测试](../../teams/knowledge-data/scripts/test_kb_graph.py)使用模拟工具。第 13 节的真实项目对照仍缺少实测记录。

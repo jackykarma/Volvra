@@ -9,7 +9,7 @@ description: 需求分析。把老板、运营、客户或会议里提出的需�
 
 转述是原意最容易丢的环节。后面的规划、PRD 和评审都以这份分析为依据，这里把“待确认”写成了已定，后面每一步都会把错误当成前提继续放大。
 
-机会判断的依据见 `teams/product-design/deepthinking/02-opportunity-and-planning.md`，合格标准见 `teams/product-design/standards/opportunity-and-roadmap-standard.md`（下称“标准”）。标准尚未写完时，以 deepthinking 文档为准。
+交付前按 `teams/product-design/standards/opportunity-and-roadmap-standard.md` 第二节的交付门槛和第三节 B 组逐项自检。机会判断的依据见 `teams/product-design/deepthinking/02-opportunity-and-planning.md`。
 
 ## 输入与输出
 

@@ -109,10 +109,12 @@ class RedLineTest(FlowCase):
         path = self.req / task["receipt"]
         data = flow.load_json(path)
         path.unlink()
-        self.reject("verification", "R01", submit=False, collect=False, executor="qa")
+        codes = {"quality/volvra-code-review.md": "pass", "quality/acceptance-test.md": "pass"}
+        self.reject("verification", "R01", submit=False, collect=False, executor="qa", conclusions=codes)
         flow.write_json(path, dict(data, executor="verification-session"))
         self.submit_tasks("verification", {"verdict": "pass"})
-        self.reject("verification", "独立", collect=False, submit=False, executor="verification-session")
+        self.reject("verification", "独立", collect=False, submit=False, executor="verification-session",
+                    conclusions=codes)
         self.flow.record_evidence(RID, "TC-01", build=self.head, status="passed", environment="隔离样本",
                                   summary="另一次回读", **self.sample_evidence())
         self.assertEqual(self.action()["quality"]["tasks"]["R01"]["status"], "invalid")
@@ -150,10 +152,10 @@ class RedLineTest(FlowCase):
         files = self.review_files(["R06"])
         self.reject("quality-review", "R07", files={**files, name: files[name].replace("R07", "R08")})
         self.accept("quality-review", files=files)
-        self.reject("release-gate", "R06", files={"quality/volvra-release-gate.md":
-                    "准出建议：建议有条件放行 R06 {c7}\n{results}"})
+        self.reject("release-gate", "R06", conclusions={"quality/volvra-release-gate.md": "conditional"}, files={"quality/volvra-release-gate.md":
+                    "准出建议：建议有条件放行\nR06 {c7}\n{results}"})
         self.accept("release-gate", "fail", files={"quality/volvra-release-gate.md":
-                    "准出建议：建议不放行 R06 {c7}\n{results}"})
+                    "准出建议：建议不放行\nR06 {c7}\n{results}"})
 
     def test_missing_evidence_cannot_be_voted_through(self):
         self.ready("R02")

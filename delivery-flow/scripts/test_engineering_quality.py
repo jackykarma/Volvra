@@ -148,7 +148,7 @@ class EngineeringTest(FlowCase):
             self.assertIn("缺少回执", str(errors))
             self.assertEqual(unchanged, before)
             with patch.object(self, "action", return_value=issued):
-                self.reject(stage, BRANCH, commit=head)
+                self.reject(stage, BRANCH, commit=head, tdd=[])
             self.assertEqual(self.state(), before)
             self.assertEqual(self.run_command("git", "branch", "--show-current"), original)
             self.run_command("git", "switch", BRANCH)
@@ -412,7 +412,8 @@ class EngineeringTest(FlowCase):
                                   status="failed", **self.sample_evidence(failed=True))
         files = {**HAPPY["verification"], "quality/defects.md": DEFECT}
         files["quality/acceptance-test.md"] = "结论：不可交出\n构建 {c7}\n{results}"
-        self.accept("verification", "fail", files=files, commit=old, collect=False, blocking_issues=[ISSUE])
+        self.accept("verification", "fail", files=files, commit=old, collect=False, blocking_issues=[ISSUE],
+                    conclusions={"quality/volvra-code-review.md": "pass", "quality/acceptance-test.md": "fail"})
         issued = self.action()
         self.assertEqual(issued["target_branch"], BRANCH)
         self.run_command("git", "-c", "user.name=FlowTest", "-c", "user.email=test@example.invalid",
