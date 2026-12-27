@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### 变更
+
+- 删除仓库内指向 `.agents/skills` 的 `.workbuddy/skills` 符号链接。
+
 ### 文档
 
 - [使用指南](docs/html/volvra-user-guide.html#setup)补充新项目初始化、存量项目接入、知识库维护、测试环境验证和启动预检的对话示例与命令。
