@@ -176,7 +176,10 @@ class EngineeringTest(FlowCase):
         prepared = self.state()
         setup = self.action()["project_setup"]
         self.assertEqual(setup["skill"], "volvra-project-init")
-        self.assertEqual(setup["new"][1], "volvra-project-scaffold")
+        self.assertEqual(setup["new_phase"], "configuration")
+        self.assertEqual(setup["new"], ["volvra-project-bootstrap"])
+        self.assertEqual(self.flow.project_setup(RID)["project_setup"]["new_phase"], "baseline")
+        self.assertEqual(self.flow.project_setup(RID, has_ui=True)["project_setup"]["new_phase"], "configuration")
         self.assertEqual(setup["existing"], ["volvra-project-onboarding"])
         self.assertTrue(self.flow.start(RID, False, False))
         self.assertFalse((self.root / flow.KNOWLEDGE_DIR / "profile.md").exists())

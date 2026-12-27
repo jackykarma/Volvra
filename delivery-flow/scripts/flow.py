@@ -445,29 +445,35 @@ class Flow:
                 warnings.append(f"工程：以下检查未在基线上验证：{'、'.join(unknown)}。提测结论会受影响")
         return blocks, warnings
 
-    def project_setup(self):
+    def project_setup(self, rid=None, has_ui=False, auto=False):
         """接入路径取决于目标项目是否已有代码，和设计稿的来源无关。"""
         blocks, _ = self.project_checks()
         if not blocks:
             return {}
+        # 单独初始化和产品准备都只登记配置。需求入口材料齐备后才安排工程基线。
+        baseline = rid is not None and not self.entry_errors(rid, has_ui, auto)
+        new = ["volvra-project-bootstrap"]
+        if baseline:
+            new.extend(["volvra-project-scaffold", "volvra-project-bootstrap"])
         return {"project_setup": {
             "skill": PROJECT_INIT,
             "skill_path": str(SCRIPT_DIR.parent / "skills" / PROJECT_INIT / "SKILL.md"),
             "blocks": blocks, "guide": engineering_quality.GUIDE,
-            "new": ["volvra-project-bootstrap", "volvra-project-scaffold", "volvra-project-bootstrap"],
+            "new_phase": "baseline" if baseline else "configuration", "new": new,
             "existing": ["volvra-project-onboarding"],
             "init": ["python", str(KB_SCRIPT), "--root", str(self.root), "init"],
         }}
 
+    def entry_errors(self, rid, has_ui, auto):
+        self.check_id(rid)
+        state = self.load_state(rid) if self.state_path(rid).exists() else {}
+        if state:
+            auto = state.get("mode") == "auto"
+        return self.check_entry(rid, has_ui, auto, state)
+
     def preflight(self, rid=None, has_ui=False, auto=False):
         """只读检查启动前的条件。给出需求标识时同时检查 PRD 与评审，has_ui 时还检查产品原型。返回 (阻断项, 提示项)。"""
-        errors = []
-        if rid is not None:
-            self.check_id(rid)
-            state = self.load_state(rid) if self.state_path(rid).exists() else {}
-            if state:
-                auto = state.get("mode") == "auto"
-            errors = self.check_entry(rid, has_ui, auto, state)
+        errors = self.entry_errors(rid, has_ui, auto) if rid is not None else []
         blocks, warnings = self.project_checks()
         return errors + blocks, warnings
 
@@ -1691,7 +1697,7 @@ def dispatch(flow, args):
     if args.command == "preflight":
         errors, warnings = flow.preflight(rid, args.ui, args.auto)
         print_json({"ok": not errors, "errors": errors, "warnings": warnings,
-                    **(flow.project_setup() if errors else {})})
+                    **(flow.project_setup(rid, args.ui, args.auto) if errors else {})})
         return 0 if not errors else 1
     if args.command == "prepare":
         flow.prepare(rid, args.auto)
@@ -1701,7 +1707,7 @@ def dispatch(flow, args):
         errors = flow.start(rid, args.ui, args.existing_code, args.visual_source, auto=args.auto,
                             project=args.project, design_input=args.design_input, style=args.style)
         if errors:
-            print_json({"ok": False, "errors": errors, **flow.project_setup()})
+            print_json({"ok": False, "errors": errors, **flow.project_setup(rid, args.ui, args.auto)})
             return 1
         print_json({"ok": True, "warnings": flow.load_state(rid)["warnings"], "next": flow.next_action(rid)})
         return 0

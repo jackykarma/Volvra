@@ -43,12 +43,11 @@ def find_external(root, command):
     return None
 
 
-def discover(root, platforms):
+def discover(root, names):
     """只检查文件位置。命令同名、工具存在或有旧授权均不代表当前可用。"""
     found = {}
-    for name, cmd in COMMANDS.items():
-        if name == "artemis" and "android" not in platforms:
-            continue
+    for name in names:
+        cmd = COMMANDS[name]
         paths = []
         on_path = find_external(root, cmd)
         if on_path:
@@ -75,7 +74,7 @@ def tool_questions(answers, detected, found):
             choice, reason = "existing", "发现候选路径，核对来源和版本后可复用"
         elif graph:
             known = any(Path(file).suffix.lower() in GRAPH_LANGUAGES for file in detected["source_examples"])
-            if known or (answers["kind"] == "new" and "android" in answers["platforms"]):
+            if known:
                 choice, reason = "install", "可辅助查找调用方和变更影响，须核对所选版本对项目语言的支持"
             else:
                 choice, reason = "later", "待核对项目语言和解析支持后再启用，期间使用源码搜索和 Git"
@@ -119,7 +118,7 @@ def destination(root, name, version, python=None):
 def plan(root, name, version=None, python=None):
     folder = destination(root, name, version, python) if version or python else managed(root, name)
     report = {"tool": COMMANDS[name], "directory": str(folder), "version": version,
-              "paths": discover(root, ["android"])[name], "source": ARTEMIS_URL if name == "artemis"
+              "paths": discover(root, [name])[name], "source": ARTEMIS_URL if name == "artemis"
               else "https://pypi.org/project/code-review-graph/", "host_integration": False}
     if name == "artemis":
         report["prerequisites"] = {cmd: find_external(root, cmd) for cmd in ("git", "uv", "adb")}

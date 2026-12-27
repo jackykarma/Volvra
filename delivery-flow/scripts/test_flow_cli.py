@@ -21,6 +21,12 @@ class FlowCliTest(FlowCase):
             self.assertIn(kind.encode(), (self.req / result["log"]).read_bytes().splitlines())
 
     def test_project_setup_from_empty_directory_to_ready_without_requirement(self):
+        self.check_initialization(with_requirement=False)
+
+    def test_project_setup_defers_the_baseline_until_first_requirement(self):
+        self.check_initialization(with_requirement=True)
+
+    def check_initialization(self, with_requirement):
         project = self.root / "空项目 demo"
         project.mkdir()
         script = flow.SCRIPT_DIR / "flow.py"
@@ -33,6 +39,8 @@ class FlowCliTest(FlowCase):
 
         setup = preflight(1)["project_setup"]
         self.assertEqual(setup["skill"], "volvra-project-init")
+        self.assertEqual(setup["new_phase"], "configuration")
+        self.assertEqual(setup["new"], ["volvra-project-bootstrap"])
         entry = Path(setup["skill_path"])
         self.assertEqual(entry, flow.SCRIPT_DIR.parent / "skills" / setup["skill"] / "SKILL.md")
         self.assertTrue(entry.is_file())
@@ -46,6 +54,28 @@ class FlowCliTest(FlowCase):
         draft = profile.read_bytes()
         self.assertEqual(preflight(1)["project_setup"]["skill_path"], str(entry))
         self.assertEqual(profile.read_bytes(), draft)
+        self.run_command(sys.executable, flow.KB_SCRIPT, "--root", project, "check")
+
+        def request(command, *args, code=0):
+            result = subprocess.run([sys.executable, script, "--root", project, command, RID, *args],
+                                    cwd=self.root, capture_output=True)
+            self.assertEqual(result.returncode, code, result.stdout)
+            return json.loads(result.stdout)
+
+        if with_requirement:
+            self.assertEqual(request("prepare")["project_setup"]["new_phase"], "configuration")
+            self.assertEqual(request("next")["action"], "prepare")
+            self.assertEqual(request("start", "--no-ui", code=1)["project_setup"]["new_phase"], "configuration")
+            prepared = project / "workspace" / RID
+            for name in ("prd.md", "volvra-prd-review.md"):
+                (prepared / name).write_bytes((self.req / name).read_bytes())
+            self.assertEqual(request("preflight", "--ui", code=1)["project_setup"]["new_phase"], "configuration")
+            self.assertEqual(request("preflight", code=1)["project_setup"]["new_phase"], "baseline")
+            blocked = request("start", "--no-ui", code=1)
+            self.assertFalse(blocked["ok"])
+            self.assertEqual(blocked["project_setup"]["new"][1], "volvra-project-scaffold")
+            self.assertEqual(profile.read_bytes(), draft)
+            self.assertEqual(self.run_command(*git, "branch", "--show-current"), branch)
 
         def commit(path, title):
             self.run_command(*git, "add", "--", path)
@@ -64,9 +94,13 @@ class FlowCliTest(FlowCase):
         commit(flow.KNOWLEDGE_DIR, "模拟负责人确认后的知识库")
         self.assertNotIn("project_setup", preflight(0))
         self.assertTrue(preflight(0)["ok"])
-        self.assertFalse((project / "workspace").exists())
         self.assertEqual(self.run_command(*git, "branch", "--show-current"), branch)
-        self.assertEqual(self.run_command(*git, "status", "--porcelain"), "")
+        if with_requirement:
+            self.assertEqual(request("next")["action"], "prepare")
+            self.assertTrue(request("start", "--no-ui")["ok"])
+        else:
+            self.assertFalse((project / "workspace").exists())
+            self.assertEqual(self.run_command(*git, "status", "--porcelain"), "")
 
     def test_restore_git_blob_after_head_moves_preserves_bytes_and_index(self):
         self.init_project()

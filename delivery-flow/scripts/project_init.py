@@ -17,15 +17,36 @@ TOOLS = {
     "linux": "gcc make", "miniprogram": "node npm", "server": "python java node go docker",
     "cli": "python node", "other": "",
 }
-DOMAINS = {"product", "domain", "ux", "ui"}
+DOMAINS = {"product": "产品文档", "domain": "业务规则", "ux": "UX 交互规范", "ui": "UI 设计系统"}
 SOURCE_MODES = ("链接", "聚合", "共建", "待定")
 STEPS = {
     "project": ("kind", "platforms"),
     "scope": ("baseline", "scope", "method"),
-    "knowledge": ("storage", "sources", "content"),
+    "knowledge": ("sources", "storage", "content"),
     "engineering": ("stack", "constraints", "architecture"),
     "verification": ("environment", "tests", "missing", "isolation", "base", "commits"),
     "confirm": ("decision",),
+}
+DEFERRED_FOR_NEW = (*STEPS["engineering"], "tests")
+PROMPTS = {
+    "kind": "要新建项目还是接入已有工程？",
+    "platforms": "项目要运行在哪些平台？",
+    "baseline": "以哪个提交作为调查基线？",
+    "scope": "这次先调查哪些已有模块？",
+    "method": "用什么方式补齐现有项目的知识？",
+    "storage": "知识库放在哪里？",
+    "site": "文档站用哪个框架？",
+    "content": "知识库的初始内容怎么准备？",
+    "stack": "工程采用哪套技术栈？",
+    "constraints": "有哪些必须遵守的工程限制？",
+    "architecture": "工程采用什么架构？",
+    "environment": "在哪里运行测试？",
+    "tests": "采用哪些测试框架？",
+    "missing": "遇到缺失的测试依赖时怎么处理？",
+    "isolation": "新需求采用哪种开发隔离方式？",
+    "base": "新需求从哪个 Git 基准开始？",
+    "commits": "本地提交怎么安排？",
+    "decision": "本次初始化执行到哪一步？",
 }
 OPTIONS = {
     "kind": ("new", "existing"), "method": ("code", "docs", "capture", "full", "provided", "defer"),
@@ -124,6 +145,16 @@ def suggestions(detected, answers, missing):
     return {key: {"value": hints[key][0], "reason": hints[key][1]} for key in missing if key in hints}
 
 
+def revised(key, previous, patch):
+    if key not in previous or key not in patch:
+        return False
+    old, new = previous[key], patch[key]
+    if key == "sources" and isinstance(old, dict) and isinstance(new, dict):
+        # 逐题补入尚未回答的领域时，保留用户已主动提供的工程和测试配置。
+        return any(old[k] != new[k] for k in old.keys() & new.keys())
+    return old != new
+
+
 def update(previous, patch, detected, root):
     if not isinstance(patch, dict) or not isinstance(previous, dict):
         raise ValueError("回答必须是 JSON 对象")
@@ -131,18 +162,19 @@ def update(previous, patch, detected, root):
     if patch.get("kind", previous.get("kind")) == "new":
         steps.pop("scope")
     if patch.get("storage", previous.get("storage")) == "site":
-        steps["knowledge"] += ("site",)
+        steps["knowledge"] = ("sources", "storage", "site", "content")
     platforms = patch.get("platforms", previous.get("platforms"))
-    optional = {"knowledge": "graph"}
+    # 可选工具跟在对应配置之后。旧进度中没有这些选择时仍可按原范围执行。
+    optional = {"content": "graph"}
     if isinstance(platforms, list) and "android" in platforms:
-        optional["verification"] = "artemis"
+        optional["missing"] = "artemis"
     # 兼容 3.1.0 的进度和批量输入。旧 goal 不参与提问、推荐或步骤重置。
     fields = {key for keys in steps.values() for key in keys} | {"goal"} | set(optional.values())
     if patch.keys() - fields:
         raise ValueError("当前步骤不接受这些字段：" + ", ".join(sorted(patch.keys() - fields)))
     saved = {k: v for k, v in previous.items() if k in fields}
     for group, keys in steps.items():
-        if any(k in patch and k in previous and previous[k] != patch[k] for k in keys):
+        if any(revised(k, previous, patch) for k in keys):
             for later in list(steps)[list(steps).index(group) + 1:]:
                 for key in steps[later]:
                     saved.pop(key, None)
@@ -157,7 +189,7 @@ def update(previous, patch, detected, root):
             if not isinstance(value, list) or not value or any(not single(v) or v not in TOOLS for v in value):
                 raise ValueError("请提供目标平台列表")
         elif key == "sources":
-            if (not isinstance(value, dict) or value.keys() - DOMAINS
+            if (not isinstance(value, dict) or value.keys() - DOMAINS.keys()
                     or any(v not in SOURCE_MODES for v in value.values())):
                 raise ValueError("产品、业务、UX、UI 各选一种接入模式")
         elif not single(value) or (key in OPTIONS and value not in OPTIONS[key]):
@@ -175,21 +207,43 @@ def update(previous, patch, detected, root):
     if "baseline" in saved and (not re.fullmatch("[0-9a-f]{40}|[0-9a-f]{64}", saved["baseline"])
                                 or git(root, "rev-parse", "--verify", saved["baseline"] + "^{commit}") != saved["baseline"]):
         raise ValueError("请选择仓库内可核实的完整基线提交号")
+    # 旧版进度和主动提供的约束仍校验、保留。新项目不靠填写占位值跳过选型。
+    if saved.get("kind") == "new":
+        steps["engineering"] = ()
+        steps["verification"] = ("environment", "missing", "commits")
     for step, keys in steps.items():
         if step == "knowledge" and saved.get("decision") == "survey":
             return saved, "survey-only", []
         if step == "engineering" and saved.get("decision") == "knowledge":
             return saved, "knowledge-only", []
-        missing = [key for key in keys if key not in saved or (key == "sources" and saved[key].keys() != DOMAINS)]
-        if missing:
-            if saved.get("decision") in ("execute", "knowledge", "survey"):
-                raise ValueError(f"确认前需补齐 {step} 的配置")
-            return saved, step, missing
-        # 主问题答完后再询问该组工具。兼容已确认的旧进度，不从缺省值推导安装许可。
-        tool = optional.get(step)
-        if tool and tool not in saved and saved.get("decision") not in ("knowledge", "execute"):
-            return saved, step, [tool]
+        for key in keys:
+            if key == "decision" and saved.get(key) == "pause":
+                return saved, step, [key]
+            if key not in saved or (key == "sources" and saved[key].keys() != DOMAINS.keys()):
+                if saved.get("decision") in ("execute", "knowledge", "survey"):
+                    raise ValueError(f"确认前需补齐 {step} 的配置")
+                return saved, step, [key]
+            tool = optional.get(key)
+            if tool and tool not in saved and saved.get("decision") not in ("knowledge", "execute"):
+                return saved, step, [tool]
     return saved, "execute" if saved["decision"] == "execute" else "confirm", []
+
+
+def current_question(field, answers, extras):
+    """进度只保存答案。每轮按仍缺少的第一项生成问题，恢复时不跳题。"""
+    if field is None:
+        return None, {}
+    if field == "sources":
+        domain = next(k for k in DOMAINS if k not in answers.get("sources", {}))
+        text = f"{DOMAINS[domain]}目前有现成资料可用吗？"
+        return {"field": field, "domain": domain, "text": text}, {field: {domain: SOURCE_MODES}}
+    text = extras[field]["question"] if field in extras else PROMPTS[field]
+    options = OPTIONS.get(field)
+    if field == "platforms":
+        options = tuple(TOOLS)
+    elif field == "decision":
+        options = tuple(v for v in options if v != "tools" and (v != "survey" or answers["kind"] == "existing"))
+    return {"field": field, "text": text}, {field: options} if options else {}
 
 
 def wizard(root, mode=None, patch=None):
@@ -211,26 +265,25 @@ def wizard(root, mode=None, patch=None):
         result["tool_scope"] = scope
     if patch is not None:
         write_text(state, json.dumps(result, ensure_ascii=False, indent=2) + "\n")
-    names = {name for p in answers.get("platforms", []) for name in TOOLS[p].split()}
-    if "platforms" in answers and "flutter" in answers.get("stack", "").lower():
-        names.update(("flutter", "dart"))
-    tools = {name: shutil.which(name) for name in sorted(names)}
-    extras = {}
-    if answers.get("kind") and answers.get("platforms") and step not in ("scope", "survey-only", "knowledge-only"):
-        platforms = [] if step in ("knowledge", "engineering") else answers["platforms"]
-        extras = tool_questions(answers, detected, discover(root, platforms))
-        if step == "tools-only":
-            extras = {k: extras[k] for k in result["tool_scope"]}
-    remaining = DOMAINS - answers.get("sources", {}).keys()
-    choices = {**OPTIONS, "platforms": tuple(TOOLS), "sources": {k: SOURCE_MODES for k in sorted(remaining)}}
-    # 专项工具配置由独立请求触发，不挤入常规初始化的最终确认选项。
-    choices["decision"] = tuple(v for v in OPTIONS["decision"] if v != "tools"
-                                and (v != "survey" or answers.get("kind") == "existing"))
+    field = missing[0] if missing else None
+    tools = {}
+    if step == "verification" and field in ("environment", "tests", "missing"):
+        names = {name for p in answers["platforms"] for name in TOOLS[p].split()}
+        if "flutter" in answers.get("stack", "").lower():
+            names.update(("flutter", "dart"))
+        tools = {name: shutil.which(name) for name in sorted(names)}
+    scope = result.get("tool_scope", [field] if field in ("graph", "artemis") else [])
+    extras = tool_questions(answers, detected, discover(root, scope)) if scope else {}
+    question, choices = current_question(field, answers, extras)
+    if answers.get("kind") == "new" and step in ("verification", "confirm", "execute"):
+        result["deferred"] = [key for key in DEFERRED_FOR_NEW if key not in answers]
+        branch = detected["branch"]
+        defaults = {"isolation": "branch", "base": branch if branch in ("main", "master") else "HEAD"}
+        result["git_defaults"] = {k: v for k, v in defaults.items() if k not in answers}
     hints = suggestions(detected, answers, missing)
     hints.update({k: v["suggestion"] for k, v in extras.items() if k in missing})
-    return {**result, "next": step, "missing": missing, "detected": detected, "tools": tools,
-            "optional_tools": extras, "suggestions": hints,
-            "choices": {key: choices[key] for key in missing if key in choices}}
+    return {**result, "next": step, "question": question, "missing": missing, "detected": detected,
+            "tools": tools, "optional_tools": extras, "suggestions": hints, "choices": choices}
 
 
 def main():

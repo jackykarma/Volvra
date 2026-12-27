@@ -696,7 +696,7 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
             <div class="prompt-who">新项目 · 还没有代码</div>
             <div class="prompt-text">请 volvra-project-init 用推荐模式初始化一个新的 Android 工程。</div>
           </div>
-          <p>确认 Android 后，向导会先问哪些领域已有资料，帮你选择知识库形式，随后核对技术栈、工程约束和测试环境。工程团队验证空工程能否构建、安装、启动并通过基础测试。数据团队在骨架提交上实测，再把项目画像交给你确认。画像生效并单独提交后，入口会复查项目是否就绪。</p>
+          <p>确认 Android 后，向导逐题核对知识来源、知识库形式、代码图谱和测试环境。此时无需选择 Kotlin、Compose、XML、模块划分或测试框架。项目画像先保存为候选，工程骨架留到首个需求。需求材料通过评审后，工程团队依据需求选型并验证骨架，数据团队实测后再请你确认画像。</p>
           <div class="prompt" style="--c:var(--data)">
             <div class="prompt-who">存量项目 · 已有代码或可运行的骨架</div>
             <div class="prompt-text">请 volvra-project-init 把这个项目接入 Volvra。以当前 HEAD 为基线，先覆盖回收站和它直接依赖的模块。请核对代码入口、资料来源和测试环境，实跑项目检查，把画像和接入报告交给我确认。</div>
@@ -704,13 +704,14 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
           <p>已有工程沿用原代码和有效基线。接入报告放在 <code>.volvra/knowledge/wiki/onboarding-report.md</code>。中断后可以说“请 volvra-project-init 继续接入当前项目”。它会核对已有记录和提交，只补缺项。项目就绪后，后续需求直接用 <code>volvra-flow-owner</code>。</p>
 
           <h3>向导会问什么</h3>
-          <p>默认用<strong>推荐模式</strong>，每组列出已发现的配置、推荐项和理由。想逐项选可用自定义模式。想一次核对可用快速模式。已有明确答案的项目会沿用原设置。</p>
+          <p>向导<strong>一次只问一个问题，等你回答再继续</strong>。默认的推荐模式会说明推荐理由，自定义模式提供更多选项，快速模式会跳过你明确委托代选的可逆配置。你可以主动提供多项信息，向导会记住已有答案，恢复进度时从第一项未答的问题继续。</p>
           <ol>
-            <li><strong>是新项目还是已有工程？运行在哪些平台？</strong> 平台可以多选。新项目直接进入知识库配置。已有工程还会核对基线提交、首批模块和调查方式。</li>
-            <li><strong>各领域有没有现成资料？</strong> 产品、业务、UX、UI 可分别选链接、聚合、共建或待定。可用仓库内 Markdown、独立 Git 仓库、外部平台、文档站或混合方式。文档站可选 VitePress、Docusaurus、MkDocs 或现有框架。可先建模板、整理资料、起草候选，或随需求积累。</li>
+            <li><strong>是新项目还是已有工程？</strong> 确认后再问运行平台。平台可以多选。新项目直接进入知识库配置。已有工程还会依次核对基线提交、首批模块和调查方式。</li>
+            <li><strong>产品文档有现成资料吗？</strong> 答完再依次问业务规则、UX 交互规范和 UI 设计系统。每个领域都可以选链接、聚合、共建或待定。</li>
+            <li><strong>知识库放在哪里？</strong> 可用仓库内 Markdown、独立 Git 仓库、外部平台、文档站或混合方式。选择文档站后再选 VitePress、Docusaurus、MkDocs 或现有框架。接下来单独确认初始内容，可先建模板、整理资料、起草候选，或随需求积累。</li>
             <li><strong>知识库是否启用代码图谱？</strong> 数据团队先检查 code-review-graph，帮助查找调用方和评估变更影响。新项目等骨架提交后建图，已有工程按基线核对。不启用时用源码和 Git 调查。</li>
-            <li><strong>工程有哪些限制？</strong> 例如最低系统版本、应用标识和团队指定的 SDK。你可以指定技术栈或让工程团队按平台推荐。工程团队负责设计和评审实现方案。</li>
-            <li><strong>在哪里测试和开发？</strong> Android 核对 SDK、模拟器或测试机，并单独询问是否配置 Artemis。iOS 核对 Xcode 和可用设备，Web 核对运行时和隔离浏览器。再选需求分支或独立工作树、基准分支和提交方式。</li>
+            <li><strong>已有工程有哪些限制？</strong> 接入已有工程时才核对技术栈、架构和测试框架。新项目只记录已有规范或你主动指定的约束。</li>
+            <li><strong>在哪里测试？</strong> Android 核对 SDK、模拟器或测试机，并单独询问是否配置 Artemis。iOS 核对 Xcode 和可用设备，Web 核对运行时和隔离浏览器。新项目的分支策略和基准在摘要中展示，本地提交单独授权。</li>
             <li><strong>本次执行到哪一步？</strong> 核对写入目录和计划执行的操作，选择执行、局部修改、仅建知识库或暂停。只建库可以跳过工程和环境问题。进度保存在 <code>workspace/project-init/wizard.json</code>。</li>
           </ol>
           <p>两项工具均可选择安装并配置、复用已有工具、仅查看指南、暂不启用或稍后配置。安装前会列出来源、版本和写入目录。图谱按仓库授权，设备操作另行确认。已接入项目可以说“请 volvra-project-init 只配置代码图谱”。<a href="../../delivery-flow/skills/volvra-project-init/references/tools.md">查看工具配置与验证步骤</a></p>
@@ -734,7 +735,7 @@ $kb = 'teams/knowledge-data/scripts/kb.py'
 $flow = 'delivery-flow/scripts/flow.py'
 python $flow --root $project preflight</code></pre>
           </div>
-          <p>如果提示缺少 <code>profile.md</code>，可以直接调用 <code>project_setup.skill</code> 指定的 <code>volvra-project-init</code>。手动接入时，<code>new</code> 和 <code>existing</code> 分别列出新项目和存量项目的接入步骤。首次建库运行下面三行。已有知识库先运行后两行，缺模板时再用 <code>init</code> 补齐，已有文件会保留。</p>
+          <p>如果提示缺少 <code>profile.md</code>，调用 <code>volvra-project-init</code>。新项目配置完成后就能准备需求。工程基线待验证时，预检仍会提示画像尚未生效，无需重复初始化。手动接入时，首次建库运行下面三行。已有知识库先运行后两行，缺模板再用 <code>init</code> 补齐，已有文件会保留。</p>
           <div class="code">
             <div class="code-bar"><span>PowerShell · 首次建库</span><button class="copy" type="button">复制</button></div>
             <pre><code>python $kb --root $project init

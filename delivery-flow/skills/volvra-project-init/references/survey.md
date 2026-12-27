@@ -7,7 +7,7 @@
 1. 工程团队按指定提交核对模块、构建和入口。数据团队核对来源权限，接入模式和留存许可。只分析源码时不读外部文档。先确定环境和数据边界，再安排运行。调查工程不修改业务实现。
 2. 产品 Owner 读取 `teams/product-design/skills/volvra-product-owner/SKILL.md`，执行 `volvra-product-reconstruction`，列初步功能和规则。体验 Owner 读取 `teams/experience-polish/skills/volvra-ux-owner/SKILL.md`，执行 `volvra-ux-reconstruction` 和 `volvra-design-system-extraction`，列旅程、页面状态、组件和设计变量。按调查范围跳过无关项，无界面项目只列可验证的用户任务与服务行为。各专业技能放在相应团队的 `skills/<技能名>/SKILL.md`。
 3. 主会话汇总本轮清单。运行或导入样本时，质量 Owner 读取 `teams/quality/skills/volvra-qa-owner/SKILL.md`，执行 `volvra-app-exploration`。只在允许的模式和范围内实际操作。环境不具备时记录缺口，不自动改成实测通过。资料、代码和运行结论冲突时并列保留。
-4. 产品、体验团队结合证据完成对应报告。把缺口按影响分组，向负责人提出有依据的选项，允许“待核实”。数据团队统一汇总、检查和导入，不替专业团队做决定。
+4. 产品、体验团队结合证据完成对应报告。将待确认项按影响排序，交回主会话逐题询问。每次只问一项，给出选项和依据，允许“待核实”。数据团队统一汇总、检查和导入，不替专业团队做决定。
 
 ## 2. 固定清单
 

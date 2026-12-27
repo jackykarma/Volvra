@@ -5,7 +5,9 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+from project_init import wizard
 from test_flow import FlowCase, RID, flow
 
 
@@ -24,24 +26,101 @@ class WizardTest(unittest.TestCase):
     def save(self, answers, ok=True):
         return self.run_wizard("--answers", json.dumps(answers), ok=ok)
 
+    def assert_question(self, state, field, domain=None):
+        self.assertEqual(state["missing"], [field])
+        self.assertEqual(state["question"]["field"], field)
+        self.assertEqual(state["question"].get("domain"), domain)
+        self.assertEqual(state["question"]["text"].count("？"), 1)
+        self.assertLessEqual(set(state["choices"]), {field})
+        self.assertLessEqual(set(state["suggestions"]), {field})
+        self.assertEqual(set(state["optional_tools"]), {field} & {"graph", "artemis"})
+        if domain:
+            self.assertEqual(list(state["choices"]["sources"]), [domain])
+
     def test_platform_before_environment_and_resume(self):
         first = self.run_wizard()
         self.assertEqual(first["next"], "project")
-        self.assertEqual(first["missing"], ["kind", "platforms"])
-        self.assertIn("android", first["choices"]["platforms"])
+        self.assert_question(first, "kind")
         self.assertFalse(first["tools"])
         self.assertEqual(list(self.root.iterdir()), [])
-        self.assertEqual(self.save(dict(kind="new"))["missing"], ["platforms"])
+        platform = self.save(dict(kind="new"))
+        self.assert_question(platform, "platforms")
+        self.assertIn("android", platform["choices"]["platforms"])
         android = self.save(dict(platforms=["android"]))
-        self.assertIn("adb", android["tools"])
-        self.assertNotIn("xcodebuild", android["tools"])
+        self.assertFalse(android["tools"])
         self.assertEqual(android["next"], "knowledge")
-        self.assertEqual(android["missing"], ["storage", "sources", "content"])
+        self.assert_question(android, "sources", "product")
         self.assertNotIn("goal", android["answers"])
         self.assertIn("共建", android["choices"]["sources"]["product"])
         self.assertEqual(self.run_wizard()["answers"], android["answers"])
         self.save(dict(secret="不可保存"), ok=False)
         self.assertEqual(self.run_wizard()["answers"], android["answers"])
+
+    def test_all_modes_wait_for_one_answer_and_resume_at_the_same_domain(self):
+        for mode in ("recommended", "custom", "quick"):
+            with self.subTest(mode=mode), patch("project_init.discover") as probe:
+                root = self.root.resolve() / mode
+                root.mkdir()
+                result = wizard(root, mode, {"kind": "new", "platforms": ["android"]})
+                for domain in ("product", "domain", "ux", "ui"):
+                    self.assert_question(result, "sources", domain)
+                    self.assertEqual(wizard(root)["question"], result["question"])
+                    self.assertFalse(result["tools"])
+                    result = wizard(root, patch={"sources": {domain: "共建"}})
+                self.assert_question(result, "storage")
+                self.assert_question(wizard(root, patch={"storage": "site"}), "site")
+                self.assert_question(wizard(root, patch={"site": "mkdocs"}), "content")
+                probe.assert_not_called()
+
+    def test_android_guidance_waits_for_each_choice_until_confirmation(self):
+        root = self.root.resolve()
+        result = wizard(root, patch=dict(kind="new", platforms=["android"], storage="git",
+                                        sources=dict.fromkeys(("product", "domain", "ux", "ui"), "共建")))
+        for field, answer in (("content", "gradual"), ("graph", "skip"), ("environment", "模拟器"),
+                              ("missing", "guide"), ("artemis", "later"), ("commits", "ask"), ("decision", "execute")):
+            self.assert_question(result, field)
+            if field == "environment":
+                self.assertIn("adb", result["tools"])
+                self.assertNotIn("xcodebuild", result["tools"])
+            if field == "decision":
+                wizard(root, patch={"decision": "pause"})
+                self.assert_question(wizard(root), "decision")
+            result = wizard(root, patch={field: answer})
+        self.assertEqual(result["next"], "execute")
+        self.assertIsNone(result["question"])
+        self.assertFalse(result["missing"])
+        self.assertFalse({"stack", "constraints", "architecture", "tests", "isolation", "base"} & result["answers"].keys())
+        self.assertEqual(result["git_defaults"], {"isolation": "branch", "base": "HEAD"})
+        self.assertEqual(result["deferred"], ["stack", "constraints", "architecture", "tests"])
+
+    def test_new_project_with_old_answers_resumes_without_selecting_a_framework(self):
+        for mode in ("recommended", "custom", "quick"):
+            with self.subTest(mode=mode):
+                root = self.root.resolve() / mode
+                root.mkdir()
+                selected = dict(kind="new", platforms=["ios"], storage="git", content="templates",
+                                sources=dict.fromkeys(("product", "domain", "ux", "ui"), "待定"),
+                                graph="later", stack="Swift", base="develop", isolation="worktree")
+                result = wizard(root, mode, selected)
+                self.assert_question(result, "environment")
+                result = wizard(root, patch={"environment": "模拟器", "missing": "guide"})
+                self.assert_question(result, "commits")
+                result = wizard(root, patch={"commits": "manual"})
+                self.assert_question(result, "decision")
+                self.assertFalse(result["git_defaults"])
+                self.assertEqual(result["answers"]["stack"], "Swift")
+                self.assertNotIn("stack", result["deferred"])
+                self.assertEqual(wizard(root)["answers"]["isolation"], "worktree")
+
+    def test_filling_another_domain_preserves_volunteered_answers(self):
+        self.save(dict(kind="new", platforms=["android"], stack="Kotlin", storage="git",
+                       sources={"product": "链接", "ui": "待定"}))
+        result = self.save(dict(sources={"domain": "共建"}))
+        self.assert_question(result, "sources", "ux")
+        self.assertEqual(result["answers"]["stack"], "Kotlin")
+        result = self.save(dict(sources={"ux": "共建"}))
+        self.assert_question(result, "content")
+        self.assertEqual(result["answers"]["stack"], "Kotlin")
 
     def test_resume_paused_android_setup_without_a_requirement(self):
         state = self.root / "workspace/project-init/wizard.json"
@@ -51,9 +130,9 @@ class WizardTest(unittest.TestCase):
         before = state.read_bytes()
         result = self.run_wizard()
         self.assertEqual(result["next"], "knowledge")
-        self.assertEqual(set(result["choices"]["sources"]), {"product", "domain", "ux", "ui"})
+        self.assert_question(result, "sources", "product")
         self.assertEqual(state.read_bytes(), before)
-        self.assertEqual(self.save(dict(sources={"product": "待定"}))["next"], "knowledge")
+        self.assert_question(self.save(dict(sources={"product": "待定"})), "sources", "domain")
         self.assertNotIn("decision", self.run_wizard()["answers"])
 
     def test_full_setup_without_product_input(self):
@@ -84,7 +163,7 @@ class WizardTest(unittest.TestCase):
                                 content="templates", decision="knowledge"))
         self.assertEqual(result["next"], "knowledge-only")
         self.assertEqual(self.save(dict(decision="pause"))["missing"], ["graph"])
-        self.assertEqual(self.save(dict(graph="skip"))["next"], "engineering")
+        self.assert_question(self.save(dict(graph="skip")), "environment")
 
     def test_recommendations_do_not_save_choices_and_domains_can_resume_individually(self):
         prototype = self.root / "prototype"
@@ -94,15 +173,18 @@ class WizardTest(unittest.TestCase):
         self.assertEqual(result["suggestions"]["kind"]["value"], "new")
         self.assertFalse(result["answers"])
         result = self.save(dict(kind="new", platforms=["ios"]))
-        self.assertTrue(result["suggestions"]["storage"]["reason"])
-        self.save(dict(storage="git", content="gradual", sources={"product": "链接"}))
+        self.assert_question(result, "sources", "product")
+        self.save(dict(sources={"product": "链接"}))
         remaining = self.run_wizard()
-        self.assertEqual(set(remaining["choices"]["sources"]), {"domain", "ux", "ui"})
+        self.assert_question(remaining, "sources", "domain")
         self.save(dict(decision="knowledge"), ok=False)
         result = self.save(dict(sources={"domain": "聚合", "ux": "待定", "ui": "共建"}))
         self.assertEqual(result["answers"]["sources"]["product"], "链接")
+        self.assert_question(result, "storage")
+        self.assertTrue(result["suggestions"]["storage"]["reason"])
+        result = self.save(dict(storage="git", content="gradual"))
         self.assertEqual(result["missing"], ["graph"])
-        self.assertEqual(self.save(dict(graph="later"))["next"], "engineering")
+        self.assert_question(self.save(dict(graph="later")), "environment")
 
     def test_graph_belongs_to_knowledge_and_artemis_to_android_testing(self):
         self.save(dict(kind="new", platforms=["android", "ios"]))
@@ -140,7 +222,8 @@ class WizardTest(unittest.TestCase):
         self.save(dict(kind="new", platforms=["web"]))
         knowledge = dict(storage="git", sources={k: "共建" for k in ("product", "domain", "ux", "ui")}, content="draft")
         self.save(dict(knowledge, graph="guide"))
-        self.save(dict(stack="React", constraints="本地存储", architecture="按规模推荐"))
+        environment = self.save(dict(stack="React", constraints="本地存储", architecture="按规模推荐"))
+        self.assertIn("node", environment["tools"])
         partial = self.save(dict(environment="浏览器", tests="单元测试", missing="defer",
                                  isolation="branch", base="HEAD", commits="ask"))
         self.assertEqual(partial["next"], "confirm")
@@ -148,7 +231,8 @@ class WizardTest(unittest.TestCase):
         changed = self.save(dict(platforms=["ios"]))
         self.assertNotIn("decision", changed["answers"])
         self.assertNotIn("tests", changed["answers"])
-        self.assertIn("xcodebuild", changed["tools"])
+        self.assert_question(changed, "sources", "product")
+        self.assertFalse(changed["tools"])
 
     def test_existing_scan_and_dangerous_path(self):
         (self.root / "AndroidManifest.xml").touch()
@@ -163,7 +247,7 @@ class WizardTest(unittest.TestCase):
         self.save(dict(kind="existing", platforms=["android"]))
         result = self.run_wizard()
         self.assertEqual(result["next"], "scope")
-        self.assertEqual(result["missing"], ["baseline", "scope", "method"])
+        self.assert_question(result, "baseline")
         self.save(dict(baseline="bad", scope="首页", method="capture"), ok=False)
 
     def test_site_requires_framework_and_profile_cannot_be_approved_in_wizard(self):
@@ -174,7 +258,10 @@ class WizardTest(unittest.TestCase):
         self.save(dict(site="unknown"), ok=False)
         self.save(dict(decision="execute"), ok=False)
         result = self.save(dict(site="mkdocs", stack="Flutter"))
-        self.assertIn("flutter", result["tools"])
+        self.assert_question(result, "graph")
+        environment = self.save(dict(graph="later", constraints="无", architecture="单模块"))
+        self.assertIn("flutter", environment["tools"])
+        self.assertIn("xcodebuild", environment["tools"])
         self.assertFalse((self.root / flow.KNOWLEDGE_DIR).exists())
 
 
@@ -189,6 +276,24 @@ class WorkspaceTest(FlowCase):
                                 cwd=self.root, capture_output=True)
         self.assertEqual(result.returncode == 0, ok, result.stdout)
         return json.loads(result.stdout)
+
+    def test_existing_project_asks_for_baseline_scope_and_method_separately(self):
+        commit = self.init_project()
+        result = wizard(self.root, patch={"kind": "existing", "platforms": ["web"]})
+        for field, answer in (("baseline", commit), ("scope", "首页"), ("method", "code")):
+            self.assertEqual(result["missing"], [field])
+            self.assertEqual(result["question"]["field"], field)
+            self.assertLessEqual(set(result["choices"]), {field})
+            self.assertLessEqual(set(result["suggestions"]), {field})
+            self.assertFalse(result["optional_tools"])
+            result = wizard(self.root, patch={field: answer})
+        self.assertEqual(result["question"]["domain"], "product")
+        result = wizard(self.root, patch=dict(storage="git", content="templates", graph="skip",
+                                             sources=dict.fromkeys(("product", "domain", "ux", "ui"), "链接")))
+        for field, answer in (("stack", "TypeScript"), ("constraints", "沿用"), ("architecture", "现有模块"),
+                              ("environment", "浏览器"), ("tests", "已有单测")):
+            self.assertEqual(result["missing"], [field])
+            result = wizard(self.root, patch={field: answer})
 
     def test_worktree_uses_local_base_and_leaves_main_checkout_intact(self):
         commit = self.init_project()

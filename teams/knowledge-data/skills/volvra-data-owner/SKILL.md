@@ -41,7 +41,7 @@ description: 知识工程师团队 Owner，负责项目知识库初始化、项�
 | :--- | :--- | :--- |
 | 知识库配置或单独调整代码图谱 | 按 `teams/knowledge-data/standards/graph.md` 与 `delivery-flow/skills/volvra-project-init/references/tools.md` 执行 | 盘点和引导选装 code-review-graph，按仓库授权，核对版本、建图提交和可用性，记录替代方式 |
 | 已有代码的项目第一次接入 Volvra | `volvra-project-onboarding` | 先运行 `kb.py init`；按领域判断接入模式，交负责人确定 |
-| 新项目立项，还没有代码 | `volvra-project-bootstrap` | 分骨架搭建前、后两步，与工程团队的 `volvra-project-scaffold` 衔接 |
+| 新项目立项，还没有代码 | `volvra-project-bootstrap` | 初始化只登记配置并保留候选画像。首个需求完成工程选型和骨架验证后再补齐基线 |
 | 聚合或共建模式的领域需要起草知识，或 `raw/` 中新增了资料 | `volvra-knowledge-intake` | 链接模式只生成引用候选，保留原文位置和修订 |
 | 需求结束（流程中的 `knowledge-capture` 阶段） | `volvra-knowledge-capture` | 只产出候选，不改变准出建议 |
 | 代码合入主干后，或链接来源改版后 | `volvra-knowledge-refresh` | 先运行 `kb.py stale --since <上次复核的提交号>` |
@@ -90,7 +90,7 @@ description: 知识工程师团队 Owner，负责项目知识库初始化、项�
 | 阶段 | 技能 | 中文名 | 要解决的核心问题 |
 | :--- | :--- | :--- | :--- |
 | 接入 | `volvra-project-onboarding` | 存量项目接入 | 每个需求不必从零调查：按领域判断接入模式，从指定提交建立经负责人确认的画像和代码地图 |
-| 接入 | `volvra-project-bootstrap` | 新项目知识初始化 | 新项目开工前登记红线、选型约束和观测要求，建立知识库骨架 |
+| 接入 | `volvra-project-bootstrap` | 新项目知识初始化 | 建立知识库，登记平台、既有约束和测试环境 |
 | 生产 | `volvra-knowledge-intake` | 知识起草 | 区分引文、观察和推断，按领域起草候选，缺口交有权方决定 |
 | 沉淀 | `volvra-knowledge-capture` | 经验沉淀 | 从缺陷根因、方案取舍和验收结论中提炼带适用条件和反例的候选 |
 | 维护 | `volvra-knowledge-refresh` | 合入后复核 | 找出受影响的条目并逐条重新核实，过时的知识不再被投递 |

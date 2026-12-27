@@ -4,7 +4,7 @@
 
 ## 1. 运行模式与输入
 
-项目首次接入时，可在主会话调用 [`volvra-project-init`](../../delivery-flow/skills/volvra-project-init/SKILL.md)，无需需求标识。已有需求时也可以直接调用 `volvra-flow-owner`。总控遇到 `project_setup` 时转入同一初始化入口，通过[项目预检](engineering-quality.md)后继续原需求。
+项目首次接入时，可在主会话调用 [`volvra-project-init`](../../delivery-flow/skills/volvra-project-init/SKILL.md)，无需需求标识。新项目先登记平台、知识库和测试环境。有了首个需求，`volvra-flow-owner` 可在候选画像下继续产品准备。入口材料通过检查后，按 `project_setup.new_phase=baseline` 完成工程选型、验证和画像确认。正式启动仍须通过[项目预检](engineering-quality.md)。
 
 需求交付的两种模式共享独立评审、质量门禁、打回修复、技术决策档案和交付标准。
 

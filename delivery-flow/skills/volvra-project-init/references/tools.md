@@ -20,7 +20,7 @@
 
 ## 知识库中的代码图谱
 
-数据团队先读 `teams/knowledge-data/standards/graph.md`。根据实际语言核对[版本支持](https://pypi.org/project/code-review-graph/2.4.0.1/)。已有可信安装推荐复用，Android 原生或语言受支持的工程可推荐安装，语言未确定时允许稍后配置。例中的版本可替换成获批版本。
+数据团队先读 `teams/knowledge-data/standards/graph.md`。根据实际语言核对[版本支持](https://pypi.org/project/code-review-graph/2.4.0.1/)。已有可信安装推荐复用，确认语言受支持时可推荐安装。新项目语言尚未确定时推荐稍后配置，不为建图追问技术栈。例中的版本可替换成获批版本。
 
 ```bash
 python delivery-flow/scripts/project_tools.py graph plan --version 2.4.0.1
