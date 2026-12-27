@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-27
+
 ### 新增
 
 - Android UI 测试支持 `flow.py evidence --ui-plan`。可选的 Artemis 缺少模型凭据时，在操作前自动选择 UI Automator 或具备等价回读的 ADB。保留工具选择、断言和取证结果，无法自动验证时交人工复核。
