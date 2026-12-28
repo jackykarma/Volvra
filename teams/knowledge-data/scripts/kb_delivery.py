@@ -5,6 +5,7 @@ import json
 import re
 from pathlib import Path
 
+import kb_facts
 import kb_graph
 import kb_intake
 import kb_lifecycle as lifecycle
@@ -97,7 +98,8 @@ def select(entries, domains, context, related, explicit):
     return sorted(selected.values(), key=lambda x: not x["required"]), mandatory - selected.keys(), engine
 
 
-def assemble(kb, rid, stage, commit, domains, include_restricted, max_chars, query, required, code_commit):
+def assemble(kb, rid, stage, commit, domains, include_restricted, max_chars, query, required, code_commit,
+             current_facts=False):
     if not isinstance(max_chars, int) or max_chars <= 0:
         raise ValueError("上下文包的字符上限必须为正整数")
     if not re.fullmatch("[0-9a-f]{7,40}", commit):
@@ -108,6 +110,9 @@ def assemble(kb, rid, stage, commit, domains, include_restricted, max_chars, que
     if any(not lifecycle.ID.fullmatch(eid) for eid in explicit):
         raise ValueError("必需条目编号无效")
     profile, entries, missing, invalid = catalog(kb, commit, include_restricted)
+    if current_facts:
+        facts = kb_facts.snapshot(kb, profile, code_commit)
+        profile = kb_facts.annotate(profile, facts)
     graph = kb_graph.ensure(kb.root, seeds=context["seeds"], commit=code_commit)
     candidates, gaps, engine = select(entries, domains, context, graph.get("related", []), explicit)
     missing.update(gaps)
@@ -151,6 +156,8 @@ def assemble(kb, rid, stage, commit, domains, include_restricted, max_chars, que
         "unparsed_count": invalid, "chars": len(text), "sha256": hashlib.sha256(text.encode()).hexdigest(),
         "query_sha256": hashlib.sha256(context["query"].encode()).hexdigest(),
     }
+    if current_facts:
+        manifest["current_facts"] = facts
     return text, manifest
 
 

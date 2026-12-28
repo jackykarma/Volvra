@@ -1,0 +1,413 @@
+"""同需求、同修订的增量验证。依赖表由质量团队在规划时冻结，执行时只读 Git 提交。"""
+import hashlib
+import json
+import re
+from pathlib import PurePosixPath
+
+import flow_policy
+
+GUIDE = "docs/design/incremental-delivery.md"
+AUTHORS = ("implementation", "fix")
+SYSTEM = re.compile(r"(^|/)(?:themes?|navigation|global|common|shared|core|design.system|"
+                    r"build\.gradle|package(?:-lock)?\.json|.*\.lock|AndroidManifest\.xml)(?:[./_-]|$)", re.I)
+SENSITIVE = re.compile(r"permission|privacy|auth(?:orization)?|credential|migration|schema|database|"
+                       r"repository|payment|billing|session|encrypt|\.sql$|权限|撤权|隐私|迁移|持久化|支付", re.I)
+
+
+def enabled(state):
+    return state.get("delivery_version") == 6
+
+
+def plan(state, receipt):
+    if not enabled(state):
+        return
+    # 没有可审计的映射也能交付，按完整范围验证。
+    mapping = receipt.get("impact_map")
+    reset = ("impact_map", "reuse", "qa_anchor", "page_bank", "motion_bank", "delta")
+    if mapping is None:
+        for key in reset:
+            state.pop(key, None)
+        return
+    if not isinstance(mapping, dict) or set(mapping) - {"smoke", "modules"}:
+        raise ValueError("impact_map 只接受 modules 和 smoke")
+    modules = mapping.get("modules")
+    if not isinstance(modules, dict) or not modules:
+        raise ValueError("impact_map.modules 不能为空")
+    cases = state["evidence"]["plan"]["cases"]
+    valid = {"cases": {c["id"] for c in cases}, "pages": set(state["flags"].get("page_ids", {})),
+             "motion": set(state["flags"].get("motion_ids", [])), "depends_on": set(modules)}
+
+    def values(data, key, allowed=None):
+        items = data.get(key, [])
+        if (not isinstance(items, list) or not all(isinstance(k, str) and k.strip() == k and k for k in items)
+                or len(set(items)) != len(items) or (allowed is not None and set(items) - allowed)):
+            raise ValueError(f"impact_map 的 {key} 存在无效或重复的项")
+        return items
+
+    if not values(mapping, "smoke", valid["cases"]):
+        raise ValueError("impact_map.smoke 至少保留一条必测用例")
+    for name, module in modules.items():
+        if (not name.strip() or not isinstance(module, dict)
+                or module.keys() - (valid.keys() | {"paths", "risks", "data"})):
+            raise ValueError(f"impact_map 模块无效 {name}")
+        for key in (*valid, "risks", "data"):
+            values(module, key, valid.get(key))
+        paths = values(module, "paths")
+        if not paths or any(not PurePosixPath(p).parts or p.startswith("/") or ".." in PurePosixPath(p).parts
+                            or any(c in p for c in "\\*?[]:") or str(PurePosixPath(p)) != p.removesuffix("/")
+                            for p in paths):
+            raise ValueError(f"{name} 的 paths 必须是相对文件路径或以 / 结尾的目录")
+    for key in reset:
+        state.pop(key, None)
+    state["impact_map"] = mapping
+
+
+def changed(git, base, head):
+    if not base or not head or not hasattr(git, "changed_files"):
+        return None
+    return git.changed_files(base, head)
+
+
+def affected(modules, paths):
+    """传播到调用方、共享数据读写方。重命名必须同时检查旧路径与新路径。"""
+    direct, unknown = set(), []
+    for path in paths:
+        matches = {name for name, mod in modules.items() if any(
+            path == p or (p.endswith("/") and path.startswith(p)) for p in mod["paths"])}
+        if not matches:
+            unknown.append(path)
+        direct.update(matches)
+    touched = direct.copy()
+    while True:
+        data = {item for name in touched for item in modules[name].get("data", [])}
+        more = {name for name, mod in modules.items() if touched.intersection(mod.get("depends_on", []))
+                or data.intersection(mod.get("data", []))}
+        if more <= touched:
+            return direct, touched, unknown
+        touched.update(more)
+
+
+def classify(state, paths=None):
+    flags = state["flags"]
+    modules = state.get("impact_map", {}).get("modules", {})
+    paths = paths or []
+    _, touched, unknown = affected(modules, paths)
+    risky = [p for p in paths if SENSITIVE.search(p)]
+    high = [name for name in sorted(touched) if modules[name].get("risks")]
+    inputs = state.get("scope_inputs", {})
+    if any("global" in modules[m].get("risks", []) for m in touched):
+        level = "system"
+    elif (risky or high or inputs.get("red_lines") or flags.get("red_line_checks")
+          or state.get("engineering", {}).get("concurrency")):
+        level = "high-risk"
+    elif any(SYSTEM.search(p) for p in paths) or unknown or (not paths and len(flags.get("page_ids", {})) >= 20):
+        level = "system"
+    elif len(touched) > 1 or (not paths and (len(modules) > 1 or flags.get("tech_grade") in ("standard", "full"))):
+        level = "cross-module"
+    elif (flags.get("tech_grade") == "light" or flags.get("tech_grade") is None
+          and inputs.get("clauses") == 1 and flags.get("existing_code")) and len(flags.get("page_ids", {})) <= 1:
+        level = "small"
+    else:
+        level = "local"
+    return {"level": level, "sensitive": risky, "risk_modules": high, "unknown": unknown,
+            "policy": {"small": "focused", "local": "feature", "cross-module": "dependencies",
+                       "high-risk": "independent-risk-review", "system": "full"}[level]}
+
+
+def calculate(state, git, base, head):
+    mapping = state.get("impact_map", {})
+    paths = changed(git, base, head)
+    modules = mapping.get("modules", {})
+    direct, touched, unknown = affected(modules, paths or [])
+    cases = state["evidence"]["plan"]["cases"]
+    pages = set(state["flags"].get("page_ids", {}))
+    motion = set(state["flags"].get("motion_ids", []))
+    reasons = []
+    if not modules:
+        reasons.append("尚无已评审的依赖表")
+    if not paths:
+        reasons.append("没有可核对的增量")
+    if unknown:
+        reasons.append("存在未归属的文件")
+    if any(SYSTEM.search(p) or SENSITIVE.search(p) for p in paths or []):
+        reasons.append("全局组件、工程配置或敏感路径发生变化")
+    if any("global" in modules[m].get("risks", []) for m in touched):
+        reasons.append("变更涉及全局模块")
+    critical = {m for m, item in modules.items() if item.get("risks")}
+
+    def excluded(key, all_items):
+        known = {v for item in modules.values() for v in item.get(key, [])}
+        changed_items = {v for m in touched | critical for v in modules[m].get(key, [])}
+        return set() if reasons else (all_items & known) - changed_items
+
+    safe_pages = excluded("pages", pages)
+    safe_motion = excluded("motion", motion)
+    safe_cases = excluded("cases", {c["id"] for c in cases})
+    safe_cases.difference_update(mapping.get("smoke", []))
+    qa = state.get("quality", {})
+    safe_pages.difference_update(f["page"] for f in qa.get("page_findings", {}).values()
+                                 if not f.get("verified_build"))
+    safe_cases.difference_update(qa.get("exceptions", {}))
+    for bug in qa.get("defects", {}).values():
+        if bug["status"] != "closed":
+            safe_cases.difference_update(bug.get("cases", []))
+    for c in cases:
+        if (c.get("priority") == "P0" or c.get("red_lines") or c.get("decisions")
+                or flow_policy.restriction(state, c["id"])):
+            safe_cases.discard(c["id"])
+    # 同一入口或动效的任一关联用例变化，整组重新核对。
+    while True:
+        size = len(safe_cases) + len(safe_pages) + len(safe_motion)
+        for c in cases:
+            if (c["id"] not in safe_cases or c.get("page_id") and c["page_id"] not in safe_pages
+                    or set(c.get("motion_ids", [])) - safe_motion):
+                safe_cases.discard(c["id"])
+                safe_pages.discard(c.get("page_id"))
+                safe_motion.difference_update(c.get("motion_ids", []))
+        if size == len(safe_cases) + len(safe_pages) + len(safe_motion):
+            break
+    return {"base": base, "build": head, "revision": state["revision"],
+            "direct": sorted(direct), "indirect": sorted(touched - direct), "full_reasons": reasons,
+            "pages": sorted(safe_pages), "motion": sorted(safe_motion), "cases": sorted(safe_cases)}
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def remember(state, evidence):
+    if not enabled(state):
+        return
+    # 只从已正式提交的 QA 轮次继承；不把继承结论再次当作实测来源。
+    signatures = {r["case"]: r.get("capture_signature") for r in evidence["runs"]
+                  if r["build"] == state["build_commit"] and not r.get("superseded")}
+    state["qa_anchor"] = {"build": state["build_commit"], "revision": state["revision"],
+                          "signatures": signatures,
+                          "plan": state["evidence"]["plan"]["sha256"],
+                          "passed": {c["id"]: c["latest"] for c in evidence["cases"]
+                                     if c["attempts"] and c["status"] == "passed"}}
+
+
+def reuse_cases(state, git, head):
+    import live_quality
+    anchor = state.get("qa_anchor")
+    if (not anchor or anchor["revision"] != state["revision"]
+            or anchor["plan"] != state["evidence"]["plan"]["sha256"]):
+        return {}
+    coverage = calculate(state, git, anchor["build"], head)
+    keep = set(coverage["cases"]).intersection(anchor["passed"]) - live_quality.retest_cases(state)
+    return {"build": head, "revision": state["revision"], "source": anchor["build"],
+            "cases": sorted(keep), "plan": anchor["plan"], "signatures": anchor["signatures"],
+            "proofs": {case: anchor["passed"][case] for case in sorted(keep)}}
+
+
+def inherited(state, req=None, *, verify=True):
+    reuse = state.get("reuse", {})
+    if (not enabled(state) or not reuse or reuse["revision"] != state["revision"]
+            or reuse["build"] != state.get("build_commit")
+            or reuse["plan"] != state["evidence"]["plan"]["sha256"]):
+        return {}
+    import live_quality
+    excluded = live_quality.retest_cases(state) | recorded_cases(state).keys()
+    if req and verify:
+        import capture_pool
+        import qa_evidence
+        cache = {}
+        path = qa_evidence.local(req, "flow/capture.json")
+        config = capture_pool.load(path) if path.exists() else {}
+        for key in reuse["proofs"].keys() - excluded:
+            try:
+                current = capture_pool.signature(req.parents[1], config, key, cache)
+            except (OSError, ValueError):
+                current = None
+            if not current or current != reuse.get("signatures", {}).get(key):
+                excluded.add(key)
+    return {k: v for k, v in reuse["proofs"].items()
+            if k not in excluded and not flow_policy.restriction(state, k)}
+
+
+def module_work(state, git, head):
+    base = state.get("build_commit") or state.get("delivery_base")
+    paths = changed(git, base, head)
+    result = classify(state, paths)
+    modules = state.get("impact_map", {}).get("modules", {})
+    direct, touched, unknown = affected(modules, paths or [])
+    # 有红线时未归属变更也要独立检查。首次范围以技术方案和本次实际变更共同决定。
+    high = set(result["risk_modules"])
+    if base and paths is None and hasattr(git, "changed_files"):
+        high.add("@unmapped")
+        result.update(level="system", policy="full")
+    for item in result["sensitive"]:
+        high.update(affected(modules, [item])[0] or {"@unmapped"})
+    if state["flags"].get("red_line_checks") or state.get("engineering", {}).get("concurrency"):
+        high.update(touched)
+        if unknown:
+            high.add("@unmapped")
+    result.update(modules=sorted(touched), checks=sorted(high),
+                  changed=paths, direct=sorted(direct), base=base, build=head)
+    return result
+
+
+def checkpoint(req, state, data, git, head):
+    """工程分片提交后先由隔离评审者核实；未通过的模块不能沿用旧通过记录。"""
+    if not enabled(state) or state["stage"] not in AUTHORS or state["status"] != "running":
+        raise ValueError("只在 6.0 的开发或修复期间提交模块检查")
+    if not isinstance(data, dict) or data.get("commit") != head or data.get("isolation") != "isolated":
+        raise ValueError("模块独立检查须绑定当前提交并使用隔离会话")
+    work = module_work(state, git, head)
+    if data.get("module") not in work["modules"] + work["checks"]:
+        raise ValueError("请按当前变更派发的模块登记检查")
+    if data.get("verdict") not in ("pass", "fail") or any(
+            not isinstance(data.get(key), str) or not data[key].strip()
+            for key in ("executor", "author", "test", "counterexample", "observation")):
+        raise ValueError("请记录模块作者、独立检查人、测试、反例、实测结果和判定")
+    eng = state["engineering"]
+    data = {**data, "executor": data["executor"].strip(), "author": data["author"].strip()}
+    if data["executor"] in [data["author"], *eng["authors"], *eng["designers"],
+                            *(row["executor"] for row in eng["reviews"])]:
+        raise ValueError("模块评审与设计或实现人员必须隔离")
+    state.setdefault("module_checks", []).append({**data, "revision": state["revision"]})
+
+
+def outstanding(state, git, work, author=None):
+    missing = []
+    modules = state.get("impact_map", {}).get("modules", {})
+    for name in work["checks"]:
+        row = next((r for r in reversed(state.get("module_checks", [])) if r["module"] == name
+                    and r["revision"] == state["revision"]), None)
+        if not row or row["verdict"] != "pass" or row["executor"] == author:
+            missing.append(name)
+            continue
+        if row["commit"] != work["build"]:
+            paths = changed(git, row["commit"], work["build"])
+            if paths is None or name == "@unmapped" or affected(modules, paths)[2] or name in affected(modules, paths)[1]:
+                missing.append(name)
+    return missing
+
+
+def prepare_author(state, git, head):
+    """仅在候选副本或只读预览中调用。每次换版丢弃受影响的历史结论。"""
+    work = module_work(state, git, head)
+    delta = calculate(state, git, state.get("build_commit"), head)
+    state["delta"] = delta
+    state["reuse"] = reuse_cases(state, git, head)
+    for stage, bank in state.get("page_bank", {}).items():
+        for page in list(bank):
+            if page not in delta["pages"]:
+                del bank[page]
+    for bank in state.get("motion_bank", {}).values():
+        for key in list(bank):
+            if key not in delta["motion"]:
+                del bank[key]
+    state["delivery_risk"] = work
+    return work
+
+
+def validate(state, git, receipt):
+    if not enabled(state) or receipt["verdict"] != "pass":
+        return
+    stage = state["stage"]
+    executor = str(receipt.get("executor", "")).strip()
+    if stage == "test-case-review" and state.get("impact_map"):
+        if receipt.get("impact_sha256") != digest(state["impact_map"]):
+            raise ValueError("独立评审须确认当前模块依赖和冒烟集，填写 impact_sha256")
+    elif stage in AUTHORS:
+        head = receipt["commit"]
+        work = prepare_author(state, git, head)
+        if any(r["executor"] == executor for r in state.get("module_checks", [])):
+            raise ValueError("分片检查人不能代改实现")
+        if missing := outstanding(state, git, work, executor):
+            raise ValueError(f"以下高风险模块缺少当前变更的独立反例检查，请先提交 module-check：{missing}")
+    elif stage == "engineering-review" and any(
+            r["executor"] == executor for r in state.get("module_checks", [])):
+        raise ValueError("整版工程复验须独立于分片检查")
+
+
+def dispatch(state, action, git, req=None):
+    if not enabled(state):
+        return
+    stage = state["stage"]
+    plan_data = state.get("evidence", {}).get("plan", {})
+    paths = state.get("delivery_risk", {}).get("changed")
+    info = {"guide": GUIDE, **classify(state, paths)}
+    action["delivery"] = info
+    if stage == "tech-design":
+        info["recommended_grade"] = {"small": "light", "local": "standard", "cross-module": "standard",
+                                     "high-risk": "full", "system": "full"}[info["level"]]
+    if stage == "test-planning":
+        info["mapping_field"] = "impact_map"
+    if stage == "test-case-review" and state.get("impact_map"):
+        info.update(impact_sha256=digest(state["impact_map"]), impact_map=state["impact_map"])
+    if stage in AUTHORS and plan_data:
+        head = git.head_commit()
+        if head and head != (state.get("build_commit") or state.get("delivery_base")):
+            work = prepare_author(state, git, head)
+            info.update(work, pending_checks=outstanding(state, git, work),
+                        delta={k: v for k, v in state["delta"].items() if k != "cases"})
+        else:
+            # 改完才知道最终差异。不能把未变更的 HEAD 当成可继承的结论。
+            state.pop("page_bank", None)
+            state.pop("motion_bank", None)
+            info["refresh_after_commit"] = True
+        info["modules"] = {k: {f: v for f, v in m.items() if f not in ("cases",)}
+                           for k, m in state.get("impact_map", {}).get("modules", {}).items()}
+    if stage == "verification" and plan_data:
+        import live_quality
+        paused = live_quality.paused_cases(state)
+        recorded = recorded_cases(state)
+        reuse = {k: v for k, v in inherited(state, req).items() if k not in recorded}
+        info["inherit"] = {k: state["reuse"]["source"] for k in reuse}
+        smoke = set(state.get("impact_map", {}).get("smoke", []))
+        queue = {key: [] for key in ("smoke", "risk", "feature", "regression")}
+        for c in plan_data["cases"]:
+            key = c["id"]
+            if key not in reuse and key not in paused and key not in recorded:
+                group = ("smoke" if key in smoke else "risk" if c.get("red_lines") or c.get("priority") == "P0"
+                         else "feature" if c.get("page_id") or c.get("motion_ids") else "regression")
+                queue[group].append(key)
+        info["test_batches"] = queue
+
+
+def recorded_cases(state):
+    evidence = state.get("evidence", {})
+    prefix = f"r{state['revision']}/build-{state['build_commit']}/"
+    records = {}
+    for index, (rel, checksum) in enumerate(evidence.get("runs", {}).items()):
+        if rel.startswith(prefix) and index >= evidence.get("replan_after", 0):
+            key = rel[len(prefix):].partition("/")[0]
+            records[key] = (rel, checksum)
+    return records
+
+
+def recovery(req, state, action):
+    """调度者只自动补正可逆步骤。保留失败，不重放写入、不跨越人工暂停。"""
+    if action["action"] != "run-stage" or action.get("knowledge_alert"):
+        return
+    steps = list(action.get("progress", {}).get("runtime", {}).get("recovery", []))
+    if steps:
+        action["recovery_steps"] = steps
+    if state["stage"] != "verification" or "quality" not in action or "test_batches" not in action["delivery"]:
+        return
+    import qa_evidence
+    quality = action["quality"]
+    live = quality.get("live", {})
+    queue = action["delivery"]["test_batches"]
+    todo = {key for cases in queue.values() for key in cases}
+    for key, task in quality.get("tasks", {}).items():
+        if key in ("api", "device", "ui") and isinstance(task.get("scope"), list):
+            task["pending_capture"] = sorted(todo.intersection(task["scope"]))
+    actions = {}
+    for case, (rel, checksum) in recorded_cases(state).items():
+        try:
+            path = qa_evidence.local(req / qa_evidence.ROOT, rel)
+            if qa_evidence.digest(path) != checksum:
+                raise ValueError("原件变化")
+            result = json.loads(path.read_text(encoding="utf-8"))
+        except (ValueError, OSError):
+            actions[case] = {"kind": "restore", "action": "核对原始记录，勿执行产品操作"}
+            continue
+        recovery = result.get("recovery")
+        if recovery and case not in live.get("paused_cases", []) and recovery["kind"] != "policy":
+            actions[case] = recovery
+    if actions:
+        quality["recovery_queue"] = actions

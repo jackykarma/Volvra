@@ -128,7 +128,7 @@ def _checked_cases(old, evidence):
             continue
         if run["definition"] != definitions[run["case"]]:
             raise ValueError("原执行记录与当时用例不匹配")
-    if not cases or any(not case["attempts"] for case in cases.values()):
+    if not cases or any(not case["attempts"] and not case.get("inherited_from") for case in cases.values()):
         raise ValueError("缺少原构建执行记录")
     return cases
 

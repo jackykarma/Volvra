@@ -1,0 +1,286 @@
+"""用真实分离工作树核查提前修复，并在完整交接中检查缺陷和复验门禁。"""
+from datetime import datetime
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+from unittest import mock
+
+import capture_pool
+import flow_reporting
+import live_quality as live
+from test_flow import C1, C2, DEFECT, ENGINEERING_PLAN, FIX, HAPPY, ISSUE, RETEST, RID, SPECIALISTS, FlowCase, flow
+
+
+class LiveCliCase(FlowCase):
+    def test_confirm_dispatches_before_collection_and_blocks_only_live_execution(self):
+        head = self.init_project()
+        self.start()
+        for stage in ("tech-design", "test-planning", "test-case-review", "implementation", "engineering-review"):
+            extra = {"tech_grade": "light"} if stage == "tech-design" else {}
+            if stage in ("implementation", "engineering-review"):
+                extra["commit"] = head
+            if stage == "test-planning":
+                extra["specialists"] = dict(SPECIALISTS, exploration={"required": True, "reason": "探索跨日故障"})
+            ok, errors, _ = self.advance(stage, **extra)
+            self.assertTrue(ok, errors)
+        for key, command in ENGINEERING_PLAN["commands"].items():
+            self.flow.engineering_check(RID, key, "PC", command)
+        ok, errors, _ = self.advance("build-check", commit=head)
+        self.assertTrue(ok, errors)
+        cycle = self.action()["quality"]["round"]
+        self.write(f"quality/live/{cycle}/BUG-01.md", f"BUG-01 提前清理照片 P0 {head} TC-01")
+        operation = self.req / "confirm.json"
+        flow.write_json(operation, {"task": "review", "executor": "review-session", "round": cycle,
+                                   "id": "BUG-01", "cases": ["TC-01"], "severity": "P0",
+                                   "title": "提前清理照片", "action": "confirm"})
+        result = json.loads(self.run_command(sys.executable, flow.__file__, "live-qa", RID, "--file", str(operation)))
+        self.assertEqual(result["quality"]["live"]["repairs"][0]["base"], head)
+        self.assertEqual(result["progress"]["coverage"]["runs"], 0)
+        self.write(f"quality/live/{cycle}/BUG-02.md", f"BUG-02 跨日清理错误 P0 {head} TC-01")
+        self.assertIn("exploration", result["quality"]["ready"])
+        for action in ("report", "confirm", "activity"):
+            with self.assertRaisesRegex(flow.FlowError, "共用执行上下文"):
+                self.flow.live_qa(RID, {"task": "exploration", "executor": "review-session", "round": cycle,
+                                         "id": "BUG-02", "cases": ["TC-01"], "severity": "P0",
+                                         "title": "跨日清理错误", "action": action, "status": "running"})
+        self.assertNotIn("BUG-02", live.findings(self.state()))
+        with self.assertRaisesRegex(flow.FlowError, "暂停"):
+            self.flow.record_evidence(RID, "TC-01", build=head, environment="隔离环境", summary="执行清理",
+                                      command=[sys.executable, "-c", "print('should not run')"])
+        archived = self.flow.record_evidence(RID, "TC-01", build=head, environment="隔离环境",
+                                             summary="已因 BUG-01 暂停", status="unverified")
+        self.assertEqual(archived["case_status"], "unverified")
+
+
+class LiveCase(FlowCase):
+    def setUp(self):
+        super().setUp()
+        self.start_legacy()
+        for stage in ("tech-design", "test-planning", "test-case-review", "implementation"):
+            result = self.advance(stage, **({"tech_grade": "light"} if stage == "tech-design" else {}))
+            self.assertTrue(result[0], result[1])
+        state = self.state()
+        state["delivery_version"] = 6
+        self.flow.save_state(RID, state)
+        self.cycle = self.action()["quality"]["round"]
+        self.data = {"task": "review", "executor": "review-session", "round": self.cycle, "id": "BUG-01",
+                     "cases": ["TC-01"], "severity": "P0", "title": "提前清理照片"}
+        self.note = f"quality/live/{self.cycle}/BUG-01.md"
+        self.write(self.note, f"BUG-01 提前清理照片 P0 {C1} TC-01\n复现时看到原件删除")
+
+    def update(self, action, **fields):
+        self.flow.live_qa(RID, {**self.data, "action": action, **fields})
+
+    def test_protected_reviewer_cannot_claim_or_confirm_and_title_must_fit_ledger(self):
+        s = self.state()
+        s["evidence"]["plan"].update(planner="planner", scope_reviewer="blind")
+        self.flow.save_state(RID, s)
+        for key in ("R01", "acceptance"):
+            with self.assertRaises(ValueError):
+                live.check_worker(s, {"R01": {"red_line": "R01"}}, self.cycle, key, "blind")
+        with self.assertRaisesRegex(flow.FlowError, "单行"):
+            self.update("confirm", title="一\n二")
+        self.update("confirm")
+        with self.assertRaisesRegex(flow.FlowError, "隔离"):
+            self.update("claim", executor="blind")
+
+    def test_pause_during_material_preflight_stops_execution(self):
+        with mock.patch("capture_pool.preflight", side_effect=lambda *args: self.update("confirm")), \
+                mock.patch("qa_evidence.capture") as capture:
+            result = self.flow.record_evidence(RID, "TC-01", build=C1, environment="临时目录",
+                                               summary="准备执行", command=["unused"])
+        capture.assert_not_called()
+        self.assertEqual(result["status"], "unverified")
+        self.assertIn("暂停", result["summary"])
+
+    def test_immediate_dispatch_and_retest(self):
+        self.update("report")
+        self.assertFalse(self.action()["quality"]["live"]["repairs"])
+        with self.assertRaisesRegex(flow.FlowError, "实时发现"):
+            self.flow.revise(RID, "requirements", "重新验证")
+        self.update("confirm")
+        action = self.action()
+        self.assertEqual(action["stage"], "verification")
+        self.assertEqual(action["quality"]["live"]["repairs"][0]["id"], "BUG-01")
+        self.assertEqual(action["quality"]["tasks"]["acceptance"]["paused_cases"], ["TC-01"])
+        self.assertEqual(action["progress"]["runtime"]["live_findings"], {"confirmed": 1})
+        self.assertNotIn("提前清理照片", str(action["progress"]))
+        self.assertEqual(live.retest_cases(self.state()), {"TC-01"})
+        with self.assertRaisesRegex(ValueError, "暂停"):
+            live.check_case(self.state(), "TC-01", None, True)
+        live.check_case(self.state(), "TC-01", "unverified", False)
+        live.check_case(self.state(), "TC-02", None, True)
+        self.assertFalse(self.advance("verification")[0])
+        files = {**HAPPY["verification"], "quality/defects.md": DEFECT}
+        ok, err, _ = self.advance("verification", "fail", files=files, collect=False, blocking_issues=[ISSUE],
+                                  outcomes={"review": "failed"})
+        self.assertTrue(ok, err)
+        self.assertEqual(self.action()["quality"]["fix_ids"], ["BUG-01"])
+        self.assertFalse(live.paused_cases(self.state()))
+        self.assertTrue(self.advance("fix", commit=C2, fixes=[FIX])[0])
+        self.assertEqual(self.action()["quality"]["retest_ids"], ["BUG-01"])
+        self.assertFalse(self.advance("verification", commit=C2)[0])
+        files = {**HAPPY["verification"], "quality/retest.md": RETEST}
+        self.assertTrue(self.advance("verification", commit=C2, files=files, collect=False)[0])
+        self.assertFalse(live.retest_cases(self.state()))
+
+    def test_tamper_stale_and_wrong_claim_rejected(self):
+        with self.assertRaisesRegex(flow.FlowError, "轮次"):
+            self.update("report", round="old")
+        with self.assertRaisesRegex(flow.FlowError, "用例"):
+            self.update("report", cases=["TC-00"])
+        self.update("confirm")
+        with self.assertRaisesRegex(flow.FlowError, "隔离"):
+            self.update("claim")
+        with self.assertRaisesRegex(flow.FlowError, "覆盖"):
+            self.update("dismiss", reason="无需处理")
+        self.write(self.note, "改动证据")
+        with self.assertRaisesRegex(flow.FlowError, "修改"):
+            self.update("claim", executor="dev")
+        ok, errors, _ = self.advance("verification")
+        self.assertFalse(ok)
+        self.assertIn("快照", str(errors))
+
+    def test_report_dismissal_is_auditable(self):
+        self.update("report")
+        with self.assertRaisesRegex(flow.FlowError, "reason"):
+            self.update("dismiss")
+        self.update("dismiss", reason="选错同名样本，核对 ID 后已排除")
+        self.assertFalse(live.busy(self.state()))
+        self.assertTrue(self.advance("verification")[0])
+
+    def second_task(self):
+        state = self.state()
+        state["evidence"]["plan"]["specialists"]["exploration"] = {"required": True, "reason": "跨日探索"}
+        self.flow.save_state(RID, state)
+        self.write(f"quality/live/{self.cycle}/BUG-02.md", f"BUG-02 跨日清理错误 P0 {C1} TC-01")
+
+    def test_qa_receipt_and_repair_claims_reserve_executor(self):
+        self.second_task()
+        self.write("quality/exploratory-sessions.md", f"实际构建 {C1} 核对跨日边界")
+        task = self.action()["quality"]["tasks"]["exploration"]
+        flow.write_json(self.req / task["receipt"], dict(task["binding"], result="passed", isolation="isolated",
+                                                       executor="explorer", summary="跨日与本地时区检查通过"))
+        self.assertEqual(self.action()["quality"]["tasks"]["exploration"]["status"], "done")
+        with self.assertRaisesRegex(flow.FlowError, "共用执行上下文"):
+            self.update("confirm", executor="explorer")
+        self.update("confirm")
+        with self.assertRaisesRegex(flow.FlowError, "隔离"):
+            self.update("claim", executor="explorer")
+
+    def test_live_sessions_cannot_cross_specialties_or_reenter_qa_after_claim(self):
+        self.second_task()
+        self.update("activity", status="running")
+        other = {"task": "exploration", "id": "BUG-02", "title": "跨日清理错误"}
+        with self.assertRaisesRegex(flow.FlowError, "共用执行上下文"):
+            self.update("report", **other)
+        self.update("confirm")
+        with self.assertRaisesRegex(flow.FlowError, "原专项"):
+            self.update("confirm", id="BUG-03", executor="other-reviewer")
+        with mock.patch.object(self.git, "create_workspace", create=True, return_value={"commit": C1}):
+            self.update("claim", executor="early-dev")
+        with self.assertRaisesRegex(flow.FlowError, "不能执行"):
+            self.update("activity", **other, executor="early-dev", status="running")
+        self.update("withdraw", reason="缺失依赖")
+        with self.assertRaisesRegex(flow.FlowError, "不能执行"):
+            self.update("confirm", **other, executor="early-dev")
+        self.update("confirm", **other, executor="explorer")
+        self.assertEqual(len(self.action()["quality"]["live"]["repairs"]), 2)
+
+    def test_formal_failure_can_precede_candidate_completion(self):
+        self.update("confirm")
+        with mock.patch.object(self.git, "create_workspace", create=True, return_value={"commit": C1}):
+            self.update("claim", executor="dev")
+        files = {**HAPPY["verification"], "quality/defects.md": DEFECT}
+        ok, errors, _ = self.advance("verification", "fail", files=files, blocking_issues=[ISSUE],
+                                     outcomes={"review": "failed"})
+        self.assertTrue(ok, errors)
+        self.assertIn("BUG-01", self.action()["quality"]["early_repairs"])
+        self.assertFalse(self.advance("fix", commit=C2, fixes=[FIX])[0])
+        self.update("withdraw", reason="原工作树缺离线依赖，改为正式修复")
+        self.assertNotIn("BUG-01", self.action()["quality"]["early_repairs"])
+        self.assertTrue(self.advance("fix", commit=C2, fixes=[FIX])[0])
+        self.assertEqual(self.action()["quality"]["retest_ids"], ["BUG-01"])
+
+    def test_activity_times_and_recovery_no_executor_or_evidence_in_progress(self):
+        times = ["2026-12-28T15:10:00+08:00", "2026-12-28T15:11:40+08:00"]
+        with mock.patch.object(flow, "now_text", side_effect=times):
+            self.update("activity", status="running")
+            self.update("activity", status="waiting", resource="device", reason="保密样本")
+        with self.assertRaisesRegex(flow.FlowError, "领取"):
+            self.update("activity", status="running", executor="other")
+        self.assertNotIn("review", self.action()["quality"]["ready"])
+        state = self.state()
+        state["history"] = [{"at": "2026-12-28T15:10:00+08:00", "result": "pass", "stage": "build-check"}]
+        current = datetime.fromisoformat("2026-12-28T16:10:00+08:00")
+        data = flow_reporting._runtime(state, self.action(), {"cases": 12, "missing": 6, "unreadable": 0,
+                                                            "current": True}, current)
+        self.assertEqual(data["remaining_capture_seconds"], 1800)
+        self.assertEqual(data["tasks"]["review"]["running_seconds"], 100)
+        self.assertEqual(data["tasks"]["review"]["waiting_seconds"], 3500)
+        self.assertIn("断点", str(data["recovery"]))
+        self.assertNotIn("保密样本", str(data))
+        self.assertNotIn("review-session", str(data))
+
+    def test_real_worktree_isolation_and_candidate_scope(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "app"
+            root.mkdir()
+
+            def git(folder, *command):
+                return subprocess.check_output(["git", "-c", "user.name=qa", "-c", "user.email=test@example.org",
+                                                *command], cwd=folder, text=True).strip()
+
+            git(root, "init", "-q", "-b", f"artifact/{RID}")
+            (root / "app.txt").write_text("v1", encoding="utf-8")
+            git(root, "add", "app.txt")
+            git(root, "commit", "-q", "-m", "v1")
+            ops = flow.GitOps(root)
+            state = self.state()
+            state["build_commit"] = base = ops.head_commit()
+            cycle = live.round_id(state)
+            self.write(f"quality/live/{cycle}/BUG-01.md", f"BUG-01 提前清理照片 P0 {base} TC-01")
+
+            def submit(action, **fields):
+                live.submit(self.req, state, {**self.data, "action": action, "round": cycle, **fields},
+                            ops, flow.now_text())
+
+            submit("confirm")
+            submit("claim", executor="dev")
+            row = live.findings(state)["BUG-01"]
+            folder = Path(row["workspace"]["root"])
+            self.assertNotEqual(folder, root)
+            self.assertTrue(live.busy(state))
+            with self.assertRaisesRegex(ValueError, "候选"):
+                live.integrate(state, [FIX])
+            with self.assertRaisesRegex(ValueError, "新提交"):
+                submit("candidate", executor="dev", commit=base, summary="保留原件")
+            (folder / "app.txt").write_text("v2", encoding="utf-8")
+            git(folder, "commit", "-qam", "v2")
+            sha = git(folder, "rev-parse", "HEAD")
+            submit("candidate", executor="dev", commit=sha, summary="保留原件")
+            self.assertEqual(row["candidate"], sha)
+            self.assertEqual(ops.head_commit(), base)
+            self.assertEqual((root / "app.txt").read_text(encoding="utf-8"), "v1")
+            self.assertEqual(live.paused_cases(state), {"TC-01"})
+            with self.assertRaisesRegex(ValueError, "replacement_reason"):
+                live.integrate(state, [FIX])
+            live.integrate(state, [dict(FIX, from_commit=sha)])
+            self.assertEqual(row["status"], "integrated")
+
+    def test_coverage_distinguishes_inherited_from_current_execution(self):
+        state = self.state()
+        state["reuse"] = {"build": C1, "revision": 0, "cases": ["TC-01"],
+                          "plan": state["evidence"]["plan"]["sha256"], "proofs": {"TC-01": "prior-record"}}
+        summary = flow_reporting._coverage(self.req, state, 0, C1, True, [])
+        self.assertEqual((summary["inherited"], summary["missing"]), (0, 1))
+        state["reuse"]["signatures"] = {"TC-01": capture_pool.signature(self.root, {}, "TC-01")}
+        summary = flow_reporting._coverage(self.req, state, 0, C1, True, [])
+        self.assertEqual((summary["inherited"], summary["missing"], summary["cases"]), (1, 0, 0))
+        self.flow.record_evidence(RID, "TC-01", build=C1, environment="测试环境", summary="核对清理前后",
+                                  status="passed", **self.sample_evidence())
+        state["evidence"] = self.state()["evidence"]
+        summary = flow_reporting._coverage(self.req, state, 0, C1, True, [])
+        self.assertEqual((summary["inherited"], summary["missing"], summary["cases"]), (0, 0, 1))

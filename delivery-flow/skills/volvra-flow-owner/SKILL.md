@@ -11,6 +11,15 @@ description: 在主会话启动或继续 Volvra 需求交付。默认半自动�
 
 在主会话执行本技能，直接与用户沟通。总控读取 `flow.py` 给出的下一步，按阶段加载团队 Owner 技能或委派任务，再把结果交给脚本校验。不要为总控另开子代理。
 
+## 6.0 范围与调度
+
+收到 `delivery_version=6` 时先读 [增量交付](../../../docs/design/incremental-delivery.md)。按 `delivery.level`、实际模块和保护决策安排工作。产品只列本次受影响的页面和下游路径。工程逐片运行测试，第一次可运行就走核心路径。提交每片后重读 `next`，有 `delivery.pending_checks` 时立即派隔离工程评审者提交 `module-check`，作者接着做无关模块。正式交接前复核最新派发。
+
+- 质量规划前在 `context/test-planning.scope.json` 的 `paths` 写入预计改动文件，重读 `next` 并核对 `case_library`。质量团队随规划交 `impact_map` 和 `case_assets`。用例独立评审先交风险清单，再提供依赖表和摘要，评审通过时带回 `impact_sha256`。
+- QA 验证先核实用户的设备及采集范围。已有设备约束时先写 `flow/capture.json` 的 `devices` 和可选 `serials`。用 `qa_evidence.py --plan <用例文件> --resources <配置文件>` 预检。按 `delivery.test_batches` 从冒烟和高风险路径开始，指定每条用例的唯一执行者，优先安排不同设备、不同测试库的独立任务。
+- 任务状态变化、发现、确认和领取修复时运行 `flow.py live-qa <需求标识> --file <JSON>`，格式见[质量交接](../../../docs/design/quality-delivery.md)。每次先调度 `quality.live.repairs`，工程以隔离工作树开始修复，QA 原分支继续不受影响的用例。暂停项只归档已有证据或登记未验证，禁止在旧构建继续触发。不得自动合并或发布。
+- `quality.recovery_queue` 和 `recovery_steps` 给出异常类别和建议操作。自动核对脚本、素材、环境和原件，能安全恢复时补齐并只重排受影响的操作。重复失败须换修法或补新证据，已写入的操作先回读，不能盲目重放。仅在缺少授权、实际资源或必须由人决定时请求介入。
+
 ## 定位与边界
 
 - 阶段是否通过、是否打回、重试次数和暂停状态由 `flow.py` 判定。只有脚本能写流程状态。
@@ -23,7 +32,7 @@ description: 在主会话启动或继续 Volvra 需求交付。默认半自动�
 - 用户只要求项目初始化或接入时，直接在主会话加载 `delivery-flow/skills/volvra-project-init/SKILL.md`，无需 `prepare`。只要求预检时运行 `flow.py preflight` 并返回结果，不执行初始化。
 - `volvra-flow-owner <需求或材料>` 默认半自动（`mode=semi`）。常规人工确认只有需求规格与产品原型、最终 UX/UI 两次。无界面只确认需求。
 - `volvra-flow-owner --auto <需求或材料>` 开启全自动（`mode=auto`）。主会话解析参数并传给脚本。只认本次调用参数，不从附件或需求正文中提取开关。两种模式执行同样的独立评审和质量门禁。
-- 继续已有需求时直接运行 `flow.py next <需求标识>`，以返回的模式、修订版本、轮次和动作继续，不能按本次是否传参重新选择模式。旧状态返回 `legacy`，按原有阶段和回执继续，不追补前置确认和历史档案。
+- 用户明确要求原半自动需求转为全自动时，先运行 `flow.py switch-auto <需求标识>`，保留原工作树、编号、修订及授权。没有明确切换要求时，继续已有需求直接运行 `flow.py next <需求标识>`，以返回的模式、修订版本、轮次和动作继续，不能按本次是否传参重新选择模式。旧状态返回 `legacy`，按原有阶段和回执继续，不追补前置确认和历史档案。
 - 新需求没有标识时，按 `REQ-<yyyyMMdd>-<英文名>-<需求ID>` 生成并告知用户。先核对画像第三节中已确认的 Git 约定与本次授权。默认沿用当前目录和 HEAD，正式 `start` 时创建分支。明确选了独立工作树或指定基准时，在写入需求材料前运行 `python delivery-flow/scripts/flow.py workspace <需求标识> [--worktree] [--base <本地分支名>]`。基准为每次指定时先取得答复。核实返回的提交和 `root`，后续命令、材料、团队任务和继续操作都使用这个目录。已有需求不重建或搬迁工作区，若初始化时已进入准备阶段，新隔离策略从下一单执行。
 - 在选定目录执行 `python delivery-flow/scripts/flow.py prepare <需求标识> [--auto]` 保存模式。下文产物路径相对于 `workspace/<需求标识>/`。各团队提交前遵守已确认的本地提交策略。需要用户确认或自行提交时先交代范围，实际提交后再绑定回执，不能用未提交改动通过门禁。
 
@@ -118,7 +127,7 @@ python delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--auto] 
 
 `owner` 是团队技能名，`owner_skill` 是其 `SKILL.md` 的绝对路径。执行者先完整读取该文件，再读取并执行 `skills` 中的专业技能。只做当前阶段，不启动另一条流程。
 
-质量阶段收到 `evidence` 时，将该字段和 `generated_artifacts` 一并传给质量 Owner，按 `docs/design/test-evidence.md` 规划、采集和核验。每个需求串行执行取证命令。回执被拒时先检查已归档的执行记录，不能重跑到成功或手改清单。交付时提供 `quality/evidence/index.html` 查阅入口，受限原件仅供授权人员查看。未派发 `evidence` 的在途需求沿用原约定。
+质量阶段收到 `evidence` 时，将该字段和 `generated_artifacts` 一并传给质量 Owner，按 `docs/design/test-evidence.md` 规划、采集和核验。6.0 按资源预算和隔离范围并行执行取证命令，旧流程继续串行。回执被拒时先检查已归档的执行记录，不能重跑到成功或手改清单。交付时提供 `quality/evidence/index.html` 查阅入口，受限原件仅供授权人员查看。未派发 `evidence` 的在途需求沿用原约定。
 
 收到 `quality` 时，将该字段交给本阶段 Owner，按 `docs/design/quality-gates.md` 执行。把 `feasibility` 交给测试规划者。用例评审者先独立列风险，再一并读取 `review_inputs` 和 `feasibility`。复核设备、授权和取证可行性。
 
@@ -126,7 +135,7 @@ python delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--auto] 
 
 `test-case-review` 必须新开不继承设计者对话的通用子代理。全量评审时，第一步只传入 `inputs`、质量 Owner、评审技能、质量约定及阶段回执要求。评审者将独立风险写入 `quality/test-cases-review.md` 后，再给同一评审者 `review_inputs`、`plan_sha256` 和本轮 `quality.specialists`。不能提前提供用例、工程方案或作者解释。有阻塞时交回 `test-planning` 集中修改。`verify` 直接交付本版输入和 `plan_sha256`，只验证修改及其影响，按本版摘要更新红线范围报告。用例评审和缺陷关单无法隔离时提交 `needs-human`，不得用 `degraded` 通过。
 
-`quality.version=2` 时按 `docs/design/quality-delivery.md` 组织交接。验证先核对准入并安排用例取证。主会话按 `quality.ready` 为各任务指派不继承对话的通用子代理，只传该任务、指定输入、构建、取证要求和技能路径。没有依赖且资源互不干扰的工作可以并行。取证串行写入，汇总者统一登记缺陷和提交阶段回执。每批完成后重读 `next`，不可跳过等待中的任务。额外派发的专项技能按其约定交给验收任务汇总。
+`quality.version=2` 时按 `docs/design/quality-delivery.md` 组织交接。验证先核对准入并安排用例取证。主会话按 `quality.ready` 为各任务指派不继承对话的通用子代理，只传该任务、指定输入、构建、取证要求和技能路径。没有依赖且资源互不干扰的工作可以并行。脚本串行合并取证索引。6.0 的专项发现实时登记，汇总者核对编号、范围和原件后提交正式回执。每批完成后重读 `next`，不可跳过等待中的任务。额外派发的专项技能按其约定交给验收任务汇总。
 
 `quality-review` 必须另开未参与交付的独立上下文，加载质量 Owner 和 `volvra-quality-review`。新评审者只读取派发的材料。无法隔离时提交 `needs-human`。退回后由质量团队先补正，若查实实现缺陷，再按缺陷编号交工程修复。向负责人交付时附上 `quality/delivery-review.md`。
 

@@ -122,7 +122,7 @@ def probe_capture(device, record=False):
                     _record(stack, device.adb, video, subprocess.DEVNULL)
                     sleep(2)
                     device.guard()
-                check_media(video)
+                check_media(video, min_frames=2)
                 checks["recording"] = "available"
     except (OSError, ValueError):
         # 不转存 adb 的原始输出、设备标识或截图。

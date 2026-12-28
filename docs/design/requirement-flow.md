@@ -114,7 +114,7 @@
 }
 ```
 
-`mode` 在准备需求时固定为 `semi` 或 `auto`，暂停、恢复、修订和跨会话继续都沿用原值。旧版在途状态没有 `mode`，`next` 返回 `legacy` 并沿用旧门禁，不补造确认及历史证据。上例只展示关键字段。
+准备时选择 `semi` 或 `auto`。暂停、恢复、修订和跨会话继续沿用原值。用户明确要求自动接续时，可用 `switch-auto` 在原需求切换。旧版在途状态没有 `mode`，`next` 返回 `legacy` 并沿用旧门禁，不补造确认及历史证据。上例只展示关键字段。
 
 `status` 取值包括 `preparing`（产品准备或需求修订）、`running`（运行中）、`paused`（主阶段暂停，按 `recovery` 核对责任人、解除条件和可独立执行的任务）、`awaiting-decision`（准出建议和经验候选已交出，等放行决定）、`aborted`（人工终止）。
 
@@ -199,7 +199,10 @@ PRD 中每条要求验收的条款都要有明确结果，“未验证”也要�
 | 命令 | 作用 |
 | :--- | :--- |
 | `flow.py workspace <需求标识> [--base <本地分支名>] [--worktree]` | 可选。新需求在准备材料前指定本地基准或新建独立工作树 |
-| `flow.py prepare <需求标识> [--auto]` | 产品分析前固定模式。已有完整材料也可直接 start |
+| `flow.py prepare <需求标识> [--auto]` | 产品分析前选择模式。已有完整材料也可直接 start |
+| `flow.py switch-auto <需求标识>` | 明确切换原需求为全自动，保留授权及异常暂停 |
+| `flow.py module-check <需求标识> --file <JSON>` | 登记分片独立检查，见[增量交付](incremental-delivery.md) |
+| `flow.py live-qa <需求标识> --file <JSON>` | 登记专项进展、确认阻塞和领取隔离候选修复，见[质量交接](quality-delivery.md) |
 | `flow.py preflight [需求标识] [--ui] [--auto]` | 只读检查项目和适用的入口材料 |
 | `flow.py start <需求标识> --ui \| --no-ui [--auto] [--existing-code]` | 校验入口并切换到需求分支，分支不存在时创建。沿用已保存的模式。设计参数见第 1 节 |
 | `flow.py next <需求标识>` | 返回团队技能名与路径、执行方式、隔离要求、专业技能、输入、产物和回执路径。需要上下文包时带 `knowledge.command` |

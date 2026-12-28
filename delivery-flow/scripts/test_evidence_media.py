@@ -21,15 +21,17 @@ def box(name, payload):
     return pack(">I4s", 8 + len(payload), name) + payload
 
 
-def mp4(handler=b"vide", count=1, fragment=None):
+def mp4(handler=b"vide", count=1, fragment=None, frames=1):
     head = box(b"ftyp", b"isom\0\0\0\0isom")
-    media = box(b"mdat", b"\0\0\0\x04test")
+    media = box(b"mdat", b"\0\0\0\x04test" * frames)
     sample = box(b"avc1", bytes(24) + pack(">HH", 16, 12) + bytes(50))
     desc = box(b"stsd", pack(">II", 0, 1) + sample)
     sizes = box(b"stsz", pack(">III", 0, 8, count))
     offsets = box(b"stco", pack(">III", 0, 1, len(head) + 8))
-    table = box(b"minf", box(b"stbl", desc + sizes + offsets))
-    mdia = box(b"mdia", box(b"hdlr", bytes(8) + handler) + table)
+    timing = box(b"stts", pack(">IIII", 0, 1, count, 100))
+    table = box(b"minf", box(b"stbl", desc + sizes + offsets + timing))
+    header = box(b"mdhd", bytes(12) + pack(">II", 1000, count * 100))
+    mdia = box(b"mdia", box(b"hdlr", bytes(8) + handler) + header + table)
     track = box(b"trak", box(b"tkhd", bytes(12) + pack(">I", 1)) + mdia)
     movie = box(b"moov", track)
     if fragment is None:
@@ -88,6 +90,18 @@ class MediaTest(unittest.TestCase):
         self.check("mp4", mp4(count=0, fragment=1))
         self.reject("mp4", b"".join(box(k, bytes(96)) for k in (b"ftyp", b"moov", b"mdat")),
                     mp4(b"soun"), mp4(count=0), mp4(count=0, fragment=2), mp4()[:-1])
+
+    def test_recording_requires_multiple_samples_and_declared_duration(self):
+        for suffix, data in (("mp4", mp4()), ("mp4", mp4(count=0, fragment=1)), ("webm", webm())):
+            path = self.directory / f"short.{suffix}"
+            path.write_bytes(data)
+            with self.assertRaisesRegex(ValueError, "帧"):
+                check_media(path, min_frames=2)
+        path = self.directory / "test.mp4"
+        path.write_bytes(mp4(count=2, frames=2))
+        check_media(path, min_frames=2, min_ms=200)
+        with self.assertRaisesRegex(ValueError, "时长"):
+            check_media(path, min_frames=2, min_ms=201)
 
     def test_mp4_sample_must_fit_inside_media_data(self):
         regular = mp4()

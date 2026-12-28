@@ -134,6 +134,14 @@ class TddTests(unittest.TestCase):
                        "test test_target ... FAILED\nexpected 30"]:
             tdd._check_output("test_target", output, "red", {"failure": "expected 30"})
 
+    def test_disabled_in_assertion_is_not_a_runner_skip(self):
+        failure = "AssertionError: Disabled sharing action clipped or styled as primary"
+        output = f"reviewShareFooter ... FAIL\njava.lang.{failure}\n"
+        tdd._check_output("reviewShareFooter", output, "red", {"failure": failure})
+        for status in ("... skipped", "IGNORED", "1 disabled", "disabled: 1"):
+            with self.subTest(status=status), self.assertRaisesRegex(ValueError, "跳过测试"):
+                tdd._check_output("reviewShareFooter", output + status, "red", {"failure": failure})
+
     def test_fix_needs_the_regression_test(self):
         self.receipt["stage"] = self.state["stage"] = "fix"
         self.seed()

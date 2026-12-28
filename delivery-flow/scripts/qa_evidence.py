@@ -13,7 +13,9 @@ from evidence_capture import capture, probe_capture
 from evidence_media import check_media
 from evidence_report import render
 from flow_intake import DEVICE_POLICY
+import capture_pool
 import flow_policy
+import change_scope
 import motion_checks
 import quality_gates
 import red_lines
@@ -166,6 +168,9 @@ def feasibility(state):
         actions.append("复核混合用例。独立业务断言与画面断言分开编号，同一操作的必要回读和画面须一并保留。")
     if cases and requires["recording"] == len(cases):
         actions.append("全部用例要求录屏，请逐项检查是否把静态界面或纯数据断言也标成了关键交互。")
+    if state.get("delivery_version") == 6:
+        actions.append("复用已有设备限制，按 docs/design/test-evidence.md 准备 flow/capture.json，"
+                       "用 qa_evidence.py --plan <用例> --resources <配置> 检查脚本、样本和并发预算。")
     return {"planned": bool(cases), "cases": len(cases), "by_tag": by_tag, "requires": requires,
             "mixed_cases": mixed, "scope_keys": scopes, "checks": checks, "actions": actions}
 
@@ -246,6 +251,10 @@ def recover(req, state):
     build, revision = state["build_commit"], state["revision"]
     for rel in interrupted(root, index):
         case = rel.split("/")[2]
+        if state.get("delivery_version") == 6:
+            # 调用方持有写锁。检查仍在采集的用例，不能把别人的进行中任务收为中断。
+            with capture_pool.case_lock(req, case):
+                pass
         number = next_number(index, revision, build, case)
         if case not in cases or rel != run_path(revision, build, case, number):
             raise ValueError(f"{rel} 与当前用例或执行顺序不符，不能自动恢复")
@@ -292,7 +301,8 @@ def recover(req, state):
 
 
 def collect(req, state, case, *, build, environment, summary, status=None, command=None, android=None,
-            record=False, timeout=300, log=None, readback=None, screenshot=(), recording=(), ui=None, device=None):
+            record=False, timeout=300, log=None, readback=None, screenshot=(), recording=(), ui=None, device=None,
+            allocate=None, resources=None, before_execute=None):
     """先分配独占目录。采集故障和失败一并入账，避免重跑抹掉失败。"""
     if state["stage"] != "verification" or state["status"] != "running":
         raise ValueError("只能在验证阶段采集证据")
@@ -326,18 +336,36 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
     directory = local(root, rel)
     if directory.exists():
         raise ValueError(f"{rel} 已存在，请先核实并用 evidence-report --recover 恢复")
-    directory.mkdir(parents=True, exist_ok=False)
+    if allocate:
+        allocate(directory)
+    else:
+        directory.mkdir(parents=True, exist_ok=False)
     result = {"case": case, "definition": cases[case], "revision": revision, "build": build, "run": number,
               "time": datetime.now().astimezone().isoformat(timespec="seconds"),
               "environment": environment, "summary": summary, "exit_code": None, "files": [],
               "source": "command" if command or ui else "import", "device": android}
     errors = []
     files = {}
+    resources = resources or {}
+    config = resources.get("cases", {}).get(case, {})
     if command or ui:
         try:
-            code = capture(directory, command, android=android, record=record, timeout=timeout, ui=ui, device=device)
+            options = dict(android=android, record=record, timeout=timeout, ui=ui, device=device)
+            if allocate:
+                project = req.parents[1]
+                capture_pool.preflight(project, config, command)
+                with capture_pool.workers(project, req, resources, case, options):
+                    if before_execute:
+                        before_execute()
+                    code = capture(directory, command, **options)
+            else:
+                code = capture(directory, command, **options)
             result["exit_code"] = code
             status = "passed" if code == 0 else "failed"
+        except capture_pool.Busy:
+            # 尚未开始操作，仅撤回本次独占创建的空目录，不占用正式执行次数。
+            directory.rmdir()
+            raise
         except (ValueError, OSError) as exc:
             errors.append(str(exc))
             result["exit_code"] = getattr(exc, "exit_code", None)
@@ -374,6 +402,8 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
                 files[name] = kind
             except (ValueError, OSError) as exc:
                 errors.append(str(exc))
+    valid_recording = False
+    short_clips = []
     for name, kind in files.items():
         try:
             path = local(directory, name)
@@ -382,9 +412,19 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
             if not check_file(path, kind):
                 status = "failed"
             result["files"].append({"kind": kind, "path": f"{rel}/{name}", "sha256": digest(path)})
+            if kind == "recording" and state.get("delivery_version") == 6:
+                try:
+                    check_media(path, min_frames=2, min_ms=config.get("recording_ms", 0))
+                    valid_recording = True
+                except ValueError as exc:
+                    short_clips.append(str(exc))
         except (ValueError, OSError) as exc:
             errors.append(str(exc))
     missing = set(cases[case]["requires"]) - {f["kind"] for f in result["files"]}
+    if short_clips:
+        result["short_clips"] = short_clips
+        if not valid_recording and "recording" in cases[case]["requires"]:
+            errors.extend(short_clips)
     if ui and command and not any(f["kind"] == "readback" for f in result["files"]):
         missing.add("readback")
     if missing and status != "unverified":
@@ -393,7 +433,17 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
         result["summary"] += "（取证异常，" + "，".join(errors) + "）"
         if status != "failed":
             status = "unverified"
+    if change_scope.enabled(state) and status == "passed":
+        try:
+            result["capture_signature"] = capture_pool.signature(req.parents[1], resources, case)
+        except (OSError, ValueError) as exc:
+            status = "unverified"
+            errors.append(str(exc))
+            result["summary"] += f"（取证依赖不完整，{exc}）"
     result["status"] = status
+    if state.get("delivery_version") == 6 and status != "passed":
+        result["recovery"] = capture_pool.classify(
+            errors, status, result["exit_code"], flow_policy.restriction(state, case))
     result_path = local(directory, "result.json")
     with result_path.open("x", encoding="utf-8") as out:
         json.dump(result, out, ensure_ascii=False, indent=2)
@@ -448,6 +498,8 @@ def manifest(req, state, *, verify=True):
         elif (run["revision"], run["build"]) == (revision, build):
             current[run["case"]].append(run)
     rows = []
+    inherit = change_scope.inherited(state, req, verify=verify)
+    sources = {r["files"][-1]["path"]: r for r in runs if not r.get("superseded")}
     for case in cases:
         attempts = current[case["id"]]
         status = attempts[-1]["status"] if attempts else "unverified"
@@ -455,6 +507,13 @@ def manifest(req, state, *, verify=True):
             status = "unstable" if status == "passed" else "failed"
         link = attempts[-1]["files"][-1]["path"] if attempts else None
         row = {**case, "status": status, "attempts": len(attempts), "latest": link}
+        if not attempts and case["id"] in inherit:
+            path = inherit[case["id"]]
+            prior = sources.get(path)
+            if (not prior or prior["build"] != state["reuse"]["source"] or prior["revision"] != revision
+                    or prior["definition"] != case or prior["status"] != "passed" or prior.get("missing_files")):
+                raise ValueError(f"{case['id']} 继承证据与原构建不符")
+            row.update(status="passed", latest=path, inherited_from=prior["build"])
         if attempts and attempts[-1]["run"] != len(attempts):
             row["latest_run"] = attempts[-1]["run"]
         rows.append(row)
@@ -474,8 +533,9 @@ def table(data):
         lines[1] += " --- |"
     for case in data["cases"]:
         count = case.get("latest_run", case["attempts"])
-        if not count:
+        if not count and not case.get("inherited_from"):
             continue
+        source = f"继承 {case['inherited_from'][:12]}" if case.get("inherited_from") else f"第 {count} 次"
         status = LABELS[case["status"]]
         if case["status"] == "unstable":
             status += "（不稳定）"
@@ -484,7 +544,7 @@ def table(data):
         if pages:
             column += f" {case.get('page_id', '—')} |"
         for ref in case["clauses"]:
-            lines.append(f"| {ref} | {case['id']} |{column} {status} | [第 {count} 次](evidence/{case['latest']}) |")
+            lines.append(f"| {ref} | {case['id']} |{column} {status} | [{source}](evidence/{case['latest']}) |")
     return "\n".join(lines) + "\n"
 
 
@@ -559,6 +619,7 @@ def check_report(req, name, data):
                 raise ValueError(f"{name} 中的 {case} 判定与执行记录不一致")
     allowed = {f["path"] for run in data["runs"] if not run.get("superseded")
                and run["revision"] == data["revision"] and run["build"] == data["build"] for f in run["files"]}
+    allowed.update(c["latest"] for c in data["cases"] if c.get("inherited_from"))
     for link in re.findall(r"\]\(([^)\n]+)\)", text):
         if "evidence/" in link or re.search(r"\.(?:png|jpe?g|webm|mp4)(?:$|[?#])", link, re.I):
             if not link.startswith("evidence/") or link[9:] not in allowed.union(OUTPUTS):
@@ -568,7 +629,7 @@ def check_report(req, name, data):
 def validate(req, state, stage):
     """验证和准出均从归档原件重算，拒绝跨版本沿用或仅凭 Markdown 放行。"""
     data = manifest(req, state)
-    missing = [case["id"] for case in data["cases"] if not case["attempts"]]
+    missing = [case["id"] for case in data["cases"] if not case["attempts"] and not case.get("inherited_from")]
     if missing:
         raise ValueError(f"缺少当前构建的执行记录 {', '.join(missing)}，无法执行时须登记未验证及原因")
     root = local(req, ROOT)
@@ -590,20 +651,32 @@ def main(argv=None):
     mode.add_argument("--plan", type=Path, help="只读检查用例草稿，不连接设备")
     mode.add_argument("--android", help="试采设备序列号，默认真机优先，无可用真机时用模拟器")
     parser.add_argument("--package", help="试采时允许在前台的应用包名")
+    parser.add_argument("--root", type=Path, default=Path.cwd(), help="测试项目根目录")
+    parser.add_argument("--resources", type=Path, help="可选的 flow/capture.json 取证资源配置")
     parser.add_argument("--confirm-device", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--confirm-screenshot", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--record", "--confirm-recording", action="store_true", help="同时试采录屏")
     args = parser.parse_args(argv)
     try:
+        config = capture_pool.load(args.resources) if args.resources else {}
         if args.plan:
             if args.package or args.confirm_device or args.confirm_screenshot or args.record:
                 parser.error("离线检查不接受设备或试采参数")
-            result = feasibility({"evidence": {"plan": {"cases": read_cases(args.plan)}}})
+            cases = read_cases(args.plan)
+            result = feasibility({"evidence": {"plan": {"cases": cases}}})
+            result["resources"] = capture_pool.inspect(args.root, config, cases)
+            if result["resources"]["issues"]:
+                result["error"] = "部分用例的脚本或测试数据需要修正"
         else:
             if not args.package:
                 parser.error("请指定 --plan 做离线检查，或用 --package 指定试采应用")
             from android_ui import Device
-            result = probe_capture(Device(Path.cwd(), "auto" if args.android is None else args.android, args.package), args.record)
+            device = Device(args.root, "auto" if args.android is None else args.android, args.package)
+            if args.resources:
+                with capture_pool.workers(args.root, args.resources.parent.parent, config, "", {"device": device}):
+                    result = probe_capture(device, args.record)
+            else:
+                result = probe_capture(device, args.record)
     except (ValueError, OSError) as exc:
         result = {"error": str(exc) if isinstance(exc, ValueError) else "无法读取用例文件或检查设备"}
     print(json.dumps(result, ensure_ascii=False))

@@ -26,6 +26,15 @@ class GitOps:
     def descends_from(self, base, commit):
         return self._run("merge-base", "--is-ancestor", base, commit).returncode == 0
 
+    def changed_files(self, base, commit):
+        """精确到提交。重命名保留两端，无法取得完整路径时禁止增量继承。"""
+        if not self.descends_from(base, commit):
+            return None
+        diff = self._run("diff", "--no-renames", "--name-only", "-z", base, commit, "--")
+        if diff.returncode or "\ufffd" in diff.stdout:
+            return None
+        return [p for p in diff.stdout.split("\0") if p]
+
     def current_branch(self):
         ref = self._run("symbolic-ref", "--quiet", "HEAD")
         if ref.returncode == 1:

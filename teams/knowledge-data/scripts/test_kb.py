@@ -309,6 +309,47 @@ class KnowledgeTest(unittest.TestCase):
         self.assertIn("## 未投递的条目", text)
         self.assertNotIn("很长的说明", text)
 
+    def test_current_facts_preserve_confirmed_profile_and_bind_code_not_worktree(self):
+        original = self.profile("active", self.c1) + "空白工程。设备仅限模拟器。\n"
+        self.write_kb("profile.md", original)
+        pinned = self.commit("确认基线")
+        self.write_repo("gallery/src/SearchView.kt", "class SearchView")
+        self.write_repo("app/build.gradle", 'versionName "0.4.0"')
+        self.write_repo("workspace/old/secret.py", "no")
+        self.write_repo("qa/private/hidden.py", "no")
+        code = self.commit("添加搜索")
+        self.write_repo("app/build.gradle", 'versionName "9.9.9"')
+        result = self.kb.pack("REQ-1", "implementation", pinned, ["code"], False, 60000,
+                              code_commit=code, current_facts=True)
+        facts = result["current_facts"]
+        self.assertEqual((facts["base_commit"], facts["code_commit"]), (self.c1, code))
+        self.assertTrue(facts["changed"])
+        self.assertEqual(facts["versions"], {"app/build.gradle": "0.4.0"})
+        self.assertIsNone(facts["released_commit"])
+        text = (self.root / "workspace/REQ-1/context/implementation.md").read_text(encoding="utf-8")
+        self.assertIn("gallery/src/SearchView.kt", text)
+        self.assertIn("仅限模拟器", text)
+        self.assertIn("待核实", text)
+        self.assertNotIn("hidden.py", text)
+        self.assertNotIn("secret.py", text)
+        self.assertNotIn("9.9.9", text)
+        self.assertEqual((self.root / kb.KB_DIR / "profile.md").read_text(encoding="utf-8"), original)
+        self.assertEqual(result["delivered"], [])
+        old = self.kb.pack("REQ-1", "implementation", pinned, ["code"], False, 60000)
+        self.assertNotIn("current_facts", old)
+
+    def test_facts_honor_explicit_release_without_treating_knowledge_change_as_code(self):
+        self.write_kb("profile.md", self.profile("active", self.c1).replace(
+            "profile_version:", f"released_commit: {self.c1}\nprofile_version:"))
+        pinned = self.commit("确认已发布版本")
+        result = subprocess.check_output([sys.executable, kb.__file__, "--root", str(self.root), "facts",
+                                          "--commit", pinned], encoding="utf-8")
+        facts = json.loads(result)["current_facts"]
+        self.assertFalse(facts["changed"])
+        self.assertEqual(facts["released_commit"], self.c1)
+        result = self.kb.pack("REQ-1", "implementation", pinned, ["code"], False, 100, current_facts=True)
+        self.assertIn("profile/context", result["missing_required"])
+
     def test_pack_rejects_bad_arguments(self):
         pinned = self.commit("知识库")
         with self.assertRaises(kb.KbError):

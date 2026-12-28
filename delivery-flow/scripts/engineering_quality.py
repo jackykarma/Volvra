@@ -263,6 +263,7 @@ def validate(req, state, receipt, git):
             check_evidence(req, state)
         if stage in ("verification", "quality-review"):
             workers = set(eng["authors"]) | reviewers(eng)
+            workers.update(r["executor"] for r in state.get("module_checks", []))
             tasks = state["quality"]["delivery"]["tasks"].values()
             if executor(receipt) in workers or any(t.get("executor") in workers for t in tasks):
                 raise ValueError("QA 验证、复验及独立审查不能复用代码作者或工程评审上下文")

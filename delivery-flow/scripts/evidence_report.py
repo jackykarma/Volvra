@@ -85,6 +85,8 @@ def _case(case, builds, active, first):
     if history:
         columns += _column("历史构建", history)
     note = f'<p class="meta">所需证据　{required}</p>' if required else ""
+    if case.get("inherited_from"):
+        note += f'<p class="meta">继承 {escape(case["inherited_from"])} 的已核实记录，本构建未重跑。</p>'
     if status == "unstable":
         note += '<p class="meta unstable">同一构建曾执行失败，重试通过后仍判为未通过。</p>'
     return (f'<details class="case" data-status="{status}"{" open" if first else ""}>'

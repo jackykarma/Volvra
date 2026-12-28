@@ -155,7 +155,7 @@ class MotionTest(FlowCase):
                                                status="passed", log=sample["log"], screenshot=sample["screenshot"])
         self.assertEqual(incomplete["case_status"], "unverified")
         video = self.req / "panel.mp4"
-        video.write_bytes(mp4())
+        video.write_bytes(mp4(count=2, frames=2))
         self.flow.record_evidence(RID, "TC-01", build=commit, environment="PC", summary="展开和关闭",
                                   status="passed", log=sample["log"], screenshot=sample["screenshot"],
                                   recording=[video])

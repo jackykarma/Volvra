@@ -3,6 +3,7 @@ import json
 import re
 
 import document_history
+import change_scope
 import flow_policy
 import product_records
 import qa_evidence
@@ -146,7 +147,21 @@ def _facts(facts, key):
         raise ValueError(f"{key} 须提供可逐项比对的页面特征 facts")
 
 
-def dispatch(action, state):
+def _bank_key(stage):
+    return "author" if stage in change_scope.AUTHORS else stage
+
+
+def _prior(state, stage, req=None):
+    if not change_scope.enabled(state):
+        return {}
+    prior = state.get("page_bank", {}).get(_bank_key(stage), {})
+    if stage == "verification":
+        allowed = change_scope.inherited(state, req)
+        return {k: item for k, item in prior.items() if item["row"].get("case") in allowed}
+    return prior
+
+
+def dispatch(action, state, req=None):
     pages = state["flags"].get("page_ids")
     if not pages:
         return
@@ -154,6 +169,10 @@ def dispatch(action, state):
                           "dimensions": list(dimensions(state)), "stage": action["stage"]}
     if action["stage"] in OBSERVE + TRACE:
         action["fidelity"]["receipt_field"] = "page_checks"
+        if change_scope.enabled(state):
+            prior = _prior(state, action["stage"], req)
+            action["fidelity"]["required_pages"] = sorted(set(pages) - prior.keys())
+            action["fidelity"]["inherited_pages"] = {k: item["build"] for k, item in prior.items()}
     if action["stage"] in ("implementation", "fix"):
         action["fidelity"]["check"] = ["python", "delivery-flow/scripts/flow.py", "page-check",
                                        state["requirement_id"], "<页面编号>", "--file", "<单页实测 JSON>"]
@@ -228,7 +247,12 @@ def _trace(key, row, page, spec, stage):
 
 
 def _observed(req, state, stage, key, row, page, spec, evidence, build):
-    if row.get("build") != build:
+    expected_build = build
+    if stage == "verification" and change_scope.enabled(state):
+        source = next((c.get("inherited_from") for c in evidence["cases"]
+                       if c["id"] == row.get("case") and c.get("page_id") == key), None)
+        expected_build = source or build
+    if row.get("build") != expected_build:
         raise ValueError(f"{key} 验证记录未绑定本次完整提交号")
     if row.get("environment") not in ("physical", "emulator", "browser", "desktop"):
         raise ValueError(f"{key} 须从实际应用入口验证，离屏渲染不能替代应用窗口")
@@ -333,6 +357,10 @@ def validate(req, state, receipt, evidence=None):
         return
     pages, specs = _read(req, INTENT)["pages"], _read(req, CONTRACT)
     rows = receipt.get("page_checks")
+    prior = _prior(state, stage, req)
+    supplied = _object(rows, f"{stage} page_checks")
+    inherited = {key: item for key, item in prior.items() if key not in supplied}
+    rows = {**{key: item["row"] for key, item in inherited.items()}, **supplied}
     _keys(rows, pages, f"{stage} page_checks")
     build = receipt["commit"] if stage in ("implementation", "fix") else state["build_commit"]
     hashes = {}
@@ -341,11 +369,15 @@ def validate(req, state, receipt, evidence=None):
         if stage in TRACE:
             _trace(key, row, pages[key], specs[key], stage)
         else:
-            digest = _observed(req, state, stage, key, row, pages[key], specs[key], evidence, build)
+            original = inherited[key]["build"] if key in inherited else build
+            source_stage = inherited[key]["stage"] if key in inherited else stage
+            digest = _observed(req, state, source_stage, key, row, pages[key], specs[key], evidence, original)
+            if key in inherited and digest != inherited[key]["sha256"]:
+                raise ValueError(f"{key} 原始核对截图已变化，请重新验证")
             if row["screen"] in hashes:
                 raise ValueError(f"{key} 须提供该入口的独立窗口记录")
             hashes[row["screen"]] = digest
-    _recheck(req, state, stage, rows, build)
+    _recheck(req, state, stage, supplied, build)
     records = state.setdefault("page_reviews", {})
     if stage in ("implementation", "fix"):
         for later in ("implementation", "fix", "engineering-review", "verification", "ux-review", "product-acceptance"):
@@ -354,6 +386,14 @@ def validate(req, state, receipt, evidence=None):
         records.pop("ux-review", None)
         records.pop("product-acceptance", None)
     records[stage] = {"build": build, "screens": hashes, "rows": rows}
+    if change_scope.enabled(state) and stage in ("implementation", "fix", "engineering-review",
+                                                  "verification", "ux-review", "product-acceptance"):
+        bank = {key: {"row": row, "stage": inherited.get(key, {}).get("stage", stage),
+                      "build": row["build"] if stage in OBSERVE else
+                      inherited.get(key, {}).get("build", build), "sha256": hashes.get(row.get("screen"))}
+                for key, row in rows.items()}
+        state.setdefault("page_bank", {})[_bank_key(stage)] = bank
+        records[stage]["inherited"] = {k: v["build"] for k, v in bank.items() if v["build"] != build}
 
 
 def _build_stages(reviews):
@@ -382,7 +422,9 @@ def report(state):
         cells = []
         for stage in _build_stages(reviews):
             record = reviews.get(stage, {})
-            cells.append("通过" if stage in state["completed"] and record.get("build") == state["build_commit"]
+            source = record.get("inherited", {}).get(key)
+            result = f"继承 {source[:12]}" if source else "通过"
+            cells.append(result if stage in state["completed"] and record.get("build") == state["build_commit"]
                          and key in record.get("rows", {}) else "待核对")
         rows.append(f"| {key} | {clause} | " + " | ".join(cells) + " |")
     return rows

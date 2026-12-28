@@ -84,7 +84,9 @@ def _check_output(test, output, phase, item):
     target = r"(?<!\w)" + re.escape(test) + r"(?!\w)"
     # 常见测试框架即使没有跳过用例，也会输出 “0 skipped” 或 “ignored: 0”。
     skip = r"\b(?:skipped|ignored|disabled)\b"
-    summary = re.sub(rf"\b0\s+{skip}|{skip}\s*[:=]\s*0\b", "", output, flags=re.I)
+    # 只忽略断言消息本身。保留同一行的执行状态和后续框架摘要。
+    summary = re.sub(r"\b(?:AssertionError|AssertionFailedError):[^\r\n]*", "", output)
+    summary = re.sub(rf"\b0\s+{skip}|{skip}\s*[:=]\s*0\b", "", summary, flags=re.I)
     if (not re.search(target, output)
             or re.search(rf"{skip}|Ran 0 tests|no tests ran", summary, re.I)):
         raise ValueError(f"TDD {test} 日志须包含实际执行的测试标识，不得跳过测试")

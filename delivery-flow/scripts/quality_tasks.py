@@ -3,6 +3,7 @@ import json
 import re
 
 import defect_tracking as defects
+import live_quality
 import red_line_review
 from qa_evidence import RELEASE, digest, local, reports
 from quality_gates import fields, meaningful
@@ -120,8 +121,7 @@ def read_task(req, key, task, binding):
 
 
 def board(req, state):
-    number = 1 + sum(e["stage"] == "verification" and e["result"] in ("pass", "fail") for e in state["history"])
-    cycle = f"r{state['revision']}-{state['build_commit']}-{number}"
+    cycle = live_quality.round_id(state)
     tasks = definitions(state)
     for key, task in tasks.items():
         if task["skip_reason"]:
@@ -151,6 +151,12 @@ def dispatch(req, action, state):
         q["specialists"] = state["evidence"]["plan"]["specialists"]
     elif stage == "verification":
         q.update(board(req, state))
+        if state.get("delivery_version") == 6:
+            q["live"] = live_quality.dispatch(state, q["tasks"])
+            q["ready"] = [key for key in q["ready"] if key not in q["live"]["in_flight"]]
+            for task in q["tasks"].values():
+                if isinstance(task["scope"], list):
+                    task["paused_cases"] = sorted(set(task["scope"]) & set(q["live"]["paused_cases"]))
         active = []
         for key, task in q["tasks"].items():
             if key == "ui" and "motion" in action:
@@ -187,6 +193,13 @@ def documents(state):
 
 def finish(state, receipt, delivery, evidence):
     bugs = state["quality"]["defects"]
+    for key, row in live_quality.findings(state).items():
+        if row["round"] != delivery["round"] or row["status"] == "dismissed":
+            continue
+        task = delivery["tasks"][row["task"]]
+        if (task.get("executor") != row["executor"] or key not in task.get("defects", [])
+                or task.get("result") != "failed"):
+            raise ValueError(f"{key} 须由原专项在失败回执中确认")
     delivery["verification_executor"] = executor(receipt)
     delivery["cases"] = {c["id"]: c["status"] for c in evidence["cases"]}
     workers = set()
@@ -197,6 +210,8 @@ def finish(state, receipt, delivery, evidence):
             raise ValueError(f"专项任务 {key} 未交齐：{task.get('error', task['receipt'])}")
         if task["executor"] in workers:
             raise ValueError(f"{key} 与其他专项共用执行上下文")
+        if state["quality"].get("live"):
+            live_quality.check_worker(state, delivery["tasks"], delivery["round"], key, task["executor"])
         workers.add(task["executor"])
         if key == "ui" and state["flags"].get("page_ids") and receipt["verdict"] == "pass":
             if task["result"] != "passed" or task.get("page_checks") != receipt.get("page_checks"):

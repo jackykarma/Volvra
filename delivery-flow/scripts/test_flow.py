@@ -352,6 +352,7 @@ class FlowCase(unittest.TestCase):
         self.flow.prepare(RID, auto=auto)
         state = self.state()
         state.pop("receipt_version", None)
+        state.pop("delivery_version", None)
         state.pop("motion_version", None)
         state.pop("fidelity_version", None)
         del state["engineering"]

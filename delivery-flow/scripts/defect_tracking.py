@@ -3,6 +3,7 @@ import re
 from collections import Counter
 
 import flow_policy
+import live_quality
 from qa_evidence import digest, local
 from quality_gates import fields, meaningful
 
@@ -56,6 +57,9 @@ def dispatch(action, state):
         task["fix_ids"] = pending(bugs, "open", "reopened")
         task["blocked_fixes"] = ledger.get("blocked_fixes", {})
         task["candidate_repairs"] = ledger.get("candidate_repairs", [])
+        if "live" in ledger:
+            task["early_repairs"] = {key: row for key, row in live_quality.findings(state).items()
+                                     if key in task["fix_ids"] and row["status"] in ("working", "candidate")}
     if stage == "verification":
         task["case_exception_kinds"] = EXCEPTION_KINDS
         task["open_ids"] = pending(bugs, "open", "reopened")
@@ -235,6 +239,7 @@ def fixes(state, receipt, now):
     changes = receipt.get("fixes", [])
     blocked = receipt.get("blocked_fixes", [])
     validate_batch(pending(bugs, "open", "reopened"), changes, blocked)
+    live_quality.integrate(state, changes)
     ledger["blocked_fixes"] = {item["id"]: item for item in blocked}
     for item in changes:
         key = item["id"]
@@ -392,6 +397,9 @@ def verify(req, state, receipt, evidence, now):
             by_case.setdefault(run["case"], []).append(run["files"][-1]["path"])
 
     def runs(ids):
+        missing = set(ids) - by_case.keys()
+        if missing:
+            raise ValueError(f"关联缺陷须补录当前构建证据，无法执行时登记未验证：{sorted(missing)}")
         return [path for case in ids for path in by_case[case]]
 
     if (issues or (receipt["verdict"] == "fail" and not receipt.get("case_exceptions") and not ledger.get("exceptions"))
@@ -399,6 +407,7 @@ def verify(req, state, receipt, evidence, now):
         if (issues or not bugs) and REPORT not in receipt["artifacts"]:
             raise ValueError(f"验证失败或发现缺陷时须提交 {REPORT} 并在 blocking_issues 登记")
         linked.update(discover(req, state, receipt, cases, runs, now))
+    live_quality.reconcile(req, state, bugs)
     staged = ledger.get("pending_findings", {})
     if any(key not in bugs or bugs[key]["status"] != "open"
            or (item["severity"] == "P0" and bugs[key]["severity"] != "P0")

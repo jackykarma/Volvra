@@ -34,6 +34,8 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 
 `quality.version=2` 时先读 `docs/design/quality-delivery.md`。测试规划明确形式化验证与探索测试的范围和理由。验证只接收本次派发的专业任务，按 `inputs` 和 `scope` 执行，写指定报告及任务回执。发现问题立即按缺陷报告技能给出材料，由汇总者统一登记。汇总者核对所有任务和原件，最后提交阶段回执。独立验收须另派评审者，不能由汇总者自验。
 
+收到 `quality.live` 后，按上述文档登记各任务的执行、等待和停止时间。发现 P0 或阻塞 P1 时立即封存脱敏快照，交总控运行 `live-qa`。确认后暂停受影响路径，按用例编号保留既有证据和未验证原因。总控同步派发隔离修复，其他专项继续执行。汇总时核对 `quality.live.missing` 及原编号，候选代码不得改变当前构建的失败结论。正式复验检查原反例和关联影响。
+
 负责人提供已核实的上线反馈后，用 `flow.py quality-feedback` 记录并复盘。按 `teams/quality/eval/README.md` 复测受影响的专业能力，向知识团队提交脱敏的规则或用例改进建议。
 
 收到 `quality` 时先读 `docs/design/quality-gates.md`。按其中的格式评审用例、登记缺陷和复验。发现产品缺陷时交 `quality/defects.md`，回执 `blocking_issues` 只登记新单。收到 `quality.retest_ids` 时，逐单核对 `quality.defects` 中的原始构建、修复说明和回归用例，提交 `quality/retest.md`。准出核对所有未关闭问题和延期决定。用例评审与关单必须隔离，做不到时提交 `needs-human`。

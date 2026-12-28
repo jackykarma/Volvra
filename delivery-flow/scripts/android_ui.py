@@ -94,30 +94,37 @@ def _foreground(adb, package):
         raise ValueError("目标应用不在前台，停止操作和取证")
 
 
-def select_device(root, package=None):
+def select_device(root, package=None, *, serials=None, kind="auto", exclude=()):
     """测试开始前只读选机。安装前可只检查系统，采集时还须匹配前台应用。"""
+    if kind not in ("auto", "physical", "emulator"):
+        raise ValueError("不在允许的设备范围内")
     path = project_tools.find_external(root, "adb")
     if not path:
         raise ValueError("未找到可信的 ADB")
     rows = _adb([path], "devices").decode("utf-8", "replace").splitlines()
     online = {parts[0] for row in rows if len(parts := row.split()) >= 2 and parts[1] == "device"
-              and SERIAL.fullmatch(parts[0])}
+              and SERIAL.fullmatch(parts[0]) and parts[0] not in exclude
+              and (serials is None or parts[0] in serials)}
     fallback = None
     for serial in sorted(online, key=lambda s: (s.startswith("emulator-"), s)):
+        if kind == "emulator" and not serial.startswith("emulator-") and not serials:
+            continue  # 未指定白名单时不向可能是真机的设备发命令
         adb = [path, "-s", serial]
         try:
             if (_adb(adb, "get-state").strip() != b"device"
                     or _adb(adb, "shell", "getprop", "sys.boot_completed").strip() != b"1"):
                 continue
-            kind = _kind(adb, serial)
+            actual = _kind(adb, serial)
+            if kind not in ("auto", actual):
+                continue
             if package:
                 _foreground(adb, package)
         except ValueError:
             continue
-        if kind == "physical":
-            return serial, kind
+        if actual == "physical":
+            return serial, actual
         if fallback is None:
-            fallback = serial, kind
+            fallback = serial, actual
     if fallback:
         return fallback
     message = "没有可用的测试真机或模拟器"
@@ -131,6 +138,7 @@ class Device:
             raise ValueError("Android 设备参数或前台应用包名无效")
         self.root = root
         self.kind = None
+        self.required_kind = None
         self.physical_only = False
         self.path = project_tools.find_external(root, "adb")
         self.adb = [self.path, "-s", serial] if self.path and serial != "auto" else None
@@ -154,6 +162,8 @@ class Device:
         self.guard()
         if not self.kind:
             self.kind = _kind(self.adb, self.serial)
+        if self.required_kind and self.kind != self.required_kind:
+            raise ValueError("设备类型已改变，停止本次执行")
         if self.physical_only and self.kind != "physical":
             raise ValueError("本项仅限真机，已停止操作，保留未验证")
 
@@ -329,6 +339,7 @@ def main():
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--android", default="auto", help="指定序列号，默认真机优先，其次模拟器")
     parser.add_argument("--package", help="测试应用包名")
+    parser.add_argument("--resources", type=Path, help="自动选机时使用的 flow/capture.json")
     parser.add_argument("--select", action="store_true", help="仅选择启动完成的设备，不读取应用控件")
     parser.add_argument("--confirm-device", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--inspect", action="store_true", help="只返回目标应用的非密码控件 ID 和位置")
@@ -337,9 +348,16 @@ def main():
         if args.select:
             if args.inspect or args.android != "auto":
                 parser.error("--select 只用于自动选机，不能同时指定设备或检查控件")
-            serial, kind = select_device(args.root.resolve(), args.package)
+            config = {}
+            if args.resources:
+                from capture_pool import load
+                config = load(args.resources)
+            serial, kind = select_device(args.root.resolve(), args.package,
+                                         serials=config.get("serials"), kind=config.get("devices", "auto"))
             print(json.dumps({"serial": serial, "kind": kind}))
             return 0
+        if args.resources:
+            parser.error("--resources 仅用于 --select，检查控件时用 --android 固定已选定的设备")
         device = Device(args.root.resolve(), args.android, args.package)
         device.connect()
         nodes = device.tree()

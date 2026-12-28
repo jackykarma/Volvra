@@ -31,6 +31,7 @@ import kb_intake
 import kb_search
 import kb_lifecycle
 import kb_delivery
+import kb_facts
 from kb_git import COMMIT_PATTERN, KB_DIR, GitOps, KbError
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -556,7 +557,8 @@ class Knowledge:
             "problems": source_errors + profile_errors + errors,
         }
 
-    def pack(self, rid, stage, commit, domains, include_restricted, max_chars, *, query="", required=(), code_commit=None):
+    def pack(self, rid, stage, commit, domains, include_restricted, max_chars, *, query="", required=(),
+             code_commit=None, current_facts=False):
         if not RID_PATTERN.fullmatch(rid) or not RID_PATTERN.fullmatch(stage):
             raise KbError("需求标识和阶段名只能包含字母、数字和短横线")
         if not domains or any(domain not in DOMAINS for domain in domains):
@@ -569,7 +571,7 @@ class Knowledge:
             if config.get(stage, {}).get("owner") != "volvra-qa-owner":
                 raise KbError("仅质量团队阶段可投递受限条目")
         text, manifest = kb_delivery.assemble(self, rid, stage, commit, domains, include_restricted, max_chars,
-                                              query, required, code_commit)
+                                              query, required, code_commit, current_facts)
         kb_delivery.write_pack(self, rid, stage, text, manifest, atomic_write, write_json)
         return manifest
 
@@ -656,7 +658,11 @@ def build_parser():
     stale.add_argument("--reported", action="append", default=[], help="反馈有误的条目编号，可重复传入")
     stale.add_argument("--mark", action="store_true", help="把找到的条目改为 stale")
 
+    facts = sub.add_parser("facts", help="核对确认画像和当前工程提交的差异")
+    facts.add_argument("--commit", required=True, help="知识版本")
+    facts.add_argument("--code-commit", help="工程版本，默认 HEAD")
     pack = sub.add_parser("pack", help="按阶段组装上下文包")
+    pack.add_argument("--current-facts", action="store_true", help="附加当前工程事实与画像差异")
     pack.add_argument("requirement")
     pack.add_argument("stage")
     pack.add_argument("--commit", required=True, help="需求启动时固定的知识库提交号")
@@ -698,6 +704,10 @@ def dispatch(kb, args):
         report = kb_lifecycle.impact(kb, args.requirement)
         print_json(report)
         return 0 if report["ok"] else 1
+    if args.command == "facts":
+        profile, _, _, _ = kb_delivery.catalog(kb, kb.git.resolve_commit(args.commit), False)
+        print_json({"ok": True, "current_facts": kb_facts.snapshot(kb, profile, args.code_commit)})
+        return 0
     if args.command in ("pack", "evaluate"):
         domains = [domain.strip() for domain in args.domains.split(",") if domain.strip()]
         if args.command == "evaluate":
@@ -708,7 +718,8 @@ def dispatch(kb, args):
             print_json(kb_search.evaluate(items, json.loads(read_text(args.samples)), domains, args.k))
             return 0
         manifest = kb.pack(args.requirement, args.stage, args.commit, domains, args.include_restricted, args.max_chars,
-                           query=args.query, required=args.require, code_commit=args.code_commit)
+                           query=args.query, required=args.require, code_commit=args.code_commit,
+                           current_facts=args.current_facts)
         ok = not manifest["missing_required"]
         print_json({"ok": ok, **manifest})
         return 0 if ok else 1

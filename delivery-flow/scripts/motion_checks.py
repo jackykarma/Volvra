@@ -2,6 +2,7 @@
 import re
 
 import document_history
+import change_scope
 from quality_gates import fields, meaningful
 
 
@@ -15,6 +16,24 @@ DESIGN = ("编号", "来源", "场景与触发条件", "目的", "起止状态",
 ID = r"M(?:0[1-9]|[1-9][0-9]+)"
 
 
+def _prior(state, stage):
+    key = "author" if stage in change_scope.AUTHORS else stage
+    return state.get("motion_bank", {}).get(key, {}) if change_scope.enabled(state) else {}
+
+
+def _combine(state, rows, ids, label, build):
+    prior = _prior(state, state["stage"])
+    coverage(ids, set(prior) | rows.keys(), label)
+    if change_scope.enabled(state):
+        key = "author" if state["stage"] in change_scope.AUTHORS else state["stage"]
+        bank = state.setdefault("motion_bank", {}).setdefault(key, {})
+        for name, row in rows.items():
+            if row["判定"] == "通过":
+                bank[name] = {"build": build, "row": row}
+            else:
+                bank.pop(name, None)
+
+
 def dispatch(action, state):
     if "motion_version" not in state or not state["flags"]["has_ui"]:
         return
@@ -23,6 +42,10 @@ def dispatch(action, state):
         action["motion"] = {"guide": GUIDE, "spec": SPEC, "skip_skill": SKILL}
     elif ids:
         action["motion"] = {"guide": GUIDE, "spec": SPEC, "ids": ids}
+        if change_scope.enabled(state) and action["stage"] in (*change_scope.AUTHORS, "ux-review"):
+            prior = _prior(state, action["stage"])
+            action["motion"]["required_ids"] = sorted(set(ids) - prior.keys())
+            action["motion"]["inherited"] = {k: v["build"] for k, v in prior.items()}
         if "ux-review" in state["completed"]:
             action["motion"]["ux_unverified"] = state["quality"]["delivery"]["motion_unverified"]
 
@@ -39,14 +62,14 @@ def _specific(value):
         "无", "略", "同上", "不适用", "通过", "未通过", "未验证", "已实现", "已完成", "已验证")
 
 
-def _rows(text, title, columns):
+def _rows(text, title, columns, *, allow_empty=False):
     parts = re.split(rf"^##[ \t]+{title}[ \t]*$", text, flags=re.M)
     if len(parts) != 2:
         raise ValueError(f"请填写唯一的「## {title}」")
     section = re.split(r"^#{1,3}[ \t]", parts[1], maxsplit=1, flags=re.M)[0]
     table = [[v.strip() for v in line.strip().removeprefix("|").removesuffix("|").split("|")]
              for line in section.splitlines() if "|" in line]
-    if (len(table) < 3 or tuple(table[0]) != columns or len(table[1]) != len(columns)
+    if (len(table) < (2 if allow_empty else 3) or tuple(table[0]) != columns or len(table[1]) != len(columns)
             or not all(re.fullmatch(r":?-+:?", v) for v in table[1])):
         raise ValueError(f"{title}须有数据行，表头为 {' | '.join(columns)}")
     rows = {}
@@ -113,8 +136,9 @@ def validate(req, state, receipt):
     elif not ids:
         return
     elif stage in ("implementation", "fix") and passed:
-        rows = _rows(_read(req, SELF), "动效自查", ("编号", "实现位置", "判定", "自查依据"))
-        coverage(ids, rows, SELF)
+        rows = _rows(_read(req, SELF), "动效自查", ("编号", "实现位置", "判定", "自查依据"),
+                     allow_empty=set(ids) == _prior(state, stage).keys())
+        _combine(state, rows, ids, SELF, receipt.get("commit"))
         for key, row in rows.items():
             if row["判定"] != "通过":
                 raise ValueError(f"动效 {key} 工程自查{row['判定']}，不能交付")
@@ -122,10 +146,11 @@ def validate(req, state, receipt):
         text = _read(req, REVIEW)
         if fields(text, ("动效构建",), REVIEW)["动效构建"] != state["build_commit"]:
             raise ValueError("动效验收须绑定当前完整构建号")
-        rows = _rows(text, "动效验收", ("编号", "判定", "走查依据"))
-        coverage(ids, rows, REVIEW)
-        gaps = [key for key in ids if rows[key]["判定"] == "未验证"]
-        failed = [key for key in ids if rows[key]["判定"] == "未通过"]
+        rows = _rows(text, "动效验收", ("编号", "判定", "走查依据"),
+                     allow_empty=set(ids) == _prior(state, stage).keys())
+        _combine(state, rows, ids, REVIEW, state["build_commit"])
+        gaps = [key for key, row in rows.items() if row["判定"] == "未验证"]
+        failed = [key for key, row in rows.items() if row["判定"] == "未通过"]
         code = receipt["conclusions"][REVIEW]
         if failed and code != "fail":
             raise ValueError(f"动效 {failed} 未通过，须打回修复")

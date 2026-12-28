@@ -45,10 +45,13 @@ import flow_recovery
 import flow_support
 import engineering_quality
 import knowledge_flow
+import change_scope
+import live_quality
 import motion_checks
 import page_fidelity
 import product_records
 import qa_evidence
+import capture_pool
 import android_ui
 import quality_gates
 import quality_tasks
@@ -515,6 +518,7 @@ class Flow:
             "flags": {}, "confirmations": {}, "baselines": {}, "build_commit": None,
             "receipt_version": receipt_protocol.VERSION, "knowledge_usage": [],
             "documents": {"version": 1, "records": [], "objects": {}},
+            "delivery_version": 6,
             "motion_version": 1,
             "fidelity_version": 1,
             "evidence": {"version": 1, "runs": {}},
@@ -525,6 +529,51 @@ class Flow:
             "completed": [], "runs": {}, "attempts": {}, "loops": {},
             "pause": None, "history": [],
         }
+
+    @serialized
+    def switch_auto(self, rid):
+        """仅经用户明确指令启用自动模式。范围、授权、阻塞和手动暂停不变。"""
+        state = self.load_state(rid)
+        if state.get("mode") not in ("auto", "semi") or state["status"] not in ("preparing", "running", "paused"):
+            raise FlowError("只能切换准备中、运行中或暂停的双模式需求")
+        if state["mode"] == "auto":
+            return
+        pause = state.get("pause") or {}
+        kind = pause.get("kind")
+        if state["status"] == "paused" and kind in ("requirements", "style", "ux") and not (
+                pause.get("manual") or pause.get("decisions") or pause.get("needs_answer")):
+            self.check_baselines(state)
+            state.update(status="running", pause=None)
+        design = state["flags"].get("design", {})
+        if design.get("strategy") == "preference" and not design.get("style"):
+            design["strategy"] = "autonomous"
+        state["mode"] = "auto"
+        self.append_history(state, {"stage": state["stage"], "result": "mode-changed", "actor": "human",
+                                    "from": "semi", "to": "auto", "kind": kind})
+        self.save_state(rid, state)
+
+    @serialized
+    def live_qa(self, rid, data):
+        state = self.load_state(rid)
+        self.check_baselines(state)
+        self.check_handoff(state)
+        try:
+            live_quality.submit(self.req_dir(rid), state, data, self.git, now_text())
+        except (OSError, ValueError) as exc:
+            raise FlowError(str(exc)) from exc
+        self.save_state(rid, state)
+
+    @serialized
+    def module_check(self, rid, data):
+        state = self.load_state(rid)
+        self.check_baselines(state)
+        self.check_handoff(state)
+        try:
+            head = engineering_quality.checked_head(state, self.git)
+            change_scope.checkpoint(self.req_dir(rid), state, data, self.git, head)
+        except (OSError, ValueError) as exc:
+            raise FlowError(str(exc)) from exc
+        self.save_state(rid, state)
 
     @serialized
     def intake(self, rid, key, decision, actor="human"):
@@ -572,7 +621,14 @@ class Flow:
             return errors
         self.git.ensure_branch(engineering_quality.target_branch(rid))
         state.update(status="running", stage=self.next_stage(flags, None), flags=flags, warnings=warnings)
+        if change_scope.enabled(state):
+            prd = read_text(self.req_dir(rid) / "prd.md")
+            state["scope_inputs"] = {"red_lines": sorted(red_lines.prd_rules(prd)),
+                                     "clauses": len(prd_clause_ids(section_text(prd, "9")))}
         state.setdefault("knowledge_commit", self.git.last_commit(KNOWLEDGE_DIR))
+        if change_scope.enabled(state):
+            state.setdefault("delivery_base", self.git.head_commit())
+            knowledge_flow.baseline(KB_SCRIPT, self.root, state)
         if "knowledge_usage" in state and (self.root / ".git").exists():
             graph = knowledge_flow.run(KB_SCRIPT, self.root, "graph", "ensure")
             state["knowledge_graph"] = graph.get("status", "fallback")
@@ -699,6 +755,8 @@ class Flow:
             "python", str(KB_SCRIPT), "--root", str(self.root), "pack", rid, stage,
             "--commit", commit, "--domains", ",".join(domains),
         ]
+        if change_scope.enabled(state):
+            command.append("--current-facts")
         if include:
             command.append("--include-restricted")
         if state.get("build_commit") and stage not in ("implementation", "fix"):
@@ -720,6 +778,8 @@ class Flow:
         action = self.route(rid, state)
         progress = self.progress(state, action)
         action["progress"] = progress
+        if change_scope.enabled(state) and state.get("mode") == "auto":
+            change_scope.recovery(self.req_dir(rid), state, action)
         path = self.flow_dir(rid) / "progress.md"
         with tempfile.TemporaryDirectory(dir=path.parent) as folder:
             pending = Path(folder) / path.name
@@ -734,6 +794,10 @@ class Flow:
 
     def route(self, rid, state, *, preview=False):
         action = self._route(rid, state, preview)
+        if change_scope.enabled(state) and not preview:
+            knowledge_flow.dispatch(self.req_dir(rid), state, action, self.git)
+            if "parallel_review" in action:
+                knowledge_flow.dispatch(self.req_dir(rid), state, action["parallel_review"], self.git)
         running = {t["task_id"] for t in action.get("recovery", {}).get("running", [])}
         stale = [t for t in flow_support.in_flight(state) if t["task_id"] not in running]
         if stale and state["status"] == "paused":
@@ -780,6 +844,8 @@ class Flow:
                                            "message": "已投递依据有变化或无法复核，请先判断影响。当前需求保留原版本。",
                                            "command": ["python", str(KB_SCRIPT), "--root", str(self.root),
                                                        "impact", "--requirement", rid]}
+        if change_scope.enabled(state):
+            base["delivery_version"] = 6
         if state.get("revision_reason"):
             base["revision_reason"] = state["revision_reason"]
             if "impact" in state:
@@ -938,8 +1004,11 @@ class Flow:
                 records = state.get("technical_decisions", {}).get("decisions", [])
                 action["decision_ids"] = [item["id"] for item in records]
                 action["decision_field"] = "technical_decisions" if stage == "tech-design" else "decision_updates"
+        if change_scope.enabled(state) and stage in change_scope.AUTHORS:
+            state = deepcopy(state)  # 预览增量范围不修改待提交的状态
+        change_scope.dispatch(state, action, self.git, self.req_dir(rid))
         motion_checks.dispatch(action, state)
-        page_fidelity.dispatch(action, state)
+        page_fidelity.dispatch(action, state, self.req_dir(rid))
         if "quality" in state:
             defect_tracking.dispatch(action, state)
             if stage in ("test-planning", "test-case-review"):
@@ -1037,15 +1106,29 @@ class Flow:
                 return True
         return False
 
+    def record_evidence(self, rid, case, **options):
+        if self.load_state(rid).get("delivery_version") != 6:
+            return self._legacy_evidence(rid, case, **options)
+        try:
+            with capture_pool.case_lock(self.req_dir(rid), case):
+                return self._collect_evidence(rid, case, **options)
+        except (ValueError, OSError) as exc:
+            raise FlowError(str(exc)) from exc
+
     @serialized
-    def record_evidence(self, rid, case, *, ui_plan=None, package=None, artemis=None, artemis_version=None,
-                        allow_model=False, **options):
+    def _legacy_evidence(self, rid, case, **options):
+        return self._collect_evidence(rid, case, **options)
+
+    def _collect_evidence(self, rid, case, *, ui_plan=None, package=None, artemis=None, artemis_version=None,
+                          allow_model=False, **options):
         state = self.load_state(rid)
         req = self.req_dir(rid)
         if "evidence" not in state:
             raise FlowError("旧流程未启用证据归档")
         self.check_baselines(state)
         try:
+            if state.get("delivery_version") == 6:
+                live_quality.check_case(state, case, options.get("status"), bool(options.get("command") or ui_plan))
             if "engineering" in state and state["stage"] == "verification":
                 engineering_quality.check_current(state, self.git)
                 engineering_quality.check_evidence(req, state)
@@ -1065,12 +1148,75 @@ class Flow:
                 options["ui"] = android_ui.Session(
                     self.root, options.get("android"), ui_plan, artemis=artemis, version=artemis_version,
                     allow_model=allow_model, required=self.requires_artemis(state))
+            if state.get("delivery_version") == 6:
+                return self._parallel_evidence(rid, state, case, options)
             result = qa_evidence.collect(req, state, case, **options)
             self.save_state(rid, state)
             data = qa_evidence.manifest(req, state, verify=False)
             qa_evidence.export(req, data)
         except (ValueError, OSError) as exc:
             raise FlowError(str(exc)) from exc
+        return {**result, "case_status": next(c["status"] for c in data["cases"] if c["id"] == case)}
+
+    def _parallel_evidence(self, rid, state, case, options):
+        req = self.req_dir(rid)
+        writer = self.flow_dir(rid) / ".writer.lock"
+        config = qa_evidence.local(req, "flow/capture.json")
+
+        def resources():
+            return capture_pool.load(config) if config.exists() else {}
+
+        policy = resources()
+        if (options.get("android") and "devices" not in policy and any(
+                i["key"] in ("emulator", "performance-device") for i in state.get("intake", []))):
+            raise FlowError("请先按已有设备约定配置 flow/capture.json 的 devices，不要重新询问用户")
+        keys = ("stage", "status", "revision", "build_commit", "test_policies", "intake")
+
+        def current():
+            latest = self.load_state(rid)
+            if (any(state.get(k) != latest.get(k) for k in keys)
+                    or live_quality.round_id(state) != live_quality.round_id(latest)
+                    or state["evidence"]["plan"] != latest["evidence"].get("plan")
+                    or policy != resources()):
+                raise FlowError("取证期间阶段、构建、测试计划或授权已变更，拒绝沿用旧判定")
+            return latest
+
+        def allocate(directory):
+            # 在写锁内建立进行中标记，避免阶段恰好在启动测试前通过。
+            with capture_pool.lock(writer, wait=30):
+                latest = current()
+                live_quality.check_case(latest, case, options.get("status"),
+                                        bool(options.get("command") or options.get("ui")))
+                directory.mkdir(parents=True, exist_ok=False)
+
+        def before_execute():
+            # 素材预检与设备分配期间可能刚收到停测指令。只锁定启动检查，不锁住长命令。
+            with capture_pool.lock(writer, wait=30):
+                latest = current()
+                live_quality.check_case(latest, case, None, True)
+                self.check_baselines(latest)
+                if "engineering" in latest:
+                    engineering_quality.check_current(latest, self.git)
+
+        result = qa_evidence.collect(req, state, case, allocate=allocate, resources=policy,
+                                     before_execute=before_execute, **options)
+        rel = qa_evidence.run_path(result["revision"], result["build"], case, result["run"]) + "/result.json"
+        # 同期完成的其他用例、实时缺陷和任务进度须从最新状态合并。
+        self.check_baselines(state)
+        if "engineering" in state:
+            engineering_quality.check_evidence(req, state)
+        with capture_pool.lock(writer, wait=30):
+            latest = current()
+            if "engineering" in latest:
+                engineering_quality.check_current(latest, self.git)
+            qa_evidence.check_plan(req, latest)
+            runs = latest["evidence"]["runs"]
+            if qa_evidence.next_number(runs, result["revision"], result["build"], case) != result["run"]:
+                raise FlowError("同一用例执行轮次已改变，请先核对原件")
+            runs[rel] = state["evidence"]["runs"][rel]
+            data = qa_evidence.manifest(req, latest, verify=False)
+            self.save_state(rid, latest)
+            qa_evidence.export(req, data)
         return {**result, "case_status": next(c["status"] for c in data["cases"] if c["id"] == case)}
 
     @serialized
@@ -1225,7 +1371,9 @@ class Flow:
                     state["quality"]["delivery"]["degraded"] = True
             # 有效的打回回执也结束了连续门禁错误，打回次数由 loops 独立限制。
             state["attempts"][stage] = 0
-            if cfg.get("commit_required"):
+            # 开发自审未通过的提交仅进历史，不能成为下次风险检查或继承的基线。
+            if cfg.get("commit_required") and not (
+                    change_scope.enabled(state) and stage in change_scope.AUTHORS and verdict != "pass"):
                 state["build_commit"] = receipt["commit"]
             if stage == "tech-design":
                 flags["tech_grade"] = receipt["tech_grade"]
@@ -1317,6 +1465,8 @@ class Flow:
         if receipt_protocol.structured(state) and verdict != "needs-human" and receipt.get("conclusions"):
             event["conclusions"] = receipt["conclusions"]
         self.append_history(state, event)
+        if change_scope.enabled(state):
+            knowledge_flow.archive(self.req_dir(rid), state, stage, receipt)
         self.schedule_confirmation(state)
         self.save_state(rid, state)
         return True, [], state
@@ -1383,6 +1533,7 @@ class Flow:
                     if receipt["verdict"] == "pass":
                         clauses = prd_clause_ids(section_text(read_text(req / "prd.md"), "9"))
                         state["evidence"]["plan"] = qa_evidence.plan(req, state, clauses)
+                        change_scope.plan(state, receipt)
                         if state.get("quality", {}).get("exceptions"):
                             missing = state["quality"]["exceptions"].keys() - {
                                 case["id"] for case in state["evidence"]["plan"]["cases"]}
@@ -1395,6 +1546,8 @@ class Flow:
                             state["evidence"]["plan"]["planner"] = quality_tasks.executor(receipt)
                 else:
                     evidence = qa_evidence.validate(req, state, stage)
+                    if stage == "verification":
+                        change_scope.remember(state, evidence)
                     test_statuses = {case["status"] for case in evidence["cases"]}
                     if gate == "release" and receipt["verdict"] == "pass":
                         flow_reconcile.check_release(state)
@@ -1453,6 +1606,7 @@ class Flow:
                                              tracked="quality" in state and stage == "verification"))
         if not errors:
             try:
+                change_scope.validate(state, self.git, receipt)
                 motion_checks.validate(self.req_dir(rid), state, receipt)
                 page_fidelity.validate(self.req_dir(rid), state, receipt, evidence)
             except (ValueError, OSError) as exc:
@@ -1722,6 +1876,11 @@ class Flow:
     def revise(self, rid, target, reason, *, refresh_knowledge=False, design_input=None, visual_source=None, style=None):
         """默认保留知识版本。人明确要求更新时只能从需求确认开始重新走流程。"""
         state = self.load_state(rid)
+        if live_quality.busy(state):
+            raise FlowError("请先核对实时发现并完成或撤销在办候选修复，再修订")
+        if change_scope.enabled(state) and qa_evidence.interrupted(
+                self.req_dir(rid) / qa_evidence.ROOT, state.get("evidence", {}).get("runs", {})):
+            raise FlowError("有在途或中断的取证，请先收齐或恢复原件再修订")
         if "mode" not in state or state["status"] not in ("paused", "running"):
             raise FlowError("只能修订已启动且尚未结束的双模式流程")
         if state["pause"] and not state["pause"].get("kind"):
@@ -1791,6 +1950,8 @@ class Flow:
             review_cycle.reset(state)
         state["baselines"].pop("tech", None)
         state.pop("page_reviews", None)
+        for key in ("delta", "impact_map", "delivery_risk", "qa_anchor", "page_bank", "motion_bank", "reuse"):
+            state.pop(key, None)
         if target != "tech":
             state["flags"].pop("motion_ids", None)
             state["flags"].pop("page_refs", None)
@@ -1899,6 +2060,12 @@ def build_parser():
     parser.add_argument("--root", type=Path, default=None, help="业务工程根目录（默认当前工作目录）")
     sub = parser.add_subparsers(dest="command", required=True)
 
+    live_quality.register(sub)
+    to_auto = sub.add_parser("switch-auto", help="按用户本次明确指令将原需求切换为全自动")
+    to_auto.add_argument("requirement")
+    module = sub.add_parser("module-check", help="提交高风险模块的隔离反例检查")
+    module.add_argument("requirement")
+    module.add_argument("--file", type=Path, required=True)
     preflight = sub.add_parser("preflight", help="只读检查知识库、测试环境和工程基线，列出阻断项与提示项")
     preflight.add_argument("requirement", nargs="?", help="需求标识，给出时同时检查 PRD 与评审")
     preflight.add_argument("--ui", action="store_true", help="需求有用户可见界面，同时检查产品原型")
@@ -2029,6 +2196,15 @@ def build_parser():
 
 def dispatch(flow, args):
     rid = args.requirement
+    if args.command in ("switch-auto", "live-qa", "module-check"):
+        if args.command == "switch-auto":
+            flow.switch_auto(rid)
+        elif args.command == "module-check":
+            flow.module_check(rid, load_json(args.file))
+        else:
+            flow.live_qa(rid, load_json(args.file))
+        print_json(flow.next_action(rid))
+        return 0
     if args.command == "page-check":
         state = flow.load_state(rid)
         flow.check_baselines(state)

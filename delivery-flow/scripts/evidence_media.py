@@ -120,6 +120,21 @@ def _fragment_sample(header, run, base):
     return base + offset, size
 
 
+def _mp4_duration(media, table, count):
+    header, timing = media.get(b"mdhd"), table.get(b"stts")
+    if not header or not timing:
+        return None
+    scale, = struct.unpack_from(">I", header, 20 if header[0] else 12)
+    entries, = struct.unpack_from(">I", timing, 4)
+    if not scale or len(timing) != 8 + entries * 8:
+        return None
+    frames = ticks = 0
+    for n, delta in struct.iter_unpack(">II", timing[8:]):
+        frames += n
+        ticks += n * delta
+    return ticks * 1000 // scale if frames == count else None
+
+
 def _mp4(data):
     top = dict(_boxes(data))
     media_ranges = [(a, b) for key, _, a, b in _box_ranges(data) if key == b"mdat"]
@@ -135,7 +150,7 @@ def _mp4(data):
             sample = sample[4:]
         return any(sample)
 
-    tracks = set()
+    tracks = {}
     for key, track in _boxes(top[b"moov"]):
         if key != b"trak":
             continue
@@ -160,10 +175,12 @@ def _mp4(data):
             total = fixed * count if fixed else sum(n for n, in struct.iter_unpack(">I", sizes[12:12+4*count]))
             if total > sum(end - start for start, end in media_ranges):
                 return False
-            return present(_uint(offsets[8:8+width]), fixed or _uint(sizes[12:16]))
+            if present(_uint(offsets[8:8+width]), fixed or _uint(sizes[12:16])):
+                return count, _mp4_duration(media, table, count)
+            return False
         # 浏览器分片录屏的样本表为空，用 tkhd 与 tfhd 的轨道编号关联 trun。
         header = info[b"tkhd"]
-        tracks.add(_uint(header[20:24] if header[0] else header[12:16]))
+        tracks[_uint(header[20:24] if header[0] else header[12:16])] = 0
     for key, base, start, end in _box_ranges(data):
         if key != b"moof":
             continue
@@ -171,9 +188,10 @@ def _mp4(data):
             if name == b"traf":
                 boxes = dict(_boxes(fragment))
                 header = boxes[b"tfhd"]
-                if _uint(header[4:8]) in tracks and present(*_fragment_sample(header, boxes[b"trun"], base)):
-                    return True
-    return False
+                track = _uint(header[4:8])
+                if track in tracks and present(*_fragment_sample(header, boxes[b"trun"], base)):
+                    tracks[track] += _uint(boxes[b"trun"][4:8])
+    return (max(tracks.values()), None) if any(tracks.values()) else False
 
 
 def _vint(data, pos, *, identifier=False):
@@ -204,8 +222,11 @@ def _webm(data):
     top = dict(_elements(data))
     if dict(_elements(top[0x1A45DFA3]))[0x4282] != b"webm":
         return False
-    tracks = set()
+    tracks = {}
+    scale = 1_000_000
     for key, node in _elements(top[0x18538067]):
+        if key == 0x1549A966:  # Info / TimestampScale
+            scale = _uint(dict(_elements(node)).get(0x2AD7B1, b"\x0f\x42\x40"))
         if key == 0x1654AE6B:  # Tracks
             for kind, entry in _elements(node):
                 if kind != 0xAE:
@@ -214,28 +235,44 @@ def _webm(data):
                 if _uint(info[0x83]) == 1 and info[0x86][:2] == b"V_":
                     video = dict(_elements(info[0xE0]))
                     if _uint(video[0xB0]) and _uint(video[0xBA]):
-                        tracks.add(_uint(info[0xD7]))
+                        tracks[_uint(info[0xD7])] = []
         elif key == 0x1F43B675:  # Cluster 中的 SimpleBlock 或 BlockGroup/Block
+            start_time = 0
             for kind, block in _elements(node):
+                if kind == 0xE7:
+                    start_time = _uint(block)
+                    continue
                 if kind == 0xA0:
                     block = dict(_elements(block))[0xA1]
                 elif kind != 0xA3:
                     continue
                 track, start = _vint(block, 0)
                 if track in tracks and any(block[start+3:start+67]):
-                    return True
-    return False
+                    offset, = struct.unpack_from(">h", block, start)
+                    tracks[track].append(start_time + offset)
+    times = max(tracks.values(), key=len, default=[])
+    return (len(times), (max(times) - min(times)) * scale // 1_000_000) if times else False
 
 
-def check_media(path: Path) -> None:
+def check_media(path: Path, *, min_frames=1, min_ms=0) -> None:
     """按扩展名检查结构，大文件只映射只读视图。"""
     validators = {".png": _png, ".jpg": _jpeg, ".jpeg": _jpeg, ".mp4": _mp4, ".webm": _webm}
     suffix = path.suffix.lower()
     if suffix in validators and path.stat().st_size:
         with path.open("rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as data:
             try:
-                if validators[suffix](memoryview(data)):
-                    return
+                info = validators[suffix](memoryview(data))
             except (IndexError, KeyError, ValueError, struct.error, zlib.error):
-                pass  # 短读、结构缺失或压缩错误统一按损坏处理。
+                info = False
+            if info:
+                if isinstance(info, tuple):
+                    frames, duration = info
+                    if frames < min_frames:
+                        raise ValueError(f"{path.name} 仅有 {frames} 帧，至少需要 {min_frames} 帧")
+                    if min_ms and (duration is None or duration < min_ms):
+                        raise ValueError(f"{path.name} 无法证明时长达到 {min_ms} 毫秒")
+                else:
+                    if min_frames > 1 or min_ms:
+                        raise ValueError(f"{path.name} 不是录屏")
+                return
     raise ValueError(f"{path.name} {suffix[1:].upper()} 文件损坏或不完整")

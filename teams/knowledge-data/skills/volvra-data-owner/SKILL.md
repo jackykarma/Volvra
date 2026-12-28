@@ -33,6 +33,8 @@ description: 知识工程师团队 Owner，负责项目知识库初始化、项�
 
 处理来源先读 `teams/knowledge-data/standards/intake.md`。按 `docs/design/knowledge-lifecycle.md` 选择适用层级、复核和回流命令。已有项目先用 `status` 和 `check` 核对当前状态。未授权图谱时沿用源码和 Git。
 
+收到 `knowledge_health` 时核对阶段包里的 `current_facts`。工程版本、入口或目录有变化时，对照本次提交调查，保留已确认的授权和协作约定。投递为空时，从原始需求、当前设计和测试证据核对结论。可将已查实的事实及提交号作为候选，运行表现缺证的部分另列待验证。收尾按 `knowledge/feedback.json` 的 `refresh` 核对非受限阶段的缺口。独立质量用例库由质量团队管理，不带到普通阶段。
+
 ## 路由规则
 
 用户要从空目录建成可运行工程或把整个项目接入 Volvra 时，由主会话加载 `delivery-flow/skills/volvra-project-init/SKILL.md` 协调。用户只要知识库、画像，或已收到初始化入口派发的任务时，按下表执行，不再转回入口。

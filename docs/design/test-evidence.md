@@ -51,6 +51,41 @@ python delivery-flow/scripts/qa_evidence.py --plan "workspace/$rid/quality/test-
 
 在测试策略中记录可执行范围、缺少的条件、受影响的编号和补测办法。用例评审者先独立列风险，再把 `feasibility` 的统计与 `review_inputs` 中的用例逐项核对。标签与断言不符、必要证据缺失时提出修改意见。暂时缺少设备或授权时，先执行条件具备的用例，验证阶段逐条登记仍受阻的用例和 `unverified` 原因。
 
+### 6.0 的并行取证和素材检查
+
+总控把设备限制和隔离条件写入当前需求的 `flow/capture.json`。已记录设备约定时，先把原约定映射到 `devices`，不重新询问。它只收窄可用范围，不授予访问权限。用户指定了设备时再填写 `serials` 白名单，文件仅留本机。下面的例子限定使用隔离模拟器，两个用例共用同一份可写测试库。
+
+```json
+{
+  "devices": "emulator",
+  "workers": 2,
+  "cases": {
+    "TC-01": {
+      "lane": "sample-A",
+      "scripts": ["tests/check_cleanup.py"],
+      "fixtures": [{"id": "clip-A", "path": "tests/samples/clip.mp4", "min_ms": 5000}],
+      "recording_ms": 800
+    },
+    "TC-02": {"lane": "sample-A", "ui_plan": "tests/open.json"}
+  }
+}
+```
+
+批量执行前检查实际使用的脚本和素材。路径相对测试项目根目录。
+
+```powershell
+$resources = "workspace/$rid/flow/capture.json"
+python delivery-flow/scripts/qa_evidence.py --plan "workspace/$rid/quality/test-cases.md" --resources $resources
+python delivery-flow/scripts/android_ui.py --select --resources $resources
+python delivery-flow/scripts/qa_evidence.py --package org.example.demo --record --resources $resources
+```
+
+- `devices` 默认 `auto`，从空闲设备中优先选可用真机。还可指定 `emulator`、`physical` 或 `none`。非标准序列号的模拟器应列入白名单。仅限真机的用例不能退回模拟器。自动选机和试采都使用上述限制，正式取证由 `flow.py evidence` 自动读取配置。
+- `resources.workers` 给出本次可同时执行的任务上限。脚本按 CPU、可用内存和磁盘余量估算，未知内存时只排一项。配置中的 `workers` 只限制上限。总控按空闲设备和独立数据环境分批派发，先复用已有环境，避免重复初始化。只有一台设备时，将相同样本、安装方式和系统设置的任务排在一起。
+- `resources.issues` 按用例列出缺件、素材编号冲突、视频时长不足、Python 语法错误或无效 UI 步骤。`unchecked` 是未登记依赖的用例。脚本不执行项目命令，非 Python 脚本只查文件。批量运行前修正问题，复核控件树和素材内容。命令取证时会再查一次已登记的依赖。
+- 同一用例、设备或非空 `lane` 内的命令互斥。多个设备共用账号或数据库时，填写相同的 `lane`。本地命令未声明隔离时串行。设备或数据环境占用时仅重排尚未开始的任务。采集期间其他执行者可登记发现。脚本在建立执行目录和合并归档时锁定需求，重新核对构建、轮次、计划及授权，保留并发写入的其他结果。
+- 失败或未验证时查看 `recovery.kind` 和 `action`。先处理脚本、样本、环境或证据缺口，再复核该用例。非零退出码不直接归因为产品缺陷。原件和失败历史须保留，发生过写入的操作不能盲目重复。只在确认操作中断后使用 `evidence-report --recover`，在办用例不会被当成中断。
+
 ### 自动选机和试采
 
 安装前可运行 `python delivery-flow/scripts/android_ui.py --select`。命令只检查本机 ADB 已连接、已授权且启动完成的设备，优先返回真机，其次返回模拟器。输出的 `serial` 只用于本机指定设备，`kind` 为 `physical` 或 `emulator`。未找到设备时先启动已有的隔离测试模拟器，等系统就绪后再选机。仍无可用设备时先做其他检查，记录受影响的用例。
@@ -67,7 +102,7 @@ python delivery-flow/scripts/qa_evidence.py --package org.example.demo
 
 ## 提测后执行或导入
 
-质量团队在 `verification` 阶段逐次采集。核对实际安装包或测试对象后，把 `next` 返回的需求标识和完整 `build_commit` 分别赋给示例中的 `$rid` 和 `$build`。示例采用 PowerShell，测试程序及文件路径替换为项目实际值。同一需求串行执行。
+质量团队在 `verification` 阶段逐次采集。核对实际安装包或测试对象后，把 `next` 返回的需求标识和完整 `build_commit` 分别赋给示例中的 `$rid` 和 `$build`。示例采用 PowerShell，测试程序及文件路径替换为项目实际值。6.0 新建需求按上面的资源约束并行执行，旧需求仍串行。
 
 ### 运行项目测试命令
 
@@ -148,7 +183,8 @@ python delivery-flow/scripts/flow.py evidence $rid TC-01 --build $build --enviro
 
 ## 判定、归档和准出
 
-- 每次执行在 `quality/evidence/r<轮次>/build-<提交>/<用例>/run-<序号>/` 单独归档。每份 `result.json` 记录当时的条款、标题、取证要求、构建、环境、时间、来源、判定和附件摘要。修复后用新提交重新执行，历史记录保留。
+- 每次执行在 `quality/evidence/r<轮次>/build-<提交>/<用例>/run-<序号>/` 单独归档。每份 `result.json` 记录当时的条款、标题、取证要求、构建、环境、时间、来源、判定和附件摘要。修复后按派发范围在新提交复验。可继承项单列来源，不能算作本版执行。
+- 6.0 要求提供录屏的用例至少有一段包含两帧及以上的视频。配置了 `recording_ms` 时，还要能从同段视频的时间戳或样本表核实时长。片段不够时，原件仍保留在记录中，`short_clips` 列明原因。审核者须确认画面覆盖了操作及预期状态，尤其是动作开始、中断和结束的位置。分片 MP4 无法核实时长时，保留原件并补充能核实时长的记录。
 - 非零测试退出码、回读值不符或明确报告失败，都判未通过。取证失败或缺少必要附件时，原本的通过降为未验证，已有失败保留。同一计划和构建下先失败后通过记为不稳定，仍按未通过处理。
 - 命令输出中的 `status` 对应本次执行，`case_status` 对应当前构建的汇总判定。退出码 0 表示该用例通过，1 表示记录已归档但用例未通过或未验证，2 表示命令或流程出错。发生错误先查归档状态，避免重复触发操作。
 - 将 `quality/evidence/results.md` 的表格原样放入 `quality/acceptance-test.md`、派发的 `evidence.reports` 各专项报告和 `quality/volvra-release-gate.md`。表内链接相对于 `quality/` 下的报告。各报告仍需标明构建，保留实际观察、风险、缺陷和未验证原因。界面、真机、接口分别对应 `ui-fidelity-test.md`、`device-test.md`、`integration-test.md`。

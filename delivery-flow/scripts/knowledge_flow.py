@@ -6,6 +6,8 @@ import re
 import subprocess
 import sys
 
+import case_library
+
 RESULTS = ("used", "error", "missed", "unused")
 
 
@@ -25,8 +27,63 @@ def run(script, root, command, *args, input_text=None):
     return {"ok": False, "status": "fallback", "reason": "知识库辅助命令未完成，请核实后再使用结果"}
 
 
+def baseline(script, root, state):
+    if state.get("delivery_version") != 6 or not (root / ".git").exists():
+        return
+    state.pop("knowledge_baseline", None)
+    if not state.get("knowledge_commit"):
+        return
+    result = run(script, root, "facts", "--commit", state["knowledge_commit"])
+    facts = result.get("current_facts")
+    if not facts:
+        state.setdefault("warnings", []).append("无法复核画像基线，请从当前工程核对模块和版本。")
+        return
+    state["knowledge_baseline"] = facts
+    if facts["changed"]:
+        state.setdefault("warnings", []).append("已确认画像和工程存在差异。阶段包将附当前提交的目录、版本和变动路径。")
+
+
+def dispatch(req, state, action, git):
+    if state.get("delivery_version") != 6 or action.get("action") != "run-stage":
+        return
+    facts = state.get("knowledge_baseline")
+    # 非质量阶段不展示质量人员的检索结果、用例资产和受限反馈。
+    qa = action.get("owner") == "volvra-qa-owner"
+    last = next((u for u in reversed(state.get("knowledge_usage", []))
+                 if qa or not u.get("restricted")), {})
+    action["knowledge_health"] = {
+        "needs_refresh": not facts or facts["changed"] or last.get("needs_refresh", False),
+        "instruction": "按阶段包的当前工程事实核对变动。未投递业务依据时从原需求、设计和源码核实，"
+                       "记录待复核线索，保留原授权。工程观察不能直接生效为业务规则。"}
+    if qa and action["stage"] in ("test-planning", "verification"):
+        try:
+            action["case_library"] = case_library.recommend(req, state, git, action["stage"])
+        except (OSError, subprocess.TimeoutExpired, ValueError, TypeError, KeyError, AttributeError, RecursionError):
+            action["case_library"] = {"mode": "full", "groups": [],
+                                      "warning": "无法核对历史用例和改动范围，按完整风险范围规划与复核。"}
+
+
+def archive(req, state, stage, receipt):
+    if state.get("delivery_version") != 6:
+        return
+    try:
+        case_library.archive(req, state, stage, receipt)
+    except (OSError, subprocess.TimeoutExpired, ValueError, TypeError, KeyError) as exc:
+        # 独立于正式质量台账，旧用例不得成为本轮的执行证据。
+        state.setdefault("warnings", []).append(f"本次用例未写入项目用例库，请核对归档文件和用例元数据（{type(exc).__name__}）。")
+
+
 def check(req, knowledge, manifest, state, receipt):
     stage = state["stage"]
+    current = state.get("delivery_version") == 6
+    if current and stage == "test-planning" and receipt.get("verdict") == "pass":
+        try:
+            case_library.metadata(receipt.get("case_assets", {}), state.get("evidence", {}).get("plan", {}))
+        except ValueError as exc:
+            return [str(exc)]
+    facts = manifest.get("current_facts", {})
+    if current and (not isinstance(facts, dict) or facts and facts.get("code_commit") != manifest.get("code_commit")):
+        return ["当前工程观察与投递代码提交不符"]
     if manifest.get("knowledge_commit") != knowledge["commit"]:
         return [f"上下文包的知识库版本与需求固定的版本 {knowledge['commit'][:7]} 不一致"]
     if manifest.get("missing_required"):
@@ -72,6 +129,11 @@ def check(req, knowledge, manifest, state, receipt):
                         "needs_review": needs_review,
                         "omitted": len(manifest.get("omitted", [])), "archive": manifest.get("archive"),
                         "feedback": [{"id": item["id"], "result": item["result"]} for item in feedback]})
+        if current:
+            # 缺少业务依据需要主动查证，不构成人工暂停；必需知识明确错误仍按原规则处理。
+            records[-1].update(needs_refresh=not items or not facts or facts.get("changed", False)
+                               or any(row.get("possibly_stale") for row in items),
+                               observed_commit=facts.get("code_commit"))
     return []
 
 
@@ -85,7 +147,12 @@ def summary(state):
 
 def capture(state):
     """交接可见编号和统计。受限反馈按原阶段交给质量负责人复核。"""
-    return {"summary": summary(state), "feedback": [
+    data = {"summary": summary(state), "feedback": [
         {"stage": row["stage"], "revision": row["revision"], "attempt": row["attempt"], **item}
         for row in state.get("knowledge_usage", []) if not row["restricted"] for item in row["feedback"]
     ]}
+    if state.get("delivery_version") == 6:
+        data["refresh"] = [{"stage": item["stage"], "code_commit": item.get("observed_commit")}
+                           for item in state.get("knowledge_usage", [])
+                           if item.get("needs_refresh") and not item["restricted"]]
+    return data

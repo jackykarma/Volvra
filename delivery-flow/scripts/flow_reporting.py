@@ -5,6 +5,7 @@ import re
 from collections import Counter
 from datetime import datetime
 
+import change_scope
 import defect_tracking
 import engineering_metrics
 import flow_policy
@@ -12,6 +13,7 @@ import flow_reconcile
 import flow_support
 import page_fidelity
 import knowledge_flow
+import live_quality
 import qa_evidence
 import quality_feedback
 import red_line_review
@@ -92,7 +94,7 @@ def _coverage(req, state, revision, build, current, policies):
     latest = {}
     physical = {p["scope"] for p in policies if p["rule"] == "physical-only"}
     devices = {}
-    failures = set()
+    failures, damaged = set(), set()
     count = unreadable = 0
     for n, (rel, sha) in enumerate(evidence.get("runs", {}).items()):
         if n < evidence.get("replan_after", 0) or not rel.startswith(prefix):
@@ -105,6 +107,7 @@ def _coverage(req, state, revision, build, current, policies):
         if (run.get("case") != case or run.get("revision") != revision or run.get("build") != build
                 or run.get("status") not in STATUSES):
             unreadable += 1
+            damaged.add(case)
             continue
         count += 1
         latest[case] = run["status"]
@@ -116,14 +119,17 @@ def _coverage(req, state, revision, build, current, policies):
     for case in failures:
         latest[case] = "unstable" if latest[case] == "passed" else "failed"
     counts = Counter(latest.values())
-    missing = len(planned - latest.keys()) if planned is not None else None
+    inherited = set()
+    if current and planned:
+        inherited = (change_scope.inherited(state, req).keys() & planned) - latest.keys() - damaged
+    missing = len(planned - latest.keys() - inherited) if planned is not None else None
     gaps = []
     if current and physical:
         gaps = flow_policy.release_gaps(state, {"runs": devices.values(), "cases": [
             {"id": case, "status": status} for case, status in latest.items()]})
     return {"revision": revision, "build": build, "current": current, "runs": count, "cases": len(latest),
             "planned": len(planned) if planned is not None else None, "unreadable": unreadable,
-            "missing": missing, "uncovered": counts["unverified"] + (missing or 0),
+            "missing": missing, "uncovered": counts["unverified"] + (missing or 0), "inherited": len(inherited),
             "physical_gap": bool(physical.intersection(gaps)),
             **{key: counts[key] for key in STATUSES}}
 
@@ -268,6 +274,67 @@ def _blockers(state, defects, coverage, verification, policies):
     return reasons
 
 
+def _runtime(state, action, coverage, now):
+    """按墙钟算流程时间，各任务仅统计开始和状态切换间隔，不相加推算总耗时。"""
+    history = [item for item in state["history"] if item.get("at")]
+    if not history:
+        return {}
+    end = parse_time(history[-1]["at"]) if state["status"] in ("aborted", "awaiting-decision") else now
+    start = next((e for e in reversed(history) if e["result"] in ("pass", "fail", "revised")), history[0])
+
+    def seconds(at, until=end):
+        return max(0, int((until - parse_time(at)).total_seconds()))
+
+    elapsed = seconds(start["at"])
+    qa = action.get("quality", {})
+    tasks = qa.get("tasks", {}) if state["stage"] == "verification" else {}
+    live = state.get("quality", {}).get("live", {})
+    activities = live.get("activity", {}).get(qa.get("round"), {})
+    entries, recover = {}, []
+    for key, task in tasks.items():
+        if task["status"] == "skipped":
+            continue
+        steps = activities.get(key, [])
+        times = Counter()
+        for index, event in enumerate(steps):
+            until = end
+            if index + 1 < len(steps):
+                until = parse_time(steps[index + 1]["at"])
+            elif task["status"] == "done":
+                # 遗漏停止事件时只计到最近一次报告，不把之后的等待算作执行时间。
+                until = parse_time(event.get("heartbeat", event["at"]))
+            times[event["status"]] += seconds(event["at"], until)
+        last = steps[-1] if steps else {}
+        status = task["status"]
+        if status == "ready" and last:
+            status = last["status"] if last["status"] != "done" else "pending-receipt"
+        if last and status in ("running", "waiting") and seconds(last.get("heartbeat", last["at"])) >= 1800:
+            recover.append(f"核对 {key} 进程、设备和最近证据，确认停止后释放资源并从断点继续")
+        if status == "invalid":
+            recover.append(f"核对 {key} 上游摘要，保留有效原件并补交回执")
+        entries[key] = {"status": status, "running_seconds": times["running"],
+                        "waiting_seconds": times["waiting"], "resource": last.get("resource")}
+    errors = [e for e in history if e["stage"] == state["stage"]
+              and e["result"] in ("gate-fail", "format-error") and e["at"] >= start["at"]]
+    if len(errors) >= 2 and errors[-1].get("reasons") == errors[-2].get("reasons"):
+        recover.append("同一门禁连续报错，停止原样重试，核对原件与回执后只补缺项")
+    retries = Counter(e["stage"] for e in history if e["result"] == "fail")
+    if retries[state["stage"]] >= 2:
+        recover.append("重复返工，先核对原反例和相邻影响，再交独立复验")
+    rows = [row for key, row in live_quality.findings(state).items()
+            if key not in state["quality"]["defects"] or row["status"] in ("working", "candidate")]
+    counts = Counter(item["status"] for item in rows if item["status"] not in ("dismissed", "integrated", "replaced"))
+    eta = None
+    if (state["stage"] == "verification" and state["status"] == "running" and coverage["current"]
+            and coverage["missing"] is not None and coverage["cases"] and not coverage["unreadable"]
+            and start["stage"] in ("build-check", "implementation", "fix") and elapsed > 0):
+        eta = round(elapsed * coverage["missing"] / coverage["cases"])
+    return {"elapsed_seconds": seconds(history[0]["at"]), "stage_seconds": elapsed,
+            "remaining_capture_seconds": eta, "tasks": entries, "rework": dict(retries),
+            "live_findings": dict(counts), "unreported": len(qa.get("live", {}).get("missing", [])),
+            "recovery": recover}
+
+
 def progress(req, state, action, head, stages):
     """交付快照仅投递汇总和已知操作，不复制回执正文、受限用例、执行人或授权原文。"""
     ledger = state.get("quality", {})
@@ -300,7 +367,13 @@ def progress(req, state, action, head, stages):
     coverage = _coverage(req, state, revision, build, current, policies)
     defects = _defects(req, state, recovery)
     blockers = _blockers(state, defects, coverage, verification, policies)
+    runtime = _runtime(state, action, coverage, datetime.now().astimezone()) if state.get("delivery_version") == 6 else {}
+    if runtime.get("live_findings") or runtime.get("unreported"):
+        blockers.append("实时发现待核实、汇总或复验")
+        if action.get("quality", {}).get("live", {}).get("repairs") and not human:
+            owner, step = "volvra-flow-owner", "先派发隔离修复，质量团队继续未受影响的验证"
     return {
+        **({"runtime": runtime} if runtime else {}),
         "requirement_id": state["requirement_id"], "revision": state.get("revision", 0),
         "stage": state["stage"], "status": state["status"],
         "completed": [stage for stage in stages if stage in state["completed"]],
@@ -355,6 +428,8 @@ def progress_markdown(progress):
             f"已登记用例中未覆盖 {raw['uncovered']} 条")
         lines.append(f"- {scope}原始取证（{planned}）共 {raw['runs']} 次，去重后 {raw['cases']} 条用例。"
                      f"{_results(raw)}。{missing}。")
+        if raw.get("inherited"):
+            lines.append(f"- 另有 {raw['inherited']} 条用例沿用原构建依据，未计入本次实测。")
     else:
         lines.append("- 暂无取证记录，覆盖范围未知。")
     if raw["unreadable"]:
@@ -374,6 +449,27 @@ def progress_markdown(progress):
         lines.append("- 专项检查不能替代正式独立复验。")
     for policy in p["test_policies"]:
         lines.append(f"- {policy['scope']}（{'仅真机' if policy['rule'] == 'physical-only' else '延期'}）")
+    if runtime := p.get("runtime"):
+        lines += ["", "## 用时与任务", "",
+                  f"- 需求累计 {format_duration(runtime['elapsed_seconds'])}，"
+                  f"本阶段 {format_duration(runtime['stage_seconds'])}，已打回 {sum(runtime['rework'].values())} 次。"]
+        if runtime["remaining_capture_seconds"] is not None:
+            lines.append("- 按本轮去重取证速度，剩余首次取证约需 "
+                         + format_duration(runtime["remaining_capture_seconds"]) + "。不含补测、修复和后续验收。")
+        labels = {"ready": "待领取", "running": "执行中", "waiting": "等待", "stopped": "已停止",
+                  "done": "已交回", "pending-receipt": "待交回执", "invalid": "回执有误"}
+        resources = {"device": "设备", "fixture": "素材", "upstream": "上游", "other": "其他"}
+        for key, task in runtime["tasks"].items():
+            label = labels[task["status"]]
+            if task["status"] == "waiting":
+                label += resources.get(task["resource"], "上游")
+            lines.append(f"- {key} {label}。已记录执行 {format_duration(task['running_seconds'])}，"
+                         f"等待 {format_duration(task['waiting_seconds'])}。")
+        counts = runtime["live_findings"]
+        lines.append(f"- 实时发现待核实 {counts.get('reported', 0)} 单，待领取 {counts.get('confirmed', 0)} 单，"
+                     f"隔离修复中 {counts.get('working', 0)} 单，候选待采用 {counts.get('candidate', 0)} 单。"
+                     f"专项另报 {runtime['unreported']} 单待录入。")
+        lines.extend(f"- {step}。" for step in runtime["recovery"])
     bugs = p["defects"]
     severity = "、".join(f"{k} {v} 项" for k, v in sorted(bugs["unregistered_by_severity"].items()))
     lines += ["", "## 缺陷与准出", "",

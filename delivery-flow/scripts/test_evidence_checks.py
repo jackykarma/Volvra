@@ -127,7 +127,8 @@ class FeasibilityTest(unittest.TestCase):
         def screenshot(adb, image, guard):
             image.write_bytes(png(zlib.compress(b"\0\1\2\3")))
 
-        for sample, expected in ((mp4(), "available"), (b"truncated", "unverified")):
+        for sample, expected in ((mp4(count=2, frames=2), "available"),
+                                 (mp4(), "unverified"), (b"truncated", "unverified")):
             with self.subTest(expected=expected), patch("evidence_capture.sleep"), \
                     patch("evidence_capture._screenshot", side_effect=screenshot), \
                     patch("evidence_capture._record") as record:
