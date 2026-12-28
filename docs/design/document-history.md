@@ -21,7 +21,7 @@
 在项目根目录运行以下命令，把示例需求标识换成本次标识。先看 `report` 的“当前交付文件”，再从 `history` 返回的记录里选取要恢复的 `id`。
 
 ```powershell
-$rid = 'REQ-20261226-export-001'
+$rid = 'REQ-20261226-photo-export-001'
 python delivery-flow/scripts/flow.py report $rid
 python delivery-flow/scripts/flow.py history $rid --path prd.md
 python delivery-flow/scripts/flow.py restore $rid 1 --path prd.md --output ../export-review

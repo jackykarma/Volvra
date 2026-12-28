@@ -70,7 +70,7 @@
 
 ```powershell
 $tdd = "delivery-flow/scripts/engineering_tdd.py"
-$rid = "REQ-20261226-retention-001"
+$rid = "REQ-20261226-trash-retention-001"
 $case = "test_keep_day_29"
 $run = @("python", "-m", "unittest", "-v", "tests.test_retention.Retention.test_keep_day_29")
 
@@ -152,7 +152,7 @@ python $tdd --root D:/Product $rid verify $case -- @run
 只在 `build-check` 执行。先核对主干变化。若合入会改变代码，退回原工程阶段，交新提交验证差异。确认命令可信、项目授权和执行环境后，按 `engineering.commands` 每次显式传入一条命令。以下示例假定从插件仓库调用。
 
 ```powershell
-python delivery-flow/scripts/flow.py --root D:/Product engineering-check REQ-20261226-retention-001 --kind unit --environment "Windows Python 3.12" -- python -m unittest discover -s tests
+python delivery-flow/scripts/flow.py --root D:/Product engineering-check REQ-20261226-trash-retention-001 --kind unit --environment "Windows Python 3.12" -- python -m unittest discover -s tests
 ```
 
 每项从待提测提交创建独立的临时 Git 副本。步骤之间不共享临时文件，依赖准备应封装在各项目命令中。副本沿用宿主权限和环境，不能隔离不受信任的程序。单条命令默认超时一小时。执行原件在需求目录 `engineering/evidence/r<修订>-<轮次>/<检查项>/<序号>/`，包括 `execution.log` 和 `result.json`。日志可能含内部信息，只给授权的工程人员查阅。

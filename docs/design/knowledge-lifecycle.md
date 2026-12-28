@@ -88,7 +88,7 @@ python $kb --root $project facts --commit <知识提交> --code-commit <工程�
 必需条目报错时流程暂停，按负责人决定继续或重走需求确认。回执只在通过校验后计入统计。用 `flow.py metrics` 和 `report` 查看条次。准出建议之后的 `knowledge-capture` 接收 `knowledge/feedback.json`，受限反馈只汇总数量。错误触发复核，未采用不代表过期。经验候选按事件去重，单独核对原因、干预与效果，未经确认不生效。
 
 ```powershell
-python $kb --root $project intake --candidates workspace/REQ-20261226-trash-001/knowledge/candidates.md
+python $kb --root $project intake --candidates workspace/REQ-20261226-trash-cleanup-001/knowledge/candidates.md
 python $kb --root $project stale --since '上次复核提交'
 python $kb --root $project impact
 ```

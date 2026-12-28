@@ -50,6 +50,7 @@ import live_quality
 import motion_checks
 import page_fidelity
 import product_records
+import requirement_name
 import qa_evidence
 import capture_pool
 import android_ui
@@ -277,13 +278,14 @@ def serialized(method):
 
 
 class Flow:
-    def __init__(self, root, config, git):
+    def __init__(self, root, config, git, *, app_names=()):
         validate_config(config)
         self.root = Path(root)
         self.config = config
         self.stages = config["stages"]
         self.order = config["order"]
         self.id_pattern = re.compile(config["id_pattern"])
+        self.app_names = app_names
         self.git = git
 
     def req_dir(self, rid):
@@ -297,13 +299,18 @@ class Flow:
 
     def check_id(self, rid):
         if not self.id_pattern.fullmatch(rid):
-            raise FlowError(f"需求标识 {rid} 不符合 REQ-<yyyyMMdd>-<英文名>-<需求ID> 格式")
+            raise FlowError(f"需求标识 {rid} 不符合 REQ-<yyyyMMdd>-<需求英文名>-<需求ID> 格式")
+        if not self.state_path(rid).is_file():
+            requirement_name.check(self.root, rid, self.app_names)
 
     def load_state(self, rid):
         self.check_id(rid)
         if not self.state_path(rid).is_file():
             raise FlowError(f"需求 {rid} 尚未启动，先运行 start")
-        return load_json(self.state_path(rid))
+        state = load_json(self.state_path(rid))
+        if not isinstance(state, dict) or state.get("requirement_id") != rid:
+            raise FlowError("状态中的需求标识与目录不一致，请在原需求目录继续")
+        return state
 
     def save_state(self, rid, state):
         write_json(self.state_path(rid), state)
@@ -2103,6 +2110,8 @@ def build_parser():
         command.add_argument("--file", required=True, type=Path, help="UTF-8 JSON，见 docs/design/paused-work.md")
 
     start = sub.add_parser("start", help="执行入口门禁并创建流程状态")
+    for entry in (workspace, prepare, preflight, start):
+        entry.add_argument("--app-name", action="append", default=[], help="核对新需求名时排除的应用名，可重复指定")
     start.add_argument("requirement")
     ui = start.add_mutually_exclusive_group(required=True)
     ui.add_argument("--ui", action="store_true", help="需求有用户可见界面")
@@ -2220,7 +2229,9 @@ def dispatch(flow, args):
         flow.check_id(rid)
         if flow.state_path(rid).exists() or (args.worktree and flow.req_dir(rid).exists()):
             raise FlowError("已有需求状态或材料，请在原目录继续，避免重复建单")
-        print_json(flow.git.create_workspace(engineering_quality.target_branch(rid), args.base, args.worktree))
+        print_json(flow.git.create_workspace(
+            engineering_quality.target_branch(rid), args.base, args.worktree,
+            validate_base=lambda commit: requirement_name.check_base(flow.git, commit, rid)))
         return 0
     if args.command == "preflight":
         errors, warnings = flow.preflight(rid, args.ui, args.auto)
@@ -2319,7 +2330,7 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     try:
         root = args.root if args.root is not None else Path.cwd()
-        flow = Flow(root, load_json(DEFAULT_CONFIG), GitOps(root))
+        flow = Flow(root, load_json(DEFAULT_CONFIG), GitOps(root), app_names=getattr(args, "app_name", ()))
         return dispatch(flow, args)
     except (FlowError, document_history.HistoryError, OSError, UnicodeError, json.JSONDecodeError) as exc:
         print_json({"ok": False, "errors": [str(exc)]})

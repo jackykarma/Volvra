@@ -92,7 +92,26 @@ class GitOps:
         sha = result.stdout.strip()
         return sha if result.returncode == 0 and sha else None
 
-    def create_workspace(self, name, base, worktree):
+    def small_text_files(self, commit, paths, limit):
+        """只读取指定提交中的小型普通文件，忽略链接、子模块和非 UTF-8 文件。"""
+        tree = self._run("ls-tree", "-rlz", commit, "--", *paths)
+        if tree.returncode:
+            raise FlowError("无法核对基准提交中的项目名称，请检查基准分支")
+        for item in tree.stdout.split("\0"):
+            if not item.startswith("100"):
+                continue
+            meta, filename = item.split("\t", 1)
+            _, _, oid, size = meta.split()
+            if int(size) <= limit:
+                data = self.read_blob(oid)
+                if data is None:
+                    continue
+                try:
+                    yield filename, data.decode("utf-8-sig")
+                except UnicodeError:
+                    continue
+
+    def create_workspace(self, name, base, worktree, *, validate_base=None):
         """按显式选择准备新需求。已存在的分支、工作树和需求材料由原会话继续。"""
         root = self.root.resolve()
         top = self._run("rev-parse", "--show-toplevel")
@@ -105,6 +124,8 @@ class GitOps:
         if head.returncode:
             raise FlowError(f"找不到本地基准分支 {base} 的提交")
         commit = head.stdout.strip()
+        if validate_base:
+            validate_base(commit)
         if not self._run("show-ref", "--verify", "--quiet", f"refs/heads/{name}").returncode:
             raise FlowError(f"{name} 已存在，请核对 git worktree list 后从原目录继续")
         if worktree:

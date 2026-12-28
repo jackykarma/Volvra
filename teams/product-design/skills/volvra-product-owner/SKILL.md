@@ -44,7 +44,7 @@ description: 产品设计师团队 Owner。需要发现机会、分析需求、�
 
 1. 专业技能位于 `teams/product-design/skills/<技能名>/SKILL.md`。执行某个技能前，先完整读取它的 `SKILL.md`，按其中的流程、输入要求和输出结构执行，不凭记忆简化。
 2. 技能引用的标准在 `teams/product-design/standards/`，判定依据在 `teams/product-design/deepthinking/`。
-3. 产出默认写到 `workspace/<需求标识>/`，文件名用技能中规定的默认名。流程内沿用总控给出的需求标识，流程外用英文小写加短横线，同一需求的各团队产出都以它为目录，第一次确定后不再更改。
+3. 产出默认写到 `workspace/<需求标识>/`，文件名用技能中规定的默认名。流程内原样沿用总控给出的完整需求标识。流程外单独建目录时，用小写英文和短横线概括本次改动，如 `album-batch-export`，不要只写应用名或编号。同一需求的各团队共用原目录。
 4. 项目有 `.volvra/knowledge/` 时，先读 `profile.md` 和 `index.md`。流程派发了 `context/<阶段名>.md` 时，项目知识只以其中的条目为依据，不引用 `wiki/` 整理层。发现条目与材料矛盾时，在产物中写明，交 `volvra-data-owner` 复核，不自行改知识库。
 
 ## 路由规则

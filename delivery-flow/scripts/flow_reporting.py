@@ -18,6 +18,7 @@ import qa_evidence
 import quality_feedback
 import red_line_review
 import red_lines
+import requirement_name
 
 
 STAGES = {
@@ -375,6 +376,7 @@ def progress(req, state, action, head, stages):
     return {
         **({"runtime": runtime} if runtime else {}),
         "requirement_id": state["requirement_id"], "revision": state.get("revision", 0),
+        "requirement_title": requirement_name.prd_title(req),
         "stage": state["stage"], "status": state["status"],
         "completed": [stage for stage in stages if stage in state["completed"]],
         "pending": [stage for stage in stages if stage not in state["completed"]],
@@ -400,6 +402,7 @@ def progress_markdown(progress):
               "aborted": "已终止"}.get(p["status"], p["status"])
     lines = [
         f"# 交付进度 · {p['requirement_id']}", "",
+        *([f"需求标题　{p['requirement_title']}", ""] if p.get("requirement_title") else []),
         f"R{p['revision']} · {stage} · {status}。{'需要用户答复' if p['needs_user'] else '当前无需用户答复'}。",
         f"下一步由{owner}{p['next_step']}。" if p["status"] != "aborted" else "需求已终止，停止执行。",
     ]
