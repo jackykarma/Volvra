@@ -66,6 +66,14 @@ class DeviceChoiceTest(unittest.TestCase):
             with self.subTest(phone=phone):
                 self.assertEqual(ui.select_device(Path.cwd(), PACKAGE), (SERIAL, "emulator"))
 
+    def test_physical_only_never_operates_on_fallback_or_pinned_emulator(self):
+        self.targets.pop("phone")
+        for serial in ("auto", SERIAL):
+            device = ui.Device(Path.cwd(), serial, PACKAGE)
+            device.physical_only = True
+            with self.assertRaisesRegex(ValueError, "仅限真机"):
+                device.connect()
+
     def test_detects_network_emulator_and_never_changes_pinned_device(self):
         self.targets["127.0.0.1:5555"] = self.targets.pop(SERIAL)
         self.assertEqual(ui.select_device(Path.cwd()), ("phone", "physical"))

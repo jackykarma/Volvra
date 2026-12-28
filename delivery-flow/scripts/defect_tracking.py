@@ -2,6 +2,7 @@
 import re
 from collections import Counter
 
+import flow_policy
 from qa_evidence import digest, local
 from quality_gates import fields, meaningful
 
@@ -418,7 +419,10 @@ def verify(req, state, receipt, evidence, now):
             raise ValueError(f"{RETEST} 复验编号应为 {expected}，不能遗漏或混用历史记录")
         for key in expected:
             bug = bugs[key]
+            original = bug["cases"]
             retest(state, receipt, key, bug, retests[key], cases, runs, now)
+            if bug["status"] == "closed":
+                flow_policy.check_close(state, key, original, bug["cases"], evidence)
             if bug["status"] == "reopened":
                 linked.update(bug["cases"])
     elif RETEST in receipt["artifacts"]:

@@ -460,7 +460,10 @@ class EngineeringTest(FlowCase):
         with self.assertRaises(flow.FlowError):
             self.flow.repair_batch(RID, review)
         state = self.flow.repair_batch(RID, dict(review, executor="candidate-reviewer"))
-        self.assertFalse(self.action()["recovery"]["runnable"])
+        checks = self.action()["recovery"]["runnable"]
+        self.assertEqual([task["step"] for task in checks], ["qa-retest"])
+        self.assertEqual(checks[0]["commit"], new)
+        self.assertEqual(checks[0]["scope"], ["BUG-01"])
         with self.assertRaisesRegex(ValueError, "不能代改"):
             flow.engineering_quality.author(self.req, state, dict(commit=new, executor="candidate-reviewer"))
         self.assertEqual(state["status"], "paused")

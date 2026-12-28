@@ -26,6 +26,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from copy import deepcopy
 from datetime import datetime
 from functools import wraps
@@ -38,7 +39,10 @@ import document_history
 import engineering_evidence
 import flow_reporting
 import flow_intake
+import flow_policy
+import flow_reconcile
 import flow_recovery
+import flow_support
 import engineering_quality
 import knowledge_flow
 import product_records
@@ -696,13 +700,55 @@ class Flow:
 
     def next_action(self, rid):
         state = self.load_state(rid)
-        if "technical_decisions" in state:
+        action = self.route(rid, state)
+        progress = self.progress(state, action)
+        action["progress"] = progress
+        path = self.flow_dir(rid) / "progress.md"
+        with tempfile.TemporaryDirectory(dir=path.parent) as folder:
+            pending = Path(folder) / path.name
+            pending.write_text(flow_reporting.progress_markdown(progress), encoding="utf-8")
+            pending.replace(path)
+        return action
+
+    def progress(self, state, action):
+        stages = [s for s in self.order if self.applicable(self.stages[s], state["flags"])]
+        head = self.git.head_commit()
+        return flow_reporting.progress(self.req_dir(state["requirement_id"]), state, action, head, stages)
+
+    def route(self, rid, state, *, preview=False):
+        action = self._route(rid, state, preview)
+        running = {t["task_id"] for t in action.get("recovery", {}).get("running", [])}
+        stale = [t for t in flow_support.in_flight(state) if t["task_id"] not in running]
+        if stale and state["status"] == "paused":
+            action["cancel_support"] = [{k: t[k] for k in ("task_id", "step", "commit")} for t in stale]
+        if state.get("mode") == "auto":
+            recovery = action.get("recovery", {})
+            if action.get("cancel_support") or action.get("knowledge_alert") or action["action"] in (
+                    "branch-required", "revision-required"):
+                follow = "resolve"
+            elif recovery.get("needs_answer") or action["action"] == "awaiting-decision":
+                follow = "await-decision"
+            elif action["action"] in ("prepare", "run-stage") or recovery.get("runnable"):
+                follow = "continue"
+            elif recovery.get("running"):
+                follow = "wait-for-results"
+            else:
+                follow = "blocked" if action["action"] == "paused" else "done"
+            action["continuation"] = follow
+        return action
+
+    def _route(self, rid, state, preview):
+        if not preview and "technical_decisions" in state:
             # 状态先于两份导出落盘。即使某次写入中断，也无需重放回执。
             technical_decisions.export(self.req_dir(rid), state)
         base = {"requirement_id": rid, "status": state["status"], "mode": state.get("mode", "legacy"),
                 "revision": state.get("revision", 0)}
         if withdrawal := flow_recovery.withdrawal(state):
             base["withdraw_candidate"] = withdrawal
+        if policies := flow_policy.effective(state):
+            base["test_policies"] = policies
+            if state.get("evidence", {}).get("plan") and (unbound := flow_policy.unbound(state)):
+                base["bind_test_scopes"] = unbound
         if state.get("intake") or (state.get("mode") == "auto" and state["status"] == "preparing"):
             base["intake"] = flow_intake.brief(state)
         pinned = state.get("knowledge_commit")
@@ -735,6 +781,18 @@ class Flow:
             changes = self.material_changes(state)
             changed = self.change_target(changes)
             if changed:
+                # 变更上游材料不应锁死旧账核对。仅开放历史核对，不接受候选提交和专项检查。
+                if state["status"] == "paused" and "knowledge_alert" not in base:
+                    recovery = flow_recovery.recovery(state)
+                    if flow_support.eligible(state, recovery):
+                        audit = flow_reconcile.task(self.req_dir(rid), state)
+                        if audit:
+                            audit["owner_skill"] = str(owner_skill_path(audit["owner"]))
+                            base["recovery"] = {**recovery, "runnable": [], "release_blocked": True}
+                            if audit.get("retry_only"):
+                                base["recovery"]["retry"] = audit
+                            else:
+                                base["recovery"]["runnable"].append(audit)
                 if changed == "ux" and any(p.startswith("sources/design/") for p in changes):
                     base["design_hint"] = ("正式稿覆盖范围变化时，用 revise 的 ux 目标及 "
                                            "--design-input both|visual|interaction|partial|none 重新登记")
@@ -744,11 +802,23 @@ class Flow:
             recovery = flow_recovery.recovery(state)
             if "knowledge_alert" in base:
                 recovery.update(scope="requirement", runnable=[], resume_when="先核对知识变更影响。")
-            elif recovery["runnable"]:
+            elif flow_support.eligible(state, recovery):
                 try:
                     self.check_handoff(state)
-                except FlowError as exc:
-                    recovery.update(scope="requirement", runnable=[], resume_when=str(exc))
+                    head = engineering_quality.checked_head(state, self.git) if "engineering" in state else None
+                    req = self.req_dir(rid)
+                    audit = flow_reconcile.task(req, state)
+                    if audit and not audit.get("retry_only"):
+                        recovery.update(runnable=[audit], release_blocked=True)
+                    elif not recovery["runnable"]:
+                        if audit:
+                            recovery["retry"] = audit
+                        if head:
+                            flow_support.dispatch(req, state, recovery, head)
+                    for task in recovery["runnable"] + recovery.get("running", []):
+                        task["owner_skill"] = str(owner_skill_path(task["owner"]))
+                except (FlowError, ValueError, OSError) as exc:
+                    recovery.update(scope="requirement", runnable=[], running=[], resume_when=str(exc))
             return {**base, "action": "paused", "pause": state["pause"], "recovery": recovery}
         if state["status"] != "running":
             return {**base, "action": state["status"]}
@@ -760,6 +830,8 @@ class Flow:
                 engineering_quality.check_branch(rid, self.git)
             except engineering_quality.BranchError as exc:
                 return {**base, "action": "branch-required", "stage": stage, "reason": str(exc)}
+        if preview:
+            return {**base, "action": "run-stage", "stage": stage, "owner": cfg["owner"]}
         self.check_handoff(state)
         action = self.stage_action(rid, state, base, cfg)
         if (review_cycle.enabled(state) and stage == "tech-review"
@@ -851,6 +923,8 @@ class Flow:
                 action["feasibility"] = qa_evidence.feasibility(state)
             if state["flags"].get("quality_review") and "quality" in action:
                 quality_tasks.dispatch(self.req_dir(rid), action, state)
+            if stage in ("verification", "quality-review") and state.get("support"):
+                action["quality"]["support"] = flow_support.handoff(state)
         if red_lines.active(state):
             red_lines.dispatch(action, state, cfg)
             if state["flags"].get("red_line_scope"):
@@ -1266,6 +1340,8 @@ class Flow:
         if stage == "test-case-review" and not errors:
             try:
                 qa_evidence.check_plan(self.req_dir(rid), state)
+                if receipt["verdict"] == "pass" and flow_policy.unbound(state):
+                    raise ValueError("请先按 bind_test_scopes 把用户指定的测试限制关联到已规划的用例")
                 quality_gates.check_review(self.req_dir(rid), state, receipt)
                 defect_tracking.check_replan(state, receipt, review=True)
                 if state["flags"].get("red_line_scope"):
@@ -1275,6 +1351,8 @@ class Flow:
         test_statuses = set()
         evidence = None
         gate = self.evidence_gate(state, cfg)
+        if stage == "release-gate" and receipt["verdict"] == "pass" and not gate and flow_policy.effective(state):
+            errors.append("旧版流程无法核对测试限制的完成证据，不能放行")
         if gate and not errors:
             req = self.req_dir(rid)
             try:
@@ -1295,10 +1373,15 @@ class Flow:
                 else:
                     evidence = qa_evidence.validate(req, state, stage)
                     test_statuses = {case["status"] for case in evidence["cases"]}
-                    if gate == "release" and red_lines.active(state) and receipt["verdict"] == "pass":
-                        gaps = red_lines.release_gaps(state, evidence["cases"])
-                        if gaps:
-                            raise ValueError(f"P0 或必验决策缺少本构建通过证据 {gaps}，不得有条件放行")
+                    if gate == "release" and receipt["verdict"] == "pass":
+                        flow_reconcile.check_release(state)
+                        scopes = flow_policy.release_gaps(state, evidence)
+                        if scopes:
+                            raise ValueError(f"测试仍在延期或缺少本构建真机通过证据 {scopes}，不能放行")
+                        if red_lines.active(state):
+                            gaps = red_lines.release_gaps(state, evidence["cases"])
+                            if gaps:
+                                raise ValueError(f"P0 或必验决策缺少本构建通过证据 {gaps}，不得有条件放行")
             except (ValueError, OSError) as exc:
                 errors.append(f"测试取证校验失败：{exc}")
         if "quality" in state and not errors:
@@ -1467,18 +1550,65 @@ class Flow:
         return []
 
     @serialized
+    def test_policy(self, rid, data):
+        state = self.load_state(rid)
+        try:
+            before = len(state.get("test_policies", []))
+            flow_policy.record(state, data, now_text())
+            if len(state["test_policies"]) != before:
+                for item in flow_support.in_flight(state):
+                    flow_support.cancel(state, item, "测试范围已变更，请按新限制重新派发", now_text())
+        except ValueError as exc:
+            raise FlowError(str(exc)) from exc
+        self.save_state(rid, state)
+
+    @serialized
+    def support(self, rid, data):
+        state = self.load_state(rid)
+        if isinstance(data, dict) and data.get("verdict") == "cancelled":
+            task = next((item for item in flow_support.in_flight(state)
+                         if item["task_id"] == data.get("task_id")), None)
+            if state["status"] != "paused" or not task:
+                raise FlowError("只能撤销暂停期间已领取的专项任务")
+            try:
+                flow_support.cancel(state, task, data.get("reason"), now_text())
+            except ValueError as exc:
+                raise FlowError(str(exc)) from exc
+            self.save_state(rid, state)
+            return state
+        action = self.route(rid, state)
+        recovery = action.get("recovery", {})
+        if not recovery or action.get("knowledge_alert") or not flow_support.eligible(state, recovery):
+            raise FlowError("当前没有可登记的独立检查或历史核对任务")
+        if action.get("cancel_support"):
+            raise FlowError("请先核对并撤销已失效的专项领取记录")
+        try:
+            if isinstance(data, dict) and data.get("step") == "reconcile":
+                if not recovery.get("retry") and not any(t["step"] == "reconcile" for t in recovery["runnable"]):
+                    raise ValueError("未派发历史核对任务")
+                flow_reconcile.submit(self.req_dir(rid), state, data, now_text())
+            else:
+                flow_support.submit(self.req_dir(rid), state, recovery, data, now_text())
+        except (ValueError, OSError) as exc:
+            raise FlowError(str(exc)) from exc
+        self.save_state(rid, state)
+        return state
+
+    @serialized
     def repair_batch(self, rid, data):
         state = self.load_state(rid)
         try:
             if isinstance(data, dict) and data.get("step") == "withdraw":
                 flow_recovery.withdraw(state, data, now_text())
             else:
-                action = self.next_action(rid)
+                action = self.route(rid, state)
                 if action["action"] != "paused":
                     raise FlowError("候选修复要求主流程暂停且基线未变")
                 self.check_handoff(state)
                 if action.get("knowledge_alert"):
                     raise FlowError("请先核实知识变更")
+                if not any(t["step"] in ("candidate", "review") for t in action["recovery"]["runnable"]):
+                    raise FlowError("没有可提交的候选修复任务，请先检查 next.recovery")
                 flow_recovery.submit(state, data, self.git, now_text())
         except ValueError as exc:
             raise FlowError(str(exc)) from exc
@@ -1503,6 +1633,15 @@ class Flow:
         if state["status"] != "paused":
             raise FlowError(f"当前状态为 {state['status']}，没有需要恢复的暂停")
         pause = state["pause"] or {}
+        if flow_support.in_flight(state):
+            raise FlowError("仍有专项检查在执行，请收齐结果或说明原因撤销任务后恢复")
+        if flow_support.eligible(state, flow_recovery.recovery(state)):
+            audit = flow_reconcile.task(self.req_dir(rid), state)
+            if audit and not audit.get("retry_only"):
+                raise FlowError("请先登记旧版验证失败的核对结果，保留阻塞范围后再恢复")
+            record = state["quality"].get("reconciliation", {})
+            if audit and (not record.get("issues") or "required_cases" not in record):
+                raise FlowError("旧回执尚不能确定阻塞范围，请找回原件并按 recovery.retry 补核后恢复")
         stage = pause.get("stage")
         kind = pause.get("kind")
         human = kind or pause.get("needs_answer") or pause.get("decisions") or pause.get("manual")
@@ -1698,8 +1837,10 @@ class Flow:
     def report(self, rid):
         state = self.load_state(rid)
         documents = self.current_documents(state) if "documents" in state else []
-        return flow_reporting.report(state, list(self.report_receipts(rid)), documents,
-                                     self.flow_dir(rid) / DECISIONS_NAME)
+        summary = flow_reporting.report(state, list(self.report_receipts(rid)), documents,
+                                        self.flow_dir(rid) / DECISIONS_NAME)
+        progress = self.progress(state, self.route(rid, state, preview=True))
+        return flow_reporting.progress_markdown(progress) + "\n\n" + summary
 
 
 def print_json(data):
@@ -1740,6 +1881,12 @@ def build_parser():
     batch = sub.add_parser("repair-batch", help="技术阻塞期间记录独立候选修复或评审，不放行或关单")
     batch.add_argument("requirement")
     batch.add_argument("--file", required=True, type=Path, help="按 next.recovery.runnable 提交 JSON")
+
+    for name, description in (("support", "登记历史 QA 核对或暂停期间的独立检查"),
+                              ("test-policy", "保存按范围生效的测试延期、真机限制或解除决定")):
+        command = sub.add_parser(name, help=description)
+        command.add_argument("requirement")
+        command.add_argument("--file", required=True, type=Path, help="UTF-8 JSON，见 docs/design/paused-work.md")
 
     start = sub.add_parser("start", help="执行入口门禁并创建流程状态")
     start.add_argument("requirement")
@@ -1850,6 +1997,11 @@ def dispatch(flow, args):
         return 0
     if args.command == "repair-batch":
         flow.repair_batch(rid, load_json(args.file))
+        print_json(flow.next_action(rid))
+        return 0
+    if args.command in ("support", "test-policy"):
+        submit = flow.support if args.command == "support" else flow.test_policy
+        submit(rid, load_json(args.file))
         print_json(flow.next_action(rid))
         return 0
     if args.command == "start":

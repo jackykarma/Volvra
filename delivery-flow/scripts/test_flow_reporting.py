@@ -1,5 +1,9 @@
 """交付指标按历史事件复算，避免修订、暂停和重试改变统计口径。"""
+import hashlib
+import json
+import tempfile
 import unittest
+from copy import deepcopy
 from pathlib import Path
 
 import flow_reporting
@@ -18,6 +22,250 @@ def sample(*history, **extra):
 def report(state):
     return flow_reporting.report(state, [], [], Path(__file__).with_suffix(".no-decisions"))
 
+
+BASE = "a" * 40
+HEAD = "b" * 40
+
+
+class ProgressTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.req = Path(temp.name)
+        self.state = sample(build_commit=BASE, stage="verification", completed=["build-check"],
+                            quality={"defects": {}}, evidence={"runs": {}})
+        self.action = {"action": "run-stage", "owner": "volvra-qa-owner"}
+
+    def snapshot(self, head=BASE):
+        previous = deepcopy((self.state, self.action))
+        data = flow_reporting.progress(self.req, self.state, self.action, head,
+                                       ["build-check", "verification", "release-gate"])
+        self.assertEqual((self.state, self.action), previous)
+        output = flow_reporting.progress_markdown(data)
+        self.assertNotIn("受限内容", output + json.dumps(data, ensure_ascii=False))
+        return data, output
+
+    def write(self, path, record):
+        file = self.req / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        raw = json.dumps(record).encode()
+        file.write_bytes(raw)
+        return hashlib.sha256(raw).hexdigest()
+
+    def run_case(self, case, status, attempt=1, revision=0, build=BASE):
+        rel = f"r{revision}/build-{build}/{case}/run-{attempt:03d}/result.json"
+        entry = {"revision": revision, "build": build, "case": case, "status": status,
+                 "run": attempt, "summary": "受限内容", "files": [{"path": "受限内容"}]}
+        self.state["evidence"]["runs"][rel] = self.write("quality/evidence/" + rel, entry)
+
+    def test_legacy_gate_receipts_are_deduplicated_and_old_build_is_not_current(self):
+        self.state.update(status="paused", stage="tech-design", build_commit=None, revision=1, completed=[],
+                          history=[event(1, "build-check", "pass", commit=BASE),
+                                   event(2, "verification", "gate-fail"), event(3, "verification", "gate-fail"),
+                                   event(4, "verification", "revised", revision=0, previous_build=BASE)])
+        for attempt in (1, 2, 3):
+            self.write(f"flow/receipts/verification-{attempt}.json", {
+                "stage": "verification", "attempt": attempt, "revision": 0, "commit": BASE, "verdict": "fail",
+                "blocking_issues": [{"id": "BUG-1", "severity": "P0", "summary": "受限内容"},
+                                    {"id": f"BUG-{2 if attempt < 3 else 3}", "severity": "P1"}]})
+        self.run_case("TC-01", "failed")
+        self.run_case("TC-02", "unverified")
+        self.run_case("TC-02", "unverified", attempt=2)
+        self.action = {"action": "paused", "recovery": {"source": "loop", "owner": "volvra-flow-owner",
+                       "needs_answer": False, "runnable": [{"step": "reconcile", "owner": "volvra-qa-owner"}]}}
+        data, output = self.snapshot(HEAD)
+        self.assertEqual(data.get("baseline"), BASE)
+        self.assertFalse(data["head_matches_baseline"])
+        self.assertFalse(data["coverage"]["current"])
+        self.assertEqual(data["coverage"]["runs"], 3)
+        self.assertEqual(data["coverage"]["cases"], 2)
+        self.assertEqual(data["defects"]["gate_failures"], 2)
+        self.assertEqual(data["defects"]["unregistered"], 2)
+        self.assertEqual(data["defects"]["registered"], 0)
+        self.assertEqual(data["defects"]["unregistered_by_severity"], {"P0": 1, "P1": 1})
+        self.assertIn("未登记", output)
+        self.assertIn("对账", output)
+        self.assertIn("历史", output)
+        self.assertFalse(data["needs_user"])
+        self.assertTrue(data["release_blocked"])
+
+    def test_raw_coverage_separates_failed_retries_unverified_and_missing_cases(self):
+        self.state["evidence"]["plan"] = {"cases": [{"id": f"TC-0{i}", "title": "受限内容"} for i in range(1, 6)]}
+        self.run_case("TC-01", "failed", build=HEAD)
+        self.run_case("TC-01", "passed")
+        self.run_case("TC-02", "failed")
+        self.run_case("TC-02", "passed", attempt=2)
+        self.run_case("TC-03", "unverified")
+        self.run_case("TC-04", "failed")
+        data, output = self.snapshot()
+        self.assertEqual(data.get("completed"), ["build-check"])
+        self.assertEqual(data["pending"], ["verification", "release-gate"])
+        coverage = data["coverage"]
+        self.assertEqual([coverage[k] for k in ("planned", "runs", "cases", "passed", "failed", "unstable",
+                                               "unverified", "missing", "uncovered")], [5, 5, 4, 1, 1, 1, 1, 1, 2])
+        self.assertIn("未覆盖 2", output)
+        self.assertIn("正式独立验证未登记", output)
+        self.assertEqual(data["owner"], "volvra-qa-owner")
+
+    def test_replan_and_damaged_record_do_not_hide_missing_coverage(self):
+        self.run_case("TC-01", "failed")
+        self.run_case("TC-01", "passed", attempt=2)
+        self.run_case("TC-02", "passed")
+        evidence = self.state["evidence"]
+        evidence["plan"] = {"cases": [{"id": "TC-01"}, {"id": "TC-02"}]}
+        evidence["replan_after"] = 1
+        evidence["runs"][list(evidence["runs"])[-1]] = "0" * 64
+        data, output = self.snapshot()
+        self.assertIn("coverage", data)
+        self.assertEqual(data["coverage"]["passed"], 1)
+        self.assertEqual(data["coverage"]["missing"], 1)
+        self.assertEqual(data["coverage"]["unreadable"], 1)
+        self.assertIn("无法核对", output)
+
+    def test_support_and_candidate_checks_cannot_close_or_replace_independent_retest(self):
+        self.state["quality"].update(defects={"D-1": {"status": "pending-retest", "severity": "P0"},
+                                             "D-2": {"status": "reopened", "severity": "P1"}},
+                                     pending_findings={"D-3": {"title": "受限内容"}}, exceptions={"TC-01": {}},
+                                     candidate_repairs=[{"revision": 0, "commit": HEAD, "fixes": [{"id": "D-1"}],
+                                                         "review": {"verdict": "pass"}}])
+        self.state["engineering"] = {"results": {"unit": {"status": "passed", "commit": BASE, "log": "受限内容"}}}
+        support = {"task_id": "test-01", "revision": 0, "commit": HEAD, "step": "qa-retest", "executor": "受限内容"}
+        self.state["support"] = [dict(support, verdict="running"),
+                                 dict(support, verdict="checked", checked=["D-1"], gaps=["D-2"], report="受限内容")]
+        self.action.update(test_policies=[{"scope": "性能验证", "rule": "physical-only", "reason": "受限内容",
+                                           "cases": ["受限内容"]}, {"scope": "兼容性", "rule": "defer"}])
+        data, output = self.snapshot(HEAD)
+        self.assertIn("support", data)
+        self.assertEqual(len(data["support"]), 1)
+        self.assertEqual(data["support"][0]["verdict"], "checked")
+        self.assertEqual(data["support"][0]["gaps"], 1)
+        self.assertEqual(data["defects"]["pending_retest"], 1)
+        self.assertEqual(data["defects"]["open"], 1)
+        self.assertEqual(data["defects"]["pending_findings"], 1)
+        self.assertEqual(data["defects"]["exceptions"], 1)
+        self.assertIsNone(data["verification"])
+        self.assertTrue(data["release_blocked"])
+        for phrase in ("工程自测", "候选修复", "正式独立验证未登记", "性能验证", "仅真机", "延期"):
+            self.assertIn(phrase, output)
+
+    def test_unknown_build_and_human_pause_do_not_invent_progress(self):
+        self.state = sample(status="paused", pause={"kind": "requirements", "reason": "受限内容"})
+        self.action = {"action": "paused", "pause": self.state["pause"]}
+        data, output = self.snapshot(None)
+        self.assertTrue(data.get("needs_user"))
+        self.assertIsNone(data["head_matches_baseline"])
+        self.assertIsNone(data["coverage"]["planned"])
+        self.assertIn("暂无取证", output)
+        self.assertIn("确认需求", output)
+        self.assertFalse(list(self.req.iterdir()))
+
+    def test_failed_release_gate_stays_blocked_after_knowledge_capture(self):
+        self.state.update(status="awaiting-decision", completed=["build-check", "verification", "release-gate"],
+                          history=[event(1, "verification", "pass"), event(2, "release-gate", "fail"),
+                                   event(3, "knowledge-capture", "pass")])
+        self.state["quality"]["verified"] = {"revision": 0, "build": BASE, "passed": 3, "details": "受限内容"}
+        self.action = {"action": "awaiting-decision"}
+        data, output = self.snapshot()
+        self.assertTrue(data.get("release_blocked"))
+        self.assertTrue(data["needs_user"])
+        self.assertEqual(data["verification"]["passed"], 3)
+        self.assertIn("准出未通过", output)
+        self.state["history"][1]["result"] = "pass"
+        self.assertFalse(self.snapshot()[0]["release_blocked"])
+
+    def test_candidate_with_only_revision_and_commit_and_human_restrictions(self):
+        self.state["quality"]["candidate_repairs"] = [{"revision": 0, "commit": HEAD}]
+        self.state["test_policies"] = [{"actor": "human", "rule": "defer", "reason": "受限内容"},
+                                       {"actor": "human", "rule": "clear"}, {"rule": "defer"}]
+        self.assertEqual(flow_reporting.participation(self.state)["human_decisions_recorded"], 2)
+        self.assertIn("候选修复 bbbbbbb", report(self.state))
+        self.assertIn("候选修复 bbbbbbb", self.snapshot()[1])
+
+    def test_runnable_and_running_steps_remain_separate_and_do_not_expose_scope(self):
+        self.state.update(status="paused")
+        self.action = {"action": "paused", "recovery": {
+            "runnable": [{"step": "qa-regression", "owner": "volvra-qa-owner", "scope": ["受限内容"]}],
+            "running": [{"step": "ux-walkthrough", "owner": "volvra-ux-owner", "executor": "受限内容"}]}}
+        data, output = self.snapshot()
+        self.assertEqual(data["running"][0]["step"], "ux-walkthrough")
+        self.assertIn("体验团队", output)
+        self.assertIn("质量团队", output)
+        self.assertIn("待派发", output)
+
+    def test_historical_plan_has_a_denominator_only_when_its_record_matches(self):
+        self.state.update(status="paused", revision=1, build_commit=None,
+                          history=[event(3, "verification", "revised", revision=0, previous_build=BASE)])
+        self.run_case("TC-01", "failed")
+        name = "quality/test-cases.md"
+        text = "".join(f"### TC-0{i} 受限内容\n- 追溯：4.1.1\n- 取证：data\n" for i in (1, 2)).encode()
+        (self.req / name).write_bytes(text)
+        self.state["documents"] = {"records": [{"stage": "test-planning", "result": "pass", "revision": 0,
+                                                 "files": {name: hashlib.sha256(text).hexdigest()}}]}
+        self.assertEqual(self.snapshot()[0]["coverage"]["planned"], 2)
+        (self.req / name).write_bytes(text + b"changed")
+        self.assertIsNone(self.snapshot()[0]["coverage"]["planned"])
+
+    def test_unrecoverable_history_and_deferred_work_remain_blocked(self):
+        self.state.update(status="awaiting-decision", completed=["verification", "release-gate"],
+                          history=[event(2, "release-gate", "pass")])
+        self.state["quality"].update(verified={"revision": 0, "build": BASE, "passed": 3},
+                                     reconciliation={"result": "unrecoverable", "issues": {}, "reason": "受限内容"})
+        self.action = {"action": "awaiting-decision", "test_policies": [{"scope": "真机性能", "rule": "defer"}]}
+        data, output = self.snapshot()
+        self.assertTrue(data["release_blocked"])
+        self.assertIn("历史台账无法恢复", output)
+        self.assertIn("延期测试未完成", output)
+
+    def test_gate_reconciliation_distinguishes_unlinked_cases_and_staged_findings(self):
+        self.state["history"] = [event(2, "verification", "gate-fail")]
+        self.state["quality"]["pending_findings"] = {"D-1": {}}
+        self.action["recovery"] = {"runnable": [{"step": "reconcile", "issues": {"D-1": "P1", "D-2": "P0"},
+                                                 "exception_cases": ["受限内容"]}]}
+        data, output = self.snapshot()
+        self.assertEqual(data["defects"].get("gate_issues"), 2)
+        self.assertEqual(data["defects"]["unregistered"], 1)
+        self.assertEqual(data["defects"]["pending_findings"], 1)
+        self.assertIn("未关联缺陷的失败用例 1 条", output)
+
+    def test_new_author_commit_is_not_an_accepted_build(self):
+        self.state.update(stage="engineering-review", completed=["implementation"], engineering={},
+                          build_commit=HEAD, history=[event(1, "build-check", "pass", commit=BASE),
+                                                      event(2, "verification", "fail", commit=BASE),
+                                                      event(3, "fix", "pass", commit=HEAD)])
+        self.run_case("TC-01", "failed")
+        data, _ = self.snapshot(HEAD)
+        self.assertEqual(data["baseline"], BASE)
+        self.assertFalse(data["head_matches_baseline"])
+        self.assertEqual(data["coverage"]["failed"], 1)
+
+    def test_old_unfinished_support_is_not_listed_as_running_after_a_change(self):
+        self.state["support"] = [{"step": "qa-retest", "task_id": "old", "revision": 0, "commit": BASE,
+                                  "verdict": "running", "executor": "受限内容"}]
+        data, output = self.snapshot(HEAD)
+        self.assertEqual(data["running"], [])
+        self.assertNotIn("进行中", output)
+
+    def test_latest_cancelled_claim_is_not_an_active_or_completed_check(self):
+        task = {"step": "qa-retest", "task_id": "cancel", "revision": 0, "commit": BASE}
+        self.state["support"] = [dict(task, verdict="running"), dict(task, verdict="cancelled")]
+        self.assertEqual(flow_reporting.OUTCOMES.get("cancelled"), "已撤销")
+        data, output = self.snapshot()
+        self.assertEqual(data["running"], [])
+        self.assertEqual(len(data["support"]), 1)
+        self.assertEqual(data["support"][0]["checked"], 0)
+        self.assertIn("已撤销", output)
+
+    def test_physical_only_scope_must_be_rechecked_against_evidence(self):
+        self.state.update(status="awaiting-decision", completed=["verification", "release-gate"],
+                          history=[event(2, "release-gate", "pass")])
+        self.state["quality"]["verified"] = {"revision": 0, "build": BASE, "passed": 1}
+        self.state["test_policies"] = [{"scope": "设备分享", "rule": "physical-only",
+                                        "cases": ["TC-01"], "defects": [], "actor": "human"}]
+        self.action = {"action": "awaiting-decision", "test_policies": self.state["test_policies"]}
+        self.run_case("TC-01", "passed")
+        data, output = self.snapshot()
+        self.assertTrue(data["release_blocked"])
+        self.assertIn("真机验证尚未完成", output)
 
 class ReportingTests(unittest.TestCase):
     def test_revise_preserves_old_failures_and_does_not_recount_carried_ux(self):

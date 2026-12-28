@@ -19,6 +19,10 @@ class GitOps:
     def commit_exists(self, sha):
         return self._run("cat-file", "-e", f"{sha}^{{commit}}").returncode == 0
 
+    def head_commit(self):
+        head = self._run("rev-parse", "--verify", "HEAD^{commit}")
+        return head.stdout.strip() if not head.returncode else None
+
     def descends_from(self, base, commit):
         return self._run("merge-base", "--is-ancestor", base, commit).returncode == 0
 

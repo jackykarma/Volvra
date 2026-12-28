@@ -281,6 +281,9 @@ class FakeGit:
     def current_branch(self):
         return self.branches[-1] if self.branches else "main"
 
+    def head_commit(self):
+        return self.head
+
     def clean_head(self, branch=None, *, validate_branch=None):
         if validate_branch:
             validate_branch(self.current_branch())

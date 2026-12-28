@@ -1,15 +1,390 @@
 """按同一份状态和回执计算流程指标，渲染面向负责人的交付报告。"""
+import hashlib
 import json
+import re
 from collections import Counter
 from datetime import datetime
 
 import defect_tracking
 import engineering_metrics
+import flow_policy
+import flow_reconcile
+import flow_support
 import knowledge_flow
 import qa_evidence
 import quality_feedback
 import red_line_review
 import red_lines
+
+
+STAGES = {
+    "entry": "需求准备", "ux-design": "体验设计", "tech-design": "技术设计", "tech-review": "方案评审",
+    "design-challenge": "质量挑战", "test-planning": "测试规划", "test-case-review": "用例评审",
+    "implementation": "开发", "engineering-review": "独立工程评审", "build-check": "提测检查",
+    "verification": "独立验证", "fix": "缺陷修复", "ux-review": "体验走查", "product-acceptance": "产品验收",
+    "quality-review": "质量交付验收", "release-gate": "准出评估", "knowledge-capture": "经验沉淀",
+}
+OWNERS = {"human": "负责人", "volvra-flow-owner": "总控", "volvra-ux-owner": "体验团队",
+          "volvra-dev-owner": "工程团队", "volvra-qa-owner": "质量团队",
+          "volvra-product-owner": "产品团队", "volvra-data-owner": "数据团队"}
+STEPS = {"reconcile": "缺陷对账", "candidate": "候选修复", "review": "候选独立评审",
+         "ux-walkthrough": "体验走查", "ui-fidelity": "界面还原核对", "qa-regression": "专项回归",
+         "qa-retest": "专项复测"}
+OUTCOMES = {"running": "进行中", "checked": "已核对", "findings": "有发现", "blocked": "受阻", "cancelled": "已撤销",
+            "pending": "待评审", "pass": "评审通过", "fail": "评审未通过", "withdrawn": "已撤回"}
+STATUSES = ("passed", "failed", "unstable", "unverified")
+
+
+def _metadata(req, relative, checksum=None):
+    """进度只读小型 JSON 摘要。原件、媒体和日志由正式门禁核验。"""
+    limit = 512 * 1024
+    try:
+        path = qa_evidence.local(req, relative)
+        if not path.is_file() or path.stat().st_size > limit:
+            return {}
+        with path.open("rb") as stream:
+            raw = stream.read(limit + 1)
+        if len(raw) > limit or (checksum is not None and hashlib.sha256(raw).hexdigest() != checksum):
+            return {}
+        data = json.loads(raw)
+        return data if isinstance(data, dict) else {}
+    except (ValueError, OSError, RecursionError):
+        return {}
+
+
+def _baseline(state):
+    """修订清空当前构建后仍标出上一版的提测基线。"""
+    revision = state.get("revision", 0)
+    # 工程作者一提交就会更新 build_commit，此时新版本可能还没有通过提测检查。
+    if state.get("build_commit") and ("engineering" not in state or "build-check" in state["completed"]):
+        return revision, state["build_commit"]
+    for event in reversed(state.get("history", [])):
+        if event["result"] == "revised":
+            revision = event.get("revision", revision - 1)
+            if event.get("previous_build"):
+                return revision, event["previous_build"]
+        if event["stage"] == "build-check" and event["result"] == "pass" and event.get("commit"):
+            return revision, event["commit"]
+    verified = state.get("quality", {}).get("verified", {})
+    return verified.get("revision"), verified.get("build")
+
+
+def _planned_cases(req, state, revision):
+    plan = state.get("evidence", {}).get("plan")
+    if revision in (None, state.get("revision", 0)):
+        return {case["id"] for case in plan["cases"]} if plan else None
+    records = state.get("documents", {}).get("records", [])
+    latest = next((r for r in reversed(records) if r.get("stage") == "test-planning"
+                   and r.get("result") == "pass" and qa_evidence.PLAN in r.get("files", {})), {})
+    if not plan and latest.get("revision") == revision:
+        try:
+            return {case["id"] for case in flow_support.case_plan(req, state)}
+        except (OSError, ValueError):
+            return None  # 当前文件与旧计划不符时仍可统计已登记的原始记录。
+    return None
+
+
+def _coverage(req, state, revision, build, current, policies):
+    evidence = state.get("evidence", {})
+    planned = _planned_cases(req, state, revision)
+    prefix = f"r{revision}/build-{build}/"
+    latest = {}
+    physical = {p["scope"] for p in policies if p["rule"] == "physical-only"}
+    devices = {}
+    failures = set()
+    count = unreadable = 0
+    for n, (rel, sha) in enumerate(evidence.get("runs", {}).items()):
+        if n < evidence.get("replan_after", 0) or not rel.startswith(prefix):
+            continue
+        match = re.fullmatch(r"(TC-[0-9]+)/run-[0-9]+/result\.json", rel[len(prefix):])
+        if not match or (planned is not None and match[1] not in planned):
+            continue
+        case = match[1]
+        run = _metadata(req, f"{qa_evidence.ROOT}/{rel}", sha)
+        if (run.get("case") != case or run.get("revision") != revision or run.get("build") != build
+                or run.get("status") not in STATUSES):
+            unreadable += 1
+            continue
+        count += 1
+        latest[case] = run["status"]
+        if physical:
+            devices[case] = {k: run.get(k) for k in ("case", "build", "revision", "device_kind")}
+        if run["status"] == "failed":
+            failures.add(case)
+    # 与 qa_evidence.manifest 一致，同一版失败后重试通过仍是不稳定。
+    for case in failures:
+        latest[case] = "unstable" if latest[case] == "passed" else "failed"
+    counts = Counter(latest.values())
+    missing = len(planned - latest.keys()) if planned is not None else None
+    gaps = []
+    if current and physical:
+        gaps = flow_policy.release_gaps(state, {"runs": devices.values(), "cases": [
+            {"id": case, "status": status} for case, status in latest.items()]})
+    return {"revision": revision, "build": build, "current": current, "runs": count, "cases": len(latest),
+            "planned": len(planned) if planned is not None else None, "unreadable": unreadable,
+            "missing": missing, "uncovered": counts["unverified"] + (missing or 0),
+            "physical_gap": bool(physical.intersection(gaps)),
+            **{key: counts[key] for key in STATUSES}}
+
+
+def _gate_issues(req, state, ledger, recovery):
+    """对账结果优先。老流程只读历史中最后一份尚未补正的验证回执，不扫描未提交文件。"""
+    rejected = 0
+    attempts = 0
+    last = None
+    for event in state.get("history", []):
+        if event["stage"] == "verification" and event["result"] in (
+                "gate-fail", "format-error", "pass", "fail", "needs-human"):
+            last = event["result"]
+            attempts += 1
+            rejected += last == "gate-fail"
+    record = ledger.get("reconciliation") or next(
+        (item for item in recovery.get("runnable", []) if item.get("step") == "reconcile"), {})
+    if record.get("issues"):
+        unmatched = 0 if record.get("result") == "restored" else len(record.get("exception_cases", []))
+        return rejected, record["issues"], unmatched
+    if last != "gate-fail":
+        return rejected, {}, 0
+    number = state.get("runs", {}).get("verification", attempts)
+    receipt = _metadata(req, f"flow/receipts/verification-{number}.json")
+    issues = receipt.get("blocking_issues")
+    if receipt.get("stage") != "verification" or receipt.get("attempt") != number or not isinstance(issues, list):
+        return rejected, {}, 0
+    return rejected, {item["id"]: item.get("severity") for item in issues
+                      if isinstance(item, dict) and isinstance(item.get("id"), str)}, 0
+
+
+def _defects(req, state, recovery):
+    ledger = state.get("quality", {})
+    bugs = ledger.get("defects", {})
+    pending = ledger.get("pending_findings", {})
+    statuses = Counter(item["status"] for item in bugs.values())
+    rejected, issues, unmatched = _gate_issues(req, state, ledger, recovery)
+    raw = Counter(level if level in ("P0", "P1", "建议") else "未知"
+                  for key, level in issues.items() if key not in bugs and key not in pending)
+    return {"registered": len(bugs), "open": statuses["open"] + statuses["reopened"],
+            "closed": statuses["closed"], "pending_retest": statuses["pending-retest"],
+            "deferred": statuses["deferred"], "pending_findings": len(pending),
+            "exceptions": len(ledger.get("exceptions", {})), "red_line_gaps": len(ledger.get("red_line_gaps", {})),
+            "gate_failures": rejected, "gate_issues": len(issues), "unmatched_cases": unmatched,
+            "unregistered": sum(raw.values()), "unregistered_by_severity": dict(raw),
+            "reconciliation": ledger.get("reconciliation", {}).get("result")}
+
+
+def _engineering(req, state, revision, build):
+    eng = state.get("engineering", {})
+    results = eng.get("results", {})
+    if not results and build:
+        # 修订会撤销当前自测结果。只查已归档的工程检查摘要，绝不读取 execution.log。
+        results = {}
+        for rel, checksum in eng.get("runs", {}).items():
+            if rel.startswith(f"engineering/evidence/r{revision}-") and rel.endswith("/result.json"):
+                entry = _metadata(req, rel, checksum)
+                if entry.get("commit") == build and entry.get("kind"):
+                    results[entry["kind"]] = entry
+    counts = Counter(item["status"] for item in results.values() if item.get("commit") == build)
+    return {"passed": counts["passed"], "failed": counts["failed"], "build": build}
+
+
+def _task(item):
+    return {"step": item["step"], "owner": item.get("owner", "volvra-flow-owner")}
+
+
+def _tasks_text(items):
+    return "、".join(f"{OWNERS.get(t['owner'], '总控')}负责{STEPS.get(t['step'], '专项任务')}" for t in items)
+
+
+def _next(state, action, recovery, runnable, running):
+    kind = action.get("action", state["status"])
+    owner = action.get("owner") or recovery.get("owner", "volvra-flow-owner")
+    pause = action.get("pause") or state.get("pause") or {}
+    human = bool(recovery.get("needs_answer") or pause.get("kind") or pause.get("needs_answer")
+                 or pause.get("manual") or pause.get("decisions") or kind == "awaiting-decision")
+    if kind == "aborted":
+        return owner, False, "需求已终止，停止执行"
+    if action.get("knowledge_alert"):
+        return owner, human, "核对知识变更对本次交付的影响"
+    if action.get("cancel_support"):
+        return "volvra-flow-owner", False, "核对并撤销已失效的专项任务，再按当前版本派发"
+    if any(item["step"] == "reconcile" for item in runnable):
+        return "volvra-qa-owner", False, "独立核对旧版验证失败回执，保留阻塞范围"
+    if kind == "revision-required":
+        return owner, human, "核对材料差异，恢复误改或修订受影响的范围"
+    if human:
+        return "human", True, {"requirements": "确认需求规格和原型", "style": "选择视觉偏好",
+                               "ux": "确认体验设计"}.get(pause.get("kind"),
+                                "审阅准出建议，决定是否放行" if kind == "awaiting-decision" else "答复暂停事项")
+    if runnable:
+        return "volvra-flow-owner", False, "派发可独立执行的任务"
+    if running:
+        return owner, False, "等专项结果提交后复核缺口"
+    if kind == "paused":
+        return owner, False, {"loop": "核对返工原因和新证据，满足恢复条件后再继续",
+                              "gate": "补正最近一次门禁错误后恢复",
+                              "dependency": "核对受阻依赖，确认可以独立修复的范围"}.get(
+                                  recovery.get("source"), "核对暂停原因和恢复条件")
+    if kind == "prepare" and action.get("project_setup"):
+        return "volvra-flow-owner", False, "按已有进度核对项目接入条件"
+    if kind == "branch-required":
+        return owner, False, "核对需求分支和当前提交"
+    return owner, False, "执行" + STAGES.get(state["stage"], state["stage"])
+
+
+def _blockers(state, defects, coverage, verification, policies):
+    reasons = []
+    if not coverage["current"]:
+        reasons.append("当前提交与提测基线不一致或尚未核实")
+    if any(p["rule"] == "defer" for p in policies):
+        reasons.append("延期测试未完成")
+    if coverage["physical_gap"]:
+        reasons.append("真机验证尚未完成")
+    try:
+        flow_reconcile.check_release(state)
+    except ValueError:
+        reasons.append("历史台账无法恢复，须核对原单及新构建复验结果")
+    if defects["open"] or defects["pending_retest"]:
+        reasons.append("存在未闭合缺陷")
+    if defects["pending_findings"] or defects["exceptions"] or defects["unregistered"] or defects["unmatched_cases"]:
+        reasons.append("验证发现尚待核实")
+    if defects["red_line_gaps"]:
+        reasons.append("红线尚待复验")
+    if coverage["current"] and (coverage["unreadable"] or coverage["failed"] or coverage["unstable"]
+                                or coverage["uncovered"]):
+        reasons.append("当前构建存在失败、取证异常或未覆盖项")
+    if (not verification or not verification["current"] or "verification" not in state["completed"]
+            or any(verification[k] for k in ("failed", "unstable", "unverified"))):
+        reasons.append("正式独立验证尚未通过")
+    gate = next((event for event in reversed(state["history"])
+                 if event["stage"] == "release-gate" and event["result"] in ("pass", "fail")), {})
+    if "release-gate" not in state["completed"] or not gate:
+        reasons.append("待准出评估")
+    elif gate.get("result") == "fail":
+        reasons.append("准出未通过")
+    elif "conditional" in gate.get("conclusions", {}).values():
+        reasons.append("需核对准出条件")
+    if state["status"] != "awaiting-decision":
+        reasons.append("需求已终止" if state["status"] == "aborted" else "交付尚未完成")
+    return reasons
+
+
+def progress(req, state, action, head, stages):
+    """交付快照仅投递汇总和已知操作，不复制回执正文、受限用例、执行人或授权原文。"""
+    ledger = state.get("quality", {})
+    revision, build = _baseline(state)
+    matches = head == build if head and build else None
+    current = bool(matches and revision == state.get("revision", 0) and state.get("build_commit") == build)
+    recovery = action.get("recovery", {})
+    runnable = [_task(item) for item in recovery.get("runnable", [])]
+    tasks = {item["task_id"]: item for item in state.get("support", [])}
+    active = [t for t in recovery.get("running", [])
+              if tasks.get(t.get("task_id"), {}).get("verdict", "running") == "running"]
+    running = [_task(item) for item in active]
+    active_ids = {t.get("task_id") for t in active}
+    owner, human, step = _next(state, action, recovery, runnable, running)
+    support = [{"step": t["step"], "revision": t["revision"], "commit": t["commit"], "verdict": t["verdict"],
+                "checked": len(t.get("checked", [])), "gaps": len(t.get("gaps", []))}
+               for key, t in tasks.items() if t["verdict"] != "running" or key in active_ids]
+    candidates = [{"revision": batch["revision"], "commit": batch["commit"], "fixes": len(batch.get("fixes", [])),
+                   "review": batch.get("review", {}).get("verdict", "pending")}
+                  for batch in ledger.get("candidate_repairs", [])]
+    verification = None
+    if verified := ledger.get("verified"):
+        audit = ledger.get("reconciliation", {})
+        verification = {"build": verified["build"], "revision": verified["revision"],
+                        "recovered": audit.get("result") == "restored" and
+                                     (audit.get("revision"), audit.get("build")) == (verified["revision"], verified["build"]),
+                        "current": current and (revision, build) == (verified["revision"], verified["build"]),
+                        **{key: verified.get(key, 0) for key in STATUSES}}
+    policies = [{"scope": p["scope"], "rule": p["rule"]} for p in action.get("test_policies", [])]
+    coverage = _coverage(req, state, revision, build, current, policies)
+    defects = _defects(req, state, recovery)
+    blockers = _blockers(state, defects, coverage, verification, policies)
+    return {
+        "requirement_id": state["requirement_id"], "revision": state.get("revision", 0),
+        "stage": state["stage"], "status": state["status"],
+        "completed": [stage for stage in stages if stage in state["completed"]],
+        "pending": [stage for stage in stages if stage not in state["completed"]],
+        "head": head, "baseline": build, "baseline_revision": revision, "head_matches_baseline": matches,
+        "owner": owner, "needs_user": human, "next_step": step, "running": running, "runnable": runnable,
+        "test_policies": policies,
+        "support": support, "engineering": _engineering(req, state, revision, build), "candidates": candidates,
+        "coverage": coverage, "verification": verification, "defects": defects,
+        "release_blocked": bool(blockers), "blockers": blockers,
+    }
+
+
+def _results(row):
+    return f"通过 {row['passed']}、失败 {row['failed']}、不稳定 {row['unstable']}、未验证 {row['unverified']}"
+
+
+def progress_markdown(progress):
+    """与 next 和 report 共用同一份快照。"""
+    p = progress
+    owner = OWNERS.get(p["owner"], "总控")
+    stage = STAGES.get(p["stage"], p["stage"])
+    status = {"preparing": "准备中", "running": "执行中", "paused": "已暂停", "awaiting-decision": "待负责人决定",
+              "aborted": "已终止"}.get(p["status"], p["status"])
+    lines = [
+        f"# 交付进度 · {p['requirement_id']}", "",
+        f"R{p['revision']} · {stage} · {status}。{'需要用户答复' if p['needs_user'] else '当前无需用户答复'}。",
+        f"下一步由{owner}{p['next_step']}。" if p["status"] != "aborted" else "需求已终止，停止执行。",
+    ]
+    if p["running"]:
+        lines.append("- 正在执行　" + _tasks_text(p["running"]))
+    if p["runnable"]:
+        lines.append("- 待派发　" + _tasks_text(p["runnable"]))
+    for key, label in (("completed", "已完成"), ("pending", "待完成")):
+        lines.append(f"- {label} {len(p[key])} 项　" + "、".join(STAGES.get(s, s) for s in p[key]))
+    baseline = f"R{p['baseline_revision']} {p['baseline'][:7]}" if p["baseline"] else "未登记"
+    match = {True: "一致", False: "不一致", None: "无法比较"}[p["head_matches_baseline"]]
+    lines += ["", "## 构建与验收", "",
+              f"- 当前提交 {(p['head'] or '未知')[:7]}，提测基线 {baseline}，两者{match}。"]
+    eng = p["engineering"]
+    lines.append(f"- 基线工程自测通过 {eng['passed']} 项、失败 {eng['failed']} 项。"
+                 if eng["passed"] + eng["failed"] else "- 工程自测未登记。")
+    for batch in p["candidates"]:
+        count = f"涉及 {batch['fixes']} 单" if batch["fixes"] else "未登记单数"
+        lines.append(f"- 候选修复 {batch['commit'][:7]} {count}，"
+                     f"{OUTCOMES[batch['review']]}。关单仍以正式独立复验为准。")
+    raw = p["coverage"]
+    if raw["runs"] or raw["planned"] is not None:
+        scope = "当前" if raw["current"] else "历史或待核对的"
+        planned = f"计划 {raw['planned']} 条" if raw["planned"] is not None else "计划总数未知"
+        missing = f"未覆盖 {raw['uncovered']} 条，其中未执行 {raw['missing']} 条" if raw["planned"] is not None else (
+            f"已登记用例中未覆盖 {raw['uncovered']} 条")
+        lines.append(f"- {scope}原始取证（{planned}）共 {raw['runs']} 次，去重后 {raw['cases']} 条用例。"
+                     f"{_results(raw)}。{missing}。")
+    else:
+        lines.append("- 暂无取证记录，覆盖范围未知。")
+    if raw["unreadable"]:
+        lines.append(f"- {raw['unreadable']} 份取证摘要无法核对，未计入结果。")
+    if verified := p["verification"]:
+        scope = "当前" if verified["current"] else "历史"
+        label = "补核的历史失败回执" if verified["recovered"] else scope + "正式独立验证"
+        lines.append(f"- {label}（R{verified['revision']} {verified['build'][:7]}）{_results(verified)}。")
+    else:
+        lines.append("- 正式独立验证未登记。")
+    for item in p["support"]:
+        row = f"- {STEPS[item['step']]}（R{item['revision']} {item['commit'][:7]}）{OUTCOMES[item['verdict']]}"
+        if item["verdict"] not in ("running", "cancelled"):
+            row += f"，已核对 {item['checked']} 项、缺口 {item['gaps']} 项"
+        lines.append(row + "。")
+    if p["support"]:
+        lines.append("- 专项检查不能替代正式独立复验。")
+    for policy in p["test_policies"]:
+        lines.append(f"- {policy['scope']}（{'仅真机' if policy['rule'] == 'physical-only' else '延期'}）")
+    bugs = p["defects"]
+    severity = "、".join(f"{k} {v} 项" for k, v in sorted(bugs["unregistered_by_severity"].items()))
+    lines += ["", "## 缺陷与准出", "",
+              f"- 正式登记 {bugs['registered']} 单，待修复 {bugs['open']}、待复验 {bugs['pending_retest']}、"
+              f"已关闭 {bugs['closed']}、已延期 {bugs['deferred']}。",
+              f"- 验证回执被门禁拒绝 {bugs['gate_failures']} 次。待核实发现 {bugs['pending_findings']} 项，"
+              f"未登记 {bugs['unregistered']} 项" + (f"（{severity}）。" if severity else "。"),
+              f"- 未关联缺陷的失败用例 {bugs['unmatched_cases']} 条，待核实用例 {bugs['exceptions']} 条，"
+              f"红线复验缺口 {bugs['red_line_gaps']} 项。",
+              "- " + ("发布受阻。" + "、".join(p["blockers"]) + "。" if p["release_blocked"]
+                      else "准出评估通过，放行仍由负责人决定。")]
+    return "\n".join(lines)
 
 
 def parse_time(text):
@@ -55,6 +430,7 @@ def participation(state):
     waits = Counter()
     resumes = Counter()
     decisions = Counter(item["actor"] for item in state.get("intake", []))
+    decisions["human"] += sum(row.get("actor") == "human" for row in state.get("test_policies", []))
     for prev, cur in zip(history, history[1:]):
         seconds = (parse_time(cur["at"]) - parse_time(prev["at"])).total_seconds()
         if cur["result"] != "resumed":
@@ -109,7 +485,7 @@ def metrics(state, receipts):
                        blocked_fixes=sorted(ledger.get("blocked_fixes", {})),
                        red_line_gaps=ledger.get("red_line_gaps", {}),
                        candidate_batches=[{"commit": batch["commit"], "revision": batch["revision"],
-                                           "ids": [item["id"] for item in batch["fixes"]],
+                                           "ids": [item["id"] for item in batch.get("fixes", [])],
                                            "review": batch.get("review", {}).get("verdict", "pending")}
                                           for batch in ledger.get("candidate_repairs", [])])
     if state.get("quality", {}).get("feedback"):

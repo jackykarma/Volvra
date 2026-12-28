@@ -74,7 +74,10 @@ python delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--auto] 
 1. 运行 `python delivery-flow/scripts/flow.py next <需求标识>`。只有 `run-stage` 才执行阶段。有 `target_branch` 时一并交给执行者。收到 `branch-required` 时先按 `reason` 核对并恢复分支，重跑 `next`，核对提交后再沿用原轮次。
 2. 若有 `knowledge`，原样执行 `knowledge.command` 生成上下文包。命令失败时按下文暂停。不要改版本、领域或自行挑选知识。仅质量任务可读受限内容，调度时只传文件路径。发现新模块后在 `knowledge.scope` 指定的文件里补充模块、符号或路径，重跑原命令。`missing_required` 非空时停止派发，先补齐必需依据。
 3. 按下文的执行方式完成阶段。无论由谁执行，收到回执后都要运行 `python delivery-flow/scripts/flow.py complete <需求标识> <阶段名>`。请求人工决定的回执也要提交。
-4. 根据脚本返回的 `next` 重复以上步骤，直到暂停或结束。门禁报错且仍为 `run-stage` 时，原样传递 `errors`，按新的 `attempt`、`receipt` 和 `execution` 补齐。校验成功也可能打回或暂停。命令本身失败且没有 `next` 时，报告错误，先排除原因再查状态。
+4. 每交回一项结果都检查 `next.progress`、`continuation` 和可执行工作。门禁报错且仍为 `run-stage` 时，原样传递 `errors`，按新的 `attempt`、`receipt` 和 `execution` 补齐。命令本身失败且没有 `next` 时，先排除原因再查状态。
+5. 全自动模式按[暂停与独立工作](../../../docs/design/paused-work.md)持续调度。`continue` 直接执行已授权的工作，`wait-for-results` 收齐在办结果，`resolve` 先处理失效任务和基线差异。单项完成时不要以建议下一步结束。只有需求交付结束、用户要求停止、确需人决定或没有可继续的工作时才停。每个阶段结束或暂停时简报当前提交、正式验收范围、缺口、受阻原因及接下来正在执行的工作，附 `flow/progress.md`。
+
+用户指定某项延期或仅限真机时，按 `test-policy` 登记范围和编号。尚无用例时先登记范围，收到 `bind_test_scopes` 后由质量团队按原意映射编号，总控提交 `bind`。继续旧需求时核对已经明确的答复，补录遗漏的限制，不再请用户确认。每次派发先核对 `test_policies`，只转交适用的限制。测试条件变化时先停下受影响的操作，按新队列重新派发。不得将延期解释为删减需求、授权或放行。
 
 ### 知识复核
 
@@ -130,7 +133,7 @@ python delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--auto] 
 
 ### 确认、修订和异常
 
-- `action=paused` 时先读 `recovery`。有 `runnable` 就在本次授权内按步骤派发，不等人说“继续”。仅将该任务、适用授权、脱敏缺陷单和列出的输入交给工程。工程判断有依赖时保留阻塞。按 `docs/design/quality-gates.md` 用 `flow.py repair-batch <需求标识> --file <候选或评审回执>` 登记，再读 `next`。候选提交不改变主阶段，不能替代修订后的正式实现、工程评审、提测和独立复验。
+- 暂停时先读 `recovery`，按[专项回执说明](../../../docs/design/paused-work.md)处理 `runnable`。先派独立 QA 核对 `reconcile`。工程只接收 `candidate`、`review` 及适用的脱敏材料，用 `repair-batch` 登记。其余专项各用新的独立会话，通过 `support` 领取和交回，盲测不传操作路径。设备独占期间先做离线回归和原始反例复核。读取 `running` 防止重复派发。所有专项都保留原阶段、提测和发布门禁。
 - 基线变化或候选修复失效时，若有 `next.withdraw_candidate`，核对提交后补充撤回原因 `reason`，通过同一 `repair-batch` 命令留档。撤回不改变代码。先处理原暂停原因，再按 `next` 要求修订。
 - `recovery.needs_answer=false` 时按 `owner` 和 `resume_when` 自主排除原因。有新依据后用 `resume --decision` 记录处理办法，不能把自动恢复当成人工授权。没有可执行工作时说明阻塞范围、已有证据、解除条件和是否仍需答复，不重复询问已决定的选项，不重置次数空跑。手动停止、授权未决、环境风险和知识告警仍按其原有边界处理。
 

@@ -204,12 +204,14 @@ PRD 中每条要求验收的条款都要有明确结果，“未验证”也要�
 | `flow.py complete <需求标识> <阶段>` | 执行门禁检查，根据结果推进、打回或暂停；检查不通过时返回非零退出码并列出原因 |
 | `flow.py intake <需求标识> --key <事项> --decision <文件> [--actor human或auto]` | 记录本次[授权、范围和决定来源](flow-intake.md)，不替代固定确认 |
 | `flow.py repair-batch <需求标识> --file <文件>` | 仅按暂停任务登记[候选修复与独立复核](quality-gates.md)，主流程继续阻止放行 |
+| `flow.py support <需求标识> --file <文件>` | [核对旧回执、领取和交回独立检查](paused-work.md)。全自动模式每次读 `continuation` 和 `recovery` 继续调度 |
+| `flow.py test-policy <需求标识> --file <文件>` | [记录按范围生效的延期、真机限制和解除决定](paused-work.md) |
 | `flow.py pause <需求标识> --reason <原因>` | 缺少输入或执行环境不具备时暂停 |
 | `flow.py resume <需求标识> [--confirm <类型>] --decision <决定文件>` | 按暂停类型恢复，UTF-8 答复追加到 `flow/decisions.md` |
 | `flow.py revise <需求标识> <目标> --reason <原因>` | 修订需求、体验或技术方案，作废受影响的结果，保留原档案 |
 | `flow.py engineering-check <需求标识> --kind <检查项> --environment <环境> -- <命令及参数>` | 在独立副本中执行已登记的单项检查，保存退出码和原始日志 |
 | `flow.py status <需求标识>` | 输出当前状态和历史 |
-| `flow.py report <需求标识>` | 列出当前交付文件、指标、阶段历史、跳过的技能和人工决定 |
+| `flow.py report <需求标识>` | 汇总当前提交、验收覆盖、未完成阶段、受阻项和下一步，附交付文件、指标、阶段历史与人工决定。`next` 同时更新 `flow/progress.md` |
 | `flow.py history <需求标识> [--path <相对路径>]` | 查询文档记录编号、修订号、交付阶段、轮次、结论和文件摘要 |
 | `flow.py restore <需求标识> <记录编号> --output <新目录> [--path <相对路径>]` | 校验并导出指定记录，保留当前文件与流程状态 |
 | `flow.py metrics <需求标识>` | 输出 JSON 格式的需求指标：总耗时、人工等待、各阶段耗时、门禁不通过与打回次数、暂停次数、人工决定数、一次通过率 |

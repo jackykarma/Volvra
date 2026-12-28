@@ -28,6 +28,17 @@ def pause_source(state):
     return "unknown"
 
 
+def held_defects(state):
+    ledger = state["quality"]
+    blocked = set(ledger.get("blocked_fixes", {}))
+    blocked.update(ledger.get("reconciliation", {}).get("refuted_defects", []))
+    for record in state.get("technical_decisions", {}).get("decisions", []):
+        for item in record["updates"]:
+            if item["result"] == "refuted":
+                blocked.update(item.get("defects", []))
+    return blocked
+
+
 def recovery(state):
     pause = state["pause"]
     stage = state["stage"]
@@ -60,11 +71,14 @@ def recovery(state):
     if not active:
         return result
     # 技术决定已被反例推翻的关联缺陷须先重审。其余仍由工程核对代码依赖与授权。
-    blocked = set(ledger.get("blocked_fixes", {}))
-    for record in state.get("technical_decisions", {}).get("decisions", []):
-        for item in record["updates"]:
-            if item["result"] == "refuted":
-                blocked.update(item.get("defects", []))
+    blocked = held_defects(state)
+    if latest and latest["revision"] == state["revision"]:
+        blocked.update(item["id"] for item in latest.get("blocked_fixes", []))
+    if ledger.get("reconciliation", {}).get("result") == "unrecoverable":
+        return result
+    holds = ledger.get("candidate_holds", [])
+    if holds and holds[-1]["revision"] == state["revision"]:
+        blocked.update(holds[-1]["ids"])
     eligible = sorted(set(active) - blocked)
     result.update(scope="tech-design", owner="volvra-dev-owner", release_blocked=True)
     common = {"guide": GUIDE, "owner": "volvra-dev-owner", "execution": "subagent", "inputs": [defect_tracking.REPORT],
@@ -74,12 +88,16 @@ def recovery(state):
                                     "fix_ids": [item["id"] for item in latest["fixes"]],
                                     "must_hold": [item["id"] for item in latest["blocked_fixes"]],
                                     "skill": "volvra-engineering-code-review", "isolation": True})
-    elif eligible and not (latest and latest["revision"] == state["revision"]):
+    elif eligible and (not latest or latest["revision"] != state["revision"]
+                       or (latest["review"]["verdict"] == "fail" and
+                           sum(b["revision"] == state["revision"] for b in batches) < 3)):
         previous = ledger.get("verified", {}).get("build")
         if previous:
             result["runnable"].append({**common, "step": "candidate", "base": previous,
                                         "skill": "volvra-bug-fixing",
                                         "eligible": eligible, "must_hold": sorted(set(active) - set(eligible))})
+            if latest and latest["revision"] == state["revision"]:
+                result["runnable"][-1]["previous_review"] = latest["review"]
     return result
 
 
@@ -115,11 +133,23 @@ def submit(state, data, git, now):
             or commit != engineering_quality.checked_head(state, git)):
         raise ValueError("候选提交必须是当前需求分支干净工作区的完整 HEAD")
     name = engineering_quality.executor(data)
+    if (any(item["executor"] == name for item in state.get("support", []))
+            or state["quality"].get("reconciliation", {}).get("executor") == name):
+        raise ValueError("专项检查者不能兼任工程修复或候选评审")
     eng = state["engineering"]
     ledger = state["quality"]
     batches = ledger.setdefault("candidate_repairs", [])
     if task["step"] == "candidate":
         base = task["base"]
+        if data.get("verdict") == "blocked":
+            reason = data.get("reason")
+            if (data.get("base") != base or not meaningful(reason) or reason.strip() == "无"
+                    or data.get("fixes") or not meaningful(data.get("unblock"))):
+                raise ValueError("无法独立修复时须给出原基线、受阻原因和解除条件")
+            ledger.setdefault("candidate_holds", []).append({
+                "revision": state["revision"], "commit": commit, "executor": name, "at": now,
+                "ids": task["eligible"], "reason": reason, "unblock": data["unblock"]})
+            return
         if (data.get("base") != base or commit == base or not git.descends_from(base, commit)
                 or any(batch["commit"] == commit for batch in batches)):
             raise ValueError("须提交基于原验收构建的新候选版本")

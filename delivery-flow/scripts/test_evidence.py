@@ -227,3 +227,10 @@ class EvidenceTest(FlowCase):
         self.advance("implementation")
         self.assertNotIn("evidence", self.action())
         self.assertTrue(self.verify("4.1.1 通过\n4.1.2 通过")[0])
+        self.flow.test_policy(RID, {"actor": "human", "scope": "性能", "rule": "defer",
+                                    "cases": ["TC-01"], "reason": "等待环境"})
+        self.assertTrue(self.advance("product-acceptance")[0])
+        files = {"quality/volvra-release-gate.md": "准出建议：建议放行\n绑定 {c7}"}
+        ok, errors, _ = self.advance("release-gate", files=files)
+        self.assertFalse(ok)
+        self.assertIn("测试限制", str(errors))

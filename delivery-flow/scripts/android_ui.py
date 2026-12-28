@@ -131,6 +131,7 @@ class Device:
             raise ValueError("Android 设备参数或前台应用包名无效")
         self.root = root
         self.kind = None
+        self.physical_only = False
         self.path = project_tools.find_external(root, "adb")
         self.adb = [self.path, "-s", serial] if self.path and serial != "auto" else None
         self.package = package
@@ -153,6 +154,8 @@ class Device:
         self.guard()
         if not self.kind:
             self.kind = _kind(self.adb, self.serial)
+        if self.physical_only and self.kind != "physical":
+            raise ValueError("本项仅限真机，已停止操作，保留未验证")
 
     def tree(self):
         """使用设备自带的 UI Automator。层级只在内存中解析，不导入证据。"""

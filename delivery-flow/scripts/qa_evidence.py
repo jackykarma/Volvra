@@ -13,6 +13,7 @@ from evidence_capture import capture, probe_capture
 from evidence_media import check_media
 from evidence_report import render
 from flow_intake import DEVICE_POLICY
+import flow_policy
 import quality_gates
 import red_lines
 
@@ -298,6 +299,7 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
             raise ValueError("此用例要求录屏，请在 --exec 前提供 --record")
     elif status not in ("passed", "failed", "unverified") or android or record:
         raise ValueError("导入记录须指定 --status，执行用例须指定 --exec 或 Android 的 --ui-plan")
+    flow_policy.check_capture(state, case, status, device)
     root = local(req, ROOT)
     revision = state["revision"]
     index = state["evidence"]["runs"]
@@ -385,6 +387,11 @@ def manifest(req, state, *, verify=True):
     root = local(req, ROOT)
     cases = check_plan(req, state)
     build, revision = state["build_commit"], state["revision"]
+    audit = state.get("quality", {}).get("reconciliation", {})
+    gaps = {}
+    if (audit.get("result") == "unrecoverable" and audit.get("issues") and "required_cases" in audit
+            and revision > audit["revision"] and build and build != audit["build"]):
+        gaps = audit.get("missing_files", {})
     runs = []
     current = {c["id"]: [] for c in cases}
     if verify and (pending := interrupted(root, state["evidence"]["runs"])):
@@ -394,11 +401,28 @@ def manifest(req, state, *, verify=True):
         if not path.is_file() or digest(path) != checksum:
             raise ValueError(f"执行记录缺失或已改变 {rel}")
         run = json.loads(path.read_text(encoding="utf-8"))
-        if verify:
+        # 旧版核对只可解释当时缺失的附件，不能豁免执行摘要、已找回的原件或新缺口。
+        historical = gaps and (run["revision"], run["build"]) == (audit["revision"], audit["build"])
+        if verify or historical:
+            missing = []
             for item in run["files"]:
+                gap = gaps.get(item["path"]) if historical else None
+                if not verify and not gap:
+                    continue
                 file = local(root, item["path"])
+                if gap and gap == {"sha256": item["sha256"], "run": rel,
+                                   "run_sha256": checksum, "case": run["case"]}:
+                    try:
+                        file.stat()
+                    except FileNotFoundError:
+                        missing.append(item)
+                        continue
                 if not file.is_file() or digest(file) != item["sha256"]:
                     raise ValueError(f"原始证据缺失或已改变 {item['path']}")
+            if missing:
+                run["missing_files"] = missing
+                run["files"] = [item for item in run["files"] if item not in missing]
+                run["summary"] += "（历史附件缺失，已登记：" + "、".join(f["path"] for f in missing) + "）"
         run["files"].append({"kind": "result", "path": rel, "sha256": checksum})
         runs.append(run)
         if position < state["evidence"].get("replan_after", 0):

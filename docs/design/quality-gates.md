@@ -117,7 +117,7 @@
 
 ### 技术方案返工超限时的候选修复
 
-全自动流程因技术方案返工超限而暂停时，先读 `next.recovery`。只有 `runnable` 列出任务，才可在本次授权和既有工程约束内执行。每轮修订最多登记一批候选。主流程仍暂停，提测构建和正式缺陷状态保持不变。
+全自动流程因技术方案返工超限而暂停时，先读 `next.recovery`。只执行 `runnable` 列出的已授权任务。每轮修订先登记一批候选。评审打回时对照 `previous_review` 修复，继承此前的受阻项，最多补交两次。主流程仍暂停，提测构建和正式缺陷状态保持不变。旧回执补核、独立检查和测试限制见[暂停期间的独立工作](paused-work.md)。
 
 用 `python delivery-flow/scripts/flow.py repair-batch <需求标识> --file <回执文件>` 逐步登记。每次登记后再读 `next`。回执是 JSON 对象，`revision` 取派发值，`commit` 用需求分支干净工作区的完整提交号。
 
@@ -125,6 +125,7 @@
 | --- | --- |
 | `step=candidate` | 填 `executor`、原验收构建 `base`、`commit`、`revision`。在 `independence` 说明适用授权和代码依赖。先复现失败，再修复并复测。提交须继承原构建。只从 `eligible` 选取能独立完成的项目写入 `fixes`。其余项目含 `must_hold` 全部填入 `blocked_fixes` |
 | `step=review` | 新的独立工程评审者核对同一提交和原反例。填 `executor`、`isolation=isolated`、`commit`、`revision`、`verdict`（`pass` 或 `fail`）和具体依据 `evidence` |
+| `step=candidate` 且全部受阻 | 沿用 `executor`、`base`、`commit`、`revision`，填 `verdict=blocked`、`reason` 和 `unblock`。不得虚构修复或为此创建空提交 |
 | `step=withdraw` | 基线变化或候选不再适用时，复制 `next.withdraw_candidate` 对象并补充 `reason`。只能撤回本轮尚未评审的提交。脚本保留记录，不回滚代码 |
 
 候选评审完成或撤回后，仍按原暂停原因和解除条件恢复。评审失败或已撤回的提交不能直接提测。正式实现时重新确认代码和测试，按工程门禁提供真实的失败与通过记录，再做简化、自审、独立工程评审、提测和质量复验。不得把候选评审当作正式评审或补写不存在的失败证据。
