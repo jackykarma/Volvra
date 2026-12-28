@@ -5,6 +5,8 @@ description: PRD 撰写。根据需求材料写出带条款编号、可交给工
 
 # PRD 撰写
 
+新建界面需求按 `docs/design/page-fidelity.md` 同步写 `product-intent.json`。用户给定的入口、数据源、控件顺序和关键行为不能在改写中丢失。拆开同一页面的不同真实路径，标明原文与条款，逐条说明假设影响。
+
 PRD 的用途是让不在场的人照着它做出想要的东西，并判断做得对不对。读者是工程、设计、测试和 AI 智能体，他们拿不到你脑子里的背景，也通常不会主动提问，会直接按自己的理解动手。所以写 PRD 的核心工作是找出“两个人读完会做出不同结果”的地方，并逐个处理。
 
 合格标准见 `teams/product-design/standards/spec-standard.md`（下称“标准”），判定依据见 `teams/product-design/deepthinking/05-what-makes-a-good-spec.md`。动笔前先读标准。

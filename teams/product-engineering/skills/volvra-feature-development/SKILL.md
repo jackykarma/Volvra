@@ -5,6 +5,8 @@ description: 功能开发。按已确认的技术方案实现功能：按用户�
 
 # 功能开发
 
+涉及界面时，编码前打开原始 PRD 与渲染后的设计图，核对入口、数据来源、组件分组、顺序和主路径。每完成一页就从实际应用操作到该页，截取窗口与原稿并排核对。逐项修正偏差并复测，再交下一页。收到 `fidelity` 时按 `docs/design/page-fidelity.md` 写 `page_checks`，绑定最终构建并重验受变更影响的页面。
+
 实现要回答一个问题：交出去的代码是否兑现了方案和 Spec 约定的每一条行为，并且能用测试证明？
 
 合格标准见 `teams/product-engineering/standards/coding-and-test-standard.md`（下称“标准”）。判定依据见 `deepthinking/01-what-makes-good-engineering.md`。

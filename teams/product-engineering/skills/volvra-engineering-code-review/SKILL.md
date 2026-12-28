@@ -5,6 +5,8 @@ description: 在 engineering-review 阶段独立评审实现或修复提交，�
 
 # 独立工程代码评审
 
+有界面时先从原始 PRD 和实际渲染图独立列出每页预期和反例，再沿运行入口核对实现与代码分支。检查真实数据路径是否绕开已验组件。收到 `fidelity` 时按 `docs/design/page-fidelity.md` 写逐页 `page_checks`。主路径、工具顺序、页面层级与原稿冲突应打回。
+
 每轮由总控派发给未参与设计、方案评审和挑战、实现、修复、自审或前轮工程代码评审的独立评审者。使用全新上下文，不继承作者对话，不接收作者自评、预期结论或 QA 结论。禁止作者换名签字，禁止用 QA 的 `volvra-independent-code-review` 或方案的 `volvra-tech-design-review` 代签。不能隔离时交回总控，报告 `needs-human`，不声称已隔离。
 
 只读本轮派发的输入、待评提交相对基准的差异、关联源码、测试与可核实的证据。读 `teams/product-engineering/standards/coding-and-test-standard.md`，修复另读 `teams/product-engineering/standards/fix-and-merge-standard.md`。仅写本阶段报告和回执，不改实现、测试或设计，不替 QA 判定缺陷或关单。

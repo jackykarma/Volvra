@@ -5,6 +5,8 @@ description: 编写技术方案、实现方案或比较技术选型。按新项�
 
 # 技术方案
 
+收到 `fidelity` 时按 `docs/design/page-fidelity.md` 逐页把原始条款、设计位置、真实入口映射到实现模块和反例，写入 `page_checks`。优先复用正式组件，在数据层适配来源。不同数据来源不得擅自改变交互。
+
 开始前读 `teams/product-engineering/standards/tech-design-standard.md`（下称“标准”）。评审者应能在编码前核实每个关键决定的依据、代价和推翻条件，实施者应知道哪些行为必须保持、何时停止。
 
 ## 输入与输出

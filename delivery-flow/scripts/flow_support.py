@@ -6,6 +6,7 @@ import defect_tracking
 import engineering_quality
 import flow_policy
 import flow_recovery
+import page_fidelity
 import qa_evidence
 from engineering_metrics import specific
 
@@ -42,7 +43,7 @@ def case_plan(req, state):
     path = qa_evidence.local(req, qa_evidence.PLAN)
     if not path.is_file() or qa_evidence.digest(path) != checksum:
         raise ValueError("原用例文件与已交付版本不符，暂不派发用例回归")
-    return qa_evidence.read_cases(path)
+    return qa_evidence.read_cases(path, pages=state["flags"].get("page_ids"))
 
 
 def _key(item):
@@ -71,16 +72,26 @@ def _scopes(req, state, recovery):
             physical.update(row["cases"])
             phones.update(row["defects"])
     recovery.update(held_defects=sorted(held), excluded_cases=sorted(excluded))
+    try:
+        plan = case_plan(req, state)
+    except (OSError, ValueError) as exc:
+        recovery.setdefault("gaps", []).append(str(exc))
+        plan = []
     if state["flags"].get("has_ui") and "ux-design" in state["completed"]:
         yield "ux-walkthrough", ["first-use"], [], []
         design = state.get("baselines", {}).get("ux", {}).get("hashes", {})
         if design:
-            yield "ui-fidelity", ["all-screens"], sorted(design), []
-    try:
-        cases = {case["id"] for case in case_plan(req, state)}
-    except (OSError, ValueError) as exc:
-        recovery.setdefault("gaps", []).append(str(exc))
-        cases = set()
+            pages = state["flags"].get("page_ids")
+            inputs = sorted(design)
+            if pages:
+                inputs += sorted(state["baselines"]["requirements"]["hashes"])
+                inputs += sorted(state["baselines"]["sources"]["hashes"])
+            restricted = {c["page_id"] for c in plan if "page_id" in c and c["id"] in excluded}
+            phones_only = {c["page_id"] for c in plan if "page_id" in c and c["id"] in physical}
+            scope = [key for key in (pages or ["all-screens"]) if key not in restricted]
+            if scope and not (pages and not plan and (excluded or physical)):
+                yield "ui-fidelity", scope, inputs, sorted(phones_only.intersection(scope))
+    cases = {case["id"] for case in plan}
     if cases - excluded:
         yield "qa-regression", sorted(cases - excluded), ["prd.md", qa_evidence.PLAN], sorted(physical & cases - excluded)
     active = defect_tracking.pending(bugs, "open", "reopened", "pending-retest")
@@ -119,6 +130,9 @@ def dispatch(req, state, recovery, head):
     for step, scope, inputs, physical in _scopes(req, state, recovery):
         task = {"step": step, "revision": state["revision"], "commit": head, "baseline": baseline,
                 "scope": scope, "inputs": inputs, "physical_only": physical}
+        if step == "ui-fidelity" and state["flags"].get("page_ids"):
+            task["fidelity"] = {"guide": page_fidelity.GUIDE, "intent": page_fidelity.INTENT,
+                                "contract": page_fidelity.CONTRACT, "findings_field": "findings"}
         if step in ("qa-regression", "qa-retest"):
             task.update(excluded_cases=recovery["excluded_cases"], held_defects=recovery["held_defects"])
         # 约束改变、重新修订或换提交立即使旧任务失效。盲测任务不传设计稿、用例或缺陷细节。
@@ -193,6 +207,8 @@ def submit(req, state, recovery, data, now):
             raise ValueError("缺少指定路径的专项报告")
         record.update(report=task["report"], sha256=qa_evidence.digest(path), summary=data["summary"],
                       checked=checked, gaps=gaps, device_kind=data.get("device_kind"))
+        if task["step"] == "ui-fidelity" and state["flags"].get("page_ids") and verdict == "findings":
+            page_fidelity.register(state, data, record)
     state.setdefault("support", []).append(record)
 
 

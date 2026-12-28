@@ -10,6 +10,7 @@ import engineering_metrics
 import flow_policy
 import flow_reconcile
 import flow_support
+import page_fidelity
 import knowledge_flow
 import qa_evidence
 import quality_feedback
@@ -164,7 +165,7 @@ def _defects(req, state, recovery):
                   for key, level in issues.items() if key not in bugs and key not in pending)
     return {"registered": len(bugs), "open": statuses["open"] + statuses["reopened"],
             "closed": statuses["closed"], "pending_retest": statuses["pending-retest"],
-            "deferred": statuses["deferred"], "pending_findings": len(pending),
+            "deferred": statuses["deferred"], "pending_findings": len(pending) + len(page_fidelity.pending(state)),
             "exceptions": len(ledger.get("exceptions", {})), "red_line_gaps": len(ledger.get("red_line_gaps", {})),
             "gate_failures": rejected, "gate_issues": len(issues), "unmatched_cases": unmatched,
             "unregistered": sum(raw.values()), "unregistered_by_severity": dict(raw),
@@ -480,7 +481,7 @@ def metrics(state, receipts):
         ledger = state["quality"]
         quality = defect_tracking.metrics(state)
         quality.update(registered_defects=len(ledger["defects"]),
-                       pending_findings=len(ledger.get("pending_findings", {})),
+                       pending_findings=len(ledger.get("pending_findings", {})) + len(page_fidelity.pending(state)),
                        exceptions=len(ledger.get("exceptions", {})),
                        blocked_fixes=sorted(ledger.get("blocked_fixes", {})),
                        red_line_gaps=ledger.get("red_line_gaps", {}),
@@ -591,6 +592,8 @@ def report(state, receipts, documents, decisions):
                      f"不稳定 {verified.get('unstable', 0)}，未验证 {verified.get('unverified', 0)}")
     if state["flags"].get("motion_ids"):
         lines.extend(_motion_report(state))
+    if state["flags"].get("page_ids"):
+        lines.extend(page_fidelity.report(state))
     bugs = state.get("quality", {}).get("defects", {})
     lines += ["", "## 缺陷追踪"]
     if "registered_defects" in quality:

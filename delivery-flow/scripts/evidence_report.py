@@ -70,6 +70,8 @@ def _case(case, builds, active, first):
     status = case["status"]
     title = escape(case["title"])
     clauses = " ".join(f'<span>{escape(c)}</span>' for c in case["clauses"])
+    if case.get("page_id"):
+        clauses += f' <span>{escape(case["page_id"])}</span>'
     if case.get("motion_ids"):
         clauses += " " + " ".join(f'<span>{escape(key)}</span>' for key in case["motion_ids"])
     required = "、".join(_KINDS[k] for k in case["requires"])

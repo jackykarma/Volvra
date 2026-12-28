@@ -294,12 +294,15 @@ class DocumentTest(FlowCase):
             self.flow.restore(RID, records[0]["id"], out)
         self.assertNotIn("flow/.history", str(self.action()["inputs"]))
 
-    def test_no_raw_prd_in_ux_inputs_tech_and_ux_history_survive_revision(self):
+    def test_original_prd_in_ux_inputs_tech_and_ux_history_survive_revision(self):
         self.write_prototype()
-        self.write("sources/prd.md", "原始规格")
+        intent = flow.load_json(self.req / "product-intent.json")
+        intent["pages"]["P01"]["source"] = "sources/prd.md"
+        self.write("sources/prd.md", "原始规格：超过保留期的照片进入清理")
+        flow.write_json(self.req / "product-intent.json", intent)
         self.write("sources/reference/样例.png", "风格参考")
         self.start(ui=True)
-        self.assertNotIn("sources/prd.md", self.action()["inputs"])
+        self.assertIn("sources/prd.md", self.action()["inputs"])
         self.assertIn("sources/reference/样例.png", self.action()["inputs"])
         self.assertTrue(self.advance("ux-design", files=UX)[0])
         self.assertTrue(self.advance("tech-design", tech_grade="light")[0])

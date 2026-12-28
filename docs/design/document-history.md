@@ -11,6 +11,8 @@
 | `requirement-clarification.md` | 需要澄清时建立。更新清单状态，按顺序追加回答原话、回答人、时间和变更依据 |
 | `prd.md` 和 `prototype/` | 产品团队维护当前规则、验收要点和适用的产品原型 |
 | `flow/review/原意清单.md` | 独立评审者先读原始材料并封存原意，再读 PRD。复核沿用清单 |
+| `product-intent.json` | 用户原文、入口、数据、路径及假设影响，随界面需求基线封存 |
+| `experience/page-contracts.json`、`experience/references/` | 逐页设计约束和已列入回执的渲染图，随体验基线封存 |
 | `prd-review.md` | 独立评审者逐轮追加问题、复核结果和结论 |
 | `experience/`、`engineering/`、`quality/` 和 `acceptance.md` | 各团队沿用阶段指定的文件名更新交付物。技术决策、测试原件和回执各按原规则留存 |
 
@@ -30,6 +32,8 @@ python delivery-flow/scripts/flow.py restore $rid 1 --path prd.md --output ../ex
 `id` 是文档历史的记录编号。`revision` 是整个需求的修订号，初值为 0。`attempt` 是阶段执行次数。仅修改设计时，需求基线仍可指向更早的记录。半自动流程以 `flow/state.json` 中 `confirmations` 指向的记录和答复为准。入口通过只代表材料通过检查，不能代替用户确认。
 
 入口通过时，脚本把非空的需求原件纳入需求基线。产品验收收到这批原件、已登记的原意清单和澄清记录，以及已有的 `flow/decisions.md`。后补的需求原件须经需求修订才能纳入验收。替换或删除已登记的原件会触发需求修订提示。
+
+启用[逐页验收](page-fidelity.md)时，新增原件也会触发需求修订。各阶段收到获准使用的原始依据，可从条款直接核对实现。隔离盲测仍只接收任务所需的信息，完成后再交对照材料。
 
 误改时从 `baselines` 找到对应的 `record`，导出后只恢复误改的文件，再运行 `next`。确定要采用旧版本的业务规则时，先运行 `revise`，按当前澄清记录追加新决定并重新评审。导出操作不会改变流程状态、当前稿、Git 索引或分支。
 

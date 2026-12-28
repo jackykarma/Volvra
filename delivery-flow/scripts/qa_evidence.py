@@ -57,7 +57,7 @@ def required_files(tags):
     return {"log"}.union(*(TAGS[t] for t in tags))
 
 
-def read_cases(path, *, strict=False, guarded=False, signatures=None, motion_ids=None):
+def read_cases(path, *, strict=False, guarded=False, signatures=None, motion_ids=None, pages=None):
     """草稿预检与正式规划共用取证标签解析。正式规划另核对 PRD 和界面范围。"""
     text = path.read_text(encoding="utf-8-sig")
     sections = re.split(r"^###\s+(?=TC-)", text, flags=re.M)[1:]
@@ -95,6 +95,13 @@ def read_cases(path, *, strict=False, guarded=False, signatures=None, motion_ids
             keys = motion_checks.case_ids(case, body, tags, has_design=bool(motion_ids))
             if keys:
                 extra["motion_ids"] = keys
+        if pages:
+            refs = re.findall(r"^-[ \t]*页面[：:][ \t]*(.*)$", body, re.M)
+            if refs:
+                key = refs[0].strip()
+                if len(refs) != 1 or key not in pages or pages[key] not in ids or "ui" not in tags:
+                    raise ValueError(f"{case} 须绑定单个页面、对应 PRD 条款和 ui 取证")
+                extra["page_id"] = key
         cases.append({"id": case, "title": match[2], "clauses": ids, "tags": sorted(tags),
                       "requires": sorted(required_files(tags)), **extra})
     if not cases:
@@ -102,11 +109,13 @@ def read_cases(path, *, strict=False, guarded=False, signatures=None, motion_ids
     if motion_ids is not None:
         covered = {key for case in cases for key in case.get("motion_ids", [])}
         motion_checks.coverage(motion_ids, covered, "测试用例")
+    if pages and (missing := pages.keys() - {c.get("page_id") for c in cases}):
+        raise ValueError(f"缺少实际入口的页面用例 {sorted(missing)}")
     return cases
 
 
-def parse_cases(path, clauses, ui, *, strict=False, guarded=False, signatures=None, motion_ids=None):
-    cases = read_cases(path, strict=strict, guarded=guarded, signatures=signatures, motion_ids=motion_ids)
+def parse_cases(path, clauses, ui, *, strict=False, guarded=False, signatures=None, motion_ids=None, pages=None):
+    cases = read_cases(path, strict=strict, guarded=guarded, signatures=signatures, motion_ids=motion_ids, pages=pages)
     valid = set(clauses)
     for case in cases:
         if set(case["clauses"]) - valid:
@@ -168,7 +177,7 @@ def plan(req, state, clauses):
     signatures = {}
     motion_ids = state["flags"].get("motion_ids", []) if "motion_version" in state else None
     cases = parse_cases(path, clauses, state["flags"]["has_ui"], strict=strict, guarded=guarded,
-                        signatures=signatures, motion_ids=motion_ids)
+                        signatures=signatures, motion_ids=motion_ids, pages=state["flags"].get("page_ids"))
     if guarded:
         red_lines.check_plan(state, cases)
     result = {"sha256": digest(path), "cases": cases}
@@ -459,6 +468,10 @@ def table(data):
     motion = any(case.get("motion_ids") for case in data["cases"])
     if motion:
         lines = ["| 条款 | 用例 | 动效 | 判定 | 执行记录 |", "| --- | --- | --- | --- | --- |"]
+    pages = any(case.get("page_id") for case in data["cases"])
+    if pages:
+        lines[0] = lines[0].replace(" 判定 |", " 页面 | 判定 |")
+        lines[1] += " --- |"
     for case in data["cases"]:
         count = case.get("latest_run", case["attempts"])
         if not count:
@@ -468,6 +481,8 @@ def table(data):
             status += "（不稳定）"
         ids = "、".join(case.get("motion_ids", [])) or "—"
         column = f" {ids} |" if motion else ""
+        if pages:
+            column += f" {case.get('page_id', '—')} |"
         for ref in case["clauses"]:
             lines.append(f"| {ref} | {case['id']} |{column} {status} | [第 {count} 次](evidence/{case['latest']}) |")
     return "\n".join(lines) + "\n"

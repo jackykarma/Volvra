@@ -5,6 +5,8 @@ description: 交互设计。以可交互 H5 配合规格文档输出完整交互
 
 # 交互设计
 
+收到 `fidelity` 时逐条追溯 `product-intent.json` 中的入口、来源和状态，核对下一步可到达、取消可返回、无额外前置操作。将预期和反例写入同一份 `experience/page-contracts.json`，与视觉设计共同维护。
+
 交互设计要解决的核心问题是：防止只设计成功态，把加载、空态、失败、取消和恢复留给研发临场发挥。一份合格的交互稿必须在每个关键节点上，清晰回答用户的三个问题：**点到了吗？退出会丢吗？下一步做什么？**
 
 合格标准见 `teams/experience-polish/standards/interaction-state-standard.md`，判定依据见 `teams/experience-polish/deepthinking/02-what-makes-good-interaction.md`。

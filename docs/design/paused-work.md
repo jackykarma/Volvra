@@ -45,6 +45,8 @@ python delivery-flow/scripts/flow.py support <需求标识> --file <专项回执
 
 旧版验证回执被门禁拒绝、随后修订技术方案且台账为空时，`step=reconcile` 只核对已消费的最后一份失败回执。由新开的独立 QA 会话执行。原样复制任务的 `step`、`revision`、`attempt`、`build`、`receipt_sha256`、`report_sha256`，填实际 `executor` 和 `isolation=isolated`。这里的修订和构建取自旧回执。
 
+全自动技术或工程返工超限时，如果收到改变用户路径的需求，可以在核清旧账、结束在办专项、评审或撤回候选后直接修订需求或体验。原暂停原因随影响记录保留，未关单缺陷继续追踪。手动停止、授权待答和待核实失败回执仍需先处理。带 `fidelity` 的界面专项按[页面编号](page-fidelity.md)交回发现与复验依据。
+
 - 原件可验证时填 `result=restored`。逐条核实 `exception_cases`。确有用例、环境、证据或需求争议时按[质量门禁](quality-gates.md)填写 `case_exceptions`。不得为了通过校验臆造归因。脚本用原计划、原构建和执行记录重算失败，保留阻塞单、待核实用例及红线缺口。原回执、阶段历史、当前提测提交和正式阶段不变。
 - 无法恢复时填 `result=unrecoverable`、具体依据 `reason` 和后续安排 `next_step`。有新证据后按 `recovery.retry` 补核。还不能确定原单和必验范围时，先找回原件。能确定范围时，新构建仍须逐项独立验证、复验关单。缺失的旧附件要明确披露，不能推算结果或补造原件。
 

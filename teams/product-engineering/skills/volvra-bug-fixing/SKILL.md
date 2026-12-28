@@ -5,6 +5,8 @@ description: 缺陷修复。从最小反例定位根因，在根因处做最小�
 
 # 缺陷修复
 
+界面缺陷先在原入口和数据范围复现，核对原稿及相邻路径。收到 `fidelity` 时按 `docs/design/page-fidelity.md` 在新提交逐页重验，填写 `page_checks` 和适用的 `retest`，不得沿用旧构建窗口。
+
 收到 `quality.fix_ids` 时，按 `docs/design/quality-gates.md` 为每个编号提交一条 `fixes` 记录。`regression` 填稳定的回归测试标识，`before` 和 `after` 分别给出旧版失败和新版通过的证据。未复现或证据不足时说明阻塞原因，不能把推断修复写成已验证。
 
 收到 `decision_field=decision_updates` 时，按 `docs/design/technical-decisions.md` 在回执中逐项关联缺陷编号、根因证据、修复内容和返工情况。区分方案选择、编码、需求和环境问题。没有证据推翻原选择时，不把修复归因于技术决策。

@@ -7,6 +7,7 @@ from pathlib import Path
 from test_flow import (C1, DECISION, DEFECT, ENGINEERING_PLAN, FIX, GUARDS, HAPPY, ISSUE, NO_MOTION, PRD, RETEST, RID,
                        UPDATE, FlowCase, flow, profile_text)
 from test_modes import UX
+import test_page_samples
 
 
 class FlowCliTest(FlowCase):
@@ -166,6 +167,13 @@ class FlowCliTest(FlowCase):
             }
             if action["isolation"]:
                 receipt["isolation"] = "isolated"
+            if action.get("fidelity", {}).get("receipt_field"):
+                receipt["page_checks"] = test_page_samples.checks(self.req, stage, commit, action)
+                if stage == "implementation":
+                    page = self.req / "flow/page.json"
+                    flow.write_json(page, receipt["page_checks"]["P01"])
+                    checked = self.cli("page-check", "P01", "--file", page)
+                    self.assertEqual(checked["build"], commit)
             if self.flow.stages[stage].get("commit_required"):
                 receipt["commit"] = commit
             if stage == "tech-design":

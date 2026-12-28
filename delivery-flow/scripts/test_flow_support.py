@@ -40,6 +40,34 @@ class SupportTest(FlowCase):
         self.flow.support(RID, claim)
         return claim
 
+    def test_change_while_auto_technical_loop_preserves_original_pause_and_findings(self):
+        state = self.state()
+        state["flags"]["page_ids"] = {"P01": "4.1.1"}
+        state["baselines"]["sources"] = {"hashes": {}}
+        self.write("product-intent.json", "{}")
+        self.flow.capture_baseline(state, "requirements")
+        self.flow.save_state(RID, state)
+        task = self.tasks()["ui-fidelity"]
+        self.assertEqual(task["scope"], ["P01"])
+        claim = self.claim(task)
+        with self.assertRaisesRegex(flow.FlowError, "在办专项"):
+            self.flow.revise(RID, "requirements", "新增设备图库入口")
+        self.write(task["report"], "UI-01 五个工具被改成了六个")
+        data = dict(claim, verdict="findings", checked=["P01"], gaps=[], summary="视频工具栏不符")
+        with self.assertRaisesRegex(flow.FlowError, "findings"):
+            self.flow.support(RID, data)
+        data["findings"] = {"UI-01": {"severity": "P1", "page": "P01", "expected": "五个主工具",
+                                       "actual": "六个主工具", "evidence": "时间线首屏"}}
+        self.flow.support(RID, data)
+        self.assertEqual(self.action()["progress"]["defects"]["pending_findings"], 1)
+        self.assertIn("UI-01", self.action()["recovery"]["page_findings"])
+        changed = self.flow.revise(RID, "requirements", "新增设备图库入口")
+        self.assertEqual(changed["status"], "preparing")
+        self.assertIn("UI-01", changed["quality"]["page_findings"])
+        self.assertIsNone(changed["build_commit"])
+        self.assertEqual(changed["history"][-1]["stage"], "tech-design")
+        self.assertEqual(changed["impact"]["prior_pause"]["source"], "loop")
+
     def test_continue_claim_wait_and_stop_only_after_all_tasks(self):
         self.assertEqual(self.action()["continuation"], "continue")
         tasks = self.tasks()

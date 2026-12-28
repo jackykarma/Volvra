@@ -115,6 +115,8 @@ def read_task(req, key, task, binding):
         red_line_review.check_artifact(artifact, task, binding)
     task.update(status="done", digest=digest(path), result=result, summary=data["summary"],
                 defects=ids, exception_cases=exceptions, executor=executor(data))
+    if key == "ui" and "page_checks" in data:
+        task["page_checks"] = data["page_checks"]
 
 
 def board(req, state):
@@ -153,6 +155,8 @@ def dispatch(req, action, state):
         for key, task in q["tasks"].items():
             if key == "ui" and "motion" in action:
                 task["motion"] = action["motion"]
+            if key == "ui" and "fidelity" in action:
+                task["fidelity"] = action["fidelity"]
             original = [p for p in action["inputs"] if p != "acceptance.md"
                         and not p.startswith(("quality/", "engineering/"))]
             if key == "review":
@@ -194,6 +198,9 @@ def finish(state, receipt, delivery, evidence):
         if task["executor"] in workers:
             raise ValueError(f"{key} 与其他专项共用执行上下文")
         workers.add(task["executor"])
+        if key == "ui" and state["flags"].get("page_ids") and receipt["verdict"] == "pass":
+            if task["result"] != "passed" or task.get("page_checks") != receipt.get("page_checks"):
+                raise ValueError("页面核对须来自本轮独立 UI 专项，汇总者不能补写或改写实测结果")
         if key in ("acceptance", "ui", "api", "device") or "red_line" in task:
             statuses = {delivery["cases"][case] for case in task["scope"]}
             if (statuses & {"failed", "unstable"} and task["result"] != "failed"

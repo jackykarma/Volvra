@@ -31,6 +31,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import flow  # noqa: E402
+import test_page_samples  # noqa: E402
 from test_technical_decisions import DECISION, UPDATE  # noqa: E402
 
 RID = "REQ-20261225-trash-auto-cleanup-1024"
@@ -352,6 +353,7 @@ class FlowCase(unittest.TestCase):
         state = self.state()
         state.pop("receipt_version", None)
         state.pop("motion_version", None)
+        state.pop("fidelity_version", None)
         del state["engineering"]
         state["design_guards"]["version"] = 1
         self.flow.save_state(RID, state)
@@ -370,6 +372,7 @@ class FlowCase(unittest.TestCase):
 
     def write_stage_files(self, stage, action, files, commit):
         files = dict(files)
+        extra = test_page_samples.stage_files(self.req, stage, action, files) if action.get("fidelity") else []
         if stage == "test-case-review":
             files = {p: text.replace("{plan}", action["plan_sha256"]) for p, text in files.items()}
             if "quality/red-line-scope.md" in action["artifacts"]:
@@ -407,7 +410,7 @@ class FlowCase(unittest.TestCase):
                 table = (self.req / "quality/evidence/results.md").read_text(encoding="utf-8")
                 text = text.replace("{results}", table)
             self.write(path, text.replace("{c7}", commit[:7]).replace("{commit}", commit))
-        return list(files)
+        return list(files) + extra
 
     def submit_tasks(self, stage, receipt, outcomes=None):
         state = self.state()
@@ -460,6 +463,7 @@ class FlowCase(unittest.TestCase):
                               if scoped and r["case"] in task["scope"]]
                 flow.write_json(self.req / task["receipt"], {
                     **task["binding"], "result": outcome, "isolation": "isolated",
+                    **({"page_checks": receipt["page_checks"]} if key == "ui" and "page_checks" in receipt else {}),
                     "executor": key + "-session",
                     "summary": "核对到期清理的正反例及结果", "defects": ids if outcome == "failed" else [],
                     "exception_cases": exceptions if outcome == "failed" else []})
@@ -516,6 +520,8 @@ class FlowCase(unittest.TestCase):
             receipt["design_attempt"] = action["review"]["design_attempt"]
         submit = extra.pop("submit", True)
         outcomes = extra.pop("outcomes", None)
+        if action.get("fidelity", {}).get("receipt_field") and verdict == "pass" and "page_checks" not in extra:
+            receipt["page_checks"] = test_page_samples.checks(self.req, stage, commit or action["build_commit"], action)
         receipt.update(extra)
         if submit:
             self.submit_tasks(stage, receipt, outcomes)
@@ -528,6 +534,9 @@ class FlowCase(unittest.TestCase):
         return self.flow.load_state(RID)
 
     def write_prototype(self):
+        self.write("product-intent.json", flow.json.dumps(test_page_samples.INTENT))
+        review = "prd-review.md" if (self.req / "prd-review.md").is_file() else "volvra-prd-review.md"
+        self.write(review, REVIEW_OK + "- 原意核对：P01\n")
         self.write("prototype/index.html", "<html>原型</html>")
         self.write("prototype/prototype-brief.md", "原型说明")
 

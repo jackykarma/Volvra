@@ -46,6 +46,7 @@ import flow_support
 import engineering_quality
 import knowledge_flow
 import motion_checks
+import page_fidelity
 import product_records
 import qa_evidence
 import android_ui
@@ -341,12 +342,14 @@ class Flow:
                 paths.extend(extra.get(flags.get(flag), []))
             elif flags.get(flag):
                 paths.extend(extra)
+        if page_fidelity.CONTRACT in paths:
+            paths.extend(flags.get("page_refs", []))
         return paths
 
     def receipt_rel(self, stage, attempt):
         return f"flow/receipts/{stage}-{attempt}.json"
 
-    def check_entry(self, rid, has_ui=False, auto=False, state=None):
+    def check_entry(self, rid, has_ui=False, auto=False, state=None, *, flags=None):
         entry = self.config["entry"]
         state = state or {}
         revision = state.get("entry_revision", 0)
@@ -383,6 +386,15 @@ class Flow:
         if not legacy:
             errors.extend(product_records.check(req, self.git, state, files, prd, review))
         current = product_records.latest_review(review)
+        if has_ui and (not state or state.get("fidelity_version")):
+            try:
+                pages = page_fidelity.entry(req, self.git, state, current, product_sources(req),
+                                            prd_clause_ids(section_text(prd, "9")),
+                                            table_column(section_text(prd, "8"), "当前假设"), files)
+                if flags is not None:
+                    flags["page_ids"] = pages
+            except (ValueError, OSError, document_history.HistoryError) as exc:
+                errors.append(f"原始需求核对失败：{exc}，见 {page_fidelity.GUIDE}")
         numbers = re.findall(r"(?m)^[ \t*-]*需求修订\**[ \t]*[：:]\**[ \t]*(.*?)[ \t]*$", current)
         if len(re.findall(review_rule["pattern"], current, re.M)) > 1:
             errors.append("本轮评审有多条结论，请用“## 评审记录 N”分隔各轮")
@@ -504,6 +516,7 @@ class Flow:
             "receipt_version": receipt_protocol.VERSION, "knowledge_usage": [],
             "documents": {"version": 1, "records": [], "objects": {}},
             "motion_version": 1,
+            "fidelity_version": 1,
             "evidence": {"version": 1, "runs": {}},
             "design_guards": {"version": 2},
             "review_cycle": {},
@@ -545,7 +558,7 @@ class Flow:
                     flags["red_line_scope"] = True
         if not has_ui and any(v is not None for v in (visual_source, design_input, style)):
             raise FlowError("--visual-source、--design-input 和 --style 仅在 --ui 时有效")
-        errors = self.check_entry(rid, has_ui, auto, state)
+        errors = self.check_entry(rid, has_ui, auto, state, flags=flags)
         if has_ui:
             project = project or ("existing" if existing_code else "new")
             supplied = design_input or ("visual" if visual_source == "external" else "none")
@@ -579,11 +592,13 @@ class Flow:
             entry = self.config["entry"]
             req = self.req_dir(state["requirement_id"])
             files = product_records.paths(req, entry, "documents" not in state)
+            if flags.get("page_ids"):
+                files.append(page_fidelity.INTENT)
             if "documents" in state:
-                # 启动后只核对已确认的原件，避免把后来补入或旧流程未封存的文件当成验收依据。
+                # 新页面需求还需识别后补原件，先修订再使用。旧版只核对当时已确认的原件。
                 baseline = state["baselines"].get(kind)
                 files.extend([p for p in baseline["hashes"] if p.startswith("sources/")]
-                             if baseline else product_sources(req))
+                             if baseline and not flags.get("page_ids") else product_sources(req))
             return files + (entry["ui_artifacts"] if flags["has_ui"] else [])
         if kind == "tech":
             return self.required_artifacts(self.stages["tech-design"], flags)
@@ -772,6 +787,8 @@ class Flow:
         if state.get("decision"):
             base["decision"] = state["decision"]
         if state["status"] == "preparing":
+            if state.get("fidelity_version"):
+                base["ui_fidelity"] = {"guide": page_fidelity.GUIDE, "intent": page_fidelity.INTENT}
             if "engineering" in state:
                 base.update(self.project_setup())
             if red_lines.active(state):
@@ -802,6 +819,8 @@ class Flow:
                         **self.impact(state, changed, changes)}
         if state["status"] == "paused":
             recovery = flow_recovery.recovery(state)
+            if page_fidelity.pending(state):
+                recovery["page_findings"] = page_fidelity.pending(state)
             if "knowledge_alert" in base:
                 recovery.update(scope="requirement", runnable=[], resume_when="先核对知识变更影响。")
             elif flow_support.eligible(state, recovery):
@@ -920,6 +939,7 @@ class Flow:
                 action["decision_ids"] = [item["id"] for item in records]
                 action["decision_field"] = "technical_decisions" if stage == "tech-design" else "decision_updates"
         motion_checks.dispatch(action, state)
+        page_fidelity.dispatch(action, state)
         if "quality" in state:
             defect_tracking.dispatch(action, state)
             if stage in ("test-planning", "test-case-review"):
@@ -1434,7 +1454,8 @@ class Flow:
         if not errors:
             try:
                 motion_checks.validate(self.req_dir(rid), state, receipt)
-            except ValueError as exc:
+                page_fidelity.validate(self.req_dir(rid), state, receipt, evidence)
+            except (ValueError, OSError) as exc:
                 errors.append(str(exc))
         if stage == "tech-design":
             if receipt.get("tech_grade") not in TECH_GRADES:
@@ -1704,7 +1725,17 @@ class Flow:
         if "mode" not in state or state["status"] not in ("paused", "running"):
             raise FlowError("只能修订已启动且尚未结束的双模式流程")
         if state["pause"] and not state["pause"].get("kind"):
-            raise FlowError("请先处理当前异常或授权暂停")
+            recovery = flow_recovery.recovery(state)
+            if not (target in ("requirements", "ux") and recovery["source"] == "loop"
+                    and flow_support.eligible(state, recovery)):
+                raise FlowError("请先处理当前异常或授权暂停")
+            if flow_support.in_flight(state):
+                raise FlowError("请先收齐或撤销在办专项，避免把旧版结果交到新版本")
+            if flow_reconcile.task(self.req_dir(rid), state):
+                raise FlowError("请先核实旧版失败回执，保留未关闭的缺陷后再修订")
+            batches = state["quality"].get("candidate_repairs", [])
+            if batches and "review" not in batches[-1]:
+                raise FlowError("请先完成候选修复的独立评审或撤回候选")
         if state.get("quality", {}).get("pending_findings"):
             raise FlowError("先补交验证失败回执，将待核实发现登记为正式缺陷。用例歧义填 case_exceptions")
         if target not in ("requirements", "ux", "tech") or not reason.strip():
@@ -1722,6 +1753,8 @@ class Flow:
         elif any(v is not None for v in (design_input, visual_source, style)):
             raise FlowError("修订时只有 ux 目标可以登记设计来源和风格")
         state["impact"] = self.impact(state, target, changes)
+        if state.get("pause") and not state["pause"].get("kind"):
+            state["impact"]["prior_pause"] = state["pause"]
         if refresh_knowledge:
             if target != "requirements":
                 raise FlowError("更换知识版本必须从需求修订开始")
@@ -1757,8 +1790,12 @@ class Flow:
         if review_cycle.enabled(state):
             review_cycle.reset(state)
         state["baselines"].pop("tech", None)
+        state.pop("page_reviews", None)
         if target != "tech":
             state["flags"].pop("motion_ids", None)
+            state["flags"].pop("page_refs", None)
+        if target == "requirements":
+            state["flags"].pop("page_ids", None)
         if target == "tech":
             state.update(status="running", stage="tech-design",
                          completed=["ux-design"] if state["flags"]["has_ui"] else [])
@@ -1931,6 +1968,11 @@ def build_parser():
     complete.add_argument("requirement")
     complete.add_argument("stage")
 
+    page = sub.add_parser("page-check", help="预检当前工程提交的单页实测记录，不推进流程")
+    page.add_argument("requirement")
+    page.add_argument("page")
+    page.add_argument("--file", type=Path, required=True, help="该页 page_checks 内的单个实测对象")
+
     collect = sub.add_parser("evidence", help="执行单条测试或导入本次执行的原始证据")
     collect.add_argument("requirement")
     collect.add_argument("case", help="规划中的用例编号，如 TC-01")
@@ -1987,6 +2029,17 @@ def build_parser():
 
 def dispatch(flow, args):
     rid = args.requirement
+    if args.command == "page-check":
+        state = flow.load_state(rid)
+        flow.check_baselines(state)
+        flow.check_handoff(state)
+        try:
+            row = receipt_protocol.read_receipt(args.file)
+            build = engineering_quality.checked_head(state, flow.git)
+            print_json(page_fidelity.check_page(flow.req_dir(rid), state, args.page, row, build))
+        except ValueError as exc:
+            raise FlowError(str(exc)) from exc
+        return 0
     if args.command == "workspace":
         flow.check_id(rid)
         if flow.state_path(rid).exists() or (args.worktree and flow.req_dir(rid).exists()):

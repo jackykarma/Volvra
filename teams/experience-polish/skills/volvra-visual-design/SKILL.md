@@ -5,6 +5,8 @@ description: 视觉设计。用 H5、Figma、Pencil 或项目既有工具交付�
 
 # 视觉设计
 
+收到 `fidelity` 时按 `docs/design/page-fidelity.md` 渲染用户提供的正式稿，补稿只覆盖缺失范围。为每个页面编号记录设计位置、控件顺序、层级、材质、可区分真伪的特征和禁止偏差，保存脱敏对照图。仅阅读 HTML、样式或生成稿摘要不能证明已看过原画面。
+
 视觉设计要解决的核心问题是：防止用“整齐短样例”画概念图，或凭主观审美做无依据的样式决定。优秀的视觉设计必须让信息层级一眼可辨，并在真实与极端内容下保持布局稳定与品牌一致。
 
 合格标准见 `teams/experience-polish/standards/visual-fidelity-standard.md`，判定依据见 `teams/experience-polish/deepthinking/03-what-makes-good-visual-design.md`。
