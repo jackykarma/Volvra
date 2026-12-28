@@ -39,6 +39,7 @@ def authors(state):
     engineering = state.get("engineering", {})
     return (set(engineering.get("designers", [])) | set(engineering.get("authors", []))
             | {r["executor"] for r in engineering.get("reviews", [])}
+            | set(engineering.get("candidate_reviewers", []))
             | set(state["design_guards"].get("executors", {}).values()))
 
 
@@ -96,7 +97,8 @@ def records(state, task):
     result = {}
     for case in task["scope"]:
         prefix = run_path(state["revision"], state["build_commit"], case, 1).rsplit("/", 1)[0] + "/"
-        result[case] = {p: h for p, h in runs.items() if p.startswith(prefix)}
+        result[case] = {p: h for n, (p, h) in enumerate(runs.items())
+                        if n >= state["evidence"].get("replan_after", 0) and p.startswith(prefix)}
     return result
 
 
@@ -120,6 +122,8 @@ def check_tasks(state, delivery, evidence, receipt):
     used = authors(state) | {plan["planner"], plan["scope_reviewer"], delivery["verification_executor"]}
     tasks = delivery["tasks"]
     bugs = state["quality"]["defects"]
+    gaps = state["quality"].setdefault("red_line_gaps", {})
+    passed = {case["id"] for case in evidence["cases"] if case["status"] == "passed"}
     scope_reviewer = plan["scope_reviewer"]
     if scope_reviewer in authors(state) | {delivery["verification_executor"], tasks["acceptance"]["executor"]}:
         raise ValueError("红线范围评审须独立于实现、工程评审、常规验收和汇总会话")
@@ -140,8 +144,16 @@ def check_tasks(state, delivery, evidence, receipt):
                     rules.append(key)
             failed = {c["id"] for c in evidence["cases"] if c["id"] in task["scope"]
                       and c["status"] in ("failed", "unstable")}
-            if failed - linked:
-                raise ValueError(f"{key} 失败用例须逐项关联 P0 缺陷")
+            # 综合用例也可能在非红线断言失败。未被专项 P0 解释的部分仍按红线阻塞，
+            # 不能因普通缺陷修复或用例争议澄清就视为专项通过。
+            remaining = failed - linked
+            if remaining:
+                gaps[key] = sorted(remaining.union(gaps.get(key, [])))
+        elif (key in gaps and task["result"] == "passed"
+              and set(gaps[key]) <= passed.intersection(task["scope"])):
+            del gaps[key]
+    if gaps and receipt["verdict"] == "pass":
+        raise ValueError(f"未决红线用例须逐项通过并由专项独立复验 {gaps}")
     # 防止通过在汇总时另报延期单，掩盖已确认的红线违规。
     protected = {case for k in red_lines.current(state)["red_lines"] for case in tasks[k]["scope"]}
     for item in receipt["blocking_issues"]:

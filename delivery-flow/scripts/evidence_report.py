@@ -71,9 +71,13 @@ def _case(case, builds, active, first):
     title = escape(case["title"])
     clauses = " ".join(f'<span>{escape(c)}</span>' for c in case["clauses"])
     required = "、".join(_KINDS[k] for k in case["requires"])
-    current = _column("当前构建", [(active, builds[active])] if active in builds else [])
+    fresh = [r for r in builds.get(active, []) if not r.get("superseded")]
+    older = [r for r in builds.get(active, []) if r.get("superseded")]
+    current = _column("当前构建", [(active, fresh)] if fresh else [])
     history = [(key, runs) for key, runs in reversed(list(builds.items())) if key != active]
     columns = "" if status == "history" else current
+    if older:
+        columns += _column("同一构建的旧计划，不计入本轮", [(active, older)])
     if history:
         columns += _column("历史构建", history)
     note = f'<p class="meta">所需证据　{required}</p>' if required else ""

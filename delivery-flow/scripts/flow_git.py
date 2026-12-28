@@ -19,6 +19,9 @@ class GitOps:
     def commit_exists(self, sha):
         return self._run("cat-file", "-e", f"{sha}^{{commit}}").returncode == 0
 
+    def descends_from(self, base, commit):
+        return self._run("merge-base", "--is-ancestor", base, commit).returncode == 0
+
     def current_branch(self):
         ref = self._run("symbolic-ref", "--quiet", "HEAD")
         if ref.returncode == 1:

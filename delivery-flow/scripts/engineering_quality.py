@@ -125,12 +125,19 @@ def executor(receipt):
     return value.strip()
 
 
+def reviewers(eng):
+    return {r["executor"] for r in eng["reviews"]} | set(eng.get("candidate_reviewers", []))
+
+
 def author(req, state, receipt):
     eng = state["engineering"]
     commit = receipt["commit"]
     name = executor(receipt)
-    if name in {r["executor"] for r in eng["reviews"]}:
+    if name in reviewers(eng):
         raise ValueError("独立工程评审者不能代改实现")
+    if any(b["commit"] == commit and b.get("review", {}).get("verdict") != "pass"
+           for b in state.get("quality", {}).get("candidate_repairs", [])):
+        raise ValueError("候选评审未通过，请修复后提交新版本")
     if any(item["commit"] == commit for item in eng["trend"]):
         raise ValueError("重新实现或修复须产生新提交，不能复用已评审构建")
     simplified, _ = _report(req, SIMPLIFY, ("结论", "改动", "验证"), commit)
@@ -158,7 +165,7 @@ def independent(req, state, receipt):
     if receipt["verdict"] == "pass":
         tdd.recheck(req, state)
     name = executor(receipt)
-    used = set(eng["authors"] + eng["designers"]) | {r["executor"] for r in eng["reviews"]}
+    used = set(eng["authors"] + eng["designers"]) | reviewers(eng)
     if receipt.get("isolation") != "isolated" or name in used:
         raise ValueError("独立工程代码评审须使用未参与设计、实现或前轮评审的隔离会话")
     questions = ("复验范围",) if review_cycle.previous_commit(state) else QUESTIONS
@@ -255,7 +262,7 @@ def validate(req, state, receipt, git):
             check_current(state, git)
             check_evidence(req, state)
         if stage in ("verification", "quality-review"):
-            workers = set(eng["authors"]) | {r["executor"] for r in eng["reviews"]}
+            workers = set(eng["authors"]) | reviewers(eng)
             tasks = state["quality"]["delivery"]["tasks"].values()
             if executor(receipt) in workers or any(t.get("executor") in workers for t in tasks):
                 raise ValueError("QA 验证、复验及独立审查不能复用代码作者或工程评审上下文")

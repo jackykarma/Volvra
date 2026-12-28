@@ -37,6 +37,8 @@ import defect_tracking
 import document_history
 import engineering_evidence
 import flow_reporting
+import flow_intake
+import flow_recovery
 import engineering_quality
 import knowledge_flow
 import product_records
@@ -504,6 +506,18 @@ class Flow:
             "pause": None, "history": [],
         }
 
+    @serialized
+    def intake(self, rid, key, decision, actor="human"):
+        state = self.load_state(rid)
+        if "mode" not in state:
+            raise FlowError("旧流程未启用授权摘要")
+        try:
+            flow_intake.record(state, key, decision, actor, now_text())
+        except ValueError as exc:
+            raise FlowError(str(exc)) from exc
+        self.save_state(rid, state)
+        return flow_intake.brief(state)
+
     def start(self, rid, has_ui, existing_code, visual_source=None, *, auto=False,
               project=None, design_input=None, style=None):
         self.check_id(rid)
@@ -686,6 +700,10 @@ class Flow:
             technical_decisions.export(self.req_dir(rid), state)
         base = {"requirement_id": rid, "status": state["status"], "mode": state.get("mode", "legacy"),
                 "revision": state.get("revision", 0)}
+        if withdrawal := flow_recovery.withdrawal(state):
+            base["withdraw_candidate"] = withdrawal
+        if state.get("intake") or (state.get("mode") == "auto" and state["status"] == "preparing"):
+            base["intake"] = flow_intake.brief(state)
         pinned = state.get("knowledge_commit")
         if (pinned and state.get("status") in ("running", "paused", "awaiting-decision")
                 and (self.root / ".git").exists()
@@ -722,7 +740,15 @@ class Flow:
                 return {**base, "action": "revision-required", "pause": state["pause"],
                         **self.impact(state, changed, changes)}
         if state["status"] == "paused":
-            return {**base, "action": "paused", "pause": state["pause"]}
+            recovery = flow_recovery.recovery(state)
+            if "knowledge_alert" in base:
+                recovery.update(scope="requirement", runnable=[], resume_when="先核对知识变更影响。")
+            elif recovery["runnable"]:
+                try:
+                    self.check_handoff(state)
+                except FlowError as exc:
+                    recovery.update(scope="requirement", runnable=[], resume_when=str(exc))
+            return {**base, "action": "paused", "pause": state["pause"], "recovery": recovery}
         if state["status"] != "running":
             return {**base, "action": state["status"]}
         stage = state["stage"]
@@ -820,6 +846,8 @@ class Flow:
                 action["decision_field"] = "technical_decisions" if stage == "tech-design" else "decision_updates"
         if "quality" in state:
             defect_tracking.dispatch(action, state)
+            if stage in ("test-planning", "test-case-review"):
+                action["feasibility"] = qa_evidence.feasibility(state)
             if state["flags"].get("quality_review") and "quality" in action:
                 quality_tasks.dispatch(self.req_dir(rid), action, state)
         if red_lines.active(state):
@@ -984,6 +1012,7 @@ class Flow:
         attempt = state["runs"].get(stage, 0) + 1
         path = self.req_dir(rid) / self.receipt_rel(stage, attempt)
         receipt = None
+        candidate = None
         malformed = False
         if not path.is_file():
             errors = [f"缺少回执 {self.receipt_rel(stage, attempt)}"]
@@ -998,7 +1027,7 @@ class Flow:
                 errors = [f"无法读取回执或报告：{exc}"]
             malformed = bool(errors) and receipt_protocol.structured(state)
             if not errors:
-                # 规划、缺陷和技术决策必须一起生效。被拒回执只保留本轮错误和尝试编号。
+                # 正式变更原子生效。QA 回执被拒时只保留已校验的新发现摘要，不能关单或放行。
                 candidate = deepcopy(state)
                 candidate["runs"][stage] = attempt
                 errors = self.validate_receipt(rid, candidate, stage, cfg, receipt)
@@ -1024,11 +1053,17 @@ class Flow:
                     # 切回后仍可使用原回执。即使回执缺失或另有错误，也不消耗重试次数。
                     return False, errors, state
             state["runs"][stage] = attempt
+            if stage == "verification" and candidate:
+                findings = candidate.get("quality", {}).get("pending_findings")
+                if findings:
+                    state["quality"].setdefault("pending_findings", {}).update(findings)
             if malformed:
                 self.append_history(state, {"stage": stage, "result": "format-error", "reasons": errors})
                 self.save_state(rid, state)
                 return False, errors, state
             return self.reject(rid, state, stage, errors)
+        if stage == "verification" and receipt["verdict"] != "needs-human" and "quality" in candidate:
+            candidate["quality"].pop("pending_findings", None)
         return self.accept(rid, candidate, stage, cfg, receipt)
 
     def reject(self, rid, state, stage, errors):
@@ -1038,7 +1073,8 @@ class Flow:
         if state["attempts"][stage] > limit:
             state["status"] = "paused"
             state["pause"] = {
-                "reason": f"门禁连续 {state['attempts'][stage]} 次不通过，需要人介入",
+                "reason": f"门禁连续 {state['attempts'][stage]} 次不通过，须先排除错误",
+                "source": "gate", "needs_answer": False,
                 "stage": stage,
                 "decisions": [],
                 "since": now_text(),
@@ -1108,6 +1144,8 @@ class Flow:
                 pause_reason = f"{stage} 回环超过 {cfg.get('max_loops', 2)} 次"
             else:
                 state["stage"] = engineering_quality.return_target(state, stage, cfg)
+                if stage == "verification" and "quality" in state:
+                    pause_reason = defect_tracking.after_failure(state)
                 if cfg.get("on_fail"):
                     if state["stage"] == "test-planning":
                         state["completed"].remove("test-planning")
@@ -1139,6 +1177,8 @@ class Flow:
                 state["status"] = "awaiting-decision"
             else:
                 following = cfg.get("next") or self.next_stage(flags, stage)
+                if stage == "test-case-review" and defect_tracking.approve_replan(state):
+                    following = "verification"
                 if following is None:
                     state["status"] = "awaiting-decision"
                 else:
@@ -1155,9 +1195,15 @@ class Flow:
             pause_reason = pause_reason or "本阶段有需要人决定的事项"
         if pause_reason and state["status"] == "running":
             state["status"] = "paused"
-            state["pause"] = {"reason": pause_reason, "stage": stage, "decisions": decisions,
-                              "needs_answer": verdict == "needs-human" or bool(decisions)
-                                              or bool(usage and usage[-1].get("needs_review")), "since": now_text()}
+            source = "loop"
+            if usage and usage[-1].get("needs_review"):
+                source = "knowledge"
+            elif verdict == "needs-human" or decisions:
+                source = "decision"
+            elif stage == "verification" and state.get("quality", {}).get("blocked_fixes"):
+                source = "dependency"
+            state["pause"] = {"reason": pause_reason, "stage": stage, "decisions": decisions, "source": source,
+                              "needs_answer": source in ("decision", "knowledge"), "since": now_text()}
         event = {"stage": stage, "result": verdict, "commit": receipt.get("commit"), "decisions": decisions}
         if review_return is not None:
             event["review_return"] = review_return
@@ -1211,6 +1257,7 @@ class Flow:
             try:
                 qa_evidence.check_plan(self.req_dir(rid), state)
                 quality_gates.check_review(self.req_dir(rid), state, receipt)
+                defect_tracking.check_replan(state, receipt, review=True)
                 if state["flags"].get("red_line_scope"):
                     red_line_review.scope(self.req_dir(rid), state, receipt)
             except (ValueError, OSError) as exc:
@@ -1225,6 +1272,12 @@ class Flow:
                     if receipt["verdict"] == "pass":
                         clauses = prd_clause_ids(section_text(read_text(req / "prd.md"), "9"))
                         state["evidence"]["plan"] = qa_evidence.plan(req, state, clauses)
+                        if state.get("quality", {}).get("exceptions"):
+                            missing = state["quality"]["exceptions"].keys() - {
+                                case["id"] for case in state["evidence"]["plan"]["cases"]}
+                            if missing:
+                                raise ValueError(f"重新规划必须保留待核实用例 {sorted(missing)}")
+                            defect_tracking.check_replan(state, receipt)
                         if state["flags"].get("quality_review"):
                             quality_tasks.plan(state, receipt)
                         if state["flags"].get("red_line_scope"):
@@ -1245,14 +1298,15 @@ class Flow:
                 if stage == "verification":
                     product_issues = state["quality"].pop("product_issues", [])
                     _, disputed = self.check_blocking(product_issues)
-                    if receipt["verdict"] == "pass" and disputed and not state.get("decision"):
+                    if disputed and not must_fail and not state.get("decision"):
                         raise ValueError("产品验收有未关闭的阻塞项，请登记缺陷，意见不一致时提交 needs-human 交负责人裁定")
                     if coordinated:
                         delivery = quality_tasks.board(req, state)
                     defect_tracking.verify(self.req_dir(rid), state, receipt, evidence, now_text())
                     if coordinated:
                         quality_tasks.finish(state, receipt, delivery, evidence)
-                    must_fail = bool(defect_tracking.pending(bugs, "open", "reopened"))
+                    must_fail = bool(defect_tracking.pending(bugs, "open", "reopened")
+                                     or state["quality"].get("exceptions"))
                 elif stage in ("fix", "implementation") and receipt["verdict"] == "pass":
                     defect_tracking.fixes(state, receipt, now_text())
                 elif stage == "quality-review":
@@ -1260,6 +1314,8 @@ class Flow:
                     if state["flags"].get("red_line_checks"):
                         red_line_review.review(req, state, receipt, evidence)
                 elif stage == "release-gate":
+                    if any(state["quality"].get(k) for k in ("exceptions", "pending_findings", "red_line_gaps")):
+                        raise ValueError("仍有未核实的失败用例或缺陷发现，不能放行")
                     if state["flags"].get("red_line_checks"):
                         red_line_review.release(req, state, receipt)
                     if coordinated and quality_tasks.check_release(req, state):
@@ -1401,12 +1457,32 @@ class Flow:
         return []
 
     @serialized
+    def repair_batch(self, rid, data):
+        state = self.load_state(rid)
+        try:
+            if isinstance(data, dict) and data.get("step") == "withdraw":
+                flow_recovery.withdraw(state, data, now_text())
+            else:
+                action = self.next_action(rid)
+                if action["action"] != "paused":
+                    raise FlowError("候选修复要求主流程暂停且基线未变")
+                self.check_handoff(state)
+                if action.get("knowledge_alert"):
+                    raise FlowError("请先核实知识变更")
+                flow_recovery.submit(state, data, self.git, now_text())
+        except ValueError as exc:
+            raise FlowError(str(exc)) from exc
+        self.save_state(rid, state)
+        return state
+
+    @serialized
     def pause(self, rid, reason):
         state = self.load_state(rid)
         if state["status"] != "running":
             raise FlowError(f"当前状态为 {state['status']}，不能暂停")
         state["status"] = "paused"
-        state["pause"] = {"reason": reason, "stage": state["stage"], "decisions": [], "since": now_text()}
+        state["pause"] = {"reason": reason, "stage": state["stage"], "decisions": [], "since": now_text(),
+                          "manual": True}
         self.append_history(state, {"stage": state["stage"], "result": "paused", "reason": reason})
         self.save_state(rid, state)
         return state
@@ -1419,7 +1495,15 @@ class Flow:
         pause = state["pause"] or {}
         stage = pause.get("stage")
         kind = pause.get("kind")
+        human = kind or pause.get("needs_answer") or pause.get("decisions") or pause.get("manual")
         decision_text = decision_text.strip()
+        batches = state.get("quality", {}).get("candidate_repairs", [])
+        if batches and "review" not in batches[-1]:
+            raise FlowError("候选修复尚未独立评审，请提交评审结果或按 next.withdraw_candidate 撤回")
+        if flow_recovery.pause_source(state) == "loop" and not decision_text:
+            raise FlowError("回环超限，请记录新证据或不同的修法后再恢复")
+        if (state["stage"] == "fix" and state.get("quality", {}).get("blocked_fixes") and not decision_text):
+            raise FlowError("请记录依赖已解除的证据或新处理范围")
         if kind != confirm or ((kind or pause.get("needs_answer") or pause.get("decisions")) and not decision_text):
             raise FlowError("确认类型不符或缺少决定记录，请核对 pause.kind 并提供非空 --decision")
         if kind:
@@ -1432,7 +1516,7 @@ class Flow:
                 **{k: baseline[k] for k in ("record", "snapshot") if k in baseline},
                 "at": now_text(), "decision": decision_text,
             }
-        elif decision_text:
+        elif decision_text and human:
             state["decision"] = decision_text
         if stage:
             state["attempts"][stage] = 0
@@ -1446,10 +1530,12 @@ class Flow:
             path = self.flow_dir(rid) / DECISIONS_NAME
             path.parent.mkdir(parents=True, exist_ok=True)
             with path.open("a", encoding="utf-8") as handle:
-                handle.write(f"\n## {now_text()} {kind or stage}\n\n{decision_text}\n")
+                label = "" if human else "（自动恢复，不构成授权）"
+                handle.write(f"\n## {now_text()} {kind or stage}{label}\n\n{decision_text}\n")
         state["status"] = "running"
         state["pause"] = None
-        self.append_history(state, {"stage": stage, "result": "resumed", "kind": kind})
+        self.append_history(state, {"stage": stage, "result": "resumed", "kind": kind,
+                                    "actor": "human" if human else "auto", "has_decision": bool(decision_text)})
         self.schedule_confirmation(state)
         self.save_state(rid, state)
         return state
@@ -1462,6 +1548,8 @@ class Flow:
             raise FlowError("只能修订已启动且尚未结束的双模式流程")
         if state["pause"] and not state["pause"].get("kind"):
             raise FlowError("请先处理当前异常或授权暂停")
+        if state.get("quality", {}).get("pending_findings"):
+            raise FlowError("先补交验证失败回执，将待核实发现登记为正式缺陷。用例歧义填 case_exceptions")
         if target not in ("requirements", "ux", "tech") or not reason.strip():
             raise FlowError("必须指定修订对象和原因")
         changes = self.material_changes(state)
@@ -1501,6 +1589,7 @@ class Flow:
             state["evidence"].pop("plan", None)
         if "quality" in state:
             defect_tracking.revise(state, reason, now_text())
+            state["quality"].pop("recheck", None)
             state["quality"].pop("delivery", None)
             state["quality"].pop("product_issues", None)
         state["flags"]["tech_grade"] = None
@@ -1632,6 +1721,16 @@ def build_parser():
     prepare.add_argument("requirement")
     prepare.add_argument("--auto", action="store_true", help="启用全自动模式，默认半自动")
 
+    intake = sub.add_parser("intake", help="记录本需求的范围或授权摘要，不代替流程确认")
+    intake.add_argument("requirement")
+    intake.add_argument("--key", required=True, choices=(*flow_intake.CHECKLIST, "profile-activation"))
+    intake.add_argument("--decision", type=Path, required=True, help="一行脱敏 UTF-8 决定摘要")
+    intake.add_argument("--actor", choices=("human", "auto"), default="human")
+
+    batch = sub.add_parser("repair-batch", help="技术阻塞期间记录独立候选修复或评审，不放行或关单")
+    batch.add_argument("requirement")
+    batch.add_argument("--file", required=True, type=Path, help="按 next.recovery.runnable 提交 JSON")
+
     start = sub.add_parser("start", help="执行入口门禁并创建流程状态")
     start.add_argument("requirement")
     ui = start.add_mutually_exclusive_group(required=True)
@@ -1733,6 +1832,13 @@ def dispatch(flow, args):
         return 0 if not errors else 1
     if args.command == "prepare":
         flow.prepare(rid, args.auto)
+        print_json(flow.next_action(rid))
+        return 0
+    if args.command == "intake":
+        print_json(flow.intake(rid, args.key, args.decision.read_text(encoding="utf-8-sig"), args.actor))
+        return 0
+    if args.command == "repair-batch":
+        flow.repair_batch(rid, load_json(args.file))
         print_json(flow.next_action(rid))
         return 0
     if args.command == "start":

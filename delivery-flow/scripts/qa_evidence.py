@@ -1,13 +1,15 @@
 """质量取证。流程状态固定用例与各轮结果摘要，清单、查阅页和判定表可随时重建。"""
+import argparse
 import hashlib
 import json
 import re
 import shutil
+import sys
 from datetime import datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from evidence_capture import capture
+from evidence_capture import capture, probe_capture
 from evidence_media import check_media
 from evidence_report import render
 import quality_gates
@@ -48,7 +50,12 @@ def local(root, rel):
     return path
 
 
-def parse_cases(path, clauses, ui, *, strict=False, guarded=False):
+def required_files(tags):
+    return {"log"}.union(*(TAGS[t] for t in tags))
+
+
+def read_cases(path, *, strict=False, guarded=False, signatures=None):
+    """草稿预检与正式规划共用取证标签解析。正式规划另核对 PRD 和界面范围。"""
     text = path.read_text(encoding="utf-8-sig")
     sections = re.split(r"^###\s+(?=TC-)", text, flags=re.M)[1:]
     cases = []
@@ -67,35 +74,94 @@ def parse_cases(path, clauses, ui, *, strict=False, guarded=False):
             raise ValueError(f"{case} 应各有一行「- 追溯」和「- 取证」")
         ids = sorted(set(quality_gates.CLAUSE_PATTERN.findall(refs[0])))
         tags = set(re.split(r"[,，、\s]+", methods[0].strip()))
-        if not ids or set(ids) - set(clauses):
+        if not ids:
             raise ValueError(f"{case} 追溯须引用 PRD 第 9 节的有效条款")
         if not tags or tags - TAGS.keys():
             raise ValueError(f"{case} 取证类型应选用 {', '.join(TAGS)}")
         extra = {}
         if strict:
             priority = quality_gates.check_case(case, body)
+            if signatures is not None:
+                # 标题、优先级和空白变化不能消除原来的用例歧义。
+                values = quality_gates.fields(body, quality_gates.CASE_FIELDS[1:], case)
+                text = "\n".join(" ".join(value.split()) for value in values.values())
+                signatures[case] = hashlib.sha256(text.encode("utf-8")).hexdigest()
             if guarded:
                 extra = red_lines.case_fields(case, body, tags, priority)
-        required = {"log"}.union(*(TAGS[t] for t in tags))
         cases.append({"id": case, "title": match[2], "clauses": ids, "tags": sorted(tags),
-                      "requires": sorted(required), **extra})
-    missing = set(clauses) - {ref for case in cases for ref in case["clauses"]}
-    if not cases or missing:
+                      "requires": sorted(required_files(tags)), **extra})
+    if not cases:
+        raise ValueError("测试用例未覆盖验收条款，请按 ### TC-编号 标记用例")
+    return cases
+
+
+def parse_cases(path, clauses, ui, *, strict=False, guarded=False, signatures=None):
+    cases = read_cases(path, strict=strict, guarded=guarded, signatures=signatures)
+    valid = set(clauses)
+    for case in cases:
+        if set(case["clauses"]) - valid:
+            raise ValueError(f"{case['id']} 追溯须引用 PRD 第 9 节的有效条款")
+    missing = valid - {ref for case in cases for ref in case["clauses"]}
+    if missing:
         raise ValueError(f"测试用例未覆盖验收条款 {', '.join(sorted(missing))}")
     if ui and not any("screenshot" in c["requires"] for c in cases):
         raise ValueError("有界面需求须登记至少一条界面取证用例")
     return cases
 
 
+def feasibility(state):
+    """只读预检。授权摘要只用于定位核对项，不能代替当次授权或试采。"""
+    cases = state.get("evidence", {}).get("plan", {}).get("cases", [])
+    by_tag = {tag: 0 for tag in TAGS}
+    requires = {kind: 0 for kind in EXTENSIONS}
+    mixed = []
+    for case in cases:
+        tags = set(case["tags"])
+        files = case.get("requires") or required_files(tags)
+        for tag in tags:
+            by_tag[tag] += 1
+        for kind in files:
+            requires[kind] += 1
+        # device 单独就要求回读和截图，不能把这种必需组合误报为可拆分的断言。
+        if tags & {"data", "api"} and "screenshot" in files:
+            mixed.append(case["id"])
+    scopes = sorted({entry["key"] for entry in state.get("intake", [])
+                     if entry.get("key") in ("emulator", "performance-device", "tools")})
+    checks = dict.fromkeys(("device", "screenshot", "recording", "readback"),
+                           "not-required" if cases else "pending-plan")
+    actions = []
+    if not cases:
+        actions.append("起草后运行 qa_evidence.py --plan <用例文件>，按断言核对取证标签。")
+    if requires["readback"]:
+        checks["readback"] = "verify-source"
+        actions.append("核对隔离样本和独立回读来源，先跑不依赖画面的用例。")
+    if requires["screenshot"] or (not cases and state.get("flags", {}).get("has_ui")):
+        checks["device"] = "review-scope" if set(scopes) & {"emulator", "performance-device"} else "confirm"
+        checks["screenshot"] = "confirm-and-probe"
+        if requires["recording"]:
+            checks["recording"] = "confirm-and-probe"
+        actions.append("核对隔离设备、操作和截图授权。需要录屏时单独核对授权，先试采再批量执行。")
+        actions.append("缺少条件时列明受影响编号、原因和补测办法，验证阶段逐条登记 unverified。")
+    if mixed:
+        actions.append("复核混合用例。独立业务断言与画面断言分开编号，同一操作的必要回读和画面须一并保留。")
+    if cases and requires["recording"] == len(cases):
+        actions.append("全部用例要求录屏，请逐项检查是否把静态界面或纯数据断言也标成了关键交互。")
+    return {"planned": bool(cases), "cases": len(cases), "by_tag": by_tag, "requires": requires,
+            "mixed_cases": mixed, "scope_keys": scopes, "checks": checks, "actions": actions}
+
+
 def plan(req, state, clauses):
     path = local(req, PLAN)
     strict = "quality" in state
     guarded = red_lines.active(state)
-    cases = parse_cases(path, clauses, state["flags"]["has_ui"], strict=strict, guarded=guarded)
+    signatures = {}
+    cases = parse_cases(path, clauses, state["flags"]["has_ui"], strict=strict, guarded=guarded,
+                        signatures=signatures)
     if guarded:
         red_lines.check_plan(state, cases)
     result = {"sha256": digest(path), "cases": cases}
     if strict:
+        result["signatures"] = signatures
         counts = quality_gates.check_matrix(path.read_text(encoding="utf-8-sig"), {c["id"] for c in cases})
         result["coverage"] = {"cases": len(cases), "clauses": len(set(clauses)), **counts}
     return result
@@ -314,7 +380,7 @@ def manifest(req, state, *, verify=True):
     current = {c["id"]: [] for c in cases}
     if verify and (pending := interrupted(root, state["evidence"]["runs"])):
         raise ValueError(f"发现未登记或中断的执行记录 {pending[0]}，请核实并用 evidence-report --recover 恢复")
-    for rel, checksum in state["evidence"]["runs"].items():
+    for position, (rel, checksum) in enumerate(state["evidence"]["runs"].items()):
         path = local(root, rel)
         if not path.is_file() or digest(path) != checksum:
             raise ValueError(f"执行记录缺失或已改变 {rel}")
@@ -326,7 +392,9 @@ def manifest(req, state, *, verify=True):
                     raise ValueError(f"原始证据缺失或已改变 {item['path']}")
         run["files"].append({"kind": "result", "path": rel, "sha256": checksum})
         runs.append(run)
-        if (run["revision"], run["build"]) == (revision, build):
+        if position < state["evidence"].get("replan_after", 0):
+            run["superseded"] = True
+        elif (run["revision"], run["build"]) == (revision, build):
             current[run["case"]].append(run)
     rows = []
     for case in cases:
@@ -335,7 +403,10 @@ def manifest(req, state, *, verify=True):
         if any(run["status"] == "failed" for run in attempts):
             status = "unstable" if status == "passed" else "failed"
         link = attempts[-1]["files"][-1]["path"] if attempts else None
-        rows.append({**case, "status": status, "attempts": len(attempts), "latest": link})
+        row = {**case, "status": status, "attempts": len(attempts), "latest": link}
+        if attempts and attempts[-1]["run"] != len(attempts):
+            row["latest_run"] = attempts[-1]["run"]
+        rows.append(row)
     return {"requirement_id": state["requirement_id"], "revision": revision,
             "build": build, "cases": rows, "runs": runs}
 
@@ -344,7 +415,7 @@ def table(data):
     """验收和准出共用逐条判定表，避免复制几份互相矛盾的结果。"""
     lines = ["| 条款 | 用例 | 判定 | 执行记录 |", "| --- | --- | --- | --- |"]
     for case in data["cases"]:
-        count = case["attempts"]
+        count = case.get("latest_run", case["attempts"])
         if not count:
             continue
         status = LABELS[case["status"]]
@@ -378,18 +449,31 @@ def reports(state):
     return paths
 
 
-def report_references(line, verdicts):
-    """优先核对用例。版本号也有三段数字，只把已登记编号和明确的条款引用当作判定对象。"""
-    cases = re.findall(r"TC-\d+", line)
-    if cases:
-        return cases
-    refs = []
-    for match in quality_gates.CLAUSE_PATTERN.finditer(line):
-        ref = match.group()
-        prefix = line[:match.start()].strip(" \t|>*-`")
-        if ref in verdicts or not prefix or prefix.endswith(("条款", "条款号", "规格", "§")):
-            refs.append(ref)
-    return refs
+_REF = rf"(?:TC-\d+(?!\d)|{quality_gates.CLAUSE_PATTERN.pattern})"
+_JOIN = r"\s*[、,，/和与及]\s*"
+_VERDICT = r"(?:未通过|不通过|已通过|通过|未验证|已验证|不稳定|失败)"
+_PREDICATE = (r"\s*[：:|]?\s*的?(?:用例)?(?:本轮|当前|最终)?(?:测试|执行|验证)?(?:判定|结果|结论)?"
+              r"\s*(?:为|是|保留|均|均为|全部|已经|已|仍|仍为)?\s*[：:|=（(]?\s*")
+_END = rf"了?(?:测试|验证|验收)?(?=\s*(?:$|[，。、；：,;:|（）()！？!?.]|{_REF}))"
+_CLAIM = re.compile(
+    rf"(?P<refs>{_REF}(?:{_JOIN}{_REF})*){_PREDICATE}(?P<word>{_VERDICT}){_END}"
+    rf"|(?P<label>{_VERDICT})\s*(?:用例|条款)?\s*[：:（(]\s*"
+    # “失败：TC-01，TC-02 通过”中的第二个编号有自己的判定，不归入前面的清单。
+    rf"(?P<list>{_REF}(?:{_JOIN}{_REF}(?!{_PREDICATE}{_VERDICT}{_END}))*)"
+)
+
+
+def report_claims(line, verdicts):
+    """只核对直接相连的编号与判定。统计数字、重试经过和其他用例不参与配对。"""
+    line = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", line.replace("**", "").replace("`", ""))
+    line = " ".join(line.split())
+    for match in _CLAIM.finditer(line):
+        prefix = line[:match.start()].strip(" \t|>*-")
+        for ref in re.findall(_REF, match["refs"] or match["list"]):
+            # 版本号也有三段数字。只查已登记条款及明确的条款引用。
+            if (ref.startswith("TC-") or ref in verdicts or not prefix or match["list"]
+                    or prefix.endswith(("条款", "条款号", "规格", "§"))):
+                yield ref, match["word"] or match["label"]
 
 
 def check_report(req, name, data):
@@ -406,15 +490,13 @@ def check_report(req, name, data):
         for ref in case["clauses"]:
             values = {verdicts[case["id"]], verdicts.get(ref, "通过")}
             verdicts[ref] = next(v for v in ("未通过", "未验证", "通过") if v in values)
-    aliases = {"已验证": "通过", "不通过": "未通过", "失败": "未通过", "不稳定": "未通过"}
+    aliases = {"已验证": "通过", "已通过": "通过", "不通过": "未通过", "失败": "未通过", "不稳定": "未通过"}
     for line in text.replace(expected, "").splitlines():
-        line = line.replace("**", "").replace("（不稳定）", "")
-        for case in report_references(line, verdicts):
-            for word in re.findall(r"未通过|不通过|通过|未验证|已验证|不稳定|失败(?!后|时|重试)", line):
-                if aliases.get(word, word) != verdicts.get(case):
-                    raise ValueError(f"{name} 中的 {case} 判定与执行记录不一致")
-    allowed = {f["path"] for run in data["runs"] if run["revision"] == data["revision"]
-               and run["build"] == data["build"] for f in run["files"]}
+        for case, word in report_claims(line, verdicts):
+            if aliases.get(word, word) != verdicts.get(case):
+                raise ValueError(f"{name} 中的 {case} 判定与执行记录不一致")
+    allowed = {f["path"] for run in data["runs"] if not run.get("superseded")
+               and run["revision"] == data["revision"] and run["build"] == data["build"] for f in run["files"]}
     for link in re.findall(r"\]\(([^)\n]+)\)", text):
         if "evidence/" in link or re.search(r"\.(?:png|jpe?g|webm|mp4)(?:$|[?#])", link, re.I):
             if not link.startswith("evidence/") or link[9:] not in allowed.union(OUTPUTS):
@@ -438,3 +520,34 @@ def validate(req, state, stage):
     if stage == "release-gate":
         check_report(req, RELEASE, data)
     return data
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="离线统计用例取证要求，或在指定隔离设备上试采", allow_abbrev=False)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--plan", type=Path, help="只读检查用例草稿，不连接设备")
+    mode.add_argument("--android", help="试采使用的 Android 设备序列号")
+    parser.add_argument("--package", help="试采时允许在前台的应用包名")
+    parser.add_argument("--confirm-device", action="store_true", help="已获准连接指定隔离设备")
+    parser.add_argument("--confirm-screenshot", action="store_true", help="已获准截取指定应用画面")
+    parser.add_argument("--confirm-recording", action="store_true", help="另已获准试录屏幕")
+    args = parser.parse_args(argv)
+    try:
+        if args.plan:
+            if args.package or args.confirm_device or args.confirm_screenshot or args.confirm_recording:
+                parser.error("离线检查不接受设备或试采参数")
+            result = feasibility({"evidence": {"plan": {"cases": read_cases(args.plan)}}})
+        else:
+            if not (args.package and args.confirm_device and args.confirm_screenshot):
+                parser.error("试采须提供 --package，并确认 --confirm-device 和 --confirm-screenshot")
+            from android_ui import Device
+            result = probe_capture(Device(Path.cwd(), args.android, args.package), args.confirm_recording)
+    except (ValueError, OSError) as exc:
+        result = {"error": str(exc) if isinstance(exc, ValueError) else "无法读取用例文件或检查设备"}
+    print(json.dumps(result, ensure_ascii=False))
+    return int("error" in result)
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    raise SystemExit(main())

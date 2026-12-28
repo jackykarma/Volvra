@@ -35,7 +35,7 @@
 
 1. 总控将每个可执行任务分别交给新会话。只发本任务的输入，独立审查与探索不得提前接触汇总结论。缺陷由执行者提供原始材料，质量 Owner 按 `volvra-defect-reporting` 统一分配编号、去重并登记，避免并发改写同一份缺陷单。
 2. 执行者写 `artifact`。形式化验证、回归和探索报告须注明当前构建。总控再读 `next`，把这个任务的 `binding` 原样交还执行者。它包含 `task`、`round`、`build`、`sha256` 及 `upstream`，无需手算摘要。
-3. 把 `binding` 的所有字段放在回执顶层，再加下列字段，将 JSON 写入任务指定的 `receipt`。`executor` 用本次实际派发的会话标识，避免记录个人姓名。`summary` 写事实或无法核实的原因。`result` 取 `passed`、`failed`、`unverified`。失败须列出本轮阻塞单。
+3. 把 `binding` 的所有字段放在回执顶层，再加下列字段，将 JSON 写入任务指定的 `receipt`。`executor` 用本次实际派发的会话标识，避免记录个人姓名。`summary` 写事实或无法核实的原因。`result` 取 `passed`、`failed`、`unverified`。实现问题须列出阻塞单。独立测试确认的用例歧义等问题按[缺陷追踪规则](quality-gates.md)在专项回执的 `exception_cases` 列出本任务范围内的用例编号，并由汇总者逐项提交 `case_exceptions`。未修的原单沿用已有编号。
 
 ```json
 {

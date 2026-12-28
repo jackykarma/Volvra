@@ -418,6 +418,57 @@ class EngineeringTest(FlowCase):
                          "test: 模拟提测后修改\n\n修改点：\n- 增加测试文件")
         self.reject("verification", "HEAD 已变化", commit=head, collect=False)
 
+    def test_design_blocker_allows_only_independently_reviewed_candidates(self):
+        old = self.real_build()
+        self.accept("build-check", commit=old)
+        self.flow.record_evidence(RID, "TC-01", build=old, environment="PC", summary="提前清理",
+                                  status="failed", **self.sample_evidence(failed=True))
+        files = {**HAPPY["verification"], "quality/defects.md": DEFECT + DEFECT.replace("BUG-01", "BUG-02")}
+        self.accept("verification", "fail", files=files, commit=old, collect=False,
+                    blocking_issues=[ISSUE, dict(ISSUE, id="BUG-02")])
+        self.flow.revise(RID, "tech", "重新设计分享边界")
+        self.flow.pause(RID, "用户要求暂停")
+        self.assertFalse(self.action()["recovery"]["runnable"])
+        self.flow.resume(RID, "按原要求复核")
+        self.flow.stages["tech-design"]["max_loops"] = 0
+        state = self.accept("tech-design", "fail", tech_grade="light",
+                            blocking_issues=[{"id": "TR-01", "severity": "P0", "open": True}])
+        self.assertFalse(state["pause"]["needs_answer"])
+        task, = self.action()["recovery"]["runnable"]
+        self.assertEqual(task["step"], "candidate")
+        new = self.commit_sample()
+        batch = {"step": "candidate", "executor": "repair-session", "revision": 1,
+                 "commit": new, "base": old, "independence": "清理日期计算不触及受阻的分享授权",
+                 "fixes": [FIX], "blocked_fixes": [{"id": "BUG-02", "reason": "撤权风险", "unblock": "重评方案"}]}
+        for patch_data in ({"revision": 0}, {"base": new}, {"blocked_fixes": []}, {"commit": old}):
+            with self.assertRaises(flow.FlowError):
+                self.flow.repair_batch(RID, {**batch, **patch_data})
+        self.flow.repair_batch(RID, batch)
+        task, = self.action()["recovery"]["runnable"]
+        self.assertEqual(task["step"], "review")
+        self.assertEqual(task["fix_ids"], ["BUG-01"])
+        self.assertEqual(task["must_hold"], ["BUG-02"])
+        report = self.req / "quality/defects.md"
+        original = report.read_bytes()
+        report.write_bytes(original + b"changed")
+        self.assertFalse(self.action()["recovery"]["runnable"])
+        report.write_bytes(original)
+        with self.assertRaises(flow.FlowError):
+            self.flow.resume(RID, "补充证明")
+        review = {"step": "review", "executor": "repair-session", "isolation": "isolated",
+                  "verdict": "pass", "commit": new, "revision": 1, "evidence": "核对清理边界回归记录"}
+        with self.assertRaises(flow.FlowError):
+            self.flow.repair_batch(RID, review)
+        state = self.flow.repair_batch(RID, dict(review, executor="candidate-reviewer"))
+        self.assertFalse(self.action()["recovery"]["runnable"])
+        with self.assertRaisesRegex(ValueError, "不能代改"):
+            flow.engineering_quality.author(self.req, state, dict(commit=new, executor="candidate-reviewer"))
+        self.assertEqual(state["status"], "paused")
+        self.assertIsNone(state["build_commit"])
+        self.assertEqual({b["status"] for b in state["quality"]["defects"].values()}, {"open"})
+        self.flow.resume(RID, "新的撤权实现可验证，开始复核")
+        self.assertEqual(self.action()["stage"], "tech-design")
+
     def test_review_return_during_fix_reopens_original_defect(self):
         old = self.real_build()
         self.accept("build-check", commit=old)

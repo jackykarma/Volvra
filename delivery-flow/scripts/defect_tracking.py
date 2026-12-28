@@ -1,4 +1,4 @@
-"""逐单追踪验证、修复、复验。只有通过整份回执校验的变更才随流程状态保存。"""
+"""逐单追踪发现、修复、复验。待核实的发现与正式缺陷分开保存。"""
 import re
 from collections import Counter
 
@@ -13,6 +13,7 @@ DISCOVERY = ("构建", "级别", "定级理由", "关联用例", "版本与环�
 CHECKS = ("原始反例", "变体", "相邻行为回归", "各来源确认")
 RECHECK = ("对照构建", "修复构建", "复验用例", "修复前对照", *CHECKS, "回归保护用例", "证据", "结论")
 FIX_FIELDS = ("root_cause", "change", "regression", "before", "after")
+EXCEPTION_KINDS = ("test-case", "environment", "evidence", "requirement")
 LABELS = {"open": "待修复", "pending-retest": "待复验", "reopened": "重新打开",
           "closed": "已关闭", "deferred": "已延期", "suggestion": "建议"}
 
@@ -41,11 +42,22 @@ def dispatch(action, state):
     bugs = ledger["defects"]
     task = {"guide": "docs/design/quality-gates.md", "version": ledger["version"]}
     action["quality"] = task
+    if stage in ("test-planning", "test-case-review", "verification"):
+        task["exceptions"] = ledger.get("exceptions", {})
+        task["pending_findings"] = ledger.get("pending_findings", {})
+        task["red_line_gaps"] = ledger.get("red_line_gaps", {})
     if stage in ("test-planning", "test-case-review"):
+        if ledger.get("recheck"):
+            field = "case_checks" if stage == "test-case-review" else "case_corrections"
+            task[field] = sorted(task["exceptions"])
         return
     if stage in ("implementation", "fix"):
         task["fix_ids"] = pending(bugs, "open", "reopened")
+        task["blocked_fixes"] = ledger.get("blocked_fixes", {})
+        task["candidate_repairs"] = ledger.get("candidate_repairs", [])
     if stage == "verification":
+        task["case_exception_kinds"] = EXCEPTION_KINDS
+        task["open_ids"] = pending(bugs, "open", "reopened")
         if ledger.get("product_issues"):
             task["product_issues"] = ledger["product_issues"]
         task["retest_ids"] = pending(bugs, "pending-retest")
@@ -130,6 +142,62 @@ def revise(state, reason, now):
                          "at": now, "build": bug["history"][-1]["build"], "reason": reason})
 
 
+def after_failure(state):
+    """有实现缺陷先修可修项。只剩用例争议时保留提测提交，重新评审用例再取证。"""
+    ledger = state["quality"]
+    active = pending(ledger["defects"], "open", "reopened")
+    if active:
+        if set(active) <= ledger.get("blocked_fixes", {}).keys():
+            return "剩余缺陷均有未解除的依赖，请核对 blocked_fixes 的解除条件"
+    elif ledger.get("exceptions"):
+        state["stage"] = "test-planning"
+        plan = state["evidence"]["plan"]
+        ledger["recheck"] = {"build": state["build_commit"], "previous_plan": plan["sha256"],
+                             "signatures": plan.get("signatures", {})}
+        ledger.pop("delivery", None)
+        ledger.pop("verified", None)
+        state["completed"] = [s for s in state["completed"] if s not in ("test-case-review", "verification", "ux-review")]
+        state.get("review_cycle", {}).pop("cases", None)
+    return None
+
+
+def check_replan(state, receipt, *, review=False):
+    ledger = state.get("quality", {})
+    recheck = ledger.get("recheck")
+    if not recheck or receipt["verdict"] != "pass":
+        return
+    field = "case_checks" if review else "case_corrections"
+    notes = receipt.get(field)
+    cases = ledger["exceptions"]
+    if (not isinstance(notes, dict) or notes.keys() != cases.keys()
+            or any(not meaningful(value) or value.strip() == "无" for value in notes.values())):
+        raise ValueError(f"{field} 须逐项说明待核实用例的处理或复核依据 {sorted(cases)}")
+    plan = state["evidence"]["plan"]
+    if review:
+        if receipt.get("isolation") != "isolated" or recheck["build"] != state["build_commit"]:
+            raise ValueError("原构建重验须独立复核用例修正")
+    else:
+        for key, item in cases.items():
+            if item["kind"] in ("test-case", "requirement") and (
+                    recheck["previous_plan"] == plan["sha256"]
+                    or recheck["signatures"].get(key) == plan["signatures"][key]):
+                raise ValueError(f"{key} 须修正前置条件、操作或断言后再独立评审")
+    recheck[field] = notes
+
+
+def approve_replan(state):
+    ledger = state.get("quality", {})
+    recheck = ledger.pop("recheck", None)
+    if not recheck:
+        return False
+    evidence = state["evidence"]
+    # 仅通过独立评审后切换计划，旧原件仍逐份校验并保留在交付页。
+    evidence["replan_after"] = len(evidence["runs"])
+    ledger.setdefault("case_reviews", []).append({**recheck, "plan": evidence["plan"]["sha256"],
+                                                   "revision": state["revision"]})
+    return True
+
+
 def current_reports(state):
     bugs = state.get("quality", {}).get("defects", {})
     if not bugs:
@@ -144,19 +212,31 @@ def current_reports(state):
     return paths
 
 
-def fixes(state, receipt, now):
-    bugs = state["quality"]["defects"]
-    expected = pending(bugs, "open", "reopened")
-    changes = receipt.get("fixes", [])
+def validate_batch(expected, changes, blocked):
     if not isinstance(changes, list) or not all(
             isinstance(c, dict) and isinstance(c.get("id"), str) for c in changes):
         raise ValueError("fixes 应为带缺陷编号 id 的列表")
-    if sorted(c["id"] for c in changes) != expected:
-        raise ValueError(f"fixes 须逐单对应本轮修复任务 {expected}，不能遗漏、重复或新增")
+    if not isinstance(blocked, list) or not all(
+            isinstance(c, dict) and isinstance(c.get("id"), str) and all(
+                meaningful(c.get(k)) and c[k].strip() != "无" for k in ("reason", "unblock")) for c in blocked):
+        raise ValueError("blocked_fixes 须逐单提供 id、依赖原因 reason 和解除条件 unblock")
+    if sorted(c["id"] for c in changes + blocked) != sorted(expected) or (blocked and not changes):
+        raise ValueError(f"fixes 至少修复一单，与 blocked_fixes 须逐单对应本轮任务 {expected}，不能遗漏、重复或新增")
     for item in changes:
         key = item["id"]
         if not all(meaningful(item.get(name)) and item[name].strip() != "无" for name in FIX_FIELDS):
             raise ValueError(f"{key} 缺少根因、修复内容、回归用例或修复前后自测证据 {FIX_FIELDS}")
+
+
+def fixes(state, receipt, now):
+    ledger = state["quality"]
+    bugs = ledger["defects"]
+    changes = receipt.get("fixes", [])
+    blocked = receipt.get("blocked_fixes", [])
+    validate_batch(pending(bugs, "open", "reopened"), changes, blocked)
+    ledger["blocked_fixes"] = {item["id"]: item for item in blocked}
+    for item in changes:
+        key = item["id"]
         bug = bugs[key]
         failed = next(e for e in reversed(bug["history"]) if e["stage"] == "verification")
         if failed["build"].startswith(receipt["commit"]) or receipt["commit"].startswith(failed["build"]):
@@ -258,6 +338,45 @@ def retest(state, receipt, key, bug, result, cases, runs, now):
     record(bug, event(state, receipt, status, now, report=result, runs=runs(ids)))
 
 
+def reconcile_cases(state, receipt, cases, missing, linked, runs, now):
+    """用例争议不等于免责。原失败在案，重新取证通过或转正式阻塞单后才移出清单。"""
+    ledger = state["quality"]
+    rows = receipt.get("case_exceptions", [])
+    if not isinstance(rows, list):
+        raise ValueError("case_exceptions 必须为列表")
+    new = {}
+    for row in rows:
+        if (not isinstance(row, dict) or not isinstance(row.get("case"), str)
+                or row["case"] not in missing or row["case"] in new
+                or row.get("kind") not in EXCEPTION_KINDS or receipt["verdict"] != "fail"
+                or receipt.get("isolation") != "isolated"
+                or any(not meaningful(row.get(k)) or row[k].strip() == "无" for k in ("owner", "reason", "next_step"))):
+            raise ValueError("case_exceptions 仅限独立验证中未关联的失败用例，逐项写 case、kind、owner、reason、next_step")
+        key = row["case"]
+        new[key] = {**row, "revision": state["revision"], "build": receipt["commit"],
+                    "runs": runs([key]), "at": now}
+    if missing - new.keys():
+        raise ValueError(f"失败或不稳定用例未关联阻塞缺陷 {sorted(missing - new.keys())}，"
+                         "用例歧义、环境、取证或需求问题须提交 case_exceptions")
+    current = ledger.get("exceptions", {})
+    for key, previous in list(current.items()):
+        if key in new:
+            result = "unresolved"
+        elif key in linked:
+            result = "linked"
+        elif (cases.get(key, {}).get("status") == "passed" and receipt.get("isolation") == "isolated"
+              and runs([key]) and not set(runs([key])).issubset(previous["runs"])):
+            result = "passed"
+        else:
+            continue
+        ledger.setdefault("exception_history", []).append(
+            {**previous, "result": result, "checked_at": now, "checked_build": receipt["commit"],
+             "checked_runs": runs([key])})
+        del current[key]
+    current.update(new)
+    ledger["exceptions"] = current
+
+
 def verify(req, state, receipt, evidence, now):
     ledger = state["quality"]
     bugs = ledger["defects"]
@@ -265,19 +384,32 @@ def verify(req, state, receipt, evidence, now):
     issues = receipt["blocking_issues"]
     cases = {item["id"]: item for item in evidence["cases"]}
     failed = {key for key, item in cases.items() if item["status"] in ("failed", "unstable")}
-    linked = set()
+    linked = {case for key in pending(bugs, "open", "reopened") for case in bugs[key]["cases"]}
     by_case = {}
     for run in evidence["runs"]:
-        if run["build"] == receipt["commit"] and run["revision"] == state["revision"]:
+        if run["build"] == receipt["commit"] and run["revision"] == state["revision"] and not run.get("superseded"):
             by_case.setdefault(run["case"], []).append(run["files"][-1]["path"])
 
     def runs(ids):
         return [path for case in ids for path in by_case[case]]
 
-    if issues or receipt["verdict"] == "fail" or bugs or REPORT in receipt["artifacts"] or local(req, REPORT).is_file():
+    if (issues or (receipt["verdict"] == "fail" and not receipt.get("case_exceptions") and not ledger.get("exceptions"))
+            or bugs or REPORT in receipt["artifacts"] or local(req, REPORT).is_file()):
         if (issues or not bugs) and REPORT not in receipt["artifacts"]:
             raise ValueError(f"验证失败或发现缺陷时须提交 {REPORT} 并在 blocking_issues 登记")
         linked.update(discover(req, state, receipt, cases, runs, now))
+    staged = ledger.get("pending_findings", {})
+    if any(key not in bugs or bugs[key]["status"] != "open"
+           or (item["severity"] == "P0" and bugs[key]["severity"] != "P0")
+           or bugs[key]["report"]["title"] != item["title"] or set(item["cases"]) - set(bugs[key]["cases"])
+           for key, item in staged.items()):
+        raise ValueError("待核实发现须按原编号和标题补交，不可丢弃关联用例或降级")
+    # 此时新单的构建、证据、级别和编号都已检查。后面的校验失败时只允许保存待核实摘要。
+    ledger["pending_findings"] = {
+        item["id"]: {"severity": item["severity"], "build": receipt["commit"], "revision": state["revision"],
+                     "title": bugs[item["id"]]["report"]["title"], "cases": bugs[item["id"]]["cases"],
+                     "attempt": receipt["attempt"]}
+        for item in issues if bugs[item["id"]]["status"] == "open"}
     if expected:
         if RETEST not in receipt["artifacts"]:
             raise ValueError(f"本轮须提交 {RETEST}，逐单复验 {expected}")
@@ -291,10 +423,9 @@ def verify(req, state, receipt, evidence, now):
                 linked.update(bug["cases"])
     elif RETEST in receipt["artifacts"]:
         raise ValueError(f"本轮没有待复验单，不能提交 {RETEST}")
-    if failed - linked:
-        raise ValueError(f"失败或不稳定用例未关联阻塞缺陷 {sorted(failed - linked)}")
+    reconcile_cases(state, receipt, cases, failed - linked, linked, runs, now)
     blocking = pending(bugs, "open", "reopened", "pending-retest")
-    if bool(blocking) != (receipt["verdict"] == "fail"):
+    if bool(blocking or ledger["exceptions"]) != (receipt["verdict"] == "fail"):
         raise ValueError(f"验证失败须有阻塞缺陷，未消解的缺陷不能通过：{blocking}")
     ledger["verified"] = {"build": receipt["commit"], "revision": state["revision"],
                           **Counter(case["status"] for case in cases.values())}

@@ -450,11 +450,14 @@ class FlowCase(unittest.TestCase):
                 if not task.get("binding") or task.get("result") == outcome:
                     continue
                 ids = [i["id"] for i in receipt.get("blocking_issues", []) if isinstance(i, dict) and "id" in i]
-                ids = ids or quality.get("retest_ids", [])
+                ids = ids or quality.get("open_ids", []) or quality.get("retest_ids", [])
+                exceptions = [r["case"] for r in receipt.get("case_exceptions", [])
+                              if scoped and r["case"] in task["scope"]]
                 flow.write_json(self.req / task["receipt"], {
                     **task["binding"], "result": outcome, "isolation": "isolated",
                     "executor": key + "-session",
-                    "summary": "核对到期清理的正反例及结果", "defects": ids if outcome == "failed" else []})
+                    "summary": "核对到期清理的正反例及结果", "defects": ids if outcome == "failed" else [],
+                    "exception_cases": exceptions if outcome == "failed" else []})
                 changed = True
             if not changed:
                 break

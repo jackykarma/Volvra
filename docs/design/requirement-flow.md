@@ -112,7 +112,7 @@
 
 `mode` 在准备需求时固定为 `semi` 或 `auto`，暂停、恢复、修订和跨会话继续都沿用原值。旧版在途状态没有 `mode`，`next` 返回 `legacy` 并沿用旧门禁，不补造确认及历史证据。上例只展示关键字段。
 
-`status` 取值包括 `preparing`（产品准备或需求修订）、`running`（运行中）、`paused`（暂停等人）、`awaiting-decision`（准出建议和经验候选已交出，等放行决定）、`aborted`（人工终止）。
+`status` 取值包括 `preparing`（产品准备或需求修订）、`running`（运行中）、`paused`（主阶段暂停，按 `recovery` 核对责任人、解除条件和可独立执行的任务）、`awaiting-decision`（准出建议和经验候选已交出，等放行决定）、`aborted`（人工终止）。
 
 `knowledge_commit` 固定首次启动时知识库最近一次提交。普通修订不刷新。只有经负责人决定，执行 `revise <需求标识> requirements --refresh-knowledge --reason <依据>` 才能换版重走需求确认，详见[项目知识分层与维护](knowledge-lifecycle.md)。现有入口要求项目画像已生效、基线可查、测试环境通过或明确不适用。缺少必要前置条件时应先补齐，全自动也不代替人批准项目画像。工程基线未验证的提示记入 `warnings`。
 
@@ -140,7 +140,7 @@
 
 技术方案回执交 `technical_decisions`。后续收到 `decision_field=decision_updates` 的阶段按编号追加结果、归因和证据。脚本生成两份可重建的档案，保留原始选择、修订理由、构建和验证历史。未验证的选择不计入成功。字段和完整示例见[技术决策档案](technical-decisions.md)。
 
-`next` 返回 `quality` 时，按[用例评审与缺陷追踪](quality-gates.md)补齐交接材料。全量评审先看 `inputs`，写完风险再看 `review_inputs`。验证时 `blocking_issues` 只登记新单。工程按 `quality.fix_ids` 逐单提交 `fixes`，质量按 `quality.retest_ids` 逐单给出结论。旧需求沿用原有交接方式。
+`next` 返回 `quality` 时，按[用例评审与缺陷追踪](quality-gates.md)补齐交接材料。全量评审先看 `inputs`，写完风险再看 `review_inputs`。验证时 `blocking_issues` 只登记新单。工程按 `quality.fix_ids` 分批提交 `fixes`，受阻单列入 `blocked_fixes`。质量按 `quality.retest_ids` 逐单给出结论。独立验证发现的用例争议单列为 `case_exceptions`，只剩争议时返回测试规划和独立评审，再用原构建重新取证。旧需求沿用原有交接方式。
 
 `quality.version=2` 时，按[质量团队交接与验收](quality-delivery.md)登记专业任务及会话标识。`next` 列出本轮可执行任务，报告和上游摘要均匹配后才能完成交接。产品验收后独立复核，通过后才进入准出评估。
 
@@ -202,6 +202,8 @@ PRD 中每条要求验收的条款都要有明确结果，“未验证”也要�
 | `flow.py evidence <需求标识> <用例编号> ...` | 在验证阶段执行测试或导入证据。参数和归档要求见[测试取证](test-evidence.md) |
 | `flow.py evidence-report <需求标识>` | 核对原件并重建 `quality/evidence/` 下的清单、判定表和离线报告。准出时脚本再次核验，旧需求不追补 |
 | `flow.py complete <需求标识> <阶段>` | 执行门禁检查，根据结果推进、打回或暂停；检查不通过时返回非零退出码并列出原因 |
+| `flow.py intake <需求标识> --key <事项> --decision <文件> [--actor human或auto]` | 记录本次[授权、范围和决定来源](flow-intake.md)，不替代固定确认 |
+| `flow.py repair-batch <需求标识> --file <文件>` | 仅按暂停任务登记[候选修复与独立复核](quality-gates.md)，主流程继续阻止放行 |
 | `flow.py pause <需求标识> --reason <原因>` | 缺少输入或执行环境不具备时暂停 |
 | `flow.py resume <需求标识> [--confirm <类型>] --decision <决定文件>` | 按暂停类型恢复，UTF-8 答复追加到 `flow/decisions.md` |
 | `flow.py revise <需求标识> <目标> --reason <原因>` | 修订需求、体验或技术方案，作废受影响的结果，保留原档案 |

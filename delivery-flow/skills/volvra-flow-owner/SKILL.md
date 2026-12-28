@@ -23,6 +23,8 @@ description: 在主会话启动或继续 Volvra 需求交付。默认半自动�
 - 新需求没有标识时，按 `REQ-<yyyyMMdd>-<英文名>-<需求ID>` 生成并告知用户。先核对画像第三节中已确认的 Git 约定与本次授权。默认沿用当前目录和 HEAD，正式 `start` 时创建分支。明确选了独立工作树或指定基准时，在写入需求材料前运行 `python delivery-flow/scripts/flow.py workspace <需求标识> [--worktree] [--base <本地分支名>]`。基准为每次指定时先取得答复。核实返回的提交和 `root`，后续命令、材料、团队任务和继续操作都使用这个目录。已有需求不重建或搬迁工作区，若初始化时已进入准备阶段，新隔离策略从下一单执行。
 - 在选定目录执行 `python delivery-flow/scripts/flow.py prepare <需求标识> [--auto]` 保存模式。下文产物路径相对于 `workspace/<需求标识>/`。各团队提交前遵守已确认的本地提交策略。需要用户确认或自行提交时先交代范围，实际提交后再绑定回执，不能用未提交改动通过门禁。
 
+全自动开始后先核对 `next.intake` 和 [范围与授权说明](../../../docs/design/flow-intake.md)。复用本需求已有答复，只把确实需要人判断的范围冲突、隔离设备安装测试、取证与额外性能设备等一次问清。没有冲突或额外授权需求就直接继续。用 `flow.py intake <需求标识> --key <事项> --decision <脱敏摘要文件>` 记录各项实际答复，包括拒绝或撤回。项目画像须等实测后确认具体版本，确认后用 `profile-activation` 记录。已经用 `resume` 记录的答复不重复计数。未获准新增设备时，保留原验收门槛，先做有授权且无依赖的检查。只向执行者传适用授权，不能转交整份记录。
+
 ### 产品准备
 
 按 `delivery-flow/skills/volvra-redline-assessment/SKILL.md` 组织红线评估，先核对智能体自身的操作边界。将产品指标与埋点用途交产品 Owner 按 `volvra-product-analytics-design` 评估。两种模式都不允许绕过红线。
@@ -80,7 +82,7 @@ python delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--auto] 
 
 ### 执行阶段
 
-派发了 `engineering` 时，连同当前任务一起交给执行者，先读 `docs/design/engineering-quality.md`。所有定级的方案都要登记实际 `executor`、代码设计和工程检查计划。只在 `implementation` 或 `fix` 改代码，先简化再自审。
+派发了 `engineering` 时，连同当前任务一起交给执行者，先读 `docs/design/engineering-quality.md`。所有定级的方案都要登记实际 `executor`、代码设计和工程检查计划。正常交付只在 `implementation` 或 `fix` 改代码，先简化再自审。技术暂停期间仅可按下文派发的独立候选修复任务另行处理。
 
 `engineering-review` 必须启动未参与本次设计、编码或之前工程代码评审的新通用子代理，隔离作者对话，只传本轮 `inputs`、代码基线、完整提交号和派发的工程约定。无法隔离时交 `needs-human`。工程报告不能代替后续 QA 审查和复验，两团队不得复用执行会话。
 
@@ -107,7 +109,9 @@ python delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--auto] 
 
 质量阶段收到 `evidence` 时，将该字段和 `generated_artifacts` 一并传给质量 Owner，按 `docs/design/test-evidence.md` 规划、采集和核验。每个需求串行执行取证命令。回执被拒时先检查已归档的执行记录，不能重跑到成功或手改清单。交付时提供 `quality/evidence/index.html` 查阅入口，受限原件仅供授权人员查看。未派发 `evidence` 的在途需求沿用原约定。
 
-收到 `quality` 时，将该字段原样传给本阶段 Owner，按 `docs/design/quality-gates.md` 执行。工程按 `quality.fix_ids` 逐单修复，质量按 `quality.retest_ids` 逐单复验。不能用提测说明代替关单证据。未派发 `quality` 的在途需求沿用原门禁。
+收到 `quality` 时，将该字段交给本阶段 Owner，按 `docs/design/quality-gates.md` 执行。把 `feasibility` 交给测试规划者。用例评审者先独立列风险，再一并读取 `review_inputs` 和 `feasibility`。复核设备、授权和取证可行性。
+
+验证发现实现缺陷和用例歧义时，先让 QA 用 `blocking_issues` 和 `case_exceptions` 分别登记，保留失败。回执被拒先按 `quality.pending_findings` 补交，确认脚本已接受失败回执后再按实际需要修订技术方案。工程按 `quality.fix_ids` 逐单说明。能独立修的先修，受阻单列入 `blocked_fixes`，不能自行延期或关单。质量按 `quality.retest_ids` 逐单复验。未派发 `quality` 的在途需求沿用原门禁。
 
 `test-case-review` 必须新开不继承设计者对话的通用子代理。全量评审时，第一步只传入 `inputs`、质量 Owner、评审技能、质量约定及阶段回执要求。评审者将独立风险写入 `quality/test-cases-review.md` 后，再给同一评审者 `review_inputs`、`plan_sha256` 和本轮 `quality.specialists`。不能提前提供用例、工程方案或作者解释。有阻塞时交回 `test-planning` 集中修改。`verify` 直接交付本版输入和 `plan_sha256`，只验证修改及其影响，按本版摘要更新红线范围报告。用例评审和缺陷关单无法隔离时提交 `needs-human`，不得用 `degraded` 通过。
 
@@ -123,6 +127,10 @@ python delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--auto] 
 - 宿主无法委派时，普通阶段在当前会话执行。要求隔离时优先使用独立新会话。确实无法隔离时，按下文记录 `degraded`，不得声称独立完成。技能有更严格的隔离要求时遵守该要求。
 
 ### 确认、修订和异常
+
+- `action=paused` 时先读 `recovery`。有 `runnable` 就在本次授权内按步骤派发，不等人说“继续”。仅将该任务、适用授权、脱敏缺陷单和列出的输入交给工程。工程判断有依赖时保留阻塞。按 `docs/design/quality-gates.md` 用 `flow.py repair-batch <需求标识> --file <候选或评审回执>` 登记，再读 `next`。候选提交不改变主阶段，不能替代修订后的正式实现、工程评审、提测和独立复验。
+- 基线变化或候选修复失效时，若有 `next.withdraw_candidate`，核对提交后补充撤回原因 `reason`，通过同一 `repair-batch` 命令留档。撤回不改变代码。先处理原暂停原因，再按 `next` 要求修订。
+- `recovery.needs_answer=false` 时按 `owner` 和 `resume_when` 自主排除原因。有新依据后用 `resume --decision` 记录处理办法，不能把自动恢复当成人工授权。没有可执行工作时说明阻塞范围、已有证据、解除条件和是否仍需答复，不重复询问已决定的选项，不重置次数空跑。手动停止、授权未决、环境风险和知识告警仍按其原有边界处理。
 
 - `flow.py report <需求标识>` 列出当前交付文件。检查 `revision-required` 返回的 `changed_files`、`affected_stages`，修订后把 `impact` 和理由交相关团队。对照变更条款更新适用的原型、设计、方案和测试用例，重新核对未改动的部分。
 - 误改时用 `flow.py history <需求标识> --path prd.md` 查记录，按基线的 `record` 编号用 `flow.py restore <需求标识> <编号> --output <新目录>` 导出，在需求目录外核对后恢复误改的文件。旧状态没有 `documents` 时按原快照处理。

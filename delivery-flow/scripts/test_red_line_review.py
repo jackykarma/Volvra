@@ -1,4 +1,6 @@
 """独立红线审查，从用例评审到真实 Git 构建、验证、复核和准出。"""
+from unittest.mock import patch
+
 from test_design_guards import SAFE, SUPPORTED
 from test_flow import DEFECT, ENGINEERING_PLAN, FIX, HAPPY, ISSUE, RETEST, RID, FlowCase, flow
 
@@ -47,6 +49,33 @@ class RedLineTest(FlowCase):
             result = "阻塞，TC-01 无法排除风险" if key in blocked else "通过，已查 TC-01 的回读原件"
             lines.append(f"- {key}：{result}")
         return {**HAPPY["quality-review"], "quality/red-line-review.md": "\n".join(lines)}
+
+    def test_mixed_assertions_keep_separate_red_line_obligations(self):
+        bugs = {"BUG-1": {"severity": "P0", "status": "open", "cases": ["TC-01"]},
+                "BUG-2": {"severity": "P1", "status": "open", "cases": ["TC-02"]}}
+        state = {"design_guards": {}, "quality": {"defects": bugs},
+                 "evidence": {"plan": {"planner": "qa", "scope_reviewer": "scope"}}}
+        task = {"executor": "specialist", "skill": "privacy", "scope": ["TC-01", "TC-02"],
+                "result": "failed", "defects": ["BUG-1"]}
+        delivery = {"verification_executor": "lead", "tasks": {"acceptance": {"executor": "tester"}, "R02": task}}
+        evidence = {"cases": [{"id": key, "status": "failed"} for key in task["scope"]]}
+        receipt = {"verdict": "fail", "skipped": [], "blocking_issues": [{"id": key} for key in bugs]}
+        with patch.object(flow.red_lines, "current", return_value={"red_lines": {"R02": "TD-001"}}):
+            flow.red_line_review.check_tasks(state, delivery, evidence, receipt)
+            self.assertEqual(state["quality"]["red_line_gaps"], {"R02": ["TC-02"]})
+            self.assertEqual(bugs["BUG-1"]["red_lines"], ["R02"])
+            self.assertNotIn("red_lines", bugs["BUG-2"])
+            task["defects"] = ["BUG-2"]
+            with self.assertRaisesRegex(ValueError, "阻塞 P0"):
+                flow.red_line_review.check_tasks(state, delivery, evidence, receipt)
+            task.update(result="passed", defects=[])
+            receipt.update(verdict="pass", blocking_issues=[])
+            with self.assertRaisesRegex(ValueError, "独立复验"):
+                flow.red_line_review.check_tasks(state, delivery, evidence, receipt)
+            for case in evidence["cases"]:
+                case["status"] = "passed"
+            flow.red_line_review.check_tasks(state, delivery, evidence, receipt)
+            self.assertEqual(state["quality"]["red_line_gaps"], {})
 
     def test_exclusions_also_need_an_independent_basis(self):
         self.plan()
@@ -118,6 +147,28 @@ class RedLineTest(FlowCase):
         self.flow.record_evidence(RID, "TC-01", build=self.head, status="passed", environment="隔离样本",
                                   summary="另一次回读", **self.sample_evidence())
         self.assertEqual(self.action()["quality"]["tasks"]["R01"]["status"], "invalid")
+
+    def test_corrected_plan_rechecks_red_line_on_the_same_build(self):
+        self.ready("R01")
+        self.flow.record_evidence(RID, "TC-01", build=self.head, environment="隔离样本", summary="样本起算点不明",
+                                  status="failed", **self.sample_evidence(failed=True))
+        dispute = {"case": "TC-01", "kind": "test-case", "reason": "跨时区样本的保留期起算点不明",
+                   "owner": "QA", "next_step": "锁定时区和移入时刻再取证"}
+        self.accept("verification", "fail", collect=False, case_exceptions=[dispute])
+        path = "quality/test-cases.md"
+        plan = (self.req / path).read_text(encoding="utf8").replace("步骤：", "步骤：固定时区和移入时刻，")
+        self.accept("test-planning", files={**HAPPY["test-planning"], path: plan},
+                    case_corrections={"TC-01": "固定时区，移入时刻精确到秒"})
+        self.accept("test-case-review", case_checks={"TC-01": "跨时区的预期和回读时间统一"})
+        self.assertEqual(self.action()["stage"], "verification")
+        state = self.accept("verification", decision_updates=[SUPPORTED])
+        self.assertEqual(state["quality"]["red_line_gaps"], {})
+        history = state["quality"]["delivery"]["tasks"]["R01"]["binding"]["records"]
+        self.assertEqual(len(history["TC-01"]), 1)
+        self.assertEqual(len(state["evidence"]["runs"]), 2)
+        self.accept("product-acceptance")
+        self.accept("quality-review", files=self.review_files())
+        self.accept("release-gate")
 
     def test_final_review_must_not_see_earlier_conclusions_first(self):
         self.ready("R08")

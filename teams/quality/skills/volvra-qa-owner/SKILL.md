@@ -34,11 +34,17 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 
 负责人提供已核实的上线反馈后，用 `flow.py quality-feedback` 记录并复盘。按 `teams/quality/eval/README.md` 复测受影响的专业能力，向知识团队提交脱敏的规则或用例改进建议。
 
-收到 `quality` 时先读 `docs/design/quality-gates.md`。按其中的格式评审用例、登记缺陷和复验。验证失败需交 `quality/defects.md`，回执 `blocking_issues` 只登记新单。收到 `quality.retest_ids` 时，逐单核对 `quality.defects` 中的原始构建、修复说明和回归用例，提交 `quality/retest.md`。准出核对所有未关闭问题和延期决定。用例评审与关单必须隔离，做不到时提交 `needs-human`。
+收到 `quality` 时先读 `docs/design/quality-gates.md`。按其中的格式评审用例、登记缺陷和复验。发现产品缺陷时交 `quality/defects.md`，回执 `blocking_issues` 只登记新单。收到 `quality.retest_ids` 时，逐单核对 `quality.defects` 中的原始构建、修复说明和回归用例，提交 `quality/retest.md`。准出核对所有未关闭问题和延期决定。用例评审与关单必须隔离，做不到时提交 `needs-human`。
+
+独立验证发现用例失败或不稳定，有依据表明原因在用例、环境、取证或需求时，`verification` 仍交 `fail`。汇总者在 `case_exceptions` 逐条填 `case`、`kind`、`owner`、`reason` 和 `next_step`，回执须为 `isolation=isolated`。`kind` 按原因选 `test-case`、`environment`、`evidence` 或 `requirement`。失败的专项任务可用 `"exception_cases": ["TC-01"]` 引用对应编号。保留原始失败，交责任方处理并复验，不能据此放行。尚未执行的用例按缺少的条件登记 `unverified`。
+
+原构建重新规划时，对照 `quality.case_corrections` 的编号逐项说明修正，独立评审按 `quality.case_checks` 逐项复核，各自把同名对象写入通过回执。原件保留，评审通过后整份新计划重新取证。未决红线须保留原编号并由专项独立复验。
 
 收到 `quality.product_issues` 时，汇总者对照 `acceptance.md` 在原构建上逐一复核。新缺陷的来源写明产品问题编号。意见不一致时提交 `needs-human` 交负责人决定。独立审查和探索测试只接收各自的任务输入。若 `quality.degraded` 为真，准出报告写明“隔离降级”、影响及补测安排，不能直接建议放行。
 
-收到 `evidence` 时先读 `docs/design/test-evidence.md`。该约定优先于各技能的默认归档路径和判定表格式。
+收到 `feasibility` 或 `evidence` 时先读 `docs/design/test-evidence.md`。该约定优先于各技能的默认归档路径和判定表格式。
+
+收到 `feasibility` 时，规划者先核对隔离设备、样本、回读来源和操作授权。起草后用 `delivery-flow/scripts/qa_evidence.py --plan <用例文件>` 统计截图、录屏需求，逐条核对 `mixed_cases`。可独立执行的断言分开编号，必须同时验证画面和数据的操作保留全部证据。分别核实截图和录屏授权，复用同条件下的试采记录或按取证约定试采。在测试策略写明可执行范围、受阻编号、原因和补测办法。独立评审者先列风险，再随 `review_inputs` 核对这些信息。试采不计入验收。
 
 Android UI 验证先复用项目已有的等价自动化用例。缺少合适用例时，按 `docs/design/test-evidence.md` 的 Android UI 章节准备等价本地步骤，默认使用 `flow.py evidence --android <序列号> --ui-plan <计划>`。Artemis 可选时，模型不可用就自动改用 UI Automator，再按条件使用 ADB。不得反复索要密钥、用工具切换掩盖失败或跳过必需工具。未能执行时保留原因，转人工验证。
 

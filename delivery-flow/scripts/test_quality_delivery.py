@@ -116,6 +116,18 @@ class DeliveryTest(FlowCase):
         self.assertTrue(self.advance("verification", collect=False)[0])
         self.assertEqual(self.action()["stage"], "product-acceptance")
 
+    def test_automatic_gate_recovery_does_not_decide_product_dispute(self):
+        self.ready()
+        self.assertTrue(self.advance("verification")[0])
+        self.assertTrue(self.advance("product-acceptance", "fail", blocking_issues=[ISSUE])[0])
+        for _ in range(3):
+            self.assertFalse(self.advance("verification", collect=False)[0])
+        self.assertEqual(self.action()["recovery"]["source"], "gate")
+        self.flow.resume(RID, "补交格式修正")
+        self.assertNotIn("decision", self.action())
+        self.assertFalse(self.advance("verification", collect=False)[0])
+        self.assertEqual(self.action()["quality"]["product_issues"], [ISSUE])
+
     def test_failed_capture_retries_pauses_and_can_finish_after_resume(self):
         self.ready()
         self.review()

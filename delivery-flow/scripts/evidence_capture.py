@@ -5,8 +5,11 @@ import subprocess
 from contextlib import ExitStack
 from datetime import datetime
 from pathlib import Path
-from time import monotonic
+from tempfile import TemporaryDirectory
+from time import monotonic, sleep
 from uuid import uuid4
+
+from evidence_media import check_media
 
 
 class CaptureError(ValueError):
@@ -96,6 +99,33 @@ def _record(stack, adb, path, log):
         raise ValueError("录屏启动超时")
     finally:
         stack.callback(_stop, process)
+
+
+def probe_capture(device, record=False):
+    """仅在调用方确认授权后试采。沿用正式取证的前台检查、采集和媒体校验。"""
+    checks = {"device": "unverified", "screenshot": "unverified",
+              "recording": "unverified" if record else "not-requested"}
+    try:
+        device.connect()
+        checks["device"] = "available"
+        with TemporaryDirectory() as tmp:
+            image = Path(tmp) / "probe.png"
+            _screenshot(device.adb, image, device.guard)
+            check_media(image)
+            checks["screenshot"] = "available"
+            if record:
+                video = Path(tmp) / "probe.mp4"
+                with ExitStack() as stack:
+                    device.guard()
+                    _record(stack, device.adb, video, subprocess.DEVNULL)
+                    sleep(2)
+                    device.guard()
+                check_media(video)
+                checks["recording"] = "available"
+    except (OSError, ValueError):
+        # 不转存 adb 的原始输出、设备标识或截图。
+        checks["error"] = "试采未完成，请核对设备授权、前台应用、采集能力和临时文件清理情况"
+    return checks
 
 
 def _run(command, directory, log, timeout, serial=None):

@@ -246,6 +246,9 @@ def check_plan(state, cases):
     rules = design["red_lines"]
     known = {d["id"] for d in state["technical_decisions"]["decisions"]}
     covered, verified = set(), set()
+    for key, pending in state.get("quality", {}).get("red_line_gaps", {}).items():
+        if set(pending) - {c["id"] for c in cases if key in c["red_lines"]}:
+            raise ValueError(f"未决红线 {key} 必须保留原用例并独立复验 {pending}")
     for case in cases:
         for rule in case["red_lines"]:
             if rules.get(rule) not in case["decisions"]:

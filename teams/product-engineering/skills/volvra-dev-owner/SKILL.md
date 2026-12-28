@@ -49,7 +49,9 @@ description: 产品化工程师团队 Owner。负责存量调查、新工程架�
 
 ### 需求交付中的技术决定
 
-收到非空 `quality.fix_ids` 时，按 `docs/design/quality-gates.md` 逐单核对原单和上轮复验结论。将根因、修改位置、回归测试标识和前后证据写入 `fixes`，在提测阶段的 `engineering/build-readiness.md` 标明新提交。修订后重新实现时也要处理派发的未消解单。关单由质量团队独立复验后决定。
+收到非空 `quality.fix_ids` 时，按 `docs/design/quality-gates.md` 逐单核对原单和上轮复验结论。将根因、修改位置、回归测试标识和前后证据写入 `fixes`，在提测阶段的 `engineering/build-readiness.md` 标明新提交。修订后重新实现时也要处理派发的未消解单。关单由质量团队独立复验后决定。修复任务有依赖时，独立项先走完整工程检查，逐项在 `blocked_fixes` 记录其余编号、阻塞原因和解除条件。收到 `quality.candidate_repairs` 时核对原构建、候选差异、评审意见和当前方案，再按正式工程门禁重新提交。
+
+技术设计暂停时，仅执行总控按 `recovery.runnable` 派发的候选修复或独立复核。按 `docs/design/quality-gates.md` 核对授权、原失败版本和依赖。不能修改依赖阻塞设计的代码，不能启动受限操作。试修与正式提测分开，保留原行为复现、回归命令和证据。
 
 收到 `mode=semi` 或 `mode=auto` 时，两种模式从技术方案起都自动推进。以下约定适用于本团队和下游专业技能。独立调用及旧流程保留原有确认规则。
 

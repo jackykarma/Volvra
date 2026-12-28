@@ -98,17 +98,20 @@ def read_task(req, key, task, binding):
             or data["summary"].strip() == "无"):
         raise ValueError("须独立执行并写明结果或未验证原因")
     result, ids = data.get("result"), data.get("defects", [])
-    if (result not in ("passed", "failed", "unverified") or not isinstance(ids, list)
+    exceptions = data.get("exception_cases", [])
+    if (not isinstance(exceptions, list) or any(not isinstance(i, str) or i not in task["scope"] for i in exceptions)
+            or (exceptions and (result != "failed" or not isinstance(task["scope"], list)))
+            or result not in ("passed", "failed", "unverified") or not isinstance(ids, list)
             or any(not isinstance(i, str) or not re.fullmatch(defects.ID, i) for i in ids)
-            or (result == "failed" and not ids)):
-        raise ValueError("须填写有效 result，失败须关联缺陷编号")
+            or (result == "failed" and not ids and not exceptions)):
+        raise ValueError("须填写有效 result，失败须关联缺陷编号或未决用例 exception_cases")
     if key in ("formal", "regression", "exploration"):
         if binding["build"][:7] not in artifact.read_text(encoding="utf-8-sig"):
             raise ValueError("专项报告缺少当前构建号")
     if "red_line" in task:
         red_line_review.check_artifact(artifact, task, binding)
     task.update(status="done", digest=digest(path), result=result, summary=data["summary"],
-                defects=ids, executor=executor(data))
+                defects=ids, exception_cases=exceptions, executor=executor(data))
 
 
 def board(req, state):
@@ -195,7 +198,10 @@ def finish(state, receipt, delivery, evidence):
             raise ValueError("验收汇总须关联本轮阻塞缺陷")
         if set(task["defects"]) - bugs.keys():
             raise ValueError(f"{key} 引用了未登记的缺陷")
-        if task["result"] == "failed" and not any(
+        unresolved = task.get("exception_cases", [])
+        if set(unresolved) - state["quality"].get("exceptions", {}).keys():
+            raise ValueError(f"{key} 引用了未登记的用例争议")
+        if task["result"] == "failed" and not unresolved and not any(
                 bugs[i]["status"] in ("open", "reopened") for i in task["defects"]):
             raise ValueError(f"{key} 失败须关联本轮阻塞缺陷")
     if receipt["isolation"] == "degraded":
