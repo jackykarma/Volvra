@@ -87,6 +87,8 @@ python delivery-flow/scripts/flow.py start <需求标识> --ui|--no-ui [--auto] 
 
 ### 执行阶段
 
+收到 `motion` 时按[动效清单与逐项核对](../../../docs/design/motion.md)交接。体验设计核对原始要求、原型与设计，按需把 `motion.spec` 追加到交付物，或在 `skipped` 说明跳过动效设计的理由。有清单时随本轮任务传入 `motion`，半自动在原 UX 确认中展示清单和关键动效。`ux-review` 等盲测报告落盘后再传。交付时用 `report` 的“动效核对”表说明缺口。
+
 派发了 `engineering` 时，连同当前任务一起交给执行者，先读 `docs/design/engineering-quality.md`。所有定级的方案都要登记实际 `executor`、代码设计和工程检查计划。正常交付只在 `implementation` 或 `fix` 改代码，先简化再自审。技术暂停期间仅可按下文派发的独立候选修复任务另行处理。
 
 `engineering-review` 必须启动未参与本次设计、编码或之前工程代码评审的新通用子代理，隔离作者对话，只传本轮 `inputs`、代码基线、完整提交号和派发的工程约定。无法隔离时交 `needs-human`。工程报告不能代替后续 QA 审查和复验，两团队不得复用执行会话。

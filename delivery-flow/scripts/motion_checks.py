@@ -1,0 +1,144 @@
+"""从体验稿固定动效编号，按同一版清单核对工程、用例和还原走查。"""
+import re
+
+import document_history
+from quality_gates import fields, meaningful
+
+
+SPEC = "experience/motion-spec.md"
+INTERACTION = "experience/interaction-spec.md"
+SKILL = "volvra-motion-design"
+GUIDE = "docs/design/motion.md"
+SELF = "engineering/volvra-code-review.md"
+REVIEW = "experience/volvra-design-fidelity-review.md"
+DESIGN = ("编号", "来源", "场景与触发条件", "目的", "起止状态", "时长", "缓动", "打断行为", "减少动态效果")
+ID = r"M(?:0[1-9]|[1-9][0-9]+)"
+
+
+def dispatch(action, state):
+    if "motion_version" not in state or not state["flags"]["has_ui"]:
+        return
+    ids = state["flags"].get("motion_ids")
+    if action["stage"] == "ux-design":
+        action["motion"] = {"guide": GUIDE, "spec": SPEC, "skip_skill": SKILL}
+    elif ids:
+        action["motion"] = {"guide": GUIDE, "spec": SPEC, "ids": ids}
+        if "ux-review" in state["completed"]:
+            action["motion"]["ux_unverified"] = state["quality"]["delivery"]["motion_unverified"]
+
+
+def _read(req, name):
+    try:
+        return document_history.local(req, name).read_text(encoding="utf-8-sig")
+    except (OSError, document_history.HistoryError) as exc:
+        raise ValueError(f"无法读取 {name}：{exc}") from exc
+
+
+def _specific(value):
+    return meaningful(value) and value.strip() not in (
+        "无", "略", "同上", "不适用", "通过", "未通过", "未验证", "已实现", "已完成", "已验证")
+
+
+def _rows(text, title, columns):
+    parts = re.split(rf"^##[ \t]+{title}[ \t]*$", text, flags=re.M)
+    if len(parts) != 2:
+        raise ValueError(f"请填写唯一的「## {title}」")
+    section = re.split(r"^#{1,3}[ \t]", parts[1], maxsplit=1, flags=re.M)[0]
+    table = [[v.strip() for v in line.strip().removeprefix("|").removesuffix("|").split("|")]
+             for line in section.splitlines() if "|" in line]
+    if (len(table) < 3 or tuple(table[0]) != columns or len(table[1]) != len(columns)
+            or not all(re.fullmatch(r":?-+:?", v) for v in table[1])):
+        raise ValueError(f"{title}须有数据行，表头为 {' | '.join(columns)}")
+    rows = {}
+    for row in table[2:]:
+        key = row[0]
+        if len(row) != len(columns) or not re.fullmatch(ID, key) or key in rows:
+            raise ValueError(f"{title}列数错误、编号无效或重复：{key}")
+        item = dict(zip(columns, row))
+        for column, value in item.items():
+            if column == "判定":
+                if value not in ("通过", "未通过", "未验证"):
+                    raise ValueError(f"{title} {key} 判定须为通过、未通过或未验证")
+            elif not _specific(value):
+                raise ValueError(f"{title} {key} 须填写「{column}」")
+        rows[key] = item
+    return rows
+
+
+def coverage(expected, actual, label):
+    missing = set(expected) - set(actual)
+    extra = set(actual) - set(expected)
+    if missing or extra:
+        raise ValueError(f"{label}与动效清单不符，缺少 {sorted(missing)}，多出 {sorted(extra)}")
+
+
+def _design(req, state, receipt):
+    interaction = _read(req, INTERACTION)
+    refs = re.findall(r"动效\[([^\]\n]*)\]", interaction)
+    skips = [x for x in receipt["skipped"] if x.get("skill") == SKILL]
+    if skips:
+        if SPEC in receipt["artifacts"] or refs or "motion-spec.md" in interaction:
+            raise ValueError("已引用或交付动效清单，不能同时跳过动效设计")
+        if len(skips) != 1 or not _specific(skips[0].get("reason")):
+            raise ValueError("请在 skipped 中说明一次跳过动效设计的具体理由")
+        return
+    if SPEC not in receipt["artifacts"]:
+        raise ValueError(f"有动效请交付 {SPEC}，无动效在 skipped 中说明跳过 {SKILL} 的理由")
+    rows = _rows(_read(req, SPEC), "动效清单", DESIGN)
+    coverage(rows, refs, f"{INTERACTION} 中的动效引用")
+    state["flags"]["motion_ids"] = list(rows)
+
+
+def case_ids(case, body, tags, *, has_design):
+    lines = re.findall(r"^-[ \t]*动效[：:][ \t]*(.*)$", body, re.M)
+    # 纯回归可以对原有动效取证，不要求为本次改动新增设计清单。
+    if not lines and (not has_design or "motion" not in tags):
+        return []
+    if len(lines) != 1 or "motion" not in tags:
+        raise ValueError(f"{case} 动效用例须同时填写 motion 取证标签和一行「- 动效：M01、M02」")
+    ids = re.split(r"[,，、\s]+", lines[0].strip())
+    if len(ids) != len(set(ids)) or not all(re.fullmatch(ID, key) for key in ids):
+        raise ValueError(f"{case} 动效编号无效或重复")
+    return ids
+
+
+def validate(req, state, receipt):
+    if "motion_version" not in state or receipt["verdict"] == "needs-human":
+        return
+    stage = state["stage"]
+    passed = receipt["verdict"] == "pass"
+    ids = state["flags"].get("motion_ids")
+    if stage == "ux-design" and passed:
+        _design(req, state, receipt)
+    elif not ids:
+        return
+    elif stage in ("implementation", "fix") and passed:
+        rows = _rows(_read(req, SELF), "动效自查", ("编号", "实现位置", "判定", "自查依据"))
+        coverage(ids, rows, SELF)
+        for key, row in rows.items():
+            if row["判定"] != "通过":
+                raise ValueError(f"动效 {key} 工程自查{row['判定']}，不能交付")
+    elif stage == "ux-review":
+        text = _read(req, REVIEW)
+        if fields(text, ("动效构建",), REVIEW)["动效构建"] != state["build_commit"]:
+            raise ValueError("动效验收须绑定当前完整构建号")
+        rows = _rows(text, "动效验收", ("编号", "判定", "走查依据"))
+        coverage(ids, rows, REVIEW)
+        gaps = [key for key in ids if rows[key]["判定"] == "未验证"]
+        failed = [key for key in ids if rows[key]["判定"] == "未通过"]
+        code = receipt["conclusions"][REVIEW]
+        if failed and code != "fail":
+            raise ValueError(f"动效 {failed} 未通过，须打回修复")
+        if gaps and code == "pass":
+            raise ValueError(f"动效 {gaps} 未验证，不能报走查通过")
+        if passed:
+            state["quality"]["delivery"]["motion_unverified"] = gaps
+    elif stage == "release-gate":
+        gaps = state["quality"]["delivery"]["motion_unverified"]
+        if gaps:
+            name = "quality/volvra-release-gate.md"
+            # 自动生成的 QA 判定表也含动效编号，不能据此认定已披露体验走查缺口。
+            notes = re.findall(r"^-[ \t]*动效走查未验证[：:][ \t]*(.+)$", _read(req, name), re.M)
+            mentioned = re.findall(rf"(?<![A-Za-z0-9_]){ID}(?![A-Za-z0-9_])", " ".join(notes))
+            if receipt["conclusions"][name] == "pass" or set(gaps) != set(mentioned):
+                raise ValueError(f"准出报告须披露体验未验证的动效 {gaps}，不能建议无条件放行")

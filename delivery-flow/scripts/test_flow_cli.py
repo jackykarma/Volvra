@@ -4,7 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from test_flow import (C1, DECISION, DEFECT, ENGINEERING_PLAN, FIX, GUARDS, HAPPY, ISSUE, PRD, RETEST, RID,
+from test_flow import (C1, DECISION, DEFECT, ENGINEERING_PLAN, FIX, GUARDS, HAPPY, ISSUE, NO_MOTION, PRD, RETEST, RID,
                        UPDATE, FlowCase, flow, profile_text)
 from test_modes import UX
 
@@ -161,7 +161,8 @@ class FlowCliTest(FlowCase):
             receipt = {
                 "stage": stage, "attempt": action["attempt"], "revision": action["revision"],
                 "owner": action["owner"], "verdict": "pass", "artifacts": artifacts,
-                "skipped": [], "human_decisions": [], "blocking_issues": [],
+                "skipped": NO_MOTION if stage == "ux-design" else [],
+                "human_decisions": [], "blocking_issues": [],
             }
             if action["isolation"]:
                 receipt["isolation"] = "isolated"

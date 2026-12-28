@@ -33,6 +33,8 @@
 
 移动端采用 H5 视觉稿时，在同一份 `experience/visual-design.html` 里提供多屏切换、并排对比、主题、字号和无障碍预览。体验团队按[移动端预览与验收](../../teams/experience-polish/standards/visual-fidelity-standard.md#四移动端预览与验收)自检，在 `experience/a11y-adaptation-report.md` 中区分网页模拟与设备实测。复用完整外部视觉稿时，在规格中引用画板并补充适配规则。评审沿用原有 UX 确认步骤。
 
+有动效时按[动效清单与逐项核对](motion.md)交付 `experience/motion-spec.md`。设计、工程自查、测试用例和体验走查共用同一组编号。没有动效时，体验团队在 `skipped` 中说明理由，无需单独交付文件。
+
 ## 2. 总体结构
 
 ![需求自动工作流](../diagrams/requirement-flow/requirement-flow.svg)
@@ -61,7 +63,7 @@
 | 阶段 | 执行者 | 执行的技能 | 执行条件 | 必须产出 | 通过条件 | 隔离 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `entry` 入口门禁 | 脚本 | 无 | 总是 | `prd.md`、`prd-review.md`，按需检查分析、澄清和封存的原意。界面需求另交 `prototype/index.html`、`prototype/prototype-brief.md` | 见第 6 节入口门禁 | — |
-| `ux-design` 体验设计 | 体验 Owner | 交互设计、界面文案、视觉设计、无障碍；按需加动效和设计系统 | `has_ui` 为真 | `experience/interaction-prototype.html`、`experience/interaction-spec.md`、`experience/ux-copy.md`、`experience/a11y-adaptation-report.md` | 另按视觉来源交视觉规格及适用的 H5 视觉稿。半自动等待 UX/UI 确认 | 否 |
+| `ux-design` 体验设计 | 体验 Owner | 交互设计、界面文案、视觉设计、无障碍，按需加动效和设计系统 | `has_ui` 为真 | `experience/interaction-prototype.html`、`experience/interaction-spec.md`、`experience/ux-copy.md`、`experience/a11y-adaptation-report.md` | 有动效时交 `experience/motion-spec.md`。按视觉来源交视觉规格及适用的 H5 视觉稿。半自动等待 UX/UI 确认 | 否 |
 | `tech-design` 技术方案 | 工程 Owner | 调查、技术方案、代码设计和适用的接口设计 | 总是 | `engineering/volvra-tech-design.md`、`engineering/code-design.md`，改已有代码时加 `engineering/investigation.md` | 定级并校验关键决策和检查计划。脚本生成决策档案 | 否 |
 | `tech-review` 工程评审 | 工程 Owner | 独立工程架构评审 | 启用了 `design_guards` 的标准级或完整级方案 | `engineering/tech-review.md` | 明确通过，按编号核对决定及依据 | 是 |
 | `design-challenge` 方案挑战 | 质量 Owner | 方案挑战 | 定级为标准级或完整级 | `quality/design-challenge.md` | 结论为“通过”或“有条件通过”，无被推翻的当前决定 | 是 |

@@ -14,6 +14,7 @@ from evidence_media import check_media
 from evidence_report import render
 from flow_intake import DEVICE_POLICY
 import flow_policy
+import motion_checks
 import quality_gates
 import red_lines
 
@@ -56,7 +57,7 @@ def required_files(tags):
     return {"log"}.union(*(TAGS[t] for t in tags))
 
 
-def read_cases(path, *, strict=False, guarded=False, signatures=None):
+def read_cases(path, *, strict=False, guarded=False, signatures=None, motion_ids=None):
     """草稿预检与正式规划共用取证标签解析。正式规划另核对 PRD 和界面范围。"""
     text = path.read_text(encoding="utf-8-sig")
     sections = re.split(r"^###\s+(?=TC-)", text, flags=re.M)[1:]
@@ -90,15 +91,22 @@ def read_cases(path, *, strict=False, guarded=False, signatures=None):
                 signatures[case] = hashlib.sha256(text.encode("utf-8")).hexdigest()
             if guarded:
                 extra = red_lines.case_fields(case, body, tags, priority)
+        if motion_ids is not None:
+            keys = motion_checks.case_ids(case, body, tags, has_design=bool(motion_ids))
+            if keys:
+                extra["motion_ids"] = keys
         cases.append({"id": case, "title": match[2], "clauses": ids, "tags": sorted(tags),
                       "requires": sorted(required_files(tags)), **extra})
     if not cases:
         raise ValueError("测试用例未覆盖验收条款，请按 ### TC-编号 标记用例")
+    if motion_ids is not None:
+        covered = {key for case in cases for key in case.get("motion_ids", [])}
+        motion_checks.coverage(motion_ids, covered, "测试用例")
     return cases
 
 
-def parse_cases(path, clauses, ui, *, strict=False, guarded=False, signatures=None):
-    cases = read_cases(path, strict=strict, guarded=guarded, signatures=signatures)
+def parse_cases(path, clauses, ui, *, strict=False, guarded=False, signatures=None, motion_ids=None):
+    cases = read_cases(path, strict=strict, guarded=guarded, signatures=signatures, motion_ids=motion_ids)
     valid = set(clauses)
     for case in cases:
         if set(case["clauses"]) - valid:
@@ -158,8 +166,9 @@ def plan(req, state, clauses):
     strict = "quality" in state
     guarded = red_lines.active(state)
     signatures = {}
+    motion_ids = state["flags"].get("motion_ids", []) if "motion_version" in state else None
     cases = parse_cases(path, clauses, state["flags"]["has_ui"], strict=strict, guarded=guarded,
-                        signatures=signatures)
+                        signatures=signatures, motion_ids=motion_ids)
     if guarded:
         red_lines.check_plan(state, cases)
     result = {"sha256": digest(path), "cases": cases}
@@ -447,6 +456,9 @@ def manifest(req, state, *, verify=True):
 def table(data):
     """验收和准出共用逐条判定表，避免复制几份互相矛盾的结果。"""
     lines = ["| 条款 | 用例 | 判定 | 执行记录 |", "| --- | --- | --- | --- |"]
+    motion = any(case.get("motion_ids") for case in data["cases"])
+    if motion:
+        lines = ["| 条款 | 用例 | 动效 | 判定 | 执行记录 |", "| --- | --- | --- | --- | --- |"]
     for case in data["cases"]:
         count = case.get("latest_run", case["attempts"])
         if not count:
@@ -454,8 +466,10 @@ def table(data):
         status = LABELS[case["status"]]
         if case["status"] == "unstable":
             status += "（不稳定）"
+        ids = "、".join(case.get("motion_ids", [])) or "—"
+        column = f" {ids} |" if motion else ""
         for ref in case["clauses"]:
-            lines.append(f"| {ref} | {case['id']} | {status} | [第 {count} 次](evidence/{case['latest']}) |")
+            lines.append(f"| {ref} | {case['id']} |{column} {status} | [第 {count} 次](evidence/{case['latest']}) |")
     return "\n".join(lines) + "\n"
 
 

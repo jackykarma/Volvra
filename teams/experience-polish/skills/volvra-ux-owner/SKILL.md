@@ -61,7 +61,7 @@ description: 体验精修师团队 Owner。需要补齐交互状态、做视觉�
 | 有界面提示、按钮、错误信息、确认弹窗 | `volvra-ux-writing` | 在交互状态确定后写，每个状态的提示都要覆盖 |
 | 需要定义视觉层级、布局和极端内容表现 | `volvra-visual-design` | 用真实和极端内容检验，不用整齐的短样例 |
 | 在已有产品上迭代，或要新增组件、Token | `volvra-design-system` | 优先复用；破例要写明代价并留审批记录 |
-| 有状态变化、转场或等待反馈 | `volvra-motion-design` | 每个动效都要说清服务于什么状态变化，并定义减少动态效果时的替代方案 |
+| 原需求、正式稿或本次体验设计包含动效 | `volvra-motion-design` | 逐项列出动效与减弱方案。即时切换即可表达状态时无需添加动画 |
 | 任何用户可见的界面 | `volvra-accessibility-adaptation` | 每次都做。覆盖默认态、极端内容、支持的主题、系统字号、读屏、焦点和减少动态效果。移动端按屏幕形态检查组合场景 |
 | 有可运行的构建，要核对实现是否还原设计 | `volvra-design-fidelity-review` | 核对状态、时机、Token 和动效，不只比对静态截图 |
 | 上线前，或要验证首次使用者能否完成任务 | `volvra-usability-walkthrough` | 只给目标不给路径，必须在隔离的上下文中执行，见下文 |
@@ -69,7 +69,9 @@ description: 体验精修师团队 Owner。需要补齐交互状态、做视觉�
 补充规则：
 
 - 独立调用时按需求范围裁剪技能。流程内的 `ux-design` 始终在 `experience/` 交付可交互 H5 稿 `interaction-prototype.html`、`interaction-spec.md`、`ux-copy.md` 和 `a11y-adaptation-report.md`，纯文案改动也在工作副本中标出变化。跳过的技能在回执 `skipped` 中说明理由。
-- `visual_source=h5` 输出高保真 `visual-design.html` 和 `visual-spec.md`。`external` 复用完整的外部视觉稿，规格中注明路径或链接、版本、采用范围和补充内容。两者都按 `volvra-visual-design` 自检。`skip` 不要求视觉文件。在视觉规格中记录或引用组件和 Token 规范，在交互规格中说明动效及减少动态效果时的替代方案。
+- `visual_source=h5` 输出高保真 `visual-design.html` 和 `visual-spec.md`。`external` 复用完整的外部视觉稿，规格中注明路径或链接、版本、采用范围和补充内容。两者都按 `volvra-visual-design` 自检。`skip` 不要求视觉文件。在视觉规格中记录或引用组件和 Token 规范。
+- 收到 `motion` 时按 `docs/design/motion.md` 逐页核对 PRD、原型、正式稿及交互和视觉稿。无动效时在 `skipped` 写明跳过 `volvra-motion-design` 的理由，不生成空表。有动效时把 `experience/motion-spec.md` 追加到 `artifacts`，逐项核对 `interaction-spec.md` 中的 `动效[M01]` 等引用。在适用的 H5 稿演示关键动作，实测打断和减弱效果。视觉稿来源不影响动效要求。旧流程未派发 `motion` 时沿用交互规格中的动效及减弱说明。
+- `ux-review` 在盲测报告保存后再接收 `motion` 和设计材料，按当前构建逐项填写“动效验收”。缺失、偏差和未验证项按编号写明依据，不能只列有问题的动效。
 - 移动端先按 `teams/experience-polish/standards/visual-fidelity-standard.md` 第四节确定屏幕、方向、主题、系统字号和无障碍条件，交互、视觉和适配技能共用同一范围。手机默认覆盖小屏、标准屏和大屏。按项目补充阔直板、横屏、平板，分别确认常规折叠、阔折叠和大阔折叠的内外屏及可执行任务。评审用的尺寸和主题开关不改变业务范围。
 - 移动端 H5 视觉稿交付前，实际操作多屏切换、并排对比、自定义尺寸、安全区、适用主题、字号和减少动态效果，检查重排与关键状态。缺少适用的预览能力时先补齐再提交。半自动确认时展示有代表性的差异和未验证项。将适配报告及待真机复核的条件交给工程和质量团队。
 - 交付前实际走查主路径、异常和恢复操作，对照正式稿、需求条款、组件规范与适配报告修正差异。全自动（`mode=auto`）自检通过后继续工程阶段。半自动由总控展示可交互稿、视觉稿和关键状态，统一收集确认或修改意见。无需单独确认风格草案。

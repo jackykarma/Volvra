@@ -69,7 +69,7 @@ description: 视觉设计。用 H5、Figma、Pencil 或项目既有工具交付�
 
 模板用 `data-screen` 区分阔直板（`widePhone`）、阔折叠（`wideOuter` / `wideInner`）和大阔折叠（`largeOuter` / `largeInner`）。仅在内外屏业务能力不同时据此切换内容，布局按可用空间重排。外屏限于摘要时，隐藏的编辑控件不得进入焦点和读屏顺序。
 
-`visual_source=external` 时沿用原载体，在规格中标出画板、版本和适配缺口，不追加 H5 视觉稿。
+有动效清单时，H5 视觉稿按编号演示关键动效，验证中途反向、连续触发及“减少动态效果”。视觉稿新增的动效同步到清单和交互规格。`visual_source=external` 时沿用原载体，在规格中标出画板、版本、动效依据和适配缺口，不追加 H5 视觉稿。
 
 ## 输出格式
 

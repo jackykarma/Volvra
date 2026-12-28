@@ -54,7 +54,10 @@ def definitions(state):
         ("api", "integration-api-testing", "integration-test.md", "用例含 api", "核对契约、异常与持久化结果"),
         ("device", "device-testing", "device-test.md", "用例含 device", "核对机型、系统条件和回读"),
     ):
-        ids = [c["id"] for c in cases if key in c["tags"]]
+        ids = [c["id"] for c in cases if key in c["tags"]
+               or (key == "ui" and "motion_version" in state and "motion" in c["tags"])]
+        if key == "ui" and flags.get("motion_ids"):
+            check += "，按动效编号核对触发、打断、减弱效果及本构建录屏"
         add(key, skill, path, trigger, ids, check,
             None if "quality/" + path in active else "未触发：" + trigger)
     add("retest", "defect-retest", "retest.md", "有待复验缺陷", retest, "逐单核对原反例、变体及相邻行为",
@@ -148,6 +151,8 @@ def dispatch(req, action, state):
         q.update(board(req, state))
         active = []
         for key, task in q["tasks"].items():
+            if key == "ui" and "motion" in action:
+                task["motion"] = action["motion"]
             original = [p for p in action["inputs"] if p != "acceptance.md"
                         and not p.startswith(("quality/", "engineering/"))]
             if key == "review":

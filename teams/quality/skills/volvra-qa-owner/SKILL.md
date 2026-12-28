@@ -44,6 +44,8 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 
 收到 `feasibility` 或 `evidence` 时先读 `docs/design/test-evidence.md`。该约定优先于各技能的默认归档路径和判定表格式。
 
+收到 `motion.ids` 时按 `docs/design/motion.md` 将每个动效编号关联到 `motion` 用例。UI 专项逐项核对当前构建的截图、录屏和减弱表现。汇总者核实每个编号的判定和证据，保留未验证原因。独立验收再对照体验走查。准出报告单列 `motion.ux_unverified` 中的编号，不能把缺口报成通过。
+
 移动端普通测试和性能测试都优先选可用测试真机，否则用模拟器。按用户指定和项目约束限定候选，正常选机及回退无需询问。没有在线设备时可启动已有的隔离测试模拟器。仅有模拟器时标明证据类型。先核对 `test_policies`，延期项不得执行，限真机项没有可用真机时登记未验证。
 
 收到 `reconcile`、`ui-fidelity`、`qa-regression` 或 `qa-retest` 时遵循 `docs/design/paused-work.md`。只按任务范围交回专项结果，保留原始证据和正式报告。正式验证时由汇总者核对 `quality.support`，逐项复查发现与缺口，按本轮证据登记缺陷。不得把专项结论提前发给独立审查者。

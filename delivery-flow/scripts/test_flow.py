@@ -183,6 +183,7 @@ LEGACY_HAPPY = {
 K1 = "7c1d2e3" + "2" * 33
 SPECIALISTS = {"formal": {"required": False, "reason": "无跨进程共享状态"},
                "exploration": {"required": False, "reason": "本轮无探索预算"}}
+NO_MOTION = [{"skill": "volvra-motion-design", "reason": "只修改静态文案"}]
 
 ISSUE = {"id": "BUG-01", "severity": "P0", "open": True, "blocks_release": True, "source": "quality/defects.md"}
 CHALLENGE = {"id": "DC-01", "severity": "P1", "open": True, "blocks_release": True}
@@ -350,6 +351,7 @@ class FlowCase(unittest.TestCase):
         self.flow.prepare(RID, auto=auto)
         state = self.state()
         state.pop("receipt_version", None)
+        state.pop("motion_version", None)
         del state["engineering"]
         state["design_guards"]["version"] = 1
         self.flow.save_state(RID, state)
@@ -499,7 +501,7 @@ class FlowCase(unittest.TestCase):
             "owner": cfg["owner"],
             "verdict": verdict,
             "artifacts": artifacts,
-            "skipped": [],
+            "skipped": NO_MOTION if stage == "ux-design" and "experience/motion-spec.md" not in artifacts else [],
             "human_decisions": [],
             "blocking_issues": [],
         }

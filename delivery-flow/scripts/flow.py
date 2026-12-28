@@ -45,6 +45,7 @@ import flow_recovery
 import flow_support
 import engineering_quality
 import knowledge_flow
+import motion_checks
 import product_records
 import qa_evidence
 import android_ui
@@ -502,6 +503,7 @@ class Flow:
             "flags": {}, "confirmations": {}, "baselines": {}, "build_commit": None,
             "receipt_version": receipt_protocol.VERSION, "knowledge_usage": [],
             "documents": {"version": 1, "records": [], "objects": {}},
+            "motion_version": 1,
             "evidence": {"version": 1, "runs": {}},
             "design_guards": {"version": 2},
             "review_cycle": {},
@@ -917,6 +919,7 @@ class Flow:
                 records = state.get("technical_decisions", {}).get("decisions", [])
                 action["decision_ids"] = [item["id"] for item in records]
                 action["decision_field"] = "technical_decisions" if stage == "tech-design" else "decision_updates"
+        motion_checks.dispatch(action, state)
         if "quality" in state:
             defect_tracking.dispatch(action, state)
             if stage in ("test-planning", "test-case-review"):
@@ -1428,6 +1431,11 @@ class Flow:
                 errors.append(str(exc))
         errors.extend(receipt_protocol.check_results(codes, receipt["verdict"], must_fail, test_statuses,
                                              tracked="quality" in state and stage == "verification"))
+        if not errors:
+            try:
+                motion_checks.validate(self.req_dir(rid), state, receipt)
+            except ValueError as exc:
+                errors.append(str(exc))
         if stage == "tech-design":
             if receipt.get("tech_grade") not in TECH_GRADES:
                 errors.append("技术方案回执缺少 tech_grade（light、standard 或 full）")
@@ -1749,6 +1757,8 @@ class Flow:
         if review_cycle.enabled(state):
             review_cycle.reset(state)
         state["baselines"].pop("tech", None)
+        if target != "tech":
+            state["flags"].pop("motion_ids", None)
         if target == "tech":
             state.update(status="running", stage="tech-design",
                          completed=["ux-design"] if state["flags"]["has_ui"] else [])

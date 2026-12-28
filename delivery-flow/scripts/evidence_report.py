@@ -70,6 +70,8 @@ def _case(case, builds, active, first):
     status = case["status"]
     title = escape(case["title"])
     clauses = " ".join(f'<span>{escape(c)}</span>' for c in case["clauses"])
+    if case.get("motion_ids"):
+        clauses += " " + " ".join(f'<span>{escape(key)}</span>' for key in case["motion_ids"])
     required = "、".join(_KINDS[k] for k in case["requires"])
     fresh = [r for r in builds.get(active, []) if not r.get("superseded")]
     older = [r for r in builds.get(active, []) if r.get("superseded")]

@@ -26,6 +26,8 @@ description: 产品化工程师团队 Owner。负责存量调查、新工程架�
 
 交付流程内按本轮 `inputs` 读取规格、设计与反馈，按 `artifacts` 更新现行方案或报告，逐项列入回执。修订时按 `impact` 和原因核对受影响的条款、接口、实现与测试。方案评审或质量挑战打回后，方案作者在原文件修订。需要比较历史选择时查技术决策档案，需要找回原稿时按 `docs/design/document-history.md` 导出比对。
 
+收到 `motion.ids` 时按 `docs/design/motion.md` 把每个编号分配到技术方案的实现步骤和验证方法。`implementation` 和 `fix` 在 `engineering/volvra-code-review.md` 逐项核对整份清单，写明实现位置和自查依据。独立评审从清单核实代码，提测时在目标构建上自测。发现漏项及时补齐，不改体验团队的清单来消除差异。
+
 进入 `tech-review` 阶段时只执行 `volvra-tech-design-review`。评审者不得参与方案编写、继承作者对话或代改方案。隔离上下文由总控安排。不能隔离就报告阻塞，不得以作者自审代替。
 
 收到 `review` 时按 `docs/design/design-guards.md` 处理。首轮一次列齐阻塞项。`repair` 集中修订，`verify` 只验证原问题及受影响的选择，不另建中间报告。工程代码复验按 `engineering.questions` 核对差异。

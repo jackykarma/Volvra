@@ -521,6 +521,26 @@ def metrics(state, receipts):
     }
 
 
+def _motion_report(state):
+    """只展示已通过交接的当前版本。返工期间不能沿用上轮验证结论。"""
+    completed = set(state["completed"])
+    cases = state["evidence"].get("plan", {}).get("cases", [])
+    delivery = state["quality"].get("delivery", {}) if "verification" in completed else {}
+    checked = (state["engineering"].get("origin") in completed and state["stage"] not in ("implementation", "fix"))
+    lines = ["", "## 动效核对", "", "| 编号 | 工程自查 | 用例与判定 | 体验走查 |", "| --- | --- | --- | --- |"]
+    for key in state["flags"]["motion_ids"]:
+        results = []
+        for case in cases:
+            if key in case.get("motion_ids", []):
+                status = delivery.get("cases", {}).get(case["id"])
+                results.append(f"{case['id']} {qa_evidence.LABELS.get(status, '待验证')}")
+        ux = "待走查"
+        if "ux-review" in completed:
+            ux = "未验证" if key in delivery["motion_unverified"] else "通过"
+        lines.append(f"| {key} | {'通过' if checked else '待自查'} | {'、'.join(results) or '待规划'} | {ux} |")
+    return lines
+
+
 def report(state, receipts, documents, decisions):
     rid = state["requirement_id"]
     summary = metrics(state, receipts)
@@ -569,6 +589,8 @@ def report(state, receipts, documents, decisions):
     if verified := quality.get("verified"):
         lines.append(f"当前构建验证：通过 {verified.get('passed', 0)}，失败 {verified.get('failed', 0)}，"
                      f"不稳定 {verified.get('unstable', 0)}，未验证 {verified.get('unverified', 0)}")
+    if state["flags"].get("motion_ids"):
+        lines.extend(_motion_report(state))
     bugs = state.get("quality", {}).get("defects", {})
     lines += ["", "## 缺陷追踪"]
     if "registered_defects" in quality:

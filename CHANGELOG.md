@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+### 升级说明
+
+- 自定义执行器处理新建的界面需求时，需读取 `ux-design` 派发的 `motion`。有动效时在 `artifacts` 中列出 `experience/motion-spec.md`，无动效时在 `skipped` 中注明跳过 `volvra-motion-design` 的理由。两项都省略将无法通过校验。升级前已准备或启动的需求沿用原约定。详见[动效清单与逐项核对](docs/design/motion.md)。
+
+### 新增
+
+- 工程自查、测试取证和体验走查按同一组动效编号逐项核对。`flow.py report` 汇总每项动效的自查结果、关联用例和走查结论。
+
 ## [3.6.0] - 2026-12-28
 
 ### 新增
