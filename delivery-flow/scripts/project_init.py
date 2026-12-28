@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 
+from flow_intake import DEVICE_POLICY
 from project_tools import TOOL_CHOICES, discover, tool_questions
 
 TOOLS = {
@@ -211,6 +212,9 @@ def update(previous, patch, detected, root):
     if saved.get("kind") == "new":
         steps["engineering"] = ()
         steps["verification"] = ("environment", "missing", "commits")
+    if set(saved.get("platforms", [])) <= {"android", "ios"}:
+        # 选机是执行策略，不代填用户答复。保留主动指定的环境。
+        steps["verification"] = tuple(k for k in steps["verification"] if k != "environment")
     for step, keys in steps.items():
         if step == "knowledge" and saved.get("decision") == "survey":
             return saved, "survey-only", []
@@ -280,6 +284,8 @@ def wizard(root, mode=None, patch=None):
         branch = detected["branch"]
         defaults = {"isolation": "branch", "base": branch if branch in ("main", "master") else "HEAD"}
         result["git_defaults"] = {k: v for k, v in defaults.items() if k not in answers}
+    if set(answers.get("platforms", [])) & {"android", "ios"} and step in ("verification", "confirm", "execute"):
+        result["device_policy"] = DEVICE_POLICY
     hints = suggestions(detected, answers, missing)
     hints.update({k: v["suggestion"] for k, v in extras.items() if k in missing})
     return {**result, "next": step, "question": question, "missing": missing, "detected": detected,

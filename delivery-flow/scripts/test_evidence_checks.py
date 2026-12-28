@@ -73,7 +73,7 @@ class FeasibilityTest(unittest.TestCase):
         result = qa.feasibility(ui)
         self.assertEqual(result["scope_keys"], ["emulator"])
         self.assertEqual(result["checks"]["device"], "review-scope")
-        self.assertEqual(result["checks"]["screenshot"], "confirm-and-probe")
+        self.assertEqual(result["checks"]["screenshot"], "probe")
         self.assertEqual(result["checks"]["recording"], "pending-plan")
         self.assertNotIn("不允许试采", json.dumps(result, ensure_ascii=False))
 
@@ -90,7 +90,8 @@ class FeasibilityTest(unittest.TestCase):
             self.assertEqual(result["requires"], {"log": 4, "screenshot": 3, "recording": 1, "readback": 4})
             self.assertEqual(result["by_tag"]["data"], 2)
             self.assertEqual(result["mixed_cases"], ["TC-0", "TC-1"])
-            self.assertEqual(result["checks"]["recording"], "confirm-and-probe")
+            self.assertEqual(result["checks"]["recording"], "probe")
+            self.assertEqual(result["checks"]["device"], "physical-first")
             with self.assertRaisesRegex(ValueError, "4.1.2"):
                 qa.parse_cases(path, ["4.1.1", "4.1.2"], True)
             with self.assertRaisesRegex(ValueError, "有效条款"):
@@ -103,13 +104,17 @@ class FeasibilityTest(unittest.TestCase):
         self.assertIn("全部用例要求录屏", "".join(result["actions"]))
         self.assertEqual(cases, [{"id": "TC-01", "tags": ["interaction", "data"]}])
 
-    def test_probe_requires_explicit_flags_before_any_connection(self):
-        args = ["--android", "test", "--package", "example.test"]
-        with patch("android_ui.Device") as device, redirect_stderr(io.StringIO()):
-            for flag in ("--confirm-device", "--confirm-screenshot", "--confirm-recording"):
-                with self.subTest(flag=flag), self.assertRaises(SystemExit):
-                    qa.main([*args, flag])
+    def test_probe_uses_target_package_without_device_questions(self):
+        with patch("android_ui.Device") as device, patch("qa_evidence.probe_capture", return_value={}) as probe, \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                qa.main(["--android", "auto"])
             device.assert_not_called()
+            self.assertEqual(qa.main(["--package", "example.test"]), 0)
+            self.assertEqual(device.call_args.args[1:], ("auto", "example.test"))
+            self.assertFalse(probe.call_args.args[1])
+            self.assertEqual(qa.main(["--package", "example.test", "--record"]), 0)
+            self.assertTrue(probe.call_args.args[1])
 
     def test_screenshot_only_never_starts_recording(self):
         with patch("android_ui.Device"), patch("qa_evidence.probe_capture", return_value={}) as probe:

@@ -63,37 +63,96 @@ def validate(data):
     return data
 
 
+SERIAL = re.compile(r"[a-zA-Z0-9_:.+-]+")
+
+
+def _adb(command, *args):
+    if not command:
+        raise ValueError("未找到可信的 ADB")
+    try:
+        result = subprocess.run([*command, *args], capture_output=True, stdin=subprocess.DEVNULL, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        raise ValueError("ADB 不可用或超时") from None
+    if result.returncode:
+        raise ValueError("指定设备上的 ADB 操作未完成")
+    return result.stdout
+
+
+def _kind(adb, serial):
+    if re.fullmatch(r"emulator-[0-9]+", serial):
+        return "emulator"
+    for prop in ("ro.kernel.qemu", "ro.boot.qemu"):
+        if _adb(adb, "shell", "getprop", prop).strip() == b"1":
+            return "emulator"
+    return "physical"
+
+
+def _foreground(adb, package):
+    windows = _adb(adb, "shell", "dumpsys", "window", "windows").decode("utf-8", "replace")
+    focus = next((s for s in windows.splitlines() if "mCurrentFocus=" in s), "")
+    if not re.search(r"\s" + re.escape(package) + "/", focus):
+        raise ValueError("目标应用不在前台，停止操作和取证")
+
+
+def select_device(root, package=None):
+    """测试开始前只读选机。安装前可只检查系统，采集时还须匹配前台应用。"""
+    path = project_tools.find_external(root, "adb")
+    if not path:
+        raise ValueError("未找到可信的 ADB")
+    rows = _adb([path], "devices").decode("utf-8", "replace").splitlines()
+    online = {parts[0] for row in rows if len(parts := row.split()) >= 2 and parts[1] == "device"
+              and SERIAL.fullmatch(parts[0])}
+    fallback = None
+    for serial in sorted(online, key=lambda s: (s.startswith("emulator-"), s)):
+        adb = [path, "-s", serial]
+        try:
+            if (_adb(adb, "get-state").strip() != b"device"
+                    or _adb(adb, "shell", "getprop", "sys.boot_completed").strip() != b"1"):
+                continue
+            kind = _kind(adb, serial)
+            if package:
+                _foreground(adb, package)
+        except ValueError:
+            continue
+        if kind == "physical":
+            return serial, kind
+        if fallback is None:
+            fallback = serial, kind
+    if fallback:
+        return fallback
+    message = "没有可用的测试真机或模拟器"
+    raise ValueError(message + ("，请核对测试应用是否在前台" if package else ""))
+
+
 class Device:
     def __init__(self, root, serial, package):
-        if not re.fullmatch(r"[a-zA-Z0-9_:.+-]+", serial or "") or not isinstance(package, str) or not re.fullmatch(
+        if not SERIAL.fullmatch(serial or "") or not isinstance(package, str) or not re.fullmatch(
                 r"[a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)+", package):
-            raise ValueError("需指定已授权的 Android 序列号和前台应用包名")
-        path = project_tools.find_external(root, "adb")
-        self.adb = [path, "-s", serial] if path else None
+            raise ValueError("Android 设备参数或前台应用包名无效")
+        self.root = root
+        self.kind = None
+        self.path = project_tools.find_external(root, "adb")
+        self.adb = [self.path, "-s", serial] if self.path and serial != "auto" else None
         self.package = package
         self.serial = serial
 
     def call(self, *args):
-        if not self.adb:
-            raise ValueError("未找到可信的 ADB")
-        try:
-            result = subprocess.run([*self.adb, *args], capture_output=True, stdin=subprocess.DEVNULL, timeout=20)
-        except (OSError, subprocess.TimeoutExpired):
-            raise ValueError("ADB 不可用或超时") from None
-        if result.returncode:
-            raise ValueError("指定设备上的 ADB 操作未完成")
-        return result.stdout
+        return _adb(self.adb, *args)
 
     def guard(self):
-        windows = self.call("shell", "dumpsys", "window", "windows").decode("utf-8", "replace")
-        focus = next((s for s in windows.splitlines() if "mCurrentFocus=" in s), "")
-        if not re.search(r"\s" + re.escape(self.package) + "/", focus):
-            raise ValueError("目标应用不在前台，停止操作和取证")
+        _foreground(self.adb, self.package)
 
     def connect(self):
+        if self.serial == "auto":
+            if not self.path:
+                raise ValueError("未找到可信的 ADB")
+            self.serial, self.kind = select_device(self.root, self.package)
+            self.adb = [self.path, "-s", self.serial]
         if self.call("get-state").strip() != b"device":
             raise ValueError("指定设备未就绪或未授权")
         self.guard()
+        if not self.kind:
+            self.kind = _kind(self.adb, self.serial)
 
     def tree(self):
         """使用设备自带的 UI Automator。层级只在内存中解析，不导入证据。"""
@@ -265,16 +324,23 @@ class Session:
 def main():
     parser = argparse.ArgumentParser(description="检查指定隔离设备的 Android UI 能力，不执行测试步骤")
     parser.add_argument("--root", type=Path, default=Path.cwd())
-    parser.add_argument("--android", required=True)
-    parser.add_argument("--package", required=True)
-    parser.add_argument("--confirm-device", action="store_true", required=True)
+    parser.add_argument("--android", default="auto", help="指定序列号，默认真机优先，其次模拟器")
+    parser.add_argument("--package", help="测试应用包名")
+    parser.add_argument("--select", action="store_true", help="仅选择启动完成的设备，不读取应用控件")
+    parser.add_argument("--confirm-device", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--inspect", action="store_true", help="只返回目标应用的非密码控件 ID 和位置")
     args = parser.parse_args()
     try:
+        if args.select:
+            if args.inspect or args.android != "auto":
+                parser.error("--select 只用于自动选机，不能同时指定设备或检查控件")
+            serial, kind = select_device(args.root.resolve(), args.package)
+            print(json.dumps({"serial": serial, "kind": kind}))
+            return 0
         device = Device(args.root.resolve(), args.android, args.package)
         device.connect()
         nodes = device.tree()
-        result = {"adb": True, "uiautomator": nodes is not None}
+        result = {"adb": True, "uiautomator": nodes is not None, "device_kind": device.kind}
         if args.inspect:
             result["nodes"] = [{"id": n["resource-id"], "bounds": n.get("bounds")}
                                for n in nodes or [] if n.get("resource-id") and n.get("enabled") == "true"]

@@ -12,6 +12,7 @@ from tempfile import NamedTemporaryFile
 from evidence_capture import capture, probe_capture
 from evidence_media import check_media
 from evidence_report import render
+from flow_intake import DEVICE_POLICY
 import quality_gates
 import red_lines
 
@@ -136,11 +137,12 @@ def feasibility(state):
         checks["readback"] = "verify-source"
         actions.append("核对隔离样本和独立回读来源，先跑不依赖画面的用例。")
     if requires["screenshot"] or (not cases and state.get("flags", {}).get("has_ui")):
-        checks["device"] = "review-scope" if set(scopes) & {"emulator", "performance-device"} else "confirm"
-        checks["screenshot"] = "confirm-and-probe"
+        checks["device"] = "review-scope" if set(scopes) & {"emulator", "performance-device"} else "physical-first"
+        checks["screenshot"] = "probe"
         if requires["recording"]:
-            checks["recording"] = "confirm-and-probe"
-        actions.append("核对隔离设备、操作和截图授权。需要录屏时单独核对授权，先试采再批量执行。")
+            checks["recording"] = "probe"
+        actions.append(DEVICE_POLICY)
+        actions.append("按用例要求先试采测试应用画面，再批量执行。模拟器证据须标明，真机专属结论留待补测。")
         actions.append("缺少条件时列明受影响编号、原因和补测办法，验证阶段逐条登记 unverified。")
     if mixed:
         actions.append("复核混合用例。独立业务断言与画面断言分开编号，同一操作的必要回读和画面须一并保留。")
@@ -271,7 +273,7 @@ def recover(req, state):
 
 
 def collect(req, state, case, *, build, environment, summary, status=None, command=None, android=None,
-            record=False, timeout=300, log=None, readback=None, screenshot=(), recording=(), ui=None):
+            record=False, timeout=300, log=None, readback=None, screenshot=(), recording=(), ui=None, device=None):
     """先分配独占目录。采集故障和失败一并入账，避免重跑抹掉失败。"""
     if state["stage"] != "verification" or state["status"] != "running":
         raise ValueError("只能在验证阶段采集证据")
@@ -287,12 +289,13 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
             raise ValueError("命令模式从 VOLVRA_EVIDENCE_DIR 采集本次输出，已有附件请改用 --status 导入")
         if timeout <= 0 or (record and not android):
             raise ValueError("超时需为正数，录屏需指定 Android 设备")
-        if ui and (not android or android != ui.device.serial):
+        device = ui.device if ui else device
+        if device and (not android or android != device.serial):
             raise ValueError("操作与取证必须使用同一台 Android 设备")
         if ui and "readback" in cases[case]["requires"] and not command:
             raise ValueError("此用例必须提供独立的 --exec 回读命令，界面断言不能代替事实来源")
         if ui and "recording" in cases[case]["requires"] and not record:
-            raise ValueError("此用例要求录屏，请先核对录屏授权并提供 --record")
+            raise ValueError("此用例要求录屏，请在 --exec 前提供 --record")
     elif status not in ("passed", "failed", "unverified") or android or record:
         raise ValueError("导入记录须指定 --status，执行用例须指定 --exec 或 Android 的 --ui-plan")
     root = local(req, ROOT)
@@ -312,13 +315,19 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
     files = {}
     if command or ui:
         try:
-            code = capture(directory, command, android=android, record=record, timeout=timeout, ui=ui)
+            code = capture(directory, command, android=android, record=record, timeout=timeout, ui=ui, device=device)
             result["exit_code"] = code
             status = "passed" if code == 0 else "failed"
         except (ValueError, OSError) as exc:
             errors.append(str(exc))
             result["exit_code"] = getattr(exc, "exit_code", None)
             status = "failed" if result["exit_code"] else "unverified"
+        if device:
+            result["device"] = None if device.serial == "auto" else device.serial
+            if device.kind:
+                result["device_kind"] = device.kind
+                label = "模拟器，降级证据" if device.kind == "emulator" else "真机"
+                result["environment"] += f"（{label}）"
         if ui:
             result["android_ui"] = ui.report
             result["summary"] += f"（Android UI，{ui.summary()}）"
@@ -524,24 +533,24 @@ def validate(req, state, stage):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="离线统计用例取证要求，或在指定隔离设备上试采", allow_abbrev=False)
-    mode = parser.add_mutually_exclusive_group(required=True)
+    mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--plan", type=Path, help="只读检查用例草稿，不连接设备")
-    mode.add_argument("--android", help="试采使用的 Android 设备序列号")
+    mode.add_argument("--android", help="试采设备序列号，默认真机优先，无可用真机时用模拟器")
     parser.add_argument("--package", help="试采时允许在前台的应用包名")
-    parser.add_argument("--confirm-device", action="store_true", help="已获准连接指定隔离设备")
-    parser.add_argument("--confirm-screenshot", action="store_true", help="已获准截取指定应用画面")
-    parser.add_argument("--confirm-recording", action="store_true", help="另已获准试录屏幕")
+    parser.add_argument("--confirm-device", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--confirm-screenshot", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--record", "--confirm-recording", action="store_true", help="同时试采录屏")
     args = parser.parse_args(argv)
     try:
         if args.plan:
-            if args.package or args.confirm_device or args.confirm_screenshot or args.confirm_recording:
+            if args.package or args.confirm_device or args.confirm_screenshot or args.record:
                 parser.error("离线检查不接受设备或试采参数")
             result = feasibility({"evidence": {"plan": {"cases": read_cases(args.plan)}}})
         else:
-            if not (args.package and args.confirm_device and args.confirm_screenshot):
-                parser.error("试采须提供 --package，并确认 --confirm-device 和 --confirm-screenshot")
+            if not args.package:
+                parser.error("请指定 --plan 做离线检查，或用 --package 指定试采应用")
             from android_ui import Device
-            result = probe_capture(Device(Path.cwd(), args.android, args.package), args.confirm_recording)
+            result = probe_capture(Device(Path.cwd(), "auto" if args.android is None else args.android, args.package), args.record)
     except (ValueError, OSError) as exc:
         result = {"error": str(exc) if isinstance(exc, ValueError) else "无法读取用例文件或检查设备"}
     print(json.dumps(result, ensure_ascii=False))

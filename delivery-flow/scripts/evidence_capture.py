@@ -108,6 +108,8 @@ def probe_capture(device, record=False):
     try:
         device.connect()
         checks["device"] = "available"
+        if device.kind in ("physical", "emulator"):
+            checks["device_kind"] = device.kind
         with TemporaryDirectory() as tmp:
             image = Path(tmp) / "probe.png"
             _screenshot(device.adb, image, device.guard)
@@ -124,7 +126,7 @@ def probe_capture(device, record=False):
                 checks["recording"] = "available"
     except (OSError, ValueError):
         # 不转存 adb 的原始输出、设备标识或截图。
-        checks["error"] = "试采未完成，请核对设备授权、前台应用、采集能力和临时文件清理情况"
+        checks["error"] = "试采未完成，请核对 ADB 连接、前台应用、采集能力和临时文件清理情况"
     return checks
 
 
@@ -143,7 +145,7 @@ def _run(command, directory, log, timeout, serial=None):
 
 
 def capture(directory: Path, command: list[str] | None, *, android: str | None = None,
-            record: bool = False, timeout: int = 300, ui=None) -> int:
+            record: bool = False, timeout: int = 300, ui=None, device=None) -> int:
     """返回测试进程的退出码。采集或执行异常写入日志后抛出。"""
     with (directory / "execution.log").open("xb", buffering=0) as log:
         code = None
@@ -153,14 +155,19 @@ def capture(directory: Path, command: list[str] | None, *, android: str | None =
             if (record and not android) or (android is not None and not android.strip()):
                 raise ValueError("需指定 Android 设备序列号")
             if ui:
+                device = ui.device
                 try:
                     ui.prepare(bool(command))
                 finally:
                     _note(log, f"Android UI {ui.report['backend']} {','.join(ui.report['reasons'])}")
+            elif device:
+                device.connect()
+            if device:
+                android = device.serial
             with ExitStack() as stack:
                 if android:
-                    adb = ui.device.adb if ui else ["adb", "-s", android]
-                    guard = ui.device.guard if ui else None
+                    adb = device.adb if device else ["adb", "-s", android]
+                    guard = device.guard if device else None
                     _screenshot(adb, directory / "before.png", guard)
                     if record:
                         _record(stack, adb, directory / "recording.mp4", log)
@@ -172,7 +179,7 @@ def capture(directory: Path, command: list[str] | None, *, android: str | None =
                     _note(log, f"UI 操作及控件断言退出码 {code}")
                     timeout = max(0, timeout - (monotonic() - started))
                 if command and not code:
-                    code = _run(command, directory, log, timeout, android if ui else None)
+                    code = _run(command, directory, log, timeout, android)
                 return code
         except (ValueError, OSError) as exc:
             # 收尾可能接连失败，保留最初的执行或采集错误。

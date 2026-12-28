@@ -23,6 +23,83 @@ TAP = {"tap": {"id": PACKAGE + ":id/open"}, "xy": [101, 202]}
 PLAN = {"package": PACKAGE, "task": "Open", "steps": [TAP], "expect": {"text": "Open"}}
 
 
+class DeviceChoiceTest(unittest.TestCase):
+    def setUp(self):
+        self.targets = {SERIAL: ("device", "1", PACKAGE), "phone": ("device", "1", PACKAGE)}
+        self.calls = []
+        for item in (patch("project_tools.find_external", return_value="adb"),
+                     patch("subprocess.run", side_effect=self.adb)):
+            item.start()
+            self.addCleanup(item.stop)
+
+    def adb(self, cmd, **kwargs):
+        self.calls.append(cmd)
+        if cmd == ["adb", "devices"]:
+            data = "List of devices attached\n" + "".join(
+                f"{key}\t{values[0]}\n" for key, values in self.targets.items())
+        else:
+            self.assertEqual(cmd[:2], ["adb", "-s"])
+            serial = cmd[2]
+            state, boot, focus = self.targets[serial]
+            self.assertEqual(state, "device")
+            if cmd[3:] == ["get-state"]:
+                data = state
+            elif cmd[3:5] == ["shell", "getprop"]:
+                data = {"sys.boot_completed": boot, "ro.kernel.qemu": "1" if serial.startswith("127.") else ""}.get(cmd[-1], "")
+            elif cmd[3:5] == ["shell", "dumpsys"]:
+                data = f"mCurrentFocus=Window{{abc u0 {focus}/.Main}}"
+            else:
+                self.fail("选机不能启动应用、执行测试或采集画面")
+        return subprocess.CompletedProcess(cmd, 0, data.encode(), b"")
+
+    def test_prefers_physical_even_when_emulator_listed_first(self):
+        self.assertEqual(ui.select_device(Path.cwd()), ("phone", "physical"))
+        device = ui.Device(Path.cwd(), "auto", PACKAGE)
+        device.connect()
+        self.assertEqual(device.serial, "phone")
+        self.assertEqual(device.adb, ["adb", "-s", "phone"])
+
+    def test_unusable_phones_fall_back_before_any_actions(self):
+        for phone in (("offline", "1", PACKAGE), ("unauthorized", "1", PACKAGE),
+                      ("device", "0", PACKAGE), ("device", "1", "other.package")):
+            self.targets["phone"] = phone
+            with self.subTest(phone=phone):
+                self.assertEqual(ui.select_device(Path.cwd(), PACKAGE), (SERIAL, "emulator"))
+
+    def test_detects_network_emulator_and_never_changes_pinned_device(self):
+        self.targets["127.0.0.1:5555"] = self.targets.pop(SERIAL)
+        self.assertEqual(ui.select_device(Path.cwd()), ("phone", "physical"))
+        self.targets["phone"] = ("device", "1", "other.package")
+        with self.assertRaisesRegex(ValueError, "前台"):
+            ui.Device(Path.cwd(), "phone", PACKAGE).connect()
+        self.assertEqual(ui.select_device(Path.cwd(), PACKAGE), ("127.0.0.1:5555", "emulator"))
+
+    def test_device_is_pinned_even_if_a_phone_comes_online_later(self):
+        self.targets["phone"] = ("offline", "0", PACKAGE)
+        device = ui.Device(Path.cwd(), "auto", PACKAGE)
+        device.connect()
+        self.targets["phone"] = ("device", "1", PACKAGE)
+        device.connect()
+        self.assertEqual(device.serial, SERIAL)
+        self.assertEqual(self.calls.count(["adb", "devices"]), 1)
+
+    def test_failed_connection_check_skips_unavailable_phone(self):
+        original = ui._adb
+
+        def check(command, *args):
+            if command[-1] == "phone" and args == ("get-state",):
+                raise ValueError("设备断开")
+            return original(command, *args)
+
+        with patch.object(ui, "_adb", side_effect=check):
+            self.assertEqual(ui.select_device(Path.cwd()), (SERIAL, "emulator"))
+
+    def test_no_online_device(self):
+        self.targets.clear()
+        with self.assertRaisesRegex(ValueError, "真机|模拟器"):
+            ui.select_device(Path.cwd())
+
+
 class AndroidTest(unittest.TestCase):
     def setUp(self):
         home = tempfile.TemporaryDirectory()
@@ -212,6 +289,34 @@ class AndroidEvidenceTest(FlowCase):
                                                ui_plan=self.plan, android=SERIAL, command=[sys.executable, "-c", script])
         return result, step.call_count
 
+    def test_auto_device_is_shared_by_capture_and_readback(self):
+        script = ("import os,pathlib; assert os.environ['ANDROID_SERIAL']=='emulator-5554'; "
+                  "p=pathlib.Path(os.environ['VOLVRA_EVIDENCE_DIR'])/'readback.json'; "
+                  "p.write_text('{\"expected\":1,\"actual\":1}')")
+        for options in ({"ui_plan": self.plan}, {"package": PACKAGE, "android": "auto"}):
+            with self.subTest(options=options), patch("project_tools.find_external", return_value="adb"), \
+                    patch.object(ui, "select_device", return_value=(SERIAL, "emulator")) as choose, \
+                    patch.object(ui.Device, "call", return_value=b"device"), patch.object(ui.Device, "guard"), \
+                    patch.object(ui.Device, "tree", return_value=None), patch.object(ui.Device, "step"), \
+                    patch("evidence_capture._adb", return_value=self.image) as adb:
+                result = self.flow.record_evidence(RID, "TC-01", build=C1, environment="测试包", summary="回读",
+                                                   command=[sys.executable, "-c", script], **options)
+                self.assertEqual(result["status"], "passed", result)
+                self.assertEqual(result["device"], SERIAL)
+                self.assertIn("模拟器", result["environment"])
+                choose.assert_called_once()
+                self.assertTrue(all(args.args[0][-1] == SERIAL for args in adb.call_args_list))
+
+    def test_no_device_records_unverified_without_running_test(self):
+        with patch("project_tools.find_external", return_value="adb"), \
+                patch.object(ui, "select_device", side_effect=ValueError("没有可用设备")), \
+                patch("evidence_capture._run") as run:
+            result = self.flow.record_evidence(RID, "TC-01", build=C1, environment="隔离测试", summary="回读",
+                                               ui_plan=self.plan, command=["test"])
+            self.assertEqual(result["status"], "unverified")
+            self.assertIsNone(result["device"])
+            run.assert_not_called()
+
     def test_adb_fallback_bound_to_evidence_and_assertion(self):
         script = ("import os,pathlib; assert os.environ['ANDROID_SERIAL']=='emulator-5554'; "
                   "p=pathlib.Path(os.environ['VOLVRA_EVIDENCE_DIR'])/'readback.json'; "
@@ -244,6 +349,12 @@ class AndroidEvidenceTest(FlowCase):
             self.flow.record_evidence(RID, "TC-01", build=C1, environment="隔离设备", summary="回读",
                                       ui_plan=self.plan, android=SERIAL)
         connect.assert_not_called()
+
+    def test_auto_selection_cannot_capture_an_unspecified_package(self):
+        with patch.object(ui, "select_device") as select, self.assertRaisesRegex(flow.FlowError, "package"):
+            self.flow.record_evidence(RID, "TC-01", build=C1, environment="隔离设备", summary="回读",
+                                      android="auto", command=["test"])
+        select.assert_not_called()
 
     def test_cli_parses_ui_plan_and_preserves_command_arguments(self):
         args = flow.build_parser().parse_args(["evidence", RID, "TC-01", "--build", C1, "--environment", "A",

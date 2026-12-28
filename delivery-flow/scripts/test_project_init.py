@@ -76,10 +76,12 @@ class WizardTest(unittest.TestCase):
         root = self.root.resolve()
         result = wizard(root, patch=dict(kind="new", platforms=["android"], storage="git",
                                         sources=dict.fromkeys(("product", "domain", "ux", "ui"), "共建")))
-        for field, answer in (("content", "gradual"), ("graph", "skip"), ("environment", "模拟器"),
+        for field, answer in (("content", "gradual"), ("graph", "skip"),
                               ("missing", "guide"), ("artemis", "later"), ("commits", "ask"), ("decision", "execute")):
             self.assert_question(result, field)
-            if field == "environment":
+            if field == "missing":
+                self.assertIn("真机优先", result["device_policy"])
+                self.assertNotIn("environment", result["answers"])
                 self.assertIn("adb", result["tools"])
                 self.assertNotIn("xcodebuild", result["tools"])
             if field == "decision":
@@ -102,9 +104,11 @@ class WizardTest(unittest.TestCase):
                                 sources=dict.fromkeys(("product", "domain", "ux", "ui"), "待定"),
                                 graph="later", stack="Swift", base="develop", isolation="worktree")
                 result = wizard(root, mode, selected)
-                self.assert_question(result, "environment")
+                self.assert_question(result, "missing")
+                self.assertIn("真机优先", result["device_policy"])
                 result = wizard(root, patch={"environment": "模拟器", "missing": "guide"})
                 self.assert_question(result, "commits")
+                self.assertEqual(result["answers"]["environment"], "模拟器")
                 result = wizard(root, patch={"commits": "manual"})
                 self.assert_question(result, "decision")
                 self.assertFalse(result["git_defaults"])
@@ -163,7 +167,7 @@ class WizardTest(unittest.TestCase):
                                 content="templates", decision="knowledge"))
         self.assertEqual(result["next"], "knowledge-only")
         self.assertEqual(self.save(dict(decision="pause"))["missing"], ["graph"])
-        self.assert_question(self.save(dict(graph="skip")), "environment")
+        self.assert_question(self.save(dict(graph="skip")), "missing")
 
     def test_recommendations_do_not_save_choices_and_domains_can_resume_individually(self):
         prototype = self.root / "prototype"
@@ -184,7 +188,7 @@ class WizardTest(unittest.TestCase):
         self.assertTrue(result["suggestions"]["storage"]["reason"])
         result = self.save(dict(storage="git", content="gradual"))
         self.assertEqual(result["missing"], ["graph"])
-        self.assert_question(self.save(dict(graph="later")), "environment")
+        self.assert_question(self.save(dict(graph="later")), "missing")
 
     def test_graph_belongs_to_knowledge_and_artemis_to_android_testing(self):
         self.save(dict(kind="new", platforms=["android", "ios"]))

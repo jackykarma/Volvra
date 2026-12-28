@@ -436,7 +436,8 @@ class Flow:
             if unverified:
                 blocks.append(
                     f"测试环境：以下工具或环境未实测通过：{'、'.join(unverified)}。请在基线提交上运行对应平台的校验命令，"
-                    "把实测结果写入画像第八节。通过后标为“已验证”。缺设备、账号或需要改宿主配置时，交负责人确认"
+                    "把实测结果写入画像第八节。通过后标为“已验证”。移动端自动优先用测试真机，没有可用真机就用模拟器。"
+                    "仅在仍缺必要资源或确需修改宿主配置时请负责人处理"
                 )
 
         build_rows = table_column(section_text(text, PROFILE_BUILD_SECTION), "类别")
@@ -940,7 +941,7 @@ class Flow:
         return False
 
     @serialized
-    def record_evidence(self, rid, case, *, ui_plan=None, artemis=None, artemis_version=None,
+    def record_evidence(self, rid, case, *, ui_plan=None, package=None, artemis=None, artemis_version=None,
                         allow_model=False, **options):
         state = self.load_state(rid)
         req = self.req_dir(rid)
@@ -954,6 +955,15 @@ class Flow:
             if artemis or artemis_version or allow_model:
                 if not ui_plan or not artemis or not allow_model:
                     raise ValueError("启用模型须同时提供 --ui-plan、--artemis 和 --allow-model")
+            if ui_plan or package:
+                if ui_plan and package:
+                    raise ValueError("使用 --ui-plan 时由计划指定应用，无需 --package")
+                if options.get("android") is None:
+                    options["android"] = "auto"
+            elif options.get("android") == "auto":
+                raise ValueError("自动选机取证需用 --package 或 --ui-plan 指定测试应用")
+            if package:
+                options["device"] = android_ui.Device(self.root, options["android"], package)
             if ui_plan:
                 options["ui"] = android_ui.Session(
                     self.root, options.get("android"), ui_plan, artemis=artemis, version=artemis_version,
@@ -1723,7 +1733,7 @@ def build_parser():
 
     intake = sub.add_parser("intake", help="记录本需求的范围或授权摘要，不代替流程确认")
     intake.add_argument("requirement")
-    intake.add_argument("--key", required=True, choices=(*flow_intake.CHECKLIST, "profile-activation"))
+    intake.add_argument("--key", required=True, choices=flow_intake.KEYS)
     intake.add_argument("--decision", type=Path, required=True, help="一行脱敏 UTF-8 决定摘要")
     intake.add_argument("--actor", choices=("human", "auto"), default="human")
 
@@ -1774,7 +1784,8 @@ def build_parser():
     collect.add_argument("--screenshot", type=Path, action="append", help="PNG/JPEG 截图，可多次指定")
     collect.add_argument("--recording", type=Path, action="append", help="MP4/WebM 录屏，可多次指定")
     collect.add_argument("--log", type=Path, help="手动导入的原始执行日志")
-    collect.add_argument("--android", help="使用 adb 在指定序列号的设备上截取前后画面")
+    collect.add_argument("--android", help="指定设备序列号或 auto。搭配 --ui-plan 或 --package 时默认真机优先")
+    collect.add_argument("--package", help="Android 命令测试的前台应用包名，默认自动选机")
     collect.add_argument("--ui-plan", type=Path, help="获准的 Android 操作计划 JSON，先选工具再执行，--exec 只作回读")
     collect.add_argument("--artemis", type=Path, help="本次批准使用的 Artemis CLI 绝对路径")
     collect.add_argument("--artemis-version", help="获准的 Artemis 源码提交号")
@@ -1866,7 +1877,8 @@ def dispatch(flow, args):
         result = flow.record_evidence(
             rid, args.case, build=args.build, environment=args.environment, summary=args.summary,
             status=args.status, command=args.test_command, android=args.android, record=args.record,
-            ui_plan=args.ui_plan, artemis=args.artemis, artemis_version=args.artemis_version, allow_model=args.allow_model,
+            ui_plan=args.ui_plan, package=args.package, artemis=args.artemis,
+            artemis_version=args.artemis_version, allow_model=args.allow_model,
             timeout=args.timeout, log=args.log, readback=args.readback,
             screenshot=args.screenshot, recording=args.recording)
         print_json(result)

@@ -44,9 +44,11 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 
 收到 `feasibility` 或 `evidence` 时先读 `docs/design/test-evidence.md`。该约定优先于各技能的默认归档路径和判定表格式。
 
-收到 `feasibility` 时，规划者先核对隔离设备、样本、回读来源和操作授权。起草后用 `delivery-flow/scripts/qa_evidence.py --plan <用例文件>` 统计截图、录屏需求，逐条核对 `mixed_cases`。可独立执行的断言分开编号，必须同时验证画面和数据的操作保留全部证据。分别核实截图和录屏授权，复用同条件下的试采记录或按取证约定试采。在测试策略写明可执行范围、受阻编号、原因和补测办法。独立评审者先列风险，再随 `review_inputs` 核对这些信息。试采不计入验收。
+移动端普通测试和性能测试都优先选可用测试真机，否则用模拟器。按用户指定和项目约束限定候选，正常选机及回退无需询问。没有在线设备时可启动已有的隔离测试模拟器。仅有模拟器时标明证据类型，保留真机专属的验证缺口。
 
-Android UI 验证先复用项目已有的等价自动化用例。缺少合适用例时，按 `docs/design/test-evidence.md` 的 Android UI 章节准备等价本地步骤，默认使用 `flow.py evidence --android <序列号> --ui-plan <计划>`。Artemis 可选时，模型不可用就自动改用 UI Automator，再按条件使用 ADB。不得反复索要密钥、用工具切换掩盖失败或跳过必需工具。未能执行时保留原因，转人工验证。
+收到 `feasibility` 时，规划者先核对隔离设备、样本和回读来源。起草后用 `delivery-flow/scripts/qa_evidence.py --plan <用例文件>` 统计截图、录屏需求，逐条核对 `mixed_cases`。可独立执行的断言分开编号，必须同时验证画面和数据的操作保留全部证据。按用例需要采集测试应用截图和录屏，复用同条件下的试采记录或按取证约定试采。在测试策略写明可执行范围、受阻编号、原因和补测办法。独立评审者先列风险，再随 `review_inputs` 核对这些信息。试采不计入验收。
+
+Android UI 验证先复用项目已有的等价自动化用例。缺少合适用例时，按 `docs/design/test-evidence.md` 的 Android UI 章节准备等价本地步骤，默认使用 `flow.py evidence --ui-plan <计划>` 自动选机。需固定设备时指定 `--android <序列号>`。Artemis 可选时，模型不可用就自动改用 UI Automator，再按条件使用 ADB。不得反复索要密钥、用工具切换掩盖失败或跳过必需工具。未能执行时保留原因，转人工验证。
 
 新需求进入验证前，总控按 `docs/design/engineering-quality.md` 核对提测提交和工程检查记录。各验证任务、缺陷复验、汇总和质量交付验收必须与编码者、工程代码评审者隔离。QA 独立审查只读任务派发的输入，先按规格和实际代码推导风险，不能沿用工程自审或工程独审的判断。涉及并发时用可控顺序覆盖交错写入、取消和恢复，按不变量风险决定是否安排形式化验证。
 
@@ -75,7 +77,7 @@ Android UI 验证先复用项目已有的等价自动化用例。缺少合适用
 
 | 触发情况 | 执行的技能 | 说明 |
 | :--- | :--- | :--- |
-| Android 项目选择配置或复用 Artemis | `volvra-device-testing` | 执行 `delivery-flow/skills/volvra-project-init/references/tools.md` 的工具引导，检查本机环境并分别确认安装与设备授权 |
+| Android 项目选择配置或复用 Artemis | `volvra-device-testing` | 执行 `delivery-flow/skills/volvra-project-init/references/tools.md` 的工具引导，检查本机环境，额外安装工具和模型外发须另有授权 |
 | 项目接入需运行应用、采集多状态截图或核对录屏 | `volvra-app-exploration` | 使用隔离样本探索指定路径，记录步骤、环境和无法验证的分支 |
 | 收到 `design-challenge`，或单独评审标准级、完整级及含单向门决定的方案 | `volvra-tech-design-challenge` | 编码前执行。若实际风险与定级不符，交总控复核 |
 | 方案含 Spec 中的高风险不变量（并发与状态迁移、撤不回的批量操作、账务守恒、幂等与重试），且方案挑战已执行 | `volvra-formal-verification` | 设计阶段建模检查方案，在方案挑战之后执行。方案挑战看思路，本技能看不变量。不满足启用条件的，在测试策略中注明 |

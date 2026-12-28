@@ -23,7 +23,8 @@ class IntakeTests(unittest.TestCase):
         self.record("emulator", "仅允许在测试模拟器安装和运行调试包")
         result = flow_intake.brief(self.state)
         self.assertIn("checklist", result)
-        self.assertIn("performance-device", result["checklist"])
+        self.assertNotIn("performance-device", result["checklist"])
+        self.assertIn("真机优先", result["device_policy"])
         self.assertIn("product-scope", result["checklist"])
         self.assertNotIn("profile-activation", result["checklist"])
         self.assertIn("画像", str(result["reserved"]))
@@ -72,7 +73,8 @@ class IntakeTests(unittest.TestCase):
 class IntakeFlowTests(FlowCase):
     def test_cli_record_is_preserved_on_start_and_revise_without_changing_pause(self):
         self.flow.prepare(RID, auto=True)
-        self.assertIn("emulator", self.action()["intake"]["checklist"])
+        self.assertNotIn("emulator", self.action()["intake"]["checklist"])
+        self.assertNotIn("performance-device", self.action()["intake"]["checklist"])
         summary = self.root / "范围.txt"
         summary.write_text("仅允许模拟器安装测试包，不允许录屏。", encoding="utf-8-sig")
         result = self.run_command(sys.executable, str(flow.SCRIPT_DIR / "flow.py"), "intake", RID,
