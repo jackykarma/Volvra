@@ -164,6 +164,10 @@ python delivery-flow/scripts/flow.py start <需求标识> [--routing <单项事�
 
 ### 执行阶段
 
+收到 `design_review` 时按[体验设计分流](../../../docs/design/ux-design.md)将它与 `design`、`visual_source` 一起交给体验 Owner。先看来源，再看模式。只要有正式稿，即使全自动或指定了 H5，也逐页保留已定的视觉和交互，只补缺口。参考图不算正式稿。无稿的新项目才研究和比较方案，存量项目沿用既有设计。原件不可读或相互冲突时先查清版本，不能擅自改派自主设计。
+
+`ux-design` 仍由主会话执行。仅定稿前的 `volvra-design-critique` 按 `design_review.isolation` 派给未参与设计、不继承作者上下文的通用子代理。允许的材料和两轮交接见体验 Owner。无法隔离时据实登记降级及局限，告知用户。体验 Owner 汇总一份回执，只对阶段执行一次 `complete`。全自动按检查结果推进，半自动沿用原确认节点。设计退回或补交原稿时重读 `next`。实现后另派未见稿件和路径的首次体验者。
+
 收到 `motion` 时按[动效清单与逐项核对](../../../docs/design/motion.md)交接。体验设计核对原始要求、原型与设计，按需把 `motion.spec` 追加到交付物，或在 `skipped` 说明跳过动效设计的理由。有清单时随本轮任务传入 `motion`，半自动在原 UX 确认中展示清单和关键动效。`ux-review` 等盲测报告落盘后再传。交付时用 `report` 的“动效核对”表说明缺口。
 
 派发了 `engineering` 时，连同当前任务一起交给执行者，先读 `docs/design/engineering-quality.md`。所有定级的方案都要登记实际 `executor`、代码设计和工程检查计划。正常交付只在 `implementation` 或 `fix` 改代码，先简化再自审。技术暂停期间仅可按下文派发的独立候选修复任务另行处理。

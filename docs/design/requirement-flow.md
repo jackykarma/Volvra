@@ -31,6 +31,8 @@
 
 ### 设计来源
 
+全自动决定何时继续，设计来源决定允许改动的内容。新单在 `ux-design` 内按[体验设计分流与评审](ux-design.md)工作。即使带 `--auto`，有正式稿也只核对原稿、补齐缺口。只有无稿的新产品才研究和试选方案。已有设计体系时沿用现有规范。
+
 先判断用户提供的是本次正式设计稿还是风格参考。正式稿存 `sources/design/`，参考材料存 `sources/reference/`。不能复制的外部稿保留链接、版本和采用范围，执行者须核实可读性。
 
 | 条件 | 派发的 `design.strategy` | 工作方式 |
@@ -77,7 +79,7 @@
 | `entry` 入口门禁 | 脚本 | 无 | 启动时 | 微小需求交 `change.md`，简版和完整规格交 `prd.md`、`prd-review.md` 及[需求覆盖材料](requirement-coverage.md)，独立 Bug 交 `bug.md`。界面任务另交 `product-intent.json`，新设计加产品原型和说明，复用界面加页面契约和对照依据 | 按 `routing.required` 和[入口材料](entry-materials.md)检查 | — |
 | `bug-reproduce` 原版调查 | 质量 Owner | 原版复现、证据核验 | 独立 Bug，含产品复核后的再核实 | `quality/reproduction.md` 和原版证据 | 确认偏差后进入技术方案，符合原约定时交产品复核。证据不足先补证，核实无需改动可结束 | 是 |
 | `bug-assessment` 产品复核 | 产品 Owner | 产品验收 | 原版调查判为 `expected-behavior` | `bug-assessment.md` | 新行为按需求重新分流，无需改动交 QA 再核实。不重复发起同一复核 | 否 |
-| `ux-design` 体验设计 | 体验 Owner | 交互设计、界面文案、视觉设计、无障碍，按需加动效和设计系统 | `ui_scope=design` | `experience/interaction-prototype.html`、`experience/interaction-spec.md`、`experience/ux-copy.md`、`experience/a11y-adaptation-report.md` | 按页面交 `experience/page-contracts.json` 及适用的对照图。有动效时交 `experience/motion-spec.md`。按视觉来源交视觉规格及适用的 H5 视觉稿。半自动等待 UX/UI 确认 | 否 |
+| `ux-design` 体验设计 | 体验 Owner | 自主设计先研究和试选。交互、文案、视觉、无障碍，按需加动效和设计系统，有视觉任务时定稿前另派评审 | `ui_scope=design` | `experience/interaction-prototype.html`、`experience/interaction-spec.md`、`experience/ux-copy.md`、`experience/a11y-adaptation-report.md` | 按页面交 `experience/page-contracts.json` 及适用的对照图。有动效时交 `experience/motion-spec.md`。按视觉来源交视觉规格及适用的 H5 视觉稿。半自动等待 UX/UI 确认 | 否 |
 | `tech-design` 技术方案 | 工程 Owner | 调查、技术方案、代码设计和适用的接口设计 | 总是 | `engineering/volvra-tech-design.md`、`engineering/code-design.md`，改已有代码时加 `engineering/investigation.md` | 定级并校验关键决策和检查计划。脚本生成决策档案 | 否 |
 | `tech-review` 工程评审 | 工程 Owner | 独立工程架构评审 | 启用了 `design_guards` 的标准级或完整级方案 | `engineering/tech-review.md` | 明确通过，按编号核对决定及依据 | 是 |
 | `design-challenge` 方案挑战 | 质量 Owner | 方案挑战 | 定级为标准级或完整级 | `quality/design-challenge.md` | 结论为“通过”或“有条件通过”，无被推翻的当前决定 | 是 |
@@ -159,6 +161,8 @@
 }
 ```
 
+派发 `design_review` 时，体验设计的通过回执按[分流协议](ux-design.md#通过回执)填写同名字段。总控只隔离评审子任务，体验 Owner 汇总一份回执。旧单未派发该字段时沿用旧回执。
+
 技术方案回执交 `technical_decisions`。后续收到 `decision_field=decision_updates` 的阶段按编号追加结果、归因和证据。脚本生成两份可重建的档案，保留原始选择、修订理由、构建和验证历史。未验证的选择不计入成功。字段和完整示例见[技术决策档案](technical-decisions.md)。
 
 `next` 返回 `quality` 时，按[用例评审与缺陷追踪](quality-gates.md)补齐交接材料。全量评审先看 `inputs`，写完风险再看 `review_inputs`。验证时 `blocking_issues` 只登记新单。工程按 `quality.fix_ids` 分批提交 `fixes`，受阻单列入 `blocked_fixes`。质量按 `quality.retest_ids` 逐单给出结论。独立验证发现的用例争议单列为 `case_exceptions`，只剩争议时返回测试规划和独立评审，再用原构建重新取证。旧需求沿用原有交接方式。
@@ -203,6 +207,7 @@
 | :--- | :--- |
 | `bug-reproduce`、`bug-assessment` | QA 核对原版、反例和证据。行为符合预期时产品复核，按结论重判需求或由 QA 核实无需改动。`no-change` 不产生准出建议 |
 | `entry` | 按 `routing.required` 校验，以下为完整规格的校验要点，其他入口按[材料类型](entry-materials.md)核对，旧单沿用原协议。半自动接受“待确认”，全自动接受“AI 已确认”，两者均接受“已确认”。评审结论为“可交付”或“修改后交付”。评审明确标注未隔离时拒绝启动。需要新设计时产品 H5 原型（`prototype/index.html`、`prototype/prototype-brief.md`）存在。第 9 节“验收要点”列齐全部有效条款，至少一条，第 8 节每条待决事项的“当前假设”非空。PRD 列出“适用红线”时，按[红线门禁](design-guards.md)检查编号和格式 |
+| `ux-design` | 有 `design_review` 时核对分流、逐页观察、评审身份或降级说明。自主设计核对试选依据与选择，正式稿核对每页的覆盖维度和原件来源。通过后封存当版规格、页面契约与对照图 |
 | `tech-design` | 回执写明定级并提交关键决策。仅确无关键取舍的轻量方案允许写空列表并注明原因。完整级仍需独立挑战，按执行授权决定是否暂停 |
 | `implementation`、`fix` | 提交绑定简化、自审和度量。工程评审或提测打回后必须交新提交 |
 | `engineering-review`、`build-check` | 先核实独立评审者身份和本轮评审结论。提测时再核对工程自测、命令状态和日志摘要是否对应同一提交 |
@@ -289,7 +294,7 @@
 | `revise` 目标 | 后续动作 |
 | --- | --- |
 | `requirements` | 重新准备本轮入口材料，按分流结果复核。准备期纠正分流、产品改判时要同时提供 `--routing` 和 `--revision`。启用需求覆盖检查时从独立挑战重新开始。有 PRD 时追加本轮评审记录，填写当前需求修订号和适用的覆盖摘要，再运行 `start` |
-| `ux` | 仅适用于需要新设计的任务。复用页面契约变化时改用 `requirements`。保留已确认需求，重新设计、自检。半自动再确认设计。正式稿覆盖范围变化时加 `--design-input both\|visual\|interaction\|partial\|none`，也可更新 `--visual-source` 和 `--style` |
+| `ux` | 仅适用于需要新设计的任务。复用页面契约变化时改用 `requirements`。保留已确认需求，按新来源重派，复评受影响的内容。半自动再确认设计。正式稿覆盖范围变化时加 `--design-input both\|visual\|interaction\|partial\|none`，也可更新 `--visual-source` 和 `--style` |
 | `tech` | 关键技术选择改变时保留产品与体验成果，重新提交方案和修订理由，按定级重跑挑战，避免把新方案的证据记到旧方案 |
 
 修订后仅展示影响范围及变化，原轮次和历史保留。新回执沿用 `next.revision`，不能拿已作废的构建继续验收。

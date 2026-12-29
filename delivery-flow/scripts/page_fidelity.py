@@ -9,6 +9,7 @@ import flow_policy
 import product_records
 import qa_evidence
 import receipt_protocol
+import ux_design
 import visual_checks
 from quality_gates import meaningful
 
@@ -327,7 +328,9 @@ def _design(req, state, receipt):
     originals = state["baselines"]["sources"]["hashes"]
     used_original = False
     refs = []
-    for key, row in _contracts(req, state).items():
+    specs = _contracts(req, state)
+    ux_design.validate(state, receipt, specs)
+    for key, row in specs.items():
         source = row["source"]
         if source in originals:
             used_original = True

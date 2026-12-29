@@ -7561,18 +7561,20 @@ Licensed under the SIL Open Font License, Version 1.1 (full text above).
     <!-- Main Diagram -->
     <div class="diagram-container" data-detail-level="read"
          data-preset-badge-editorial-plate="ARCHIFY / 图版 04">
-      <svg viewBox="0 0 691 868" data-reader-fit="width-first" data-layout-contract="readable-v2" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="">
+      <svg viewBox="0 0 692 868" data-reader-fit="width-first" data-layout-contract="readable-v2" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="">
         <title id="archify-diagram-title">Volvra 新界面需求的交付与返工</title>
         <desc id="archify-diagram-description">由 Archify 生成的工作流图。
 prd · 澄清与验收标准 — 产品团队可并行分析需求、存量影响和非功能要求。挑战者只看原件和项目依据，独立提问。产品负责人合并问题，半自动时可一并询问互不影响的问题。逐一核对 34 项，给每条承诺写验收标准。完整性评审发现漏项就退回补问，通过后写规格与原型，再交另一位独立评审者核对。
 entry · 需求确认 — 核验规格、评审、项目环境和适用的原型。全自动通过检查后继续，半自动等待用户确认。
-uxdesign · 体验设计 — 优先补齐用户稿件，存量项目沿用原有规范。新项目全自动自主设计，半自动在偏好未知时先问风格。
+uxdesign · 体验设计 — 有正式稿时逐页保留已定视觉和交互，只补缺口。无稿的存量项目沿用原规范。新项目无稿时按任务和偏好研究、比较可操作方案。交付视觉前另派评审者核对，修改后复评。规则冲突退回产品团队。
 challenge · 方案独立评审 — 标准级和完整级方案可并行派发两份独立评审，按队列登记回执。收齐后集中修改，按原编号复核。
 plan · 规划与用例评审 — 质量团队提交策略和用例。独立评审者先列风险，再核对用例与红线范围。退回后由规划者修订，评审者复核修改与影响。
 checks · 代码评审与提测 — 独立工程代码评审通过后，再核验命令、日志和自测。任一步打回，返回本轮实现或修复，提交新版本重走检查。
 verify · 独立验证 — 修复后先逐单复验。仅剩用例争议时退回规划和独立用例评审，再用原构建取证，不进入修复。
+uxreview · 体验走查 — 实际构建交给未参与设计、评审或实现的首次体验者。盲测报告保存后再提供正式稿和逐页约定，核对还原情况。
 delivery · 质量交付验收 — 产品验收通过后，由未参与交付的质量评审者复核。证据不足时退回独立验证，核实实现缺陷后再修复。
-gate · 准出评估 — 逐条核对本构建的通过证据，性能条件须与需求一致。只能建议不放行时仍交付风险和经验候选。</desc>
+gate · 准出评估 — 逐条核对本构建的通过证据，性能条件须与需求一致。只能建议不放行时仍交付风险和经验候选。
+e-ux-check · uxdesign → designcheck · 定稿前评审 — 有视觉任务时按来源评审。不能隔离须标明自检及局限。免交视觉稿时沿用交互自检。</desc>
         <!-- Definitions -->
         <defs>
           <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
@@ -7629,22 +7631,22 @@ gate · 准出评估 — 逐条核对本构建的通过证据，性能条件须�
         <rect width="100%" height="100%" fill="url(#grid)" />
 
         <!-- Swimlanes -->
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-0" x="40" y="52" width="635" height="106" rx="10" class="c-lane" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-0" x="40" y="52" width="636" height="106" rx="10" class="c-lane" stroke-width="1"/>
         <text x="54" y="74" class="t-heading" font-size="10" font-weight="600">01 / 需求与设计</text>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-1" x="40" y="178" width="635" height="106" rx="10" class="c-lane" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-1" x="40" y="178" width="636" height="106" rx="10" class="c-lane" stroke-width="1"/>
         <text x="54" y="200" class="t-heading" font-size="10" font-weight="600">02 / 方案与规划</text>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-2" x="40" y="304" width="635" height="106" rx="10" class="c-lane" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-2" x="40" y="304" width="636" height="106" rx="10" class="c-lane" stroke-width="1"/>
         <text x="54" y="326" class="t-heading" font-size="10" font-weight="600">03 / 编码与提测</text>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-3" x="40" y="430" width="635" height="106" rx="10" class="c-lane" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-3" x="40" y="430" width="636" height="106" rx="10" class="c-lane" stroke-width="1"/>
         <text x="54" y="452" class="t-heading" font-size="10" font-weight="600">04 / 验证与验收</text>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-4" x="40" y="556" width="635" height="106" rx="10" class="c-lane" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-4" x="40" y="556" width="636" height="106" rx="10" class="c-lane" stroke-width="1"/>
         <text x="54" y="578" class="t-heading" font-size="10" font-weight="600">05 / 复核与准出</text>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-5" x="40" y="682" width="635" height="106" rx="10" class="c-lane" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-5" x="40" y="682" width="636" height="106" rx="10" class="c-lane" stroke-width="1"/>
         <text x="54" y="704" class="t-heading" font-size="10" font-weight="600">06 / 交付与决定</text>
 
         <!-- Phase headers -->
@@ -7654,29 +7656,29 @@ gate · 准出评估 — 逐条核对本构建的通过证据，性能条件须�
 
 
         <!-- Edge paths -->
-        <path data-edge-from="accept" data-edge-to="verify" data-edge-label="复核偏差" data-edge-key="0" data-edge-id="e-accept-back" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="612.4,524;612.4,552;351.6,552;351.6,516;335.6,516" d="M 612.4 524 L 612.4 544 Q 612.4 552 604.4 552 L 359.6 552 Q 351.6 552 351.6 544 L 351.6 520 Q 351.6 516 347.6 516 L 335.6 516" class="a-security" data-animate="edge" style="--step:0" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
-        <path data-edge-from="accept" data-edge-to="delivery" data-edge-label="验收通过" data-edge-key="1" data-edge-id="e-accept-delivery" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="636.4,524;636.4,624;335.6,624" d="M 636.4 524 L 636.4 612 Q 636.4 624 624.4 624 L 335.6 624" class="a-emphasis" data-animate="edge" style="--step:1" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="capture" data-edge-to="release" data-edge-label="交付建议" data-edge-key="2" data-edge-id="e-capture-release" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="154,750;235.60000000000002,750" d="M 154 750 L 235.60000000000002 750" class="a-emphasis" data-animate="edge" style="--step:2" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="challenge" data-edge-to="plan" data-edge-label="两项通过" data-edge-key="3" data-edge-id="e-ch-plan" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="394,246;160,246" d="M 394 246 L 160 246" class="a-emphasis" data-animate="edge" style="--step:3" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="challenge" data-edge-to="tech" data-edge-label="需修改" data-edge-key="4" data-edge-id="e-ch-tech" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="502,238;558.4,238" d="M 502 238 L 558.4 238" class="a-security" data-animate="edge" style="--step:4" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
-        <path data-edge-from="designcheck" data-edge-to="uxdesign" data-edge-label="修改设计" data-edge-key="5" data-edge-id="e-check-ux" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="566.4,128;498,128" d="M 566.4 128 L 498 128" class="a-security" data-animate="edge" style="--step:5" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
-        <path data-edge-from="checks" data-edge-to="verify" data-edge-label="提测通过" data-edge-key="6" data-edge-id="e-checks-verify" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="281.6,398;281.6,464" d="M 281.6 398 L 281.6 464" class="a-emphasis" data-animate="edge" style="--step:6" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="delivery" data-edge-to="verify" data-edge-label="补证复核" data-edge-key="7" data-edge-id="e-delivery-back" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="281.6,598;281.6,532" d="M 281.6 598 L 281.6 532" class="a-security" data-animate="edge" style="--step:7" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
-        <path data-edge-from="delivery" data-edge-to="gate" data-edge-label="复核通过" data-edge-key="8" data-edge-id="e-delivery-gate" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="227.60000000000002,624;154,624" d="M 227.60000000000002 624 L 154 624" class="a-emphasis" data-animate="edge" style="--step:8" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="entry" data-edge-to="prd" data-edge-label="缺项退回" data-edge-key="9" data-edge-id="e-entry-prd" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="235.60000000000002,128;160,128" d="M 235.60000000000002 128 L 160 128" class="a-security" data-animate="edge" style="--step:9" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
-        <path data-edge-from="entry" data-edge-to="uxdesign" data-edge-label="门禁通过" data-edge-key="10" data-edge-id="e-entry-ux" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="327.6,120;398,120" d="M 327.6 120 L 398 120" class="a-emphasis" data-animate="edge" style="--step:10" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="fix" data-edge-to="checks" data-edge-label="重新送审" data-edge-key="11" data-edge-id="e-fix-checks" data-composition-routing="workflow-v2-auto" data-edge-role="return" data-composition-points="394,372;337.6,372" d="M 394 372 L 337.6 372" class="a-dashed" data-animate="edge" style="--step:11" stroke-width="1.4" marker-start="url(#edge-port-dashed)" marker-end="url(#arrowhead-dashed)"/>
-        <path data-edge-from="gate" data-edge-to="capture" data-edge-label="汇总证据" data-edge-key="12" data-edge-id="e-gate-capture" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="104,650;104,672;38,672;38,750;54,750" d="M 104 650 L 104 664 Q 104 672 96 672 L 46 672 Q 38 672 38 680 L 38 746 Q 38 750 42 750 L 54 750" class="a-emphasis" data-animate="edge" style="--step:12" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="impl" data-edge-to="checks" data-edge-label="送审" data-edge-key="13" data-edge-id="e-impl-checks" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="154,372;225.60000000000002,372" d="M 154 372 L 225.60000000000002 372" class="a-emphasis" data-animate="edge" style="--step:12" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="plan" data-edge-to="impl" data-edge-label="用例通过" data-edge-key="14" data-edge-id="e-plan-impl" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="104,272;104,294;38,294;38,372;54,372" d="M 104 272 L 104 286 Q 104 294 96 294 L 46 294 Q 38 294 38 302 L 38 368 Q 38 372 42 372 L 54 372" class="a-emphasis" data-animate="edge" style="--step:12" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="prd" data-edge-to="entry" data-edge-label="规格评审通过" data-edge-key="15" data-edge-id="e-prd-entry" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="160,112;235.60000000000002,112" d="M 160 112 L 235.60000000000002 112" class="a-emphasis" data-animate="edge" style="--step:12" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="tech" data-edge-to="challenge" data-edge-label="提交方案" data-edge-key="16" data-edge-id="e-tech-ch" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="558.4,254;502,254" d="M 558.4 254 L 502 254" class="a-emphasis" data-animate="edge" style="--step:12" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="uxdesign" data-edge-to="designcheck" data-edge-label="设计自检" data-edge-key="17" data-edge-id="e-ux-check" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="498,112;566.4,112" d="M 498 112 L 566.4 112" class="a-emphasis" data-animate="edge" style="--step:12" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="designcheck" data-edge-to="tech" data-edge-label="交付设计" data-edge-key="18" data-edge-id="e-ux-tech" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="612.4,146;612.4,220" d="M 612.4 146 L 612.4 220" class="a-emphasis" data-animate="edge" style="--step:12" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="uxreview" data-edge-to="accept" data-edge-label="走查通过" data-edge-key="19" data-edge-id="e-uxr-accept" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="502,498;562.4,498" d="M 502 498 L 562.4 498" class="a-emphasis" data-animate="edge" style="--step:12" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="uxreview" data-edge-to="fix" data-edge-label="走查 P0" data-edge-key="20" data-edge-id="e-uxr-fix" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="448,472;448,398" d="M 448 472 L 448 398" class="a-security" data-animate="edge" style="--step:12" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
-        <path data-edge-from="verify" data-edge-to="fix" data-edge-label="阻塞缺陷" data-edge-key="21" data-edge-id="e-verify-fix" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="305.6,464;305.6,448;364.8,448;364.8,414;424,414;424,398" d="M 305.6 464 L 305.6 455.68 Q 305.6 448 313.28000000000003 448 L 356.8 448 Q 364.8 448 364.8 440 L 364.8 422 Q 364.8 414 372.8 414 L 420 414 Q 424 414 424 410 L 424 398" class="a-security" data-animate="edge" style="--step:12" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
-        <path data-edge-from="verify" data-edge-to="uxreview" data-edge-label="验证通过" data-edge-key="22" data-edge-id="e-verify-uxr" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="335.6,498;394,498" d="M 335.6 498 L 394 498" class="a-emphasis" data-animate="edge" style="--step:12" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="accept" data-edge-to="verify" data-edge-label="复核偏差" data-edge-key="0" data-edge-id="e-accept-back" data-edge-authored-index="18" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="614,524;614,552;351.6,552;351.6,516;335.6,516" d="M 614 524 L 614 544 Q 614 552 606 552 L 359.6 552 Q 351.6 552 351.6 544 L 351.6 520 Q 351.6 516 347.6 516 L 335.6 516" class="a-security" data-animate="edge" style="--step:0" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
+        <path data-edge-from="accept" data-edge-to="delivery" data-edge-label="验收通过" data-edge-key="1" data-edge-id="e-accept-delivery" data-edge-authored-index="17" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="638,524;638,624;335.6,624" d="M 638 524 L 638 612 Q 638 624 626 624 L 335.6 624" class="a-emphasis" data-animate="edge" style="--step:1" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="capture" data-edge-to="release" data-edge-label="交付建议" data-edge-key="2" data-edge-id="e-capture-release" data-edge-authored-index="22" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="154,750;235.60000000000002,750" d="M 154 750 L 235.60000000000002 750" class="a-emphasis" data-animate="edge" style="--step:2" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="challenge" data-edge-to="plan" data-edge-label="两项通过" data-edge-key="3" data-edge-id="e-ch-plan" data-edge-authored-index="8" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="394,246;160,246" d="M 394 246 L 160 246" class="a-emphasis" data-animate="edge" style="--step:3" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="challenge" data-edge-to="tech" data-edge-label="需修改" data-edge-key="4" data-edge-id="e-ch-tech" data-edge-authored-index="7" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="502,238;560,238" d="M 502 238 L 560 238" class="a-security" data-animate="edge" style="--step:4" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
+        <path data-edge-from="designcheck" data-edge-to="uxdesign" data-edge-label="修改设计" data-edge-key="5" data-edge-id="e-check-ux" data-edge-authored-index="4" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="568,128;502,128" d="M 568 128 L 502 128" class="a-security" data-animate="edge" style="--step:5" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
+        <path data-edge-from="checks" data-edge-to="verify" data-edge-label="提测通过" data-edge-key="6" data-edge-id="e-checks-verify" data-edge-authored-index="11" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="281.6,398;281.6,464" d="M 281.6 398 L 281.6 464" class="a-emphasis" data-animate="edge" style="--step:6" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="delivery" data-edge-to="verify" data-edge-label="补证复核" data-edge-key="7" data-edge-id="e-delivery-back" data-edge-authored-index="20" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="281.6,598;281.6,532" d="M 281.6 598 L 281.6 532" class="a-security" data-animate="edge" style="--step:7" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
+        <path data-edge-from="delivery" data-edge-to="gate" data-edge-label="复核通过" data-edge-key="8" data-edge-id="e-delivery-gate" data-edge-authored-index="19" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="227.60000000000002,624;154,624" d="M 227.60000000000002 624 L 154 624" class="a-emphasis" data-animate="edge" style="--step:8" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="entry" data-edge-to="prd" data-edge-label="缺项退回" data-edge-key="9" data-edge-id="e-entry-prd" data-edge-authored-index="1" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="235.60000000000002,128;160,128" d="M 235.60000000000002 128 L 160 128" class="a-security" data-animate="edge" style="--step:9" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
+        <path data-edge-from="entry" data-edge-to="uxdesign" data-edge-label="门禁通过" data-edge-key="10" data-edge-id="e-entry-ux" data-edge-authored-index="2" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="327.6,120;394,120" d="M 327.6 120 L 394 120" class="a-emphasis" data-animate="edge" style="--step:10" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="fix" data-edge-to="checks" data-edge-label="重新送审" data-edge-key="11" data-edge-id="e-fix-checks" data-edge-authored-index="13" data-composition-routing="workflow-v2-auto" data-edge-role="return" data-composition-points="394,372;337.6,372" d="M 394 372 L 337.6 372" class="a-dashed" data-animate="edge" style="--step:11" stroke-width="1.4" marker-start="url(#edge-port-dashed)" marker-end="url(#arrowhead-dashed)"/>
+        <path data-edge-from="gate" data-edge-to="capture" data-edge-label="汇总证据" data-edge-key="12" data-edge-id="e-gate-capture" data-edge-authored-index="21" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="104,650;104,672;38,672;38,750;54,750" d="M 104 650 L 104 664 Q 104 672 96 672 L 46 672 Q 38 672 38 680 L 38 746 Q 38 750 42 750 L 54 750" class="a-emphasis" data-animate="edge" style="--step:12" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="impl" data-edge-to="checks" data-edge-label="送审" data-edge-key="13" data-edge-id="e-impl-checks" data-edge-authored-index="10" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="154,372;225.60000000000002,372" d="M 154 372 L 225.60000000000002 372" class="a-emphasis" data-animate="edge" style="--step:12" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="plan" data-edge-to="impl" data-edge-label="用例通过" data-edge-key="14" data-edge-id="e-plan-impl" data-edge-authored-index="9" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="104,272;104,294;38,294;38,372;54,372" d="M 104 272 L 104 286 Q 104 294 96 294 L 46 294 Q 38 294 38 302 L 38 368 Q 38 372 42 372 L 54 372" class="a-emphasis" data-animate="edge" style="--step:12" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="prd" data-edge-to="entry" data-edge-label="规格评审通过" data-edge-key="15" data-edge-id="e-prd-entry" data-edge-authored-index="0" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="160,112;235.60000000000002,112" d="M 160 112 L 235.60000000000002 112" class="a-emphasis" data-animate="edge" style="--step:12" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="tech" data-edge-to="challenge" data-edge-label="提交方案" data-edge-key="16" data-edge-id="e-tech-ch" data-edge-authored-index="6" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="560,254;502,254" d="M 560 254 L 502 254" class="a-emphasis" data-animate="edge" style="--step:12" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="uxdesign" data-edge-to="designcheck" data-edge-label="定稿前评审" data-edge-key="17" data-edge-detail="有视觉任务时按来源评审。不能隔离须标明自检及局限。免交视觉稿时沿用交互自检。" data-edge-id="e-ux-check" data-edge-authored-index="3" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="502,112;568,112" d="M 502 112 L 568 112" class="a-emphasis" data-animate="edge" style="--step:12" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="designcheck" data-edge-to="tech" data-edge-label="交付设计" data-edge-key="18" data-edge-id="e-ux-tech" data-edge-authored-index="5" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="614,146;614,220" d="M 614 146 L 614 220" class="a-emphasis" data-animate="edge" style="--step:12" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="uxreview" data-edge-to="accept" data-edge-label="走查通过" data-edge-key="19" data-edge-id="e-uxr-accept" data-edge-authored-index="16" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="498,498;564,498" d="M 498 498 L 564 498" class="a-emphasis" data-animate="edge" style="--step:12" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="uxreview" data-edge-to="fix" data-edge-label="走查 P0" data-edge-key="20" data-edge-id="e-uxr-fix" data-edge-authored-index="15" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="448,472;448,398" d="M 448 472 L 448 398" class="a-security" data-animate="edge" style="--step:12" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
+        <path data-edge-from="verify" data-edge-to="fix" data-edge-label="阻塞缺陷" data-edge-key="21" data-edge-id="e-verify-fix" data-edge-authored-index="12" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="305.6,464;305.6,448;364.8,448;364.8,414;424,414;424,398" d="M 305.6 464 L 305.6 455.68 Q 305.6 448 313.28000000000003 448 L 356.8 448 Q 364.8 448 364.8 440 L 364.8 422 Q 364.8 414 372.8 414 L 420 414 Q 424 414 424 410 L 424 398" class="a-security" data-animate="edge" style="--step:12" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
+        <path data-edge-from="verify" data-edge-to="uxreview" data-edge-label="验证通过" data-edge-key="22" data-edge-id="e-verify-uxr" data-edge-authored-index="14" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="335.6,498;398,498" d="M 335.6 498 L 398 498" class="a-emphasis" data-animate="edge" style="--step:12" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
 
         <!-- Nodes -->
         <g id="node-prd" data-node-id="prd" data-node-detail="产品团队可并行分析需求、存量影响和非功能要求。挑战者只看原件和项目依据，独立提问。产品负责人合并问题，半自动时可一并询问互不影响的问题。逐一核对 34 项，给每条承诺写验收标准。完整性评审发现漏项就退回补问，通过后写规格与原型，再交另一位独立评审者核对。" data-node-label="澄清与验收标准" tabindex="0" role="button" aria-label="聚焦澄清与验收标准，并行分析，逐项核对, 需求与设计" aria-pressed="false" data-node-kind="external" data-node-sublabel="并行分析，逐项核对" data-node-context="需求与设计" data-node-card="">
@@ -7703,30 +7705,30 @@ gate · 准出评估 — 逐条核对本构建的通过证据，性能条件须�
           <text data-detail="context" x="264.6" y="132" class="t-muted" font-size="8" text-anchor="start" data-card-width="57">半自动由人确认</text>
         </g>
 
-        <g id="node-uxdesign" data-node-id="uxdesign" data-node-detail="优先补齐用户稿件，存量项目沿用原有规范。新项目全自动自主设计，半自动在偏好未知时先问风格。" data-node-label="体验设计" tabindex="0" role="button" aria-label="聚焦体验设计，体验团队交付契约, 需求与设计" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="体验团队交付契约" data-node-context="需求与设计" data-node-card="">
-          <title>体验设计 · 体验团队交付契约 · 需求与设计</title>
-          <rect x="398" y="94" width="100" height="52" rx="8" class="c-mask"/>
-          <rect x="398" y="94" width="100" height="52" rx="8" class="c-frontend" data-animate="node" style="--step:2" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(407 114) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+        <g id="node-uxdesign" data-node-id="uxdesign" data-node-detail="有正式稿时逐页保留已定视觉和交互，只补缺口。无稿的存量项目沿用原规范。新项目无稿时按任务和偏好研究、比较可操作方案。交付视觉前另派评审者核对，修改后复评。规则冲突退回产品团队。" data-node-label="体验设计" tabindex="0" role="button" aria-label="聚焦体验设计，自主选案或按稿补缺, 需求与设计" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="自主选案或按稿补缺" data-node-context="需求与设计" data-node-card="">
+          <title>体验设计 · 自主选案或按稿补缺 · 需求与设计</title>
+          <rect x="394" y="94" width="108" height="52" rx="8" class="c-mask"/>
+          <rect x="394" y="94" width="108" height="52" rx="8" class="c-frontend" data-animate="node" style="--step:2" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(403 114) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <rect x="2" y="3" width="12" height="10" rx="2"/>
             <path d="M2 6.5h12"/>
             <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="427" y="115.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="65">体验设计</text>
-          <text data-detail="context" x="427" y="132" class="t-muted" font-size="8" text-anchor="start" data-card-width="65">体验团队交付契约</text>
+          <text data-node-label="" data-detail-anchor="" x="423" y="115.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="73">体验设计</text>
+          <text data-detail="context" x="423" y="132" class="t-muted" font-size="8" text-anchor="start" data-card-width="73">自主选案或按稿补缺</text>
         </g>
 
         <g id="node-designcheck" data-node-id="designcheck" data-node-label="设计确认" tabindex="0" role="button" aria-label="聚焦设计确认，半自动由人确认, 需求与设计" aria-pressed="false" data-node-kind="security" data-node-sublabel="半自动由人确认" data-node-context="需求与设计" data-node-card="">
           <title>设计确认 · 半自动由人确认 · 需求与设计</title>
-          <rect x="566.4" y="94" width="92" height="52" rx="8" class="c-mask"/>
-          <rect x="566.4" y="94" width="92" height="52" rx="8" class="c-security" data-animate="node" style="--step:3" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(575.4 114) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="568" y="94" width="92" height="52" rx="8" class="c-mask"/>
+          <rect x="568" y="94" width="92" height="52" rx="8" class="c-security" data-animate="node" style="--step:3" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(577 114) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="595.4" y="115.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="57">设计确认</text>
-          <text data-detail="context" x="595.4" y="132" class="t-muted" font-size="8" text-anchor="start" data-card-width="57">半自动由人确认</text>
+          <text data-node-label="" data-detail-anchor="" x="597" y="115.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="57">设计确认</text>
+          <text data-detail="context" x="597" y="132" class="t-muted" font-size="8" text-anchor="start" data-card-width="57">半自动由人确认</text>
         </g>
 
         <g id="node-plan" data-node-id="plan" data-node-detail="质量团队提交策略和用例。独立评审者先列风险，再核对用例与红线范围。退回后由规划者修订，评审者复核修改与影响。" data-node-label="规划与用例评审" tabindex="0" role="button" aria-label="聚焦规划与用例评审，质量先列风险再核对, 方案与规划" aria-pressed="false" data-node-kind="backend" data-node-sublabel="质量先列风险再核对" data-node-context="方案与规划" data-node-card="">
@@ -7754,13 +7756,13 @@ gate · 准出评估 — 逐条核对本构建的通过证据，性能条件须�
 
         <g id="node-tech" data-node-id="tech" data-node-label="技术方案" tabindex="0" role="button" aria-label="聚焦技术方案，工程定级并记录依据, 方案与规划" aria-pressed="false" data-node-kind="backend" data-node-sublabel="工程定级并记录依据" data-node-context="方案与规划" data-node-card="">
           <title>技术方案 · 工程定级并记录依据 · 方案与规划</title>
-          <rect x="558.4" y="220" width="108" height="52" rx="8" class="c-mask"/>
-          <rect x="558.4" y="220" width="108" height="52" rx="8" class="c-backend" data-animate="node" style="--step:6" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(567.4 240) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="560" y="220" width="108" height="52" rx="8" class="c-mask"/>
+          <rect x="560" y="220" width="108" height="52" rx="8" class="c-backend" data-animate="node" style="--step:6" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(569 240) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="587.4" y="241.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="73">技术方案</text>
-          <text data-detail="context" x="587.4" y="258" class="t-muted" font-size="8" text-anchor="start" data-card-width="73">工程定级并记录依据</text>
+          <text data-node-label="" data-detail-anchor="" x="589" y="241.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="73">技术方案</text>
+          <text data-detail="context" x="589" y="258" class="t-muted" font-size="8" text-anchor="start" data-card-width="73">工程定级并记录依据</text>
         </g>
 
         <g id="node-impl" data-node-id="impl" data-node-label="实现与自审" tabindex="0" role="button" aria-label="聚焦实现与自审，工程交单测与提交, 编码与提测" aria-pressed="false" data-node-kind="backend" data-node-sublabel="工程交单测与提交" data-node-context="编码与提测" data-node-card="">
@@ -7809,30 +7811,30 @@ gate · 准出评估 — 逐条核对本构建的通过证据，性能条件须�
           <text data-detail="fine" x="256.6" y="516" class="t-backend" font-size="7" text-anchor="start" data-card-width="73">隔离上下文</text>
         </g>
 
-        <g id="node-uxreview" data-node-id="uxreview" data-node-label="体验走查" tabindex="0" role="button" aria-label="聚焦体验走查，体验先盲测再看设计, 验证与验收" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="体验先盲测再看设计" data-node-context="验证与验收" data-node-card="">
-          <title>体验走查 · 体验先盲测再看设计 · 验证与验收</title>
-          <rect x="394" y="472" width="108" height="52" rx="8" class="c-mask"/>
-          <rect x="394" y="472" width="108" height="52" rx="8" class="c-frontend" data-animate="node" style="--step:11" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(403 492) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+        <g id="node-uxreview" data-node-id="uxreview" data-node-detail="实际构建交给未参与设计、评审或实现的首次体验者。盲测报告保存后再提供正式稿和逐页约定，核对还原情况。" data-node-label="体验走查" tabindex="0" role="button" aria-label="聚焦体验走查，先盲测再核对还原, 验证与验收" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="先盲测再核对还原" data-node-context="验证与验收" data-node-card="">
+          <title>体验走查 · 先盲测再核对还原 · 验证与验收</title>
+          <rect x="398" y="472" width="100" height="52" rx="8" class="c-mask"/>
+          <rect x="398" y="472" width="100" height="52" rx="8" class="c-frontend" data-animate="node" style="--step:11" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(407 492) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <rect x="2" y="3" width="12" height="10" rx="2"/>
             <path d="M2 6.5h12"/>
             <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="423" y="493.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="73">体验走查</text>
-          <text data-detail="context" x="423" y="510" class="t-muted" font-size="8" text-anchor="start" data-card-width="73">体验先盲测再看设计</text>
+          <text data-node-label="" data-detail-anchor="" x="427" y="493.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="65">体验走查</text>
+          <text data-detail="context" x="427" y="510" class="t-muted" font-size="8" text-anchor="start" data-card-width="65">先盲测再核对还原</text>
         </g>
 
         <g id="node-accept" data-node-id="accept" data-node-label="产品验收" tabindex="0" role="button" aria-label="聚焦产品验收，产品核对本次提交, 验证与验收" aria-pressed="false" data-node-kind="external" data-node-sublabel="产品核对本次提交" data-node-context="验证与验收" data-node-card="">
           <title>产品验收 · 产品核对本次提交 · 验证与验收</title>
-          <rect x="562.4" y="472" width="100" height="52" rx="8" class="c-mask"/>
-          <rect x="562.4" y="472" width="100" height="52" rx="8" class="c-external" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(571.4 492) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="564" y="472" width="100" height="52" rx="8" class="c-mask"/>
+          <rect x="564" y="472" width="100" height="52" rx="8" class="c-external" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(573 492) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
             <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="591.4" y="493.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="65">产品验收</text>
-          <text data-detail="context" x="591.4" y="510" class="t-muted" font-size="8" text-anchor="start" data-card-width="65">产品核对本次提交</text>
+          <text data-node-label="" data-detail-anchor="" x="593" y="493.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="65">产品验收</text>
+          <text data-detail="context" x="593" y="510" class="t-muted" font-size="8" text-anchor="start" data-card-width="65">产品核对本次提交</text>
         </g>
 
         <g id="node-gate" data-node-id="gate" data-node-detail="逐条核对本构建的通过证据，性能条件须与需求一致。只能建议不放行时仍交付风险和经验候选。" data-node-label="准出评估" tabindex="0" role="button" aria-label="聚焦准出评估，必验项缺证不放行, 复核与准出" aria-pressed="false" data-node-kind="security" data-node-sublabel="必验项缺证不放行" data-node-context="复核与准出" data-node-card="">
@@ -7883,97 +7885,97 @@ gate · 准出评估 — 逐条核对本构建的通过证据，性能条件须�
         </g>
 
         <!-- Edge labels -->
-        <g data-detail="context" data-edge-from="accept" data-edge-to="verify" data-edge-label="复核偏差" data-edge-key="0" data-edge-id="e-accept-back">
-          <rect x="504.00000000000006" y="532" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
-          <text x="528.2" y="542" class="t-edge-security" font-size="8" text-anchor="middle">复核偏差</text>
+        <g data-detail="context" data-edge-from="accept" data-edge-to="verify" data-edge-label="复核偏差" data-edge-key="0" data-edge-id="e-accept-back" data-edge-authored-index="18">
+          <rect x="500.00000000000006" y="532" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
+          <text x="524.2" y="542" class="t-edge-security" font-size="8" text-anchor="middle">复核偏差</text>
         </g>
-        <g data-detail="context" data-edge-from="accept" data-edge-to="delivery" data-edge-label="验收通过" data-edge-key="1" data-edge-id="e-accept-delivery">
-          <rect x="461.8" y="604" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="486" y="614" class="t-edge-emphasis" font-size="8" text-anchor="middle">验收通过</text>
+        <g data-detail="context" data-edge-from="accept" data-edge-to="delivery" data-edge-label="验收通过" data-edge-key="1" data-edge-id="e-accept-delivery" data-edge-authored-index="17">
+          <rect x="462.6" y="604" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="486.8" y="614" class="t-edge-emphasis" font-size="8" text-anchor="middle">验收通过</text>
         </g>
-        <g data-detail="context" data-edge-from="capture" data-edge-to="release" data-edge-label="交付建议" data-edge-key="2" data-edge-id="e-capture-release">
+        <g data-detail="context" data-edge-from="capture" data-edge-to="release" data-edge-label="交付建议" data-edge-key="2" data-edge-id="e-capture-release" data-edge-authored-index="22">
           <rect x="170.60000000000002" y="730" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
           <text x="194.8" y="740" class="t-edge-emphasis" font-size="8" text-anchor="middle">交付建议</text>
         </g>
-        <g data-detail="context" data-edge-from="challenge" data-edge-to="plan" data-edge-label="两项通过" data-edge-key="3" data-edge-id="e-ch-plan">
+        <g data-detail="context" data-edge-from="challenge" data-edge-to="plan" data-edge-label="两项通过" data-edge-key="3" data-edge-id="e-ch-plan" data-edge-authored-index="8">
           <rect x="252.8" y="226" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
           <text x="277" y="236" class="t-edge-emphasis" font-size="8" text-anchor="middle">两项通过</text>
         </g>
-        <g data-detail="context" data-edge-from="challenge" data-edge-to="tech" data-edge-label="需修改" data-edge-key="4" data-edge-id="e-ch-tech">
-          <rect x="510.80000000000007" y="218" width="38.8" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
-          <text x="530.2" y="228" class="t-edge-security" font-size="8" text-anchor="middle">需修改</text>
+        <g data-detail="context" data-edge-from="challenge" data-edge-to="tech" data-edge-label="需修改" data-edge-key="4" data-edge-id="e-ch-tech" data-edge-authored-index="7">
+          <rect x="511.6" y="218" width="38.8" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
+          <text x="531" y="228" class="t-edge-security" font-size="8" text-anchor="middle">需修改</text>
         </g>
-        <g data-detail="context" data-edge-from="designcheck" data-edge-to="uxdesign" data-edge-label="修改设计" data-edge-key="5" data-edge-id="e-check-ux">
-          <rect x="508.00000000000006" y="134" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
-          <text x="532.2" y="144" class="t-edge-security" font-size="8" text-anchor="middle">修改设计</text>
+        <g data-detail="context" data-edge-from="designcheck" data-edge-to="uxdesign" data-edge-label="修改设计" data-edge-key="5" data-edge-id="e-check-ux" data-edge-authored-index="4">
+          <rect x="510.8" y="134" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
+          <text x="535" y="144" class="t-edge-security" font-size="8" text-anchor="middle">修改设计</text>
         </g>
-        <g data-detail="context" data-edge-from="checks" data-edge-to="verify" data-edge-label="提测通过" data-edge-key="6" data-edge-id="e-checks-verify">
+        <g data-detail="context" data-edge-from="checks" data-edge-to="verify" data-edge-label="提测通过" data-edge-key="6" data-edge-id="e-checks-verify" data-edge-authored-index="11">
           <rect x="257.40000000000003" y="421" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
           <text x="281.6" y="431" class="t-edge-emphasis" font-size="8" text-anchor="middle">提测通过</text>
         </g>
-        <g data-detail="context" data-edge-from="delivery" data-edge-to="verify" data-edge-label="补证复核" data-edge-key="7" data-edge-id="e-delivery-back">
+        <g data-detail="context" data-edge-from="delivery" data-edge-to="verify" data-edge-label="补证复核" data-edge-key="7" data-edge-id="e-delivery-back" data-edge-authored-index="20">
           <rect x="257.40000000000003" y="555" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
           <text x="281.6" y="565" class="t-edge-security" font-size="8" text-anchor="middle">补证复核</text>
         </g>
-        <g data-detail="context" data-edge-from="delivery" data-edge-to="gate" data-edge-label="复核通过" data-edge-key="8" data-edge-id="e-delivery-gate">
+        <g data-detail="context" data-edge-from="delivery" data-edge-to="gate" data-edge-label="复核通过" data-edge-key="8" data-edge-id="e-delivery-gate" data-edge-authored-index="19">
           <rect x="166.60000000000002" y="604" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
           <text x="190.8" y="614" class="t-edge-emphasis" font-size="8" text-anchor="middle">复核通过</text>
         </g>
-        <g data-detail="context" data-edge-from="entry" data-edge-to="prd" data-edge-label="缺项退回" data-edge-key="9" data-edge-id="e-entry-prd">
+        <g data-detail="context" data-edge-from="entry" data-edge-to="prd" data-edge-label="缺项退回" data-edge-key="9" data-edge-id="e-entry-prd" data-edge-authored-index="1">
           <rect x="173.60000000000002" y="134" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
           <text x="197.8" y="144" class="t-edge-security" font-size="8" text-anchor="middle">缺项退回</text>
         </g>
-        <g data-detail="context" data-edge-from="entry" data-edge-to="uxdesign" data-edge-label="门禁通过" data-edge-key="10" data-edge-id="e-entry-ux">
-          <rect x="338.6" y="100" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="362.8" y="110" class="t-edge-emphasis" font-size="8" text-anchor="middle">门禁通过</text>
+        <g data-detail="context" data-edge-from="entry" data-edge-to="uxdesign" data-edge-label="门禁通过" data-edge-key="10" data-edge-id="e-entry-ux" data-edge-authored-index="2">
+          <rect x="336.6" y="98" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="360.8" y="108" class="t-edge-emphasis" font-size="8" text-anchor="middle">门禁通过</text>
         </g>
-        <g data-detail="context" data-edge-from="fix" data-edge-to="checks" data-edge-label="重新送审" data-edge-key="11" data-edge-id="e-fix-checks">
+        <g data-detail="context" data-edge-from="fix" data-edge-to="checks" data-edge-label="重新送审" data-edge-key="11" data-edge-id="e-fix-checks" data-edge-authored-index="13">
           <rect x="341.6" y="352" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-dashed"/>
           <text x="365.8" y="362" class="t-edge-dashed" font-size="8" text-anchor="middle">重新送审</text>
         </g>
-        <g data-detail="context" data-edge-from="gate" data-edge-to="capture" data-edge-label="汇总证据" data-edge-key="12" data-edge-id="e-gate-capture">
+        <g data-detail="context" data-edge-from="gate" data-edge-to="capture" data-edge-label="汇总证据" data-edge-key="12" data-edge-id="e-gate-capture" data-edge-authored-index="21">
           <rect x="46.8" y="652" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
           <text x="71" y="662" class="t-edge-emphasis" font-size="8" text-anchor="middle">汇总证据</text>
         </g>
-        <g data-detail="context" data-edge-from="impl" data-edge-to="checks" data-edge-label="送审" data-edge-key="13" data-edge-id="e-impl-checks">
+        <g data-detail="context" data-edge-from="impl" data-edge-to="checks" data-edge-label="送审" data-edge-key="13" data-edge-id="e-impl-checks" data-edge-authored-index="10">
           <rect x="174.8" y="352" width="30" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
           <text x="189.8" y="362" class="t-edge-emphasis" font-size="8" text-anchor="middle">送审</text>
         </g>
-        <g data-detail="context" data-edge-from="plan" data-edge-to="impl" data-edge-label="用例通过" data-edge-key="14" data-edge-id="e-plan-impl">
+        <g data-detail="context" data-edge-from="plan" data-edge-to="impl" data-edge-label="用例通过" data-edge-key="14" data-edge-id="e-plan-impl" data-edge-authored-index="9">
           <rect x="46.8" y="274" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
           <text x="71" y="284" class="t-edge-emphasis" font-size="8" text-anchor="middle">用例通过</text>
         </g>
-        <g data-detail="context" data-edge-from="prd" data-edge-to="entry" data-edge-label="规格评审通过" data-edge-key="15" data-edge-id="e-prd-entry">
+        <g data-detail="context" data-edge-from="prd" data-edge-to="entry" data-edge-label="规格评审通过" data-edge-key="15" data-edge-id="e-prd-entry" data-edge-authored-index="0">
           <rect x="164" y="90" width="67.6" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
           <text x="197.8" y="100" class="t-edge-emphasis" font-size="8" text-anchor="middle">规格评审通过</text>
         </g>
-        <g data-detail="context" data-edge-from="tech" data-edge-to="challenge" data-edge-label="提交方案" data-edge-key="16" data-edge-id="e-tech-ch">
-          <rect x="506.00000000000006" y="262" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="530.2" y="272" class="t-edge-emphasis" font-size="8" text-anchor="middle">提交方案</text>
+        <g data-detail="context" data-edge-from="tech" data-edge-to="challenge" data-edge-label="提交方案" data-edge-key="16" data-edge-id="e-tech-ch" data-edge-authored-index="6">
+          <rect x="506.8" y="262" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="531" y="272" class="t-edge-emphasis" font-size="8" text-anchor="middle">提交方案</text>
         </g>
-        <g data-detail="context" data-edge-from="uxdesign" data-edge-to="designcheck" data-edge-label="设计自检" data-edge-key="17" data-edge-id="e-ux-check">
-          <rect x="508.00000000000006" y="90" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="532.2" y="100" class="t-edge-emphasis" font-size="8" text-anchor="middle">设计自检</text>
+        <g data-detail="context" data-edge-from="uxdesign" data-edge-to="designcheck" data-edge-label="定稿前评审" data-edge-key="17" data-edge-detail="有视觉任务时按来源评审。不能隔离须标明自检及局限。免交视觉稿时沿用交互自检。" data-edge-id="e-ux-check" data-edge-authored-index="3">
+          <rect x="506" y="90" width="58" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="535" y="100" class="t-edge-emphasis" font-size="8" text-anchor="middle">定稿前评审</text>
         </g>
-        <g data-detail="context" data-edge-from="designcheck" data-edge-to="tech" data-edge-label="交付设计" data-edge-key="18" data-edge-id="e-ux-tech">
-          <rect x="588.1999999999999" y="173" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="612.4" y="183" class="t-edge-emphasis" font-size="8" text-anchor="middle">交付设计</text>
+        <g data-detail="context" data-edge-from="designcheck" data-edge-to="tech" data-edge-label="交付设计" data-edge-key="18" data-edge-id="e-ux-tech" data-edge-authored-index="5">
+          <rect x="589.8" y="173" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="614" y="183" class="t-edge-emphasis" font-size="8" text-anchor="middle">交付设计</text>
         </g>
-        <g data-detail="context" data-edge-from="uxreview" data-edge-to="accept" data-edge-label="走查通过" data-edge-key="19" data-edge-id="e-uxr-accept">
-          <rect x="508.00000000000006" y="476" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="532.2" y="486" class="t-edge-emphasis" font-size="8" text-anchor="middle">走查通过</text>
+        <g data-detail="context" data-edge-from="uxreview" data-edge-to="accept" data-edge-label="走查通过" data-edge-key="19" data-edge-id="e-uxr-accept" data-edge-authored-index="16">
+          <rect x="506.8" y="476" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="531" y="486" class="t-edge-emphasis" font-size="8" text-anchor="middle">走查通过</text>
         </g>
-        <g data-detail="context" data-edge-from="uxreview" data-edge-to="fix" data-edge-label="走查 P0" data-edge-key="20" data-edge-id="e-uxr-fix">
+        <g data-detail="context" data-edge-from="uxreview" data-edge-to="fix" data-edge-label="走查 P0" data-edge-key="20" data-edge-id="e-uxr-fix" data-edge-authored-index="15">
           <rect x="426.2" y="425" width="43.6" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
           <text x="448" y="435" class="t-edge-security" font-size="8" text-anchor="middle">走查 P0</text>
         </g>
-        <g data-detail="context" data-edge-from="verify" data-edge-to="fix" data-edge-label="阻塞缺陷" data-edge-key="21" data-edge-id="e-verify-fix">
+        <g data-detail="context" data-edge-from="verify" data-edge-to="fix" data-edge-label="阻塞缺陷" data-edge-key="21" data-edge-id="e-verify-fix" data-edge-authored-index="12">
           <rect x="311.00000000000006" y="428" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
           <text x="335.20000000000005" y="438" class="t-edge-security" font-size="8" text-anchor="middle">阻塞缺陷</text>
         </g>
-        <g data-detail="context" data-edge-from="verify" data-edge-to="uxreview" data-edge-label="验证通过" data-edge-key="22" data-edge-id="e-verify-uxr">
-          <rect x="340.6" y="476" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="364.8" y="486" class="t-edge-emphasis" font-size="8" text-anchor="middle">验证通过</text>
+        <g data-detail="context" data-edge-from="verify" data-edge-to="uxreview" data-edge-label="验证通过" data-edge-key="22" data-edge-id="e-verify-uxr" data-edge-authored-index="14">
+          <rect x="342.6" y="476" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="366.8" y="486" class="t-edge-emphasis" font-size="8" text-anchor="middle">验证通过</text>
         </g>
 
         <!-- Legend -->

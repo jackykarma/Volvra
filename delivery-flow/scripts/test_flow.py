@@ -550,6 +550,8 @@ class FlowCase(unittest.TestCase):
             receipt["decision_updates"] = [dict(UPDATE, id=key) for key in action["decision_ids"]]
         if "design_attempt" in action.get("review", {}):
             receipt["design_attempt"] = action["review"]["design_attempt"]
+        if "design_review" in action and verdict == "pass":
+            receipt["design_review"] = test_page_samples.design_review(action["design_review"]["kind"])
         submit = extra.pop("submit", True)
         outcomes = extra.pop("outcomes", None)
         if action.get("fidelity", {}).get("receipt_field") and verdict == "pass" and "page_checks" not in extra:

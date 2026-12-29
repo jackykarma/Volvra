@@ -51,11 +51,27 @@ def qa_screens(req):
     return [screen(req, "before.png", 33), screen(req, "after.png", 34, selected=True)]
 
 
+def design_review(kind):
+    review = dict(kind=kind, author="design-1", reviewer="check-2", isolation="isolated",
+                  pages={"P01": "选中未到期照片后，恢复按钮可用，清理与恢复有独立操作区"})
+    if kind == "explore":
+        review["exploration"] = dict(page="P01", basis="按产品原型用同一组到期照片比较",
+            alternatives={"底栏": "选图后能直接点恢复", "详情": "须进入详情再点恢复"},
+            selected="底栏", reason="批量恢复无需切换页面")
+    return review
+
+
 def stage_files(req, stage, action, files):
     if stage == "ux-design" and fidelity.CONTRACT not in files:
         source = next((p for p in action["inputs"] if p.startswith("sources/design/")),
                       fidelity.PROTOTYPE if action["visual_source"] == "skip" else fidelity.DESIGN)
-        files[fidelity.CONTRACT] = json.dumps({"P01": dict(SPEC, source=source)})
+        row = dict(SPEC, source=source)
+        if action.get("design_review", {}).get("kind") == "preserve":
+            supplied = action["design"]["input"]
+            keys = ("visual", "interaction") if supplied == "both" else (
+                "visual" if supplied == "partial" else supplied,)
+            row["provided"] = dict.fromkeys(keys, source)
+        files[fidelity.CONTRACT] = json.dumps({"P01": row})
         screen(req, SPEC["reference"], 8)
         return [SPEC["reference"]]
     if stage == "test-planning":

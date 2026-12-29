@@ -284,7 +284,7 @@ class FidelityTest(FlowCase):
     def test_external_design_cannot_be_replaced_by_prototype(self):
         self.write("sources/design/official.md", "外部视觉稿")
         self.assertEqual(self.flow.start(RID, True, False, auto=True, design_input="visual"), [])
-        row = dict(samples.SPEC, source=fidelity.PROTOTYPE)
+        row = dict(samples.SPEC, source=fidelity.PROTOTYPE, provided={"visual": "sources/design/official.md"})
         self.reject("ux-design", "设计来源", files={**UX, fidelity.CONTRACT: json.dumps({"P01": row})})
 
     def test_new_source_and_changed_entry_require_impact_and_regression(self):
@@ -399,7 +399,13 @@ class FidelityTest(FlowCase):
         spec = dict(samples.SPEC, source=fidelity.DESIGN, controls=[], bounds={})
         self.write(fidelity.CONTRACT, json.dumps({"P01": spec}))
         samples.screen(self.req, spec["reference"], 8)
-        fidelity.validate(self.req, state, {"verdict": "pass", "artifacts": [spec["reference"]]})
+        review = samples.design_review("explore")
+        review["pages"] = {"P01": "展示页仅含记录，无可操作控件"}
+        review["exploration"] = dict(page="P01", basis="同一组到期记录",
+                                     alternatives={"列表": "同屏两条", "摘要": "首条日期换行"},
+                                     selected="列表", reason="列表能同时核对两条日期")
+        fidelity.validate(self.req, state, {"verdict": "pass", "artifacts": [spec["reference"]],
+                                            "design_review": review, "skipped": []})
         state["baselines"]["ux"] = {"hashes": {spec["reference"]: flow.qa_evidence.digest(self.req / spec["reference"])}}
         state["evidence"]["plan"] = {"cases": []}
         state["stage"] = "implementation"

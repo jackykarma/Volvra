@@ -825,6 +825,11 @@ def report(state, receipts, documents, decisions):
             lines.append(f"    - {path} → {code}")
         if "route_sha256" in entry:
             lines.append(f"    - 分流 {entry['kind']} {entry['level'] or ''}，界面范围 {entry['ui_scope']}")
+        if review := entry.get("design_review"):
+            route = {"explore": "自主试选", "preserve": "原稿保真与补缺", "extend": "存量延续"}[review["kind"]]
+            check = "独立评审" if review["isolation"] == "isolated" else "未独立评审，" + review["limitation"]
+            choice = f"，选用「{review['selected']}」" if "selected" in review else ""
+            lines.append(f"    - 体验设计采用{route}{choice}。{check}")
         if entry.get("reason"):
             lines.append(f"    - {entry['reason']}")
         if entry.get("affected_stages"):

@@ -108,6 +108,8 @@ python $flow --root $project cases sync
 
 准出建议之后，`knowledge-capture` 不另组包。有投递记录时，总控生成 `knowledge/feedback.json`。其中 `summary` 汇总全部记录，`feedback` 和 `refresh` 排除允许访问受限知识的阶段。原始反馈原因留在回执里。知识团队按事件去重，写入本需求的 `knowledge/candidates.md`，不直接修改知识库。
 
+[体验设计](ux-design.md)的复盘区分实测与偏好。可复验的取舍、结果和反例可进入 `experience` 候选。用户明确纠正且允许复用的偏好，只在事件摘要注明适用范围和脱敏出处，交 UX 或 UI 领域负责人按已选模式核对。自主选案、单次交稿、默认确认或用户未回复，都不足以推断长期偏好。
+
 **导入经验。** 负责人同意收录后，在流程外运行下例的 `intake`。该入口只接收架构、代码、质量、经验四个领域。每条使用完整的 `markdown` 围栏，状态为 `candidate`，`confirmed_by` 和 `confirmed_at` 均填 `none`，正文保留“结论”“例外与反例”“怎样核实”三个二级标题。产品、业务、UX、UI 另按[领域起草规则](../../teams/knowledge-data/standards/intake.md)处理。没有候选时写明“本需求没有新增候选”及理由即可。
 
 ```powershell

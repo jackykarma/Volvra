@@ -108,7 +108,7 @@ QA 在 `bug.md` 保存脱敏报告。把报告中的现象和已证实的结果�
 ## 同一份材料怎样处理界面
 
 - `none` 无界面验收，入口材料不附原型和页面契约。
-- `design` 由产品准备 `product-intent.json`、`prototype/index.html` 和 `prototype/prototype-brief.md`，通过入口检查后进入体验设计。正式稿和风格参考仍分开登记。
+- `design` 由产品准备 `product-intent.json`、`prototype/index.html` 和 `prototype/prototype-brief.md`，通过入口检查后进入体验设计。正式稿和风格参考分开登记。产品原型保留正式稿已定的行为与视觉，争议项标明出处。按[设计来源](ux-design.md)区分可探索的方案和只允许补齐的缺口。
 - `reuse` 在启动前就核对既有界面。产品或 QA 记录用户原意，体验团队补齐旧版依据和允许的差异。不生成新稿。需要改变交互或布局时，交总控重新分流。
 
 以下两份文件对应前文的设置页文案。假设 `sources/request.md` 中有引文原话，`sources/design/settings.png` 是已核实的旧版画面。原件中的文字须能逐字回查，页面编号与分流一致。

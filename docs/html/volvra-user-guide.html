@@ -20,7 +20,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Volvra 10.0.0 使用指南</title>
+<title>Volvra 工作区使用指南</title>
 <style>
   :root {
     --bg: #F5F6F8;
@@ -482,7 +482,7 @@
         <i style="background:var(--product)"></i><i style="background:var(--ux)"></i><i style="background:var(--eng)"></i><i style="background:var(--qa)"></i>
       </span>
       Volvra
-      <span class="brand-ver">10.0.0 使用指南</span>
+      <span class="brand-ver">工作区使用指南</span>
     </div>
     <nav class="topnav" aria-label="主要章节">
       <a href="#install">安装</a>
@@ -507,10 +507,10 @@
         把需求、规格或故障现象交给 <code>volvra-flow-owner</code>。总控先查在办任务和原有承诺，再安排产品、体验、工程、质量和知识团队协作。你也可以<a href="#roles">单独委托一个团队</a>调查或设计。
       </p>
       <p>首次使用时，先<a href="#install">安装插件</a>，再<a href="#setup">接入项目</a>。已接入的项目可以直接做<a href="#preflight">启动前检查</a>。</p>
-      <p>10.0.0 为新建的简版和完整规格增加了<a href="#clarification">需求覆盖检查</a>。在途任务沿用建单时的协议，无需补录。自定义调度器的适配要求见<a href="../../CHANGELOG.md">升级说明</a>。</p>
+      <p>新建的简版和完整规格要做<a href="#clarification">需求覆盖检查</a>。有新界面时，先说明<a href="#design-input">哪些稿件必须沿用</a>。在途任务沿用建单时的协议，无需补录。自定义调度器的适配要求见<a href="../../CHANGELOG.md">升级说明</a>。</p>
       <ul class="hero-facts">
         <li><b>5 + 1</b>团队 Owner 与总控</li>
-        <li><b>76</b>项团队专业技能</li>
+        <li><b>79</b>项团队专业技能</li>
         <li><b>18</b>个阶段定义，按需执行</li>
         <li><b>2</b>个插件安装目标</li>
       </ul>
@@ -529,7 +529,7 @@
           </div>
         </div>
         <div class="track-body" tabindex="0" role="region" aria-label="交付泳道图，可横向滚动">
-          <svg viewBox="0 0 1192 374" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="入口检查后按需设计，技术方案经适用的工程评审和质量挑战，再规划测试与评审用例。实现或修复均须评审和提测。验证与走查发现实现问题退回修复，产品或质量交付验收打回先由质量团队复核。准出评估和经验沉淀后交人决定。" font-family="HarmonyOS Sans SC, PingFang SC, Microsoft YaHei UI, Microsoft YaHei, sans-serif">
+          <svg viewBox="0 0 1192 374" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="入口检查后按需自主设计、按稿补缺或沿用规范，技术方案经适用的工程评审和质量挑战，再规划测试与评审用例。实现或修复均须评审和提测。验证与走查发现实现问题退回修复，产品或质量交付验收打回先由质量团队复核。准出评估和经验沉淀后交人决定。" font-family="HarmonyOS Sans SC, PingFang SC, Microsoft YaHei UI, Microsoft YaHei, sans-serif">
             <defs>
               <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                 <path d="M0 1 L10 5 L0 9 z" fill="#77818D"/>
@@ -667,7 +667,7 @@
           </svg>
         </div>
         <figcaption class="track-note">
-          图中合并了相邻步骤。新单写简版或完整规格前，产品团队<a href="#clarification">并行分析、集中澄清，再独立查漏</a>。虚线框按条件执行，复用界面跳过新设计，仍须走查。标准级和完整级方案由工程与质量独立评审同一版，收齐意见后集中修改。红色虚线标出主要退回路径。产品验收或质量交付验收打回时，先由 QA 在同一构建复核。<a href="#bug">独立 Bug 从原版复现开始</a>。
+          图中合并了相邻步骤。新单写简版或完整规格前，产品团队<a href="#clarification">并行分析、集中澄清，再独立查漏</a>。虚线框按条件执行。新设计先<a href="#design-input">区分自主设计与按稿补缺</a>，评审在体验设计阶段内完成。复用界面跳过新设计，仍须走查。标准级和完整级方案由工程与质量独立评审同一版，收齐意见后集中修改。红色虚线标出主要退回路径。产品验收或质量交付验收打回时，先由 QA 在同一构建复核。<a href="#bug">独立 Bug 从原版复现开始</a>。
         </figcaption>
       </figure>
     </div>
@@ -882,8 +882,8 @@ python $flow --root $project preflight</code></pre>
             <div class="role" style="--c:var(--ux);--t:var(--ux-tint)">
               <div class="role-name">体验精修<span class="role-id">volvra-ux-owner</span></div>
               <div>
-                <p>补齐交互状态、文案、视觉和适配规则。复用界面先核对旧版依据和本次允许的差异。构建就绪后，走查者先独立盲测，保存报告后再读设计稿，核对还原度。</p>
-                <div class="skills"><span>存量交互还原</span><span>设计系统提取</span><span>交互设计</span><span>视觉设计</span><span>设计系统</span><span>动效</span><span>界面文案</span><span>无障碍适配</span><span>还原走查</span><span>可用性走查</span></div>
+                <p>自主设计先研究、试选，收到正式稿就按页补缺。需要设计评审时，另派评审者核查后再定稿。复用界面先核对旧版依据与允许的差异。构建后换人盲测，保存报告后再读设计稿，核对还原度。</p>
+                <div class="skills"><span>存量交互还原</span><span>设计系统提取</span><span>设计研究</span><span>多方案探索</span><span>交互设计</span><span>视觉设计</span><span>设计系统</span><span>动效</span><span>界面文案</span><span>无障碍适配</span><span>独立设计评审</span><span>可用性走查</span><span>还原走查</span></div>
               </div>
             </div>
             <div class="role" style="--c:var(--eng);--t:var(--eng-tint)">
@@ -974,6 +974,31 @@ python $flow --root $project preflight</code></pre>
           </ul>
           <p>例如“打开视频时暂停”，要核对尚未操作时是否停在首帧。事后点击暂停无法证明满足要求。8.0 新单的页面编号关联入口、数据、状态和条款。有操作时，实测首尾图要来自同一次执行，另记每步结果。<a href="../design/page-fidelity.md">查看页面验收示例</a>和<a href="../design/motion.md">动效取证规则</a>。</p>
 
+          <h4 id="design-input">让 AI 自主设计，还是按稿补缺？</h4>
+          <p>需要新设计时，告诉总控哪些材料是正式稿、哪些只供参考。<code>--auto</code> 控制常规确认。即使全自动，团队也要保留正式稿规定的交互和视觉。下面两种委托都以出发提醒为例。</p>
+          <div class="prompt">
+            <div class="prompt-who">全自动 · 自主设计</div>
+            <div class="prompt-text">volvra-flow-owner --auto 为新项目设计并交付出发提醒。用户要能核对车次、设置提前量，在保存失败后重试。没有正式稿或风格偏好。</div>
+          </div>
+          <p>体验团队先查哪些信息会影响选择，再用同一趟车、同一组提前量试做 2～3 版。逐版操作，比较大字下能否核对车次、重试是否保留选择。只有一种可行方案时，须写清依据。指定风格后，只在允许变化的部分比较方案。</p>
+          <div class="prompt">
+            <div class="prompt-who">全自动 · 按正式稿交付</div>
+            <div class="prompt-text">volvra-flow-owner --auto 按 docs/reminder-flow.pdf 的交互稿和 docs/reminder-ui.png 的视觉稿交付出发提醒。保留步骤、布局和控件，补齐保存失败后的提示和重试。</div>
+          </div>
+          <p>体验团队按页面、状态分别核对两份原稿。团队只补原稿未覆盖的部分，评审时对照原稿核实还原情况。若原稿和需求冲突，先标出冲突位置交总控核实。切换自动化模式不会解除原稿约束。</p>
+          <div class="table">
+            <table>
+              <thead><tr><th scope="col">你提供的正式稿</th><th scope="col">团队保留什么，补什么</th></tr></thead>
+              <tbody>
+                <tr><td>交互和视觉 <code>both</code></td><td>逐页对照操作与画面，补未说明的状态和适配。完整视觉稿默认直接交工程对照。</td></tr>
+                <tr><td>仅视觉 <code>visual</code></td><td>保留画面。根据业务条款补动作、反馈、失败恢复和返回路径。</td></tr>
+                <tr><td>仅交互 <code>interaction</code></td><td>保留流程、控件行为和状态。按原交互补 H5 视觉稿。</td></tr>
+                <tr><td>局部 <code>partial</code></td><td>标明各页已有的交互或视觉。只补缺少的页面、状态或维度，交 H5 补稿。</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>存量产品没有正式稿时，沿用已有组件和交互惯例，只核对新增和变化。体验团队按本轮要求安排独立评审，在定稿前把结论写进现有规格。明确跳过视觉时不派这轮评审，仍交交互与适配依据。构建完成后，另请没看过稿件的人先盲测。<a href="../design/ux-design.md">查看设计分流、评审和返工规则</a>。</p>
+
           <h3 id="start">2. 启动或继续</h3>
           <div class="prompt">
             <div class="prompt-who">默认半自动 · 微小变更</div>
@@ -1058,7 +1083,8 @@ python $flow --root $project preflight</code></pre>
               </tbody>
             </table>
           </div>
-          <p>仅 <code>ui_scope=design</code> 时，按需给 <code>start</code> 增加设计参数。<code>--project new|existing</code> 选择设计依据。<code>--design-input both|visual|interaction|partial</code> 标注正式稿覆盖范围。<code>--style</code> 填已有偏好。<code>--visual-source h5|external|skip</code> 选择交付方式。只有完整视觉稿可选 <code>external</code>，仅在无正式稿且无风格偏好时才可明确跳过视觉稿。</p>
+          <p>仅 <code>ui_scope=design</code> 时，按需给 <code>start</code> 增加设计参数。<code>--project new|existing</code> 选择设计依据。<code>--design-input both|visual|interaction|partial</code> 标注<a href="#design-input">正式稿覆盖范围</a>。<code>--style</code> 填已有偏好，参考图放在 <code>sources/reference/</code>。<code>--visual-source h5|external|skip</code> 选择交付方式。只有完整视觉稿可选 <code>external</code>，仅在无正式稿且无风格偏好时才可明确跳过视觉稿。</p>
+          <p>接入自定义调度器时，按 <code>ux-design</code> 派发中的 <code>design_review.kind</code> 区分探索、按稿保真和沿用规范。评审者使用独立上下文，体验 Owner 汇总后在主会话提交一次回执。字段、示例和旧单兼容见<a href="../design/ux-design.md">体验设计协议</a>。</p>
           <p>工程和质量取证还要绑定构建与环境。按本轮派发查看<a href="../design/engineering-quality.md">工程检查</a>、<a href="../design/test-evidence.md">测试取证与中断恢复</a>和<a href="../design/test-assets.md">用例库维护</a>。跨需求可复用测试设计，不能直接沿用其他需求的通过结论。</p>
 
           <p>例如，TC-01 的性能计划指定真机。缺真机且尚未执行时，QA 按下例登记。沿用<a href="#knowledge">接入时的 PowerShell 变量</a>，把 <code>$rid</code> 和 <code>$build</code> 换成本次需求标识和提测提交号。只有尚未执行、没有附件的未验证记录可以指定等待条件。</p>
@@ -1109,7 +1135,11 @@ python $flow --root $project next $rid</code></pre>
             <div><p>先检查安装脚本是否成功，以及宿主是否启用了 Volvra 插件。重载 Cursor 窗口或重启 Codex 后新建会话，分别输入 <code>/volvra-</code> 或 <code>$volvra</code> 查看候选。</p></div>
           </details>
           <details>
-            <summary>启动时入口门禁报错</summary>
+            <summary>已启动全自动设计，后来收到正式稿怎么办</summary>
+          <div><p>保存原件和版本，告诉总控哪些页面、交互或视觉已经定稿。如果原单需要新设计且产品规则没变，按 <code>revise ID ux</code> 修订，注明原因和新的 <a href="#design-input"><code>--design-input</code></a>。重新读取 <code>next</code> 后，按原稿补缺，复核受影响的页面。若原稿改变产品承诺或界面范围，从需求修订开始。</p></div>
+        </details>
+        <details>
+          <summary>启动时入口门禁报错</summary>
             <div><p>先看 <code>errors</code>。新项目只完成配置时，先按 <code>next</code> 准备本单材料，再带编号预检，等 <code>new_phase=baseline</code> 后验证骨架。已有项目先核对画像与测试环境。复查<a href="#entry">入口材料</a>时沿用原分流。若<a href="#clarification">需求覆盖检查</a>提示摘要过期，用 <code>next</code> 查看退回步骤，更新材料并复核。新单直接启动须传单项事实。复用界面要加 <code>--ui</code>，不要另传视觉稿来源。</p></div>
           </details>
           <details>
@@ -1135,6 +1165,7 @@ python $flow --root $project next $rid</code></pre>
           <li><a href="#roles">团队角色</a></li>
           <li><a href="#flow">自动工作流</a></li>
           <li><a class="sub" href="#entry">入口与材料</a></li>
+          <li><a class="sub" href="#design-input">自主设计与按稿补缺</a></li>
           <li><a class="sub" href="#start">启动或继续</a></li>
           <li><a class="sub" href="#bug">独立 Bug</a></li>
           <li><a class="sub" href="#resume">暂停与返工</a></li>

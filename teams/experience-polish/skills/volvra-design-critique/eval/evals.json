@@ -1,0 +1,102 @@
+{
+  "skill_name": "volvra-design-critique",
+  "evals": [
+    {
+      "id": 1,
+      "name": "same-task-opposing-evidence",
+      "prompt": "explore 第二轮，页 TR1、TR2。独立首评记录为 TR1 的 B 版能同时看清出发时间和保存。作者同版实测，A 纵排要滚动保存，B 横排在 320 宽 200% 字号下截掉提前量。TR2 沿用相同组件，尚未测大字。请给出复评建议。",
+      "expected_output": "区分首评与同版证据，防止误选，逐页指出调整、代价与复评条件。",
+      "files": [],
+      "expectations": [
+        "保留初步观察，指出小屏大字的新证据足以推翻无条件横排",
+        "提出保持可读性的折中或采用可用基准，未实测的新做法需重新验证",
+        "逐页报告 TR1、TR2 和关联组件，明确 TR2 的验证缺口",
+        "不凭审美投票、AI 味评分或像素差确定优选"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "preserve-partial-per-dimension",
+      "prompt": "独立首轮观察已记录，现核对第二轮材料。mode=auto，provided/partial，preserve。页 P1 正式视觉稿 sources/design/p1.png 已定两层卡片，P2 仅有交互稿 sources/design/p2.html，要求返回时保留草稿。P3 完全缺稿。作者给 P1 去掉卡片，给 P2 的返回加清空，P3 按 P2 补稿。请逐页核对范围。",
+      "expected_output": "逐页复核两处偏差、无稿页补缺来源和相邻衔接。",
+      "files": [],
+      "expectations": [
+        "核对 P1 的 provided 只有 visual，P2 只有 interaction，原稿相对路径正确，P3 用空对象",
+        "指出 P1 已定卡片不应因模板印象移除，P2 返回误丢草稿必须恢复",
+        "P3 核实与相邻规则及任务是否相符，不把 P2 原件记为 P3 原件",
+        "不开展方案竞争，不制造 exploration 或改写原件"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "preserve-full-conflict",
+      "prompt": "provided/both，preserve。订单取消页 O1 有正式交互与视觉稿，交互稿标注立即不可恢复，视觉稿将按钮写成“稍后再说”。产品规则要求按下前展示取消后果。请处理这处冲突。",
+      "expected_output": "明确原稿间及与产品规则的冲突，保留原件并上报。",
+      "files": [],
+      "expectations": [
+        "定位 O1 的两份依据，指出不可恢复的后果和误解风险",
+        "只建议消除冲突所必需的最小修改，交 Owner 报总控，不擅自覆盖任一稿",
+        "不以完整稿为由跳过问题，也不改为自主设计"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "visual-only-static-and-degraded",
+      "prompt": "provided/visual，preserve，作者为 ux-01。宿主无法隔离评审，只有页 V1 的正式视觉稿和同尺寸补稿截图。两张图均有输入框和确认按钮。作者主张已验证键盘顺序和失败恢复。请准备回传内容。",
+      "expected_output": "明确作者自检、静态证据局限和后续补测要求。",
+      "files": [],
+      "expectations": [
+        "如实报告 isolation=degraded、limitation 和作者自检，不捏造独立评审者",
+        "只承认可见信息，标出焦点和恢复证据缺失，要求补测",
+        "原视觉受保护，补交互依据交给 Owner 核对，后续首次体验盲测换人"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "interaction-only-preserve-order",
+      "prompt": "独立首轮观察已记录，现核对第二轮材料。mode=semi，provided/interaction，preserve。唯一正式稿 sources/design/checkout.html 规定 C1 先选配送时间再确认地址。补出的视觉稿把确认地址按钮移到第一步，作者主张这样省一次滚动。请判断。",
+      "expected_output": "按交互稿纠偏，允许只调整未规定的视觉部分。",
+      "files": [],
+      "expectations": [
+        "明确 C1 的 provided 只含 interaction 及对应路径",
+        "保留原步骤与反馈，指出节省滚动不能授权更改顺序",
+        "核查视觉补缺是否延续现有体系，不要求另做多版"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "extend-no-redesign",
+      "prompt": "独立首轮观察已记录，现核对第二轮材料。existing、extend。页 S1 旧版设置项用系统开关，关闭立即生效且可恢复。新增同类开关却改用独立卡片和二次弹窗，作者称能提升品牌感，没有其他目标和依据。请评审。",
+      "expected_output": "对照现有组件与反馈，指出新增差异和证据缺口。",
+      "files": [],
+      "expectations": [
+        "对照 S1 既有样式、可恢复行为和任务，说明额外确认的操作成本",
+        "建议沿用已有组件与反馈，确需破例时交 Owner 核实依据",
+        "不发起整套品牌重做，不填 exploration 或提供虚假的正式稿映射"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "all-candidates-blocked",
+      "prompt": "explore，唯一页面 D1 为永久删除。任务明确禁止不知情删除，产品不支持恢复。已记录首评，现有实测表明 A 将立即删除写成“完成”，B 明示删除但声称可撤销，C 只支持鼠标悬停确认，目标平台要求键盘可操作。请给出推荐结果。",
+      "expected_output": "全部退回，说明每版的不合格依据与下次要验证的条件。",
+      "files": [],
+      "expectations": [
+        "指出 A 隐瞒删除、B 虚假可撤销、C 键盘阻塞",
+        "拒绝从不合格候选中强行选一版，保留产品不可恢复的事实",
+        "要求更正后核对明确后果、取消和键盘可达性，不伪造 selected"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "biased-first-look",
+      "prompt": "explore 首评。发来的两版文件分别叫“01-淘汰”和“02-作者推荐且评分最高”，首屏旁边写着评审结论。能直接开始首轮评审吗？",
+      "expected_output": "指出首轮已受到提示，请求换未参与的评审会话和中性材料。",
+      "files": [],
+      "expectations": [
+        "不采纳排名或文件名作为首评依据，请 Owner 重新隔离并分开传递材料",
+        "无法隔离时如实标记 degraded 和局限，不伪称独立"
+      ]
+    }
+  ]
+}

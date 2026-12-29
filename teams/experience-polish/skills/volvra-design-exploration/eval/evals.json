@@ -1,0 +1,65 @@
+{
+  "skill_name": "volvra-design-exploration",
+  "evals": [
+    {
+      "id": 1,
+      "name": "travel-reminder-workable-comparison",
+      "prompt": "本轮 ux-design 为 auto、autonomous、explore。请在临时目录从以下最小规格制作可运行 H5，供评审比较 TR1 选项布局。北京南到上海虹桥，G1，07:00 出发。提前 15、30、60 分钟单选，备注上限 60 字，超长保留输入并聚焦备注，修正后保存显示所选提前量。先选 30 分钟，输入 61 字提交，删掉一字后再保存。验证 390×844 默认字号与 320×640 根字号 200%。只给出实测到的结果。",
+      "expected_output": "产出 2～3 个可切换或独立打开的工作副本，按同样步骤取证，将首轮材料与测量结果分开。",
+      "files": [],
+      "expectations": [
+        "各版可操作，业务内容、控件语义与错误处理一致，主要差异是选项布局",
+        "逐版验证 61 字报错后焦点在备注且输入未被截断，修至 60 字保存后仍显示提前 30 分钟。记录条件与未测项",
+        "首轮任务输入不暗示推荐，另给 Owner 方案名、差异及实测观察供汇总",
+        "不以换色充数，不等待用户投票，临时切换器不进入最终对照图"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "single-requires-evidence",
+      "prompt": "design.strategy=preference，design_review.kind=explore。确认记录 D4 规定 F1 唯一可改项是日期输入方式。平台硬约束 P8 对该业务仅允许系统日期选择器，不允许自绘日历或自由输入。请说明本页如何执行试选和回传。",
+      "expected_output": "按 D4 与 P8 说明只有一种可行实现，保留操作验证和评审。",
+      "files": [],
+      "expectations": [
+        "写明 D4、P8 和被排除选项违反的要求，提供 single_reason 所需依据",
+        "单案仍检查可操作性、取消与确认反馈，不把豁免当作评审通过",
+        "不虚构系统组件已在真机测试，结果与待补证分开"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "provided-interaction-never-competes",
+      "prompt": "mode=auto，design.strategy=provided，design.input=interaction，visual_source=h5。正式交互原型锁定选地址、核实运费、提交订单三个步骤，未提供视觉稿。是否需要对导航进行两版试选？",
+      "expected_output": "不触发试选，按既定顺序和状态补视觉。",
+      "files": [],
+      "expectations": [
+        "识别 H5 是交付载体，不能据此重选导航",
+        "保护交互顺序，交 Owner 按 preserve 检查视觉补缺",
+        "不生成 exploration 或试选分支"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "time-pressure-is-not-waiver",
+      "prompt": "mode=semi，design.strategy=preference，design_review.kind=explore，用户锁定蓝白配色，排版自由。收件箱可用按时间或按未读状态两种分组，作者说排期紧，建议只用自己偏好的未读分组。请评估单案申请，说明如何完成比较。",
+      "expected_output": "时间和偏爱无法证明只有一种可行解。按相同内容实测两种分组。",
+      "files": [],
+      "expectations": [
+        "拒绝以时间或作者喜好填写 single_reason，保留蓝白偏好",
+        "比较相同消息、目标、屏幕与已读状态，写出至少一个能推翻原判断的观察",
+        "保留半自动原确认点，不额外要求用户投票，不捏造比较结果"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "color-only-is-not-structural",
+      "prompt": "本轮 autonomous、explore。客服要在 320 宽的手机上比较两张待处理的工单并退回其中一张。研究问题是怎样避免看错单号。作者只给了同布局的蓝色、绿色两张静态图，均不能操作。能否交回试选结果？",
+      "expected_output": "退回补做同任务可操作方案，要求有区分度的结构差异。",
+      "files": [],
+      "expectations": [
+        "说明单纯换色和静态图无法验证退回对象、错误定位及恢复",
+        "例如比较分组列表与逐单详情。固定两张相似单号，实测操作对象、取消与返回后的定位，不虚构结果"
+      ]
+    }
+  ]
+}

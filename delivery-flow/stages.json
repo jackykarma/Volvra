@@ -64,7 +64,7 @@
     },
     "ux-design": {
       "owner": "volvra-ux-owner",
-      "skills": ["volvra-interaction-design", "volvra-ux-writing", "volvra-design-system", "volvra-visual-design", "volvra-motion-design", "volvra-accessibility-adaptation"],
+      "skills": ["volvra-design-research", "volvra-design-exploration", "volvra-interaction-design", "volvra-ux-writing", "volvra-design-system", "volvra-visual-design", "volvra-motion-design", "volvra-accessibility-adaptation", "volvra-design-critique"],
       "knowledge_domains": ["product", "domain", "ux", "ui"],
       "when": { "flag": "has_ui", "equals": true },
       "artifacts": ["experience/interaction-prototype.html", "experience/interaction-spec.md", "experience/ux-copy.md", "experience/a11y-adaptation-report.md"],

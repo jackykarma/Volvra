@@ -53,12 +53,13 @@
 
 ## 2. 体验设计交付可核对的页面
 
-按编号检查原始画面与交互，用目标尺寸实际渲染。外部稿在授权范围内保存脱敏对照图。原件为局部稿时，分别标注原稿与补稿。不能把用户已提供的画面全部换成自画的延展稿。每页在 `experience/page-contracts.json` 写一项。
+按编号检查原始画面与交互，用目标尺寸实际渲染。外部稿在授权范围内保存脱敏对照图。原件为局部稿时，分别标注原稿与补稿。不能把用户已提供的画面全部换成自画的延展稿。每页在 `experience/page-contracts.json` 写一项。下例是正式视觉稿覆盖该页的情形。
 
 ```json
 {
   "P17": {
     "source": "sources/design/07-video.html",
+    "provided": {"visual": "sources/design/07-video.html"},
     "anchor": "视频编辑画板 8:1226，工具与三轨",
     "reference": "experience/references/P17.png",
     "profile": {"theme": "深色", "font": "系统默认 100%", "sample": "授权测试片段 A"},
@@ -77,7 +78,9 @@
 }
 ```
 
-`source` 填已封存的正式设计路径，补稿填 `experience/visual-design.html`。无主控件可写空数组。至少写一项具体特征。原始需求已固定的顺序和特征不能删改。对照图限 PNG 或 JPEG，连同清单列入 `artifacts`，由脚本封存。新需求的对照图和运行截图宽、高均须至少 32 像素。这个下限用于排除缩略占位图，评审仍要确认画面完整、可读。需要新设计且明确选择 `visual_source=skip` 时引用 `experience/interaction-prototype.html`，只免交布局、视觉和设计对照图，仍须验证实际交互。动效继续按[动效清单](motion.md)核对。
+仅 `design_review.kind=preserve` 逐页填写 `provided`，其他新设计省略。每个维度引用本轮已封存的正式稿，优先将视觉原件用作 `source`，仅交互时用交互原件。交互稿补出视觉后，`reference` 仍是完整渲染图。局部稿中整页无原件才写 `{}`。详见[覆盖范围与校验](ux-design.md#按稿补缺)。
+
+无原稿的补稿页将 `source` 填为 `experience/visual-design.html`。无主控件可写空数组。至少写一项具体特征。原始需求已固定的顺序和特征不能删改。对照图限 PNG 或 JPEG，连同清单列入 `artifacts`，由脚本封存。新需求的对照图和运行截图宽、高均须至少 32 像素。这个下限用于排除缩略占位图，评审仍要确认画面完整、可读。需要新设计且明确选择 `visual_source=skip` 时引用 `experience/interaction-prototype.html`，只免交布局、视觉和设计对照图，仍须验证实际交互。动效继续按[动效清单](motion.md)核对。
 
 ### 固定对照条件
 

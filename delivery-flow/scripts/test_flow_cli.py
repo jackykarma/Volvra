@@ -192,6 +192,9 @@ class FlowCliTest(FlowCase):
             }
             if action["isolation"]:
                 receipt["isolation"] = "isolated"
+            if stage == "ux-design":
+                self.assertEqual(action["design_review"]["kind"], "explore")
+                receipt["design_review"] = test_page_samples.design_review("explore")
             if action.get("fidelity", {}).get("receipt_field"):
                 receipt["page_checks"] = test_page_samples.checks(self.req, stage, commit, action)
                 if stage == "implementation":

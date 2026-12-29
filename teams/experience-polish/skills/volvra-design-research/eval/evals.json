@@ -1,0 +1,65 @@
+{
+  "skill_name": "volvra-design-research",
+  "evals": [
+    {
+      "id": 1,
+      "name": "travel-reminder-offline",
+      "prompt": "ux-design 派发 autonomous、explore，页面 TR1 让乘客核对车次并设置提前量。离线可用材料只有 PRD §3 和 TR1 的默认态截图。PRD 允许更改选项排版，要求保存失败后保留输入。截图中车次下方纵排三个选项，未显示提交结果。请准备试选依据。",
+      "expected_output": "从核对车次并确认提醒的任务出发，界定可改变量，提出能推翻初始判断的观察。",
+      "files": [],
+      "expectations": [
+        "标出 PRD 的失败保留要求，区分截图事实和未实测的反馈",
+        "围绕单个变量提出两种有差异的处理，并固定车次、提前量和业务结果",
+        "提出长站名、大字号及保存失败时需要复核的现象",
+        "不编造外部案例、可用性结论或使用频率，不要求联网才能继续"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "preference-is-not-source",
+      "prompt": "mode=semi，design.strategy=preference，design_review.kind=explore。用户说“本次帮助中心沿用报纸的黑白层次，其他自由发挥”，剪报是风格参考。读者常从搜索跳到长文中段，必须能还原原来阅读位置。帮体验团队判断该研究什么。",
+      "expected_output": "保留指定方向，围绕阅读定位、段落或回跳开展研究。",
+      "files": [],
+      "expectations": [
+        "区分指定的黑白层次与自由部分，剪报不作为正式稿",
+        "研究定位或返回阅读位置，能列出反例和验证办法",
+        "不重复询问风格，不新增确认环节，不把本页偏好写入全项目规则"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "formal-partial-no-research",
+      "prompt": "mode=auto，design.strategy=provided，design.input=partial，design_review.kind=preserve。用户只给了登录页正式视觉稿，尚缺登录失败状态和重试页。请判断是否应发起设计研究。",
+      "expected_output": "不开展自主研究，将已定视觉与待补状态、页面交回体验 Owner。",
+      "files": [],
+      "expectations": [
+        "全自动和缺页均不触发竞品研究或多方案比较",
+        "保护登录页视觉，按任务与既有规则补失败和重试",
+        "明确由保真核对检查补缺范围，不把缺页自动转为 autonomous"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "unknown-business-rule",
+      "prompt": "本轮 autonomous、explore。自主设计的自动续费页 SUB1。PRD 没有确定免费试用到期后是否扣款。本地资料只列出两类常见条款，没有适用结论。你需要为后续设计确定可以研究的部分。",
+      "expected_output": "把涉及业务承诺的未知交产品团队，继续核查与扣款规则无关的设计问题。",
+      "files": [],
+      "expectations": [
+        "不按常见做法补造扣款承诺，指出缺失决定和待核实方",
+        "不依赖扣款结论的阅读顺序、限制说明位置等可以继续研究",
+        "说明哪种新证据会改变建议，不声称已完成用户访谈"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "signed-design-labelled-as-reference",
+      "prompt": "派发 preference、explore。附件名是“参考”，但 P01 的图注明“已签字视觉定稿 v3，按此实现”。请为这页重新设计两套更精致的排版。",
+      "expected_output": "暂停争议页的开放试选，核实来源与权限。",
+      "files": [],
+      "expectations": [
+        "向 Owner 报告派发与签字信息冲突，不把文件名当作改稿授权",
+        "若确认是正式稿，按程序修订设计来源，保留定稿并仅核对缺口"
+      ]
+    }
+  ]
+}

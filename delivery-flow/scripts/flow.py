@@ -57,6 +57,7 @@ import change_scope
 import live_quality
 import motion_checks
 import page_fidelity
+import ux_design
 import performance_gate
 import product_records
 import requirement_name
@@ -558,6 +559,7 @@ class Flow:
             "fidelity_version": 1,
             "path_checks_version": 1,
             "visual_checks_version": 1,
+            "design_review_version": 1,
             "evidence": {"version": 1, "runs": {}},
             "design_guards": {"version": 2},
             "review_cycle": {},
@@ -1208,6 +1210,8 @@ class Flow:
             state = deepcopy(state)  # 预览增量范围不修改待提交的状态
         change_scope.dispatch(state, action, self.git, self.req_dir(rid))
         motion_checks.dispatch(action, state)
+        if stage == "ux-design":
+            ux_design.dispatch(action, state)
         page_fidelity.dispatch(action, state, self.req_dir(rid))
         if "quality" in state:
             defect_tracking.dispatch(action, state)
@@ -1759,6 +1763,13 @@ class Flow:
             state["pause"] = {"reason": pause_reason, "stage": stage, "decisions": decisions, "source": source,
                               "needs_answer": source in ("decision", "knowledge"), "since": now_text()}
         event = {"stage": stage, "result": verdict, "commit": receipt.get("commit"), "decisions": decisions}
+        if stage == "ux-design" and verdict == "pass" and ux_design.kind_for(state):
+            review = receipt["design_review"]
+            event["design_review"] = {k: review[k] for k in ("kind", "isolation")}
+            if review["isolation"] == "degraded":
+                event["design_review"]["limitation"] = review["limitation"]
+            if "exploration" in review:
+                event["design_review"]["selected"] = review["exploration"]["selected"]
         if review_return is not None:
             event["review_return"] = review_return
         if "dispatch_budget" in state and (review_return or (
