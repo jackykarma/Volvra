@@ -7,7 +7,11 @@ description: 测试用例设计。从 Spec 条款和用户结果出发设计用�
 
 收到项目库候选时先读 `docs/design/test-assets.md`。本轮 `TC-` 编号按需求分配。新场景补用例，已有行为在 `case_assets` 绑定原 `asset_id` 并更新步骤、预期、脚本及素材。仅操作相似时先核对数据、风险和副作用，不直接合并。按 `impact_map` 维护涉及的模块、路径、调用关系和共享数据。删除或合并须在 `case_changes` 说明依据。禁止手改生成的项目清单。
 
-收到 `fidelity` 时依 `docs/design/page-fidelity.md` 为每个页面入口编写带 `ui` 取证和 `- 页面：P01` 的用例，关联相应 PRD 条款。从原稿写可区分错误实现的预期，包括顺序、关键状态、真实内容和后续操作。独立用例评审按页回到原件核对反例并填写 `page_checks`。
+收到 `routing` 时用 `entry_clauses` 核对本轮条款。变更单、简版规格和缺陷报告读“验收要点”，完整 PRD 读第 9 节。独立 Bug 按 `docs/design/bug-reproduction.md` 规划三个不同的用例，依次覆盖原始反例、同源变体和相邻行为。原反例覆盖全部复现断言。
+
+收到 `intent_review` 的评审者先独立核对原话、项目依据和变更单，再查看测试规划。在通过回执的 `intent_review` 对象中写 `scope`、`risks`、`expected` 和 `sources`，分别说明范围、风险和预期结果，列齐不重复的来源路径。存在遗漏或范围扩大时交总控修订。
+
+收到 `fidelity` 时依 `docs/design/page-fidelity.md` 为每个页面入口编写带 `ui` 取证和 `- 页面：P01` 的用例，关联本轮有效条款。从原稿写可区分错误实现的预期，包括顺序、关键状态、真实内容和后续操作。独立用例评审按页回到原件核对反例并填写 `page_checks`。
 
 收到 `fidelity.path_checks_version=1` 时，在一条用例中先断言首次操作前的 `initial`，再按 `steps` 逐步断言操作结果。安排同一次执行采集首尾图，确认首图已进入目标页。用“自动播放后点暂停”检验用例能否发现违背“默认暂停”的实现。
 
@@ -118,7 +122,7 @@ description: 测试用例设计。从 Spec 条款和用户结果出发设计用�
 
 收到 `review` 时，一次列齐阻塞项，在报告和 `blocking_issues` 中使用 `CR-数字` 编号。规划者收到 `repair` 后集中修改，按全部编号提交 `repairs`。独立评审者收到 `verify` 后只核对 `review.repairs`、变动用例和受影响的红线或断言，更新本版摘要、报告与红线范围。原有依据仍适用时保留。按编号填 `resolved`，未解决项保留原编号。回执见 `docs/design/design-guards.md`。
 
-收到 `evidence.gate=plan` 时，按 `docs/design/test-evidence.md` 在每个用例的「追溯」下增加「取证」行。条款取自 PRD 第 9 节，逐个用例列出适用的全部类型。界面关键状态标 `ui`，关键交互、动效、复杂操作、异常复现分别标 `interaction`、`motion`、`complex`、`reproduction`，涉及数据变更加 `data`，接口和真机分别加 `api`、`device`。规划通过后脚本固定用例文件。
+收到 `evidence.gate=plan` 时，按 `docs/design/test-evidence.md` 在每个用例的「追溯」下增加「取证」行。按本轮条款逐个用例列出适用的全部类型。界面关键状态标 `ui`，关键交互、动效、复杂操作、异常复现分别标 `interaction`、`motion`、`complex`、`reproduction`，涉及数据变更加 `data`，接口和真机分别加 `api`、`device`。规划通过后脚本固定用例文件。
 
 收到 `motion.ids` 时，每个动效用例同时标 `motion` 并另写一行 `- 动效：M01、M02`，编号取自清单。每个编号至少有一条用例。需要分别判定的场景分开写。独立评审逐项核对断言能否发现漏做、错误触发、反向跳变和减弱设置失效。需求明示的动效漏列时交总控修订体验设计。
 

@@ -11,6 +11,16 @@ description: 缺陷报告与分级。把测试、审查、探索或用户反馈�
 
 合格标准见 `teams/quality/standards/defect-and-blocking-standard.md`（下称“标准”）第二节和 A、B 组，判定依据见 `teams/quality/deepthinking/01-what-quality-team-promises.md` 和 `05-trustworthy-evidence.md`。开始前先读标准。
 
+## 独立 Bug 的入口
+
+收到 `routing.entry_profile=defect` 时先按 `docs/design/bug-reproduction.md` 区分三个时点。
+
+1. `prepare` 时按 `docs/design/entry-materials.md` 写任务目录下的 `bug.md`。列出版本、实际与期望、依据、初始条件、恢复边界和带编号的验收断言。缺少可核实的事实先查证。
+2. `bug-reproduce` 时只提交原版复现报告和回执。核对派发的基线、测试限制和隔离样本，原件保存在 `quality/reproduction/`。已证实的偏差填 `confirmed` 及 P0 或 P1。证据不足填 `inconclusive` 和 `fail`。符合原约定填 `expected-behavior`，交产品复核。原版已修复或经核实无产品缺陷才填 `already-fixed` 或 `no-product-defect`。不填新缺陷编号。
+3. `test-planning` 收到原版确认记录时，按派发的编号和原件填写 `quality/defects.md`。独立用例评审后由脚本登记，不能在 `blocking_issues` 重复建单。
+
+下文的通用建单规则适用于验证时新发现的问题。
+
 ## 输入与输出
 
 **输入**：问题的原始材料（测试记录、审查发现、探索记录、用户反馈、聊天记录、截图、日志），Spec 或 PRD，版本信息。

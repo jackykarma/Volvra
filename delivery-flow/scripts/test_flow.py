@@ -306,7 +306,10 @@ class FlowCase(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
         self.git = FakeGit([C1, C2], knowledge_commit=C1)
-        self.flow = flow.Flow(self.root, flow.load_json(flow.DEFAULT_CONFIG), self.git)
+        # 这些夹具从旧版入口创建快照，验证 7.0 对原有状态和阶段的兼容。
+        config = flow.load_json(flow.DEFAULT_CONFIG)
+        config.pop("entry_version", None)
+        self.flow = flow.Flow(self.root, config, self.git)
         self.req = self.root / "workspace" / RID
         self.req.mkdir(parents=True)
         self.write("prd.md", PRD)

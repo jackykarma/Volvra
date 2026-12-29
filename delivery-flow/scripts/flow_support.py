@@ -4,6 +4,7 @@ import json
 
 import defect_tracking
 import engineering_quality
+import entry_spec
 import flow_policy
 import flow_recovery
 import page_fidelity
@@ -77,13 +78,15 @@ def _scopes(req, state, recovery):
     except (OSError, ValueError) as exc:
         recovery.setdefault("gaps", []).append(str(exc))
         plan = []
-    if state["flags"].get("has_ui") and "ux-design" in state["completed"]:
+    reuse = state.get("routing", {}).get("ui_scope") == "reuse"
+    if state["flags"].get("has_ui") and ("ux-design" in state["completed"] or reuse):
         yield "ux-walkthrough", ["first-use"], [], []
-        design = state.get("baselines", {}).get("ux", {}).get("hashes", {})
+        kind = "requirements" if reuse else "ux"
+        design = state.get("baselines", {}).get(kind, {}).get("hashes", {})
         if design:
             pages = state["flags"].get("page_ids")
             inputs = sorted(design)
-            if pages:
+            if pages and not reuse:
                 inputs += sorted(state["baselines"]["requirements"]["hashes"])
                 inputs += sorted(state["baselines"]["sources"]["hashes"])
             restricted = {c["page_id"] for c in plan if "page_id" in c and c["id"] in excluded}
@@ -93,12 +96,13 @@ def _scopes(req, state, recovery):
                 yield "ui-fidelity", scope, inputs, sorted(phones_only.intersection(scope))
     cases = {case["id"] for case in plan}
     if cases - excluded:
-        yield "qa-regression", sorted(cases - excluded), ["prd.md", qa_evidence.PLAN], sorted(physical & cases - excluded)
+        inputs = [entry_spec.path(state), qa_evidence.PLAN]
+        yield "qa-regression", sorted(cases - excluded), inputs, sorted(physical & cases - excluded)
     active = defect_tracking.pending(bugs, "open", "reopened", "pending-retest")
     # 混合用例不能整条运行。允许单独复现另一张缺陷的独立反例，用户延期的用例仍整条排除。
     retest = [key for key in active if key not in held and not deferred.intersection(bugs[key]["cases"])]
     if retest:
-        inputs = ["prd.md", defect_tracking.REPORT] + ([qa_evidence.PLAN] if cases else [])
+        inputs = [entry_spec.path(state), defect_tracking.REPORT] + ([qa_evidence.PLAN] if cases else [])
         yield "qa-retest", retest, inputs, [key for key in retest
                                            if key in phones or physical.intersection(bugs[key]["cases"])]
 

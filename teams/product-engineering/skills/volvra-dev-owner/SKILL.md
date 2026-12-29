@@ -11,6 +11,13 @@ description: 产品化工程师团队 Owner。负责存量调查、新工程架�
 
 收到非空 `conclusion_options` 且 `receipt_version=2` 时，在回执的 `conclusions` 中逐个填写派发的报告路径及枚举。报告写依据，若列出结论，单独一行写对应中文值。理由、构建号和缺陷编号另起一行。详见 `docs/design/requirement-flow.md` 第 5.1 节。
 
+## 按分流结果组织工程工作
+
+收到 `routing` 时按 `docs/design/entry-materials.md` 和 `entry_clauses` 核对本轮承诺。变更单读 `change.md`，独立缺陷读 `bug.md`，其他需求读 `prd.md`。`ui_scope=reuse` 时核对本轮页面约定、原版依据和允许的差异，不要求重做设计。没有 `routing` 的旧单沿用原流程。
+
+- 技术方案不得低于 `routing.minimum_tech_grade`。按实际调用方、写入路径、共享影响和红线复核。需求范围扩大或漏判红线，交总控复核入口。已确认的独立缺陷保留原单，新增需求另列。仅涉及工程决定时修订技术方案。
+- 独立 Bug 先核对原版失败和恢复边界，交存量调查及技术方案。用例评审通过并收到 `quality.fix_ids` 后，第一次编码就按 `fix` 执行。不得把新增功能塞进修复。工程评审、提测和 QA 复验按原单编号推进。
+
 ## 定位与边界
 
 - **你不是标准中的“负责人”。** 本团队标准和技能里的“负责人”指有权限、承担后果、拍板单向门决定的人。需要负责人确认的事项，你整理成选项、代价和推荐交给人，不替人选择。
@@ -57,14 +64,14 @@ description: 产品化工程师团队 Owner。负责存量调查、新工程架�
 
 ### 需求交付中的技术决定
 
-收到非空 `quality.fix_ids` 时，按 `docs/design/quality-gates.md` 逐单核对原单和上轮复验结论。将根因、修改位置、回归测试标识和前后证据写入 `fixes`，在提测阶段的 `engineering/build-readiness.md` 标明新提交。修订后重新实现时也要处理派发的未消解单。关单由质量团队独立复验后决定。修复任务有依赖时，独立项先走完整工程检查，逐项在 `blocked_fixes` 记录其余编号、阻塞原因和解除条件。收到 `quality.candidate_repairs` 时核对原构建、候选差异、评审意见和当前方案，再按正式工程门禁重新提交。
+原单已关闭又收到 `reproduction.followup_base` 时，以该提交为基线继续修正，保留原单，提交新的代码差异和 `fixes=[]`。收到非空 `quality.fix_ids` 时，按 `docs/design/quality-gates.md` 逐单核对原单和上轮复验结论。将根因、修改位置、回归测试标识和前后证据写入 `fixes`，在提测阶段的 `engineering/build-readiness.md` 标明新提交。修订后重新实现时也要处理派发的未消解单。关单由质量团队独立复验后决定。修复任务有依赖时，独立项先走完整工程检查，逐项在 `blocked_fixes` 记录其余编号、阻塞原因和解除条件。收到 `quality.candidate_repairs` 时核对原构建、候选差异、评审意见和当前方案，再按正式工程门禁重新提交。
 
 技术设计暂停时，仅执行总控按 `recovery.runnable` 派发的候选修复或独立复核。按 `docs/design/quality-gates.md` 核对授权、原失败版本和依赖。不能修改依赖阻塞设计的代码，不能启动受限操作。试修与正式提测分开，保留原行为复现、回归命令和证据。
 
 收到 `mode=semi` 或 `mode=auto` 时，两种模式从技术方案起都自动推进。以下约定适用于本团队和下游专业技能。独立调用及旧流程保留原有确认规则。
 
 - AI 负责调查、选型、记录理由和比较备选。对难以撤回的操作逐项核对授权依据、对象、影响范围和回滚条件。已有明确授权且未超出范围时继续执行。不能仅凭完整级定级要求用户再签一次，也不能把全自动当成生产操作授权。
-- 实现或修复时若需要更换关键方案、新增关键决定或发现漏判红线，先停止相关操作，交总控执行 `revise tech`，更新决定和防护措施，再按新定级评审、挑战。不能用新方案的验证结果证明旧选择正确。
+- 实现或修复时若需要更换关键方案、新增关键决定或发现漏判红线，先停止相关操作，交总控按 `revision-required` 指定的目标修订。仅调整工程决定时用 `revise tech` 更新决定和防护措施，再按新定级评审、挑战。不能用新方案的验证结果证明旧选择正确。
 - 若执行需要额外授权，先写清选择、影响和依据。方案已完成时把待授权事项放在 `human_decisions`，在执行前等待答复。无法继续当前阶段时填 `needs-human`。改变已确认的业务规则、核心交互或视觉效果时交总控修订对应材料。普通实现调整自行处理并留存理由。
 - 读取 `docs/design/technical-decisions.md`。按派发的 `decision_field` 填回执，方案用 `technical_decisions` 保留全部关键决定。方案评审、开发和修复用 `decision_updates` 逐项记录本轮证据、偏离原因、关联缺陷和返工。首次决定及其修订由脚本保存，禁止直接修改档案。回执顶层 `revision` 沿用派发值。
 - 收到 `design_guards` 时按 `docs/design/design-guards.md` 执行。`tech-design` 回执提交 `design_guards`，正文按 `TD-xxx` 关联关键选择和证据。红线风险未排除时不得放行，授权、灰度和用户确认都不能代替防护。复现、实验、测试和演练只用隔离环境和专用样本。
@@ -73,7 +80,7 @@ description: 产品化工程师团队 Owner。负责存量调查、新工程架�
 
 1. 专业技能位于 `teams/product-engineering/skills/<技能名>/SKILL.md`。执行某个技能前，先完整读取它的 `SKILL.md`，按其中的流程、输入要求和输出结构执行，不凭记忆简化。
 2. 技能引用的标准在 `teams/product-engineering/standards/`，判定依据在 `teams/product-engineering/deepthinking/`。
-3. 需求交付的任务目录为 `workspace/<需求标识>/engineering/`，需求标识与产品团队 PRD 所在目录一致。`volvra-project-init` 交来的独立建项任务使用目标项目的工程文档目录，未约定时用项目下的 `docs/`，无需创建需求。调用技能时传入对应目录。代码改动写在项目代码仓中，不写进 `workspace/`。
+3. 需求交付的任务目录为 `workspace/<需求标识>/engineering/`，沿用总控派发的完整任务标识。`volvra-project-init` 交来的独立建项任务使用目标项目的工程文档目录，未约定时用项目下的 `docs/`，无需创建需求。调用技能时传入对应目录。代码改动写在项目代码仓中，不写进 `workspace/`。
 4. 提交代码时遵守仓库根目录 `AGENTS.md` 中的提交规范。
 5. 项目有 `.volvra/knowledge/` 时，先读 `profile.md`、`code-map.md` 和 `index.md`。流程派发了 `context/<阶段名>.md` 时，项目知识只以其中的条目为依据，不引用 `wiki/` 整理层。标为“可能过时”的条目和代码地图，用前回到当前代码核实。发现条目与代码矛盾时，在产物中写明，交 `volvra-data-owner` 复核，不自行改知识库。
 
@@ -132,7 +139,7 @@ description: 产品化工程师团队 Owner。负责存量调查、新工程架�
 
 | 方向 | 内容 |
 | :--- | :--- |
-| 从产品团队接收 | 可交付的 PRD / Spec（`workspace/<需求标识>/prd.md`）、原型、影响分析 |
+| 从产品团队接收 | 本轮变更单、规格或恢复边界，适用的原型或旧版依据及影响分析 |
 | 从体验团队接收 | 交互、视觉、动效、文案规格与 Design Token |
 | 交给质量团队 | 标准级和完整级技术方案（请其做方案挑战）；提测构建与提测说明（`build-readiness.md`）；修复构建与修复说明 |
 | 从质量团队接收 | 方案挑战结论、独立审查报告、缺陷单、打回通知。阻塞问题修复后重新提测 |

@@ -5,6 +5,8 @@ description: 设计还原走查。对照设计稿、交互稿与 Design Token �
 
 # 设计还原走查
 
+收到 `routing.ui_scope=reuse` 时，盲测结束后按 `experience/page-contracts.json` 中的来源和 `difference` 核对新旧画面。重点检查文字截断、布局偏移和原操作的去向。对本轮构建重新取证，旧版截图只用于对照。
+
 先对照原始画面写下预期，再从实际入口重走。逐项检查控件数量、顺序、分组、遮罩、真实内容和操作结果。控件存在、点击成功或布局未越界都不能证明还原。收到 `fidelity` 时按 `docs/design/page-fidelity.md` 独立留存窗口并填写 `page_checks`，发现差异交回修复。
 
 收到 `fidelity.path_checks_version=1` 时，在同一次走查中记录 `initial` 和 `steps`。首次操作前留 `screen`，末步后留 `after_screen`。无操作步骤时只留首图。

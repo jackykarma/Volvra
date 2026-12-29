@@ -8,6 +8,7 @@ from datetime import datetime
 import change_scope
 import defect_tracking
 import engineering_metrics
+import entry_spec
 import flow_policy
 import flow_reconcile
 import flow_support
@@ -22,6 +23,7 @@ import requirement_name
 
 
 STAGES = {
+    "bug-reproduce": "原版复现", "bug-assessment": "产品复核",
     "entry": "需求准备", "ux-design": "体验设计", "tech-design": "技术设计", "tech-review": "方案评审",
     "design-challenge": "质量挑战", "test-planning": "测试规划", "test-case-review": "用例评审",
     "implementation": "开发", "engineering-review": "独立工程评审", "build-check": "提测检查",
@@ -208,6 +210,8 @@ def _next(state, action, recovery, runnable, running):
     pause = action.get("pause") or state.get("pause") or {}
     human = bool(recovery.get("needs_answer") or pause.get("kind") or pause.get("needs_answer")
                  or pause.get("manual") or pause.get("decisions") or kind == "awaiting-decision")
+    if kind == "no-change":
+        return owner, False, "归档调查结论，无需交付改动"
     if kind == "aborted":
         return owner, False, "需求已终止，停止执行"
     if action.get("knowledge_alert"):
@@ -219,7 +223,7 @@ def _next(state, action, recovery, runnable, running):
     if kind == "revision-required":
         return owner, human, "核对材料差异，恢复误改或修订受影响的范围"
     if human:
-        return "human", True, {"requirements": "确认需求规格和原型", "style": "选择视觉偏好",
+        return "human", True, {"requirements": "确认需求规格和原型" if state["flags"].get("needs_prototype", True) else "确认变更范围和验收条件", "style": "选择视觉偏好",
                                "ux": "确认体验设计"}.get(pause.get("kind"),
                                 "审阅准出建议，决定是否放行" if kind == "awaiting-decision" else "答复暂停事项")
     if runnable:
@@ -239,6 +243,8 @@ def _next(state, action, recovery, runnable, running):
 
 
 def _blockers(state, defects, coverage, verification, policies):
+    if state["status"] == "no-change":
+        return ["调查结束，无需改动，不生成准出建议"]
     reasons = []
     if not coverage["current"]:
         reasons.append("当前提交与提测基线不一致或尚未核实")
@@ -280,7 +286,7 @@ def _runtime(state, action, coverage, now):
     history = [item for item in state["history"] if item.get("at")]
     if not history:
         return {}
-    end = parse_time(history[-1]["at"]) if state["status"] in ("aborted", "awaiting-decision") else now
+    end = parse_time(history[-1]["at"]) if state["status"] in ("aborted", "awaiting-decision", "no-change") else now
     start = next((e for e in reversed(history) if e["result"] in ("pass", "fail", "revised")), history[0])
 
     def seconds(at, until=end):
@@ -376,10 +382,13 @@ def progress(req, state, action, head, stages):
     return {
         **({"runtime": runtime} if runtime else {}),
         "requirement_id": state["requirement_id"], "revision": state.get("revision", 0),
-        "requirement_title": requirement_name.prd_title(req),
+        "requirement_title": requirement_name.prd_title(req, entry_spec.path(state)),
+        **({"routing": action["routing"], "original_commit": state["routing"].get("baseline_commit"),
+            "pending_items": sum(r["status"] == "pending" for r in state["routing"]["related"]),
+            "investigation_result": state.get("investigation_result")} if "routing" in action else {}),
         "stage": state["stage"], "status": state["status"],
         "completed": [stage for stage in stages if stage in state["completed"]],
-        "pending": [stage for stage in stages if stage not in state["completed"]],
+        "pending": [] if state["status"] == "no-change" else [stage for stage in stages if stage not in state["completed"]],
         "head": head, "baseline": build, "baseline_revision": revision, "head_matches_baseline": matches,
         "owner": owner, "needs_user": human, "next_step": step, "running": running, "runnable": runnable,
         "test_policies": policies,
@@ -399,13 +408,27 @@ def progress_markdown(progress):
     owner = OWNERS.get(p["owner"], "总控")
     stage = STAGES.get(p["stage"], p["stage"])
     status = {"preparing": "准备中", "running": "执行中", "paused": "已暂停", "awaiting-decision": "待负责人决定",
-              "aborted": "已终止"}.get(p["status"], p["status"])
+              "aborted": "已终止", "no-change": "调查结束"}.get(p["status"], p["status"])
     lines = [
         f"# 交付进度 · {p['requirement_id']}", "",
         *([f"需求标题　{p['requirement_title']}", ""] if p.get("requirement_title") else []),
         f"R{p['revision']} · {stage} · {status}。{'需要用户答复' if p['needs_user'] else '当前无需用户答复'}。",
         f"下一步由{owner}{p['next_step']}。" if p["status"] != "aborted" else "需求已终止，停止执行。",
     ]
+    if route := p.get("routing"):
+        level = {"small": "微小", "local": "局部", "cross-module": "跨模块", "high-risk": "高风险", "system": "系统级"}
+        label = "独立 Bug" if route["kind"] == "bug" else level[route["level"]] + "需求"
+        ui = {"none": "无界面", "reuse": "复用原界面并实测", "design": "补充设计"}[route["ui_scope"]]
+        lines.append(f"- {label} {route.get('severity', '')} · {ui} · 依据 " + "、".join(route["required"]))
+        if p["original_commit"]:
+            lines.append("- 原版提交 " + p["original_commit"])
+        if p["pending_items"]:
+            lines.append(f"- 另有 {p['pending_items']} 个独立诉求待处理")
+        if p["status"] == "no-change":
+            result = "目标版本已有修复" if p["investigation_result"] == "already-fixed" else "核实后未发现产品缺陷"
+            return "\n".join([*lines, f"- {result}，无需改动，不生成准出建议。详见 quality/reproduction.md。"])
+        lines.append(f"- 技术方案最低等级 {route['minimum_tech_grade']}，" + "、".join(route["reasons"]))
+        lines.extend(f"- 省去 {STAGES.get(key, key)}（{reason}）" for key, reason in route["omitted"].items())
     if p["running"]:
         lines.append("- 正在执行　" + _tasks_text(p["running"]))
     if p["runnable"]:
@@ -652,6 +675,13 @@ def report(state, receipts, documents, decisions):
         f"当前构建：{state['build_commit'] or '无'}",
         f"知识库版本：{state.get('knowledge_commit') or '无'}",
     ]
+    if route := state.get("routing"):
+        lines += ["", "## 分流依据", ""]
+        lines.extend(f"- {b['source']}　{b['finding']}" for b in route["basis"])
+        lines.extend(f"- {item['status']}　{item.get('requirement_id', '')} {item['goal']}"
+                     for item in route["related"])
+        if state.get("routing_revision"):
+            lines.append(f"- {state['routing_revision']}")
     lines.extend(f"- 警告：{warning}" for warning in state.get("warnings", []))
     if stats := summary.get("knowledge"):
         lines.append(f"知识投递 {stats['delivered']} 条次，预算未容纳 {stats['omitted']} 条次。"
@@ -746,6 +776,8 @@ def report(state, receipts, documents, decisions):
         lines.append(f"- {entry['at']} {entry.get('stage')} {entry['result']}")
         for path, code in entry.get("conclusions", {}).items():
             lines.append(f"    - {path} → {code}")
+        if "route_sha256" in entry:
+            lines.append(f"    - 分流 {entry['kind']} {entry['level'] or ''}，界面范围 {entry['ui_scope']}")
         if entry.get("reason"):
             lines.append(f"    - {entry['reason']}")
         if entry.get("affected_stages"):

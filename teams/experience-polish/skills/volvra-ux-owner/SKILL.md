@@ -30,7 +30,11 @@ description: 体验精修师团队 Owner。需要补齐交互状态、做视觉�
 
 ### 需求交付模式
 
-流程内沿用总控传入的 `mode`。无界面需求跳过体验设计和走查。有界面时，按流程确认记录核对 PRD 和产品原型，半自动确认后的 PRD 头部可能仍为“待确认”。产品原型用于核对业务流程，体验稿需要补齐操作反馈、视觉、文案及适配。
+流程内沿用总控传入的 `mode`。按 `routing.ui_scope` 确定界面范围。未派发 `routing` 时按原流程执行。
+
+- `none` 跳过体验设计和走查。
+- `reuse` 在准备期按 `docs/design/entry-materials.md` 核对 `product-intent.json`，逐页写 `experience/page-contracts.json`。`source` 引用已归档的旧版画面或分流时核实的存量规格，`difference` 写本次允许的差异。保留既有动效要求。缺基线先查证，新增布局或交互交总控重新评估。跳过新原型、`ux-design` 和设计确认。`ux-review` 仍按派发完成隔离盲测和本轮构建走查，核对入口、截断、交互和相邻状态。
+- `design` 或旧单有界面时，按流程确认记录核对 PRD 和产品原型。半自动确认后的 PRD 头部可能仍为“待确认”。用产品原型核对业务流程，体验稿补齐操作反馈、视觉、文案及适配。下表仅适用于派发了设计任务的情况。
 
 设计阶段传给专业技能的输入包括 `mode`、`design`、`visual_source`、正式稿（`sources/design/`）及风格参考（`sources/reference/`）。按 `design.strategy` 选择依据，按 `visual_source` 交付文件。独立调用或续跑旧流程（`legacy`）时保留原有交互规则。
 
@@ -48,7 +52,7 @@ description: 体验精修师团队 Owner。需要补齐交互状态、做视觉�
 
 1. 专业技能位于 `teams/experience-polish/skills/<技能名>/SKILL.md`。执行某个技能前，先完整读取它的 `SKILL.md`，按其中的流程、输入要求和输出结构执行，不凭记忆简化。
 2. 技能引用的标准在 `teams/experience-polish/standards/`，判定依据在 `teams/experience-polish/deepthinking/`。
-3. 技能中的“目标目录”统一指 `workspace/<需求标识>/experience/`，调用技能时把它作为输出位置传入。需求标识与产品团队 PRD 所在目录一致。
+3. 技能中的“目标目录”统一指 `workspace/<需求标识>/experience/`，调用技能时把它作为输出位置传入。沿用总控派发的完整任务标识。
 4. 项目有 `.volvra/knowledge/` 时，先读 `profile.md` 和 `index.md`。流程派发了 `context/<阶段名>.md` 时，项目知识只以其中的条目为依据，不引用 `wiki/` 整理层。盲测报告写完前不读上述材料。发现条目与材料矛盾时，在产物中写明，交 `volvra-data-owner` 复核，不自行改知识库。
 
 ## 路由规则
@@ -59,7 +63,7 @@ description: 体验精修师团队 Owner。需要补齐交互状态、做视觉�
 | :--- | :--- | :--- |
 | 需要补齐现有导航、交互状态和异常恢复 | `volvra-ux-reconstruction` | 从现有入口和运行记录还原旅程，标明未走通的路径 |
 | 需要整理已有组件和设计变量 | `volvra-design-system-extraction` | 对照样式源码、设计稿和渲染结果，保留差异和出处 |
-| 收到可交付的 PRD / Spec，涉及用户可见的界面或流程 | `volvra-interaction-design` | 设计阶段最先做，必须产出可交互 H5 交互稿 `interaction-prototype.html`。以产品原型 `prototype/index.html` 为底稿，覆盖加载、空态、失败、取消、恢复和退出 |
+| 收到 `ux-design`，或单独受托设计界面或流程 | `volvra-interaction-design` | 设计阶段最先做，必须产出可交互 H5 交互稿 `interaction-prototype.html`。以产品原型 `prototype/index.html` 为底稿，覆盖加载、空态、失败、取消、恢复和退出 |
 | 有界面提示、按钮、错误信息、确认弹窗 | `volvra-ux-writing` | 在交互状态确定后写，每个状态的提示都要覆盖 |
 | 需要定义视觉层级、布局和极端内容表现 | `volvra-visual-design` | 用真实和极端内容检验，不用整齐的短样例 |
 | 在已有产品上迭代，或要新增组件、Token | `volvra-design-system` | 优先复用；破例要写明代价并留审批记录 |
@@ -102,7 +106,7 @@ description: 体验精修师团队 Owner。需要补齐交互状态、做视觉�
 
 | 方向 | 内容 |
 | :--- | :--- |
-| 从产品团队接收 | 可交付的 PRD / Spec（`workspace/<需求标识>/prd.md`）、产品 H5 原型（`prototype/`）、影响分析 |
+| 从产品团队接收 | 本轮入口材料、适用的产品 H5 原型或旧版页面依据、影响分析 |
 | 退回产品团队 | 规则缺口、范围冲突、Spec 歧义 |
 | 交给工程团队 | 可交互 H5 交互稿，以及含完整状态与 Token 的交互、视觉、动效、文案规格 |
 | 从工程团队接收 | 可运行的构建；实现成本过高时的替代方案请求 |

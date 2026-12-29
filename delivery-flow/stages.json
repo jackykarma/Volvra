@@ -1,5 +1,12 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
+  "entry_version": 1,
+  "bug_order": [
+    "bug-reproduce", "tech-design", "tech-review", "design-challenge",
+    "test-planning", "test-case-review", "fix", "engineering-review",
+    "build-check", "verification", "ux-review", "product-acceptance",
+    "quality-review", "release-gate", "knowledge-capture"
+  ],
   "id_pattern": "REQ-[0-9]{8}-[a-z0-9]+(?:-[a-z0-9]+)*-[0-9A-Za-z]+",
   "max_gate_retries": 2,
   "confirmations": {
@@ -37,6 +44,24 @@
     "knowledge-capture"
   ],
   "stages": {
+    "bug-reproduce": {
+      "owner": "volvra-qa-owner",
+      "skills": ["volvra-defect-reporting"],
+      "knowledge_domains": ["product", "domain", "quality"],
+      "artifacts": ["quality/reproduction.md"],
+      "isolation": true,
+      "max_loops": 2,
+      "next": "tech-design"
+    },
+    "bug-assessment": {
+      "owner": "volvra-product-owner",
+      "skills": ["volvra-product-acceptance"],
+      "knowledge_domains": ["product", "domain"],
+      "artifacts": ["bug-assessment.md"],
+      "isolation": false,
+      "max_loops": 2,
+      "next": "bug-reproduce"
+    },
     "ux-design": {
       "owner": "volvra-ux-owner",
       "skills": ["volvra-interaction-design", "volvra-ux-writing", "volvra-design-system", "volvra-visual-design", "volvra-motion-design", "volvra-accessibility-adaptation"],

@@ -13,7 +13,9 @@ GUIDE = "docs/design/red-line-review.md"
 
 
 def risk_inputs(paths):
-    return [p for p in paths if p == "prd.md" or p.startswith(("prototype/", "sources/design/"))]
+    return [p for p in paths if p in ("prd.md", "bug.md", "change.md", "product-intent.json",
+                                      "experience/page-contracts.json")
+            or p.startswith(("prototype/", "sources/design/"))]
 
 
 def dispatch(action, state):

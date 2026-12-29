@@ -5,6 +5,8 @@ description: PRD 评审。隔离作者上下文独立评审 PRD 或 Spec：先�
 
 # PRD 评审
 
+收到 `routing.entry_profile=brief` 时按 `docs/design/entry-materials.md` 核对本次增量及其依赖，保留独立原意核对、红线检查、结论与修订记录。简版规格以“验收要点”中的条款为准，不要求补齐完整 PRD 的章节。`ui_scope=reuse` 时核对旧版画面、页面约定和原意，省去原型走查。变更单的原意另由用例评审者核对。
+
 新界面流程仍先独立封存原意，再按 `docs/design/page-fidelity.md` 双向核对工作稿与 `product-intent.json`。检查原件漏项、越权假设、错误套用用户答案以及被合并的入口。给每项重大假设一个反例。与承诺不符就打回，核对无误才在最新评审记录写 `- 原意核对：P01、P02`，列齐实际编号。
 
 逐项检查 `initial` 和 `steps` 是否保留用户指定的时机。用户要求“进入时暂停”，只写“可暂停”就要打回，因为自动播放后再暂停也能满足后一种描述。
@@ -77,7 +79,7 @@ description: PRD 评审。隔离作者上下文独立评审 PRD 或 Spec：先�
 
 ### 4. 按标准逐项检查
 
-按标准第三节 A 到 F 组逐项检查，问题记下检查项编号。流程内有界面时，对照 `prototype/prototype-brief.md` 走查 `prototype/index.html`，核实流程、规则和异常状态与条款一致。无界面时省略原型核对。
+按标准第三节 A 到 F 组逐项检查，问题记下检查项编号。流程内要求新原型时，对照 `prototype/prototype-brief.md` 走查 `prototype/index.html`，核实流程、规则和异常状态与条款一致。无界面时省略原型核对。未派发 `routing` 的在途界面需求照常核对原型。
 
 ### 5. 判断是否关键
 

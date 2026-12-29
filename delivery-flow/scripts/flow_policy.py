@@ -55,7 +55,7 @@ def record(state, data, now):
         if not previous or cases or defects:
             raise ValueError("解除时只指定已有范围名称，不另传编号")
     else:
-        before_plan = state["stage"] in ("entry", "ux-design", "tech-design", "tech-review",
+        before_plan = state["stage"] in ("entry", "bug-reproduce", "bug-assessment", "ux-design", "tech-design", "tech-review",
                                          "design-challenge", "test-planning")
         if not cases and not defects and (plan or not before_plan or state.get("runs", {}).get("verification")):
             raise ValueError("须指定受限用例或缺陷编号")

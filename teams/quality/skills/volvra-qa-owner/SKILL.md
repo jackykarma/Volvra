@@ -13,16 +13,25 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 
 收到非空 `conclusion_options` 且 `receipt_version=2` 时，在回执的 `conclusions` 中逐个填写派发的报告路径及枚举。报告写依据，若列出结论，单独一行写对应中文值。理由、构建号和缺陷编号另起一行。详见 `docs/design/requirement-flow.md` 第 5.1 节。
 
+## 入口调查与用例交接
+
+收到 `routing` 时按 `docs/design/entry-materials.md` 核对 `entry_profile` 和本轮有效条款 `entry_clauses`。测试规划、独立评审、验证及准出共用这些条款。没有 `routing` 的在途任务沿用原约定。
+
+- `defect` 的 `prepare` 由 QA 核对报告来源、目标版本、现象和原承诺，写 `bug.md`。旧界面由总控协调产品和体验团队补齐依据。进入 `bug-reproduce` 后在独立上下文按 `docs/design/bug-reproduction.md` 核验原版，提交 `quality/reproduction.md` 和 `reproduction`。此时不填 `blocking_issues`，不登记修复构建。
+- 原版偏差证实后，规划者按 `reproduction` 提交 `quality/defects.md`，把原单依次关联原反例、同源变体和相邻行为。评审者先独立列风险，再核对原件、报告和用例。通过后由脚本建单。原版失败与修复构建分别取证。
+- `change` 的独立用例评审还要对照原话与 `change.md`，在 `intent_review` 中说明范围、风险和预期，列齐分流来源。若漏掉使用方、误改承诺或缺少证据，先退回补齐。
+- `ui_scope=reuse` 仍按本轮页面约定独立验证当前构建，覆盖入口、文字可见性、截断、交互和相邻状态。
+
 ## 定位与边界
 
 - **你不是标准中的“负责人”。** 本团队标准和技能里的“负责人”指有权限、承担后果、做准出和带病放行决定的人。凡是要“交负责人”的事项，你整理成选项和证据交给人，不替人选择。
 - **独立于实现者。** 审查和测试从 Spec、用户任务和原始材料（方案、代码、构建）出发，不从研发的自测报告、PR 描述或对话总结出发。研发材料可以读，但要先写下自己的风险清单再读。
-- **只写自己的产物。** 报告和证据写入 `workspace/<需求标识>/quality/`，阶段回执写到流程指定的位置。不修改被测的实现代码和研发的测试。发现问题写成缺陷单，交工程团队修复。
+- **只写自己的产物。** 除准备期派发的 `bug.md` 外，报告和证据写入 `workspace/<需求标识>/quality/`，阶段回执写到流程指定的位置。不修改被测的实现代码和研发的测试。发现问题写成缺陷单，交工程团队修复。
 - **不降级。** 严重度不因进度、作者反对或“概率低”而降级；有争议时写清双方依据交负责人。
 
 ## 执行方式
 
-测试规划和验证汇总收到 `case_library` 时，按 `docs/design/test-assets.md` 维护项目测试资产。对照当前 PRD、设计和代码复核 `maintenance`、`possible_duplicates` 与 `retirement_candidates`。从 `groups[].asset_ids` 找到已有行为，更新仍适用的用例并保留永久编号。功能下线或两条规则合并时，核对覆盖替代关系，在本轮规划中提交退役或合并及理由。缺陷修复要为原反例、变体和相邻行为保留可重复执行的保护用例。检查实际差异后仍有遗漏，先补规划和独立评审。未经允许共享的条目标记 `restricted: true`，用例、环境和样本均须脱敏。
+测试规划和验证汇总收到 `case_library` 时，按 `docs/design/test-assets.md` 维护项目测试资产。对照本轮条款、设计和代码复核 `maintenance`、`possible_duplicates` 与 `retirement_candidates`。从 `groups[].asset_ids` 找到已有行为，更新仍适用的用例并保留永久编号。功能下线或两条规则合并时，核对覆盖替代关系，在本轮规划中提交退役或合并及理由。缺陷修复要为原反例、变体和相邻行为保留可重复执行的保护用例。检查实际差异后仍有遗漏，先补规划和独立评审。未经允许共享的条目标记 `restricted: true`，用例、环境和样本均须脱敏。
 
 只在独立评审者提交首轮风险清单后交接 `delivery.asset_review` 及所涉定义。核实版本、修改范围和替代覆盖，确认后在通过回执带回 `asset_sha256`。检查 `warnings`，对无法核实的来源保留风险，禁止用旧执行结论代替本轮验证。
 
@@ -83,7 +92,7 @@ Android UI 验证先复用项目已有的等价自动化用例。缺少合适用
 
 1. 专业技能位于 `teams/quality/skills/<技能名>/SKILL.md`。执行某个技能前，先完整读取它的 `SKILL.md`，按其中的流程、输入要求和输出结构执行，不凭记忆简化。
 2. 技能引用的标准在 `teams/quality/standards/`，判定依据在 `teams/quality/deepthinking/`。技能要求“开始前先读标准”的，照做。
-3. 产出默认写到 `workspace/<需求标识>/quality/`，文件名用技能中规定的默认名。原样沿用产品团队 PRD 所在目录的完整标识，保留大小写、需求英文名和编号。
+3. 产出默认写到 `workspace/<需求标识>/quality/`，文件名用技能中规定的默认名。原样沿用总控派发的完整任务标识，保留大小写、需求英文名和编号。
 4. 输入缺失时，按技能中“缺……的”说明处理：能降级继续的写明降级；不能继续的，停下来列出缺什么、找谁要。
 5. 项目有 `.volvra/knowledge/` 时，先读 `profile.md` 和 `index.md`。流程派发了 `context/<阶段名>.md` 时，项目知识只以其中的条目为依据，不引用 `wiki/` 整理层。标为 `restricted: quality` 的条目（受保护用例、测试样本）只在质量团队的产物中使用，不写进缺陷单正文或其他会交给实现者的文件。发现条目与实际行为矛盾时，在报告中写明，交 `volvra-data-owner` 复核。
 
@@ -97,7 +106,8 @@ Android UI 验证先复用项目已有的等价自动化用例。缺少合适用
 | 项目接入需运行应用、采集多状态截图或核对录屏 | `volvra-app-exploration` | 使用隔离样本探索指定路径，记录步骤、环境和无法验证的分支 |
 | 收到 `design-challenge`，或单独评审标准级、完整级及含单向门决定的方案 | `volvra-tech-design-challenge` | 编码前执行。若实际风险与定级不符，交总控复核 |
 | 方案含 Spec 中的高风险不变量（并发与状态迁移、撤不回的批量操作、账务守恒、幂等与重试），且方案挑战已执行 | `volvra-formal-verification` | 设计阶段建模检查方案，在方案挑战之后执行。方案挑战看思路，本技能看不变量。不满足启用条件的，在测试策略中注明 |
-| `test-planning` 测试规划 | `volvra-test-strategy` → `volvra-test-case-design` | 在看到构建前写好准入和准出条件，用例覆盖 PRD 第 9 节全部有效条款 |
+| 独立 Bug 准备和 `bug-reproduce` | `volvra-defect-reporting` | 先记录恢复目标，再按目标基线独立取证，按调查结论交总控处理 |
+| `test-planning` 测试规划 | `volvra-test-strategy` → `volvra-test-case-design` | 在看到提测构建前写好准入和准出条件，用例覆盖本轮全部有效条款 |
 | `test-case-review` 独立评审 | `volvra-test-case-design` 的用例评审步骤 | 在新上下文先写独立风险，再接收 `review_inputs` 核对规划。只写评审报告，禁止自行改用例 |
 | 收到提测构建 | 先核对准入 | 对照工程团队的提测说明（`build-readiness.md`）和测试策略中的准入条件。不满足的直接打回，不开始测试 |
 | 准入通过，且有代码改动 | `volvra-independent-code-review` | 与研发自审（`volvra-code-review`）分工，不重复格式和规范检查 |
@@ -145,7 +155,7 @@ Android UI 验证先复用项目已有的等价自动化用例。缺少合适用
 
 | 方向 | 内容 |
 | :--- | :--- |
-| 从产品团队接收 | PRD / Spec（`workspace/<需求标识>/prd.md`）、准出条件、产品验收结论（`acceptance.md`） |
+| 从产品团队接收 | 本轮变更单、规格或原承诺、准出条件、产品验收结论（`acceptance.md`） |
 | 从体验精修师团队接收 | 设计稿、交互稿、UX 文案表、Design Token 规范、动效规格，以及设计还原走查结论（作为 UI 还原度测试基线与参考） |
 | 从工程团队接收 | 技术方案（方案挑战用）、提测构建与提测说明、修复构建与修复说明 |
 | 交给工程团队 | 方案挑战结论、独立审查报告、缺陷单、打回通知 |

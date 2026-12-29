@@ -7,11 +7,21 @@ from pathlib import Path
 from test_flow import (C1, DECISION, DEFECT, ENGINEERING_PLAN, FIX, GUARDS, HAPPY, ISSUE, NO_MOTION, PRD, RETEST, RID,
                        UPDATE, FlowCase, flow, profile_text)
 from test_modes import UX
+from test_routed_flow import facts
 import test_page_samples
 
 
 class FlowCliTest(FlowCase):
+    def write_prototype(self):
+        super().write_prototype()
+        page = dict(test_page_samples.PAGE, source="sources/request.md")
+        flow.write_json(self.req / "product-intent.json", dict(test_page_samples.INTENT, pages={"P01": page}))
+
     def cli(self, command, *args):
+        if command in ("prepare", "start") and not self.flow.state_path(RID).exists():
+            self.write("sources/request.md", test_page_samples.PAGE["quote"])
+            flow.write_json(self.req / "routing.json", facts(ui="design", existing=False))
+            args = (*args, "--routing", str(self.req / "routing.json"))
         output = self.run_command(sys.executable, str(flow.SCRIPT_DIR / "flow.py"), command, RID, *args)
         return json.loads(output)
 
@@ -64,7 +74,12 @@ class FlowCliTest(FlowCase):
             return json.loads(result.stdout)
 
         if with_requirement:
-            self.assertEqual(request("prepare")["project_setup"]["new_phase"], "configuration")
+            folder = project / "workspace" / RID
+            (folder / "sources").mkdir(parents=True)
+            (folder / "sources/request.md").write_text("首个流程", encoding="utf-8")
+            flow.write_json(folder / "routing.json", facts(existing=False))
+            self.assertEqual(request("prepare", "--routing", folder / "routing.json")["project_setup"]["new_phase"],
+                             "configuration")
             self.assertEqual(request("next")["action"], "prepare")
             self.assertEqual(request("start", "--no-ui", code=1)["project_setup"]["new_phase"], "configuration")
             prepared = project / "workspace" / RID
@@ -217,6 +232,8 @@ class FlowCliTest(FlowCase):
 
     def test_cli_tracks_bug_between_real_builds_and_independent_sessions(self):
         old = self.init_project()
+        # 模拟升级前已准备好的轻量任务，后续用当前 CLI 完整执行。
+        self.flow.prepare(RID, auto=True)
         action = self.cli("start", "--auto", "--no-ui")["next"]
 
         def complete(stage, build, verdict="pass", extra_files=None, **changes):

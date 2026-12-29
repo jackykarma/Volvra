@@ -46,6 +46,8 @@ def dispatch(action, state):
         action["motion"] = {"guide": GUIDE, "spec": SPEC, "skip_skill": SKILL}
     elif ids:
         action["motion"] = {"guide": GUIDE, "spec": SPEC, "ids": ids}
+        if state.get("routing", {}).get("ui_scope") == "reuse" and SPEC not in action["inputs"]:
+            action["inputs"].append(SPEC)
         if change_scope.enabled(state) and action["stage"] in (*change_scope.AUTHORS, "ux-review"):
             prior = _prior(state, action["stage"])
             action["motion"]["required_ids"] = sorted(set(ids) - prior.keys())
@@ -154,6 +156,12 @@ def _design(req, state, receipt):
     rows = _rows(_read(req, SPEC), "动效清单", DESIGN)
     coverage(rows, refs, f"{INTERACTION} 中的动效引用")
     state["flags"]["motion_ids"] = list(rows)
+
+
+def reuse(req, ids):
+    rows = _rows(_read(req, SPEC), "动效清单", DESIGN)
+    coverage(ids, rows, "页面契约中的动效引用")
+    return list(rows)
 
 
 def case_ids(case, body, tags, *, has_design):

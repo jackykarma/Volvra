@@ -84,7 +84,7 @@ class MeasurementTest(unittest.TestCase):
         installer = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(installer)
         paths, texts, *_ = rsi.source()
-        files = [*paths.values(), ".agents/skills/humanizer-zh/SKILL.md", "VERSION",
+        files = [*paths.values(), *installer.INIT_RESOURCES, ".agents/skills/humanizer-zh/SKILL.md", "VERSION",
                  installer.CURSOR_MANIFEST, installer.CODEX_MANIFEST, "delivery-flow/stages.json"]
         for target in (installer.install_cursor, installer.install_codex):
             installed = target(rsi.ROOT, self.root, files)

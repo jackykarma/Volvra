@@ -84,9 +84,9 @@ def check_base(git, commit, rid):
     check(git.root, rid, files=files)
 
 
-def prd_title(req):
+def prd_title(req, filename="prd.md"):
     """仅展示工作稿的一行纯文本标题，不将其作为身份或派发依据。"""
-    path = req / "prd.md"
+    path = req / filename
     try:
         if not path.is_file() or path.is_symlink():
             return None

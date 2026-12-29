@@ -111,7 +111,7 @@ def _prd_ids(value, label):
     return unique
 
 
-def prd_rules(text):
+def prd_rules(text, source="PRD"):
     """项目红线留在 PRD 中供评审核对，只有全局编号要与回执的 red_lines 比对。"""
     rules = set()
     for number, line in enumerate(text.lstrip("\ufeff").splitlines(), 1):
@@ -119,7 +119,7 @@ def prd_rules(text):
             continue
         line = re.sub(r"\*\*(适用红线[：:]?)\*\*", r"\1", line)
         field = re.match(r"^\s*(?:[-*+]\s*)?适用红线\s*[：:](.*)$", line)
-        label = f"PRD 第 {number} 行的适用红线"
+        label = f"{source} 第 {number} 行的适用红线"
         if not field:
             if re.match(r"^\s*[-*+]\s*适用红线(?:\s|$)", line):
                 raise ValueError(f"{label}缺少冒号，请核对“{line.strip()}”")
@@ -165,10 +165,16 @@ def check_design(req, state, receipt):
     for rule, decision in rules.items():
         if not isinstance(decision, str) or decision not in decisions:
             raise ValueError(f"{rule} 缺少有效保护决策")
-    prd = (req / "prd.md").read_text(encoding="utf-8-sig")
-    missing = prd_rules(prd) - rules.keys()
+    if "routing" in state:
+        # entry_spec 解析所有入口时也复用本模块的全局红线语法。
+        import entry_spec
+        required = set(entry_spec.rules(req, state))
+    else:
+        required = prd_rules((req / "prd.md").read_text(encoding="utf-8-sig"))
+    missing = required - rules.keys()
     if missing:
-        raise ValueError(f"技术方案未覆盖 PRD 红线 {sorted(missing)}")
+        label = "入口材料" if "routing" in state else "PRD"
+        raise ValueError(f"技术方案未覆盖 {label} 红线 {sorted(missing)}")
     spike = design.get("spike")
     _fields(spike, "spike", ("reason",))
     if type(spike.get("required")) is not bool:

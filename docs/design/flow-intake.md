@@ -2,7 +2,7 @@
 
 ## 启动时核对什么
 
-全自动需求执行 `prepare --auto` 后，先看 `next` 返回的 `intake`。总控对照用户原话、当前项目约定和已有决定，划掉不适用、已回答或可自行验证的事项。把剩下确实需要人决定的事项集中列一次，每项写明对象、动作、范围和拒绝后的处理办法。允许逐项拒绝或缩小范围。没有需要人决定的事项就继续，不要求填完清单。
+总控先按[分流事实](routing-facts.md)判断类型和等级。分流不授予操作权限。全自动任务执行 `prepare --routing <事实文件> --auto` 后，先看 `next` 返回的 `intake`。总控对照用户原话、当前项目约定和已有决定，划掉不适用、已回答或可自行验证的事项。把剩下确实需要人决定的事项集中列一次，每项写明对象、动作、范围和拒绝后的处理办法。允许逐项拒绝或缩小范围。没有需要人决定的事项就继续，不要求填完清单。
 
 | 事项 | 核对范围 |
 | --- | --- |
@@ -25,7 +25,7 @@
 在目标项目执行以下命令，脚本路径按插件位置展开。每个决定文件只写一行脱敏摘要，如“限本需求的隔离模拟器，允许安装、启动调试包和截图，禁止录屏”。不放原始对话、凭据、账号、机器路径、设备序列号或受限测试内容。脚本能拦截部分常见误贴，提交前仍须核对。
 
 ```sh
-python delivery-flow/scripts/flow.py prepare <需求标识> --auto
+python delivery-flow/scripts/flow.py prepare <需求标识> --routing <事实文件> --auto
 python delivery-flow/scripts/flow.py next <需求标识>
 python delivery-flow/scripts/flow.py intake <需求标识> --key emulator --decision <脱敏摘要文件> --actor human
 python delivery-flow/scripts/flow.py intake <需求标识> --key product-scope --decision <假设与依据文件> --actor auto

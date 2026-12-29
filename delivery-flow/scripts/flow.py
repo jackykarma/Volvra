@@ -32,6 +32,11 @@ from datetime import datetime
 from functools import wraps
 from pathlib import Path
 
+import routing
+import entry_spec
+import bug_reproduction
+import entry_protocol
+from product_records import prd_clause_ids, section_text, table_column, split_row
 import receipt_protocol
 from receipt_protocol import evaluate_conclusion
 import defect_tracking
@@ -76,9 +81,6 @@ DESIGN_INPUTS = ("none", "both", "interaction", "visual", "partial")
 PROJECTS = ("existing", "new")
 DEGRADED_NOTE = "未完全隔离上下文，可信度受限"
 SEVERITIES = ("P0", "P1", "建议")
-RETIRED_CLAUSE = re.compile(
-    r"[\s*`：:|]*(?:（已删除）|\(已删除\)|【已删除】|\[已删除\]|已删除(?=[*`\s]*(?:\||$)))"
-)
 COMMIT_PATTERN = re.compile(r"[0-9a-f]{7,40}")
 RESULT_PATTERN = re.compile(r"通过|未验证")
 EMPTY_CELLS = ("", "-", "—")
@@ -186,55 +188,19 @@ def fingerprint(path):
     return qa_evidence.digest(path) if path.is_file() else None
 
 
-def section_text(text, number):
-    """取出 `## <number>.` 或 `## <number>、` 开头的章节正文，直到下一个二级标题。"""
-    match = re.search(rf"^## {number}[.、][^\n]*\n", text, re.M)
-    if not match:
-        return ""
-    rest = text[match.end():]
-    following = re.search(r"^## ", rest, re.M)
-    return rest[: following.start()] if following else rest
-
-
-def prd_clause_ids(section):
-    ids = []
-    for line in section.splitlines():
-        for match in quality_gates.CLAUSE_PATTERN.finditer(line):
-            # 仅剔除编号后的明确状态，保留“已删除的照片”等业务描述及同行的其他条款。
-            if RETIRED_CLAUSE.match(line, match.end()):
-                continue
-            found = match.group()
-            if found not in ids:
-                ids.append(found)
-    return ids
-
-
-def split_row(line):
-    return [cell.strip() for cell in line.strip().strip("|").split("|")]
-
-
-def table_column(section, column):
-    lines = [line.strip() for line in section.splitlines() if line.strip().startswith("|")]
-    header_index = next((i for i, line in enumerate(lines) if column in split_row(line)), None)
-    if header_index is None:
-        return []
-    col = split_row(lines[header_index]).index(column)
-    rows = []
-    for line in lines[header_index + 1:]:
-        if re.match(r"^\|\s*:?-{3,}", line):
-            continue
-        cells = split_row(line)
-        if col < len(cells):
-            rows.append((cells[0], cells[col]))
-    return rows
-
-
 def validate_config(config):
     stages = config["stages"]
     delegates = config.get("subagent_owners", [])
     owners = {cfg["owner"] for cfg in stages.values()}
     if not isinstance(delegates, list) or any(not isinstance(name, str) or name not in owners for name in delegates):
         raise FlowError("stages.json 的 subagent_owners 必须是阶段中使用的 Owner 技能名列表")
+    if "entry_version" in config:
+        order = config.get("bug_order", [])
+        expected = ["bug-reproduce", *("fix" if s == "implementation" else s
+                                       for s in config["order"] if s != "ux-design")]
+        if (config["entry_version"] != entry_protocol.VERSION or order != expected
+                or set(order + ["bug-assessment"]) - stages.keys()):
+            raise FlowError("请核对入口协议版本及独立缺陷阶段顺序")
     for name in config["order"]:
         if name not in stages:
             raise FlowError(f"stages.json 的 order 引用了未定义的阶段：{name}")
@@ -261,7 +227,9 @@ def serialized(method):
     @wraps(method)
     def locked(self, rid, *args, **kwargs):
         self.check_id(rid)
-        if not self.state_path(rid).is_file():
+        if method.__name__ in ("prepare", "start"):
+            self.flow_dir(rid).mkdir(parents=True, exist_ok=True)
+        elif not self.state_path(rid).is_file():
             raise FlowError(f"需求 {rid} 尚未启动，先运行 start")
         with (self.flow_dir(rid) / ".writer.lock").open("a+b") as handle:
             try:
@@ -311,6 +279,7 @@ class Flow:
         state = load_json(self.state_path(rid))
         if not isinstance(state, dict) or state.get("requirement_id") != rid:
             raise FlowError("状态中的需求标识与目录不一致，请在原需求目录继续")
+        entry_protocol.check(state)
         return state
 
     def save_state(self, rid, state):
@@ -324,6 +293,8 @@ class Flow:
         state["history"].append(entry)
 
     def applicable(self, cfg, flags):
+        if cfg is self.stages.get("ux-design") and "needs_ux_design" in flags:
+            return flags["needs_ux_design"]
         cond = cfg.get("when")
         if not cond:
             return True
@@ -332,9 +303,13 @@ class Flow:
             return value == cond["equals"]
         return value in cond["in"]
 
+    def stage_order(self, flags):
+        return self.config["bug_order"] if flags.get("bug") else self.order
+
     def next_stage(self, flags, after):
-        start = self.order.index(after) + 1 if after in self.order else 0
-        for name in self.order[start:]:
+        order = self.stage_order(flags)
+        start = order.index(after) + 1 if after in order else 0
+        for name in order[start:]:
             if self.applicable(self.stages[name], flags):
                 return name
         return None
@@ -367,6 +342,18 @@ class Flow:
         legacy = bool(state) and "documents" not in state
         req = self.req_dir(rid)
         errors = []
+        if route := state.get("routing"):
+            if has_ui != (route["ui_scope"] != "none"):
+                return ["界面参数与已登记的 ui_scope 不符"]
+            try:
+                if state["status"] == "preparing":
+                    routing.recheck(self.root, route, req=req, git=self.git)
+                errors = entry_spec.check(req, self.git, state, entry, auto, flags if flags is not None else {})
+            except (OSError, ValueError, document_history.HistoryError) as exc:
+                return [f"入口材料核对失败：{exc}"]
+            if errors or route["entry_profile"] != "full":
+                return errors
+            has_ui = route["ui_scope"] == "design"
         if has_ui:
             for rel in entry.get("ui_artifacts", []):
                 if not (req / rel).is_file() or not read_text(req / rel).strip():
@@ -477,13 +464,13 @@ class Flow:
                 warnings.append(f"工程：以下检查未在基线上验证：{'、'.join(unknown)}。提测结论会受影响")
         return blocks, warnings
 
-    def project_setup(self, rid=None, has_ui=False, auto=False):
+    def project_setup(self, rid=None, has_ui=None, auto=False, *, routing_data=None):
         """接入路径取决于目标项目是否已有代码，和设计稿的来源无关。"""
         blocks, _ = self.project_checks()
         if not blocks:
             return {}
         # 单独初始化和产品准备都只登记配置。需求入口材料齐备后才安排工程基线。
-        baseline = rid is not None and not self.entry_errors(rid, has_ui, auto)
+        baseline = rid is not None and not self.entry_errors(rid, has_ui, auto, routing_data=routing_data)
         new = ["volvra-project-bootstrap"]
         if baseline:
             new.extend(["volvra-project-scaffold", "volvra-project-bootstrap"])
@@ -496,26 +483,44 @@ class Flow:
             "init": ["python", str(KB_SCRIPT), "--root", str(self.root), "init"],
         }}
 
-    def entry_errors(self, rid, has_ui, auto):
+    def entry_errors(self, rid, has_ui, auto, *, routing_data=None):
         self.check_id(rid)
         state = self.load_state(rid) if self.state_path(rid).exists() else {}
         if state:
+            if routing_data is not None and state.get("routing", {}).get("facts") != routing_data:
+                return ["预检依据与当前任务不符，请先复核分流记录"]
             auto = state.get("mode") == "auto"
+        elif routing_data is not None:
+            state = self.initial_state(rid, auto)
+            route = entry_protocol.build(self.root, self.req_dir(rid), self.git, routing_data)
+            entry_protocol.bind(state, route)
+        if has_ui is None:
+            has_ui = bool(state.get("routing") and state["flags"]["has_ui"])
         return self.check_entry(rid, has_ui, auto, state)
 
-    def preflight(self, rid=None, has_ui=False, auto=False):
-        """只读检查启动前的条件。给出需求标识时同时检查 PRD 与评审，has_ui 时还检查产品原型。返回 (阻断项, 提示项)。"""
-        errors = self.entry_errors(rid, has_ui, auto) if rid is not None else []
+    def preflight(self, rid=None, has_ui=None, auto=False, *, routing_data=None):
+        """只读检查接入条件和适用的入口材料，返回 (阻断项, 提示项)。"""
+        if routing_data is not None and rid is None:
+            raise FlowError("按分流事实预检须提供任务标识")
+        errors = self.entry_errors(rid, has_ui, auto, routing_data=routing_data) if rid is not None else []
         blocks, warnings = self.project_checks()
         return errors + blocks, warnings
 
-    def prepare(self, rid, auto=False):
-        """澄清开始就固定模式，不要求 PRD 已存在。"""
-        self.check_id(rid)
+    @serialized
+    def prepare(self, rid, auto=False, *, routing_data=None):
+        """首次写入与重复请求共用同一把锁，禁止重建旧单。"""
         if self.state_path(rid).exists():
+            saved = self.load_state(rid)
+            if (routing_data is not None and saved.get("routing", {}).get("facts") == routing_data
+                    and saved.get("mode") == ("auto" if auto else "semi")):
+                return
             raise FlowError(f"需求 {rid} 已经初始化，请用 next 继续")
         state = self.initial_state(rid, auto)
-        self.append_history(state, {"stage": "entry", "result": "prepared"})
+        event = {"stage": "entry", "result": "prepared"}
+        if "entry_version" in self.config:
+            route = entry_protocol.build(self.root, self.req_dir(rid), self.git, routing_data)
+            event.update(entry_protocol.bind(state, route))
+        self.append_history(state, event)
         self.save_state(rid, state)
 
     @staticmethod
@@ -598,16 +603,35 @@ class Flow:
         self.save_state(rid, state)
         return flow_intake.brief(state)
 
+    @serialized
     def start(self, rid, has_ui, existing_code, visual_source=None, *, auto=False,
-              project=None, design_input=None, style=None):
-        self.check_id(rid)
-        state = self.load_state(rid) if self.state_path(rid).exists() else self.initial_state(rid, auto)
+              project=None, design_input=None, style=None, routing_data=None):
+        saved = self.state_path(rid).exists()
+        state = self.load_state(rid) if saved else self.initial_state(rid, auto)
+        event = {"stage": "entry", "result": "pass"}
+        if not saved and "entry_version" in self.config:
+            route = entry_protocol.build(self.root, self.req_dir(rid), self.git, routing_data)
+            event.update(entry_protocol.bind(state, route))
+        elif routing_data is not None and state.get("routing", {}).get("facts") != routing_data:
+            raise FlowError("已有任务不能用 start 更换入口依据，请核对后修订")
+        route = state.get("routing")
+        options = [has_ui, existing_code, visual_source, auto, project, design_input, style]
+        if saved and route and state.get("start_options") == options and state["status"] != "preparing":
+            return []
         if state["status"] != "preparing":
             raise FlowError(f"需求 {rid} 已经启动过")
         if auto and state["mode"] != "auto":
             raise FlowError("不能用 --auto 修改已固定的半自动模式")
         auto = state["mode"] == "auto"
         flags = {"has_ui": has_ui, "existing_code": existing_code, "tech_grade": None}
+        if route:
+            if existing_code != route["existing_code"]:
+                return ["--existing-code 与分流时的存量工程判断不符"]
+            flags.update(entry_protocol.flags(route))
+            if not flags["needs_ux_design"] and any(v is not None for v in (visual_source, design_input, style)):
+                return ["无需重新设计的任务不能指定设计输入或风格"]
+            if route["ui_scope"] == "reuse":
+                flags["visual_source"] = "skip"
         if "engineering" in state:
             flags["engineering"] = True
         if "quality" in state:
@@ -619,7 +643,7 @@ class Flow:
         if not has_ui and any(v is not None for v in (visual_source, design_input, style)):
             raise FlowError("--visual-source、--design-input 和 --style 仅在 --ui 时有效")
         errors = self.check_entry(rid, has_ui, auto, state, flags=flags)
-        if has_ui:
+        if flags.get("needs_ux_design", has_ui):
             project = project or ("existing" if existing_code else "new")
             supplied = design_input or ("visual" if visual_source == "external" else "none")
             design, source = design_plan(project, supplied, style, visual_source, auto)
@@ -630,9 +654,21 @@ class Flow:
         errors = errors + blocks
         if errors:
             return errors
+        if route:
+            try:
+                clauses = entry_spec.clauses(self.req_dir(rid), state)
+                rules = entry_spec.rules(self.req_dir(rid), state)
+            except (OSError, ValueError) as exc:
+                return [f"入口材料无效：{exc}"]
+            if not clauses:
+                return ["缺少有效验收条款"]
+            state.update(start_options=options, entry_clauses=clauses,
+                         scope_inputs={"red_lines": sorted(rules), "clauses": len(clauses)})
         self.git.ensure_branch(engineering_quality.target_branch(rid))
+        if route and route.get("baseline_commit") and self.git.head_commit() != route["baseline_commit"]:
+            raise FlowError("目标分支与已核对的提交不符，停止启动并保留原分支内容")
         state.update(status="running", stage=self.next_stage(flags, None), flags=flags, warnings=warnings)
-        if change_scope.enabled(state):
+        if change_scope.enabled(state) and not route:
             prd = read_text(self.req_dir(rid) / "prd.md")
             state["scope_inputs"] = {"red_lines": sorted(red_lines.prd_rules(prd)),
                                      "clauses": len(prd_clause_ids(section_text(prd, "9")))}
@@ -645,9 +681,9 @@ class Flow:
             state["knowledge_graph"] = graph.get("status", "fallback")
             if state["knowledge_graph"] == "fallback":
                 warnings.append("图谱不可用，改用源码检索。" + graph.get("reason", ""))
-        self.append_history(state, {"stage": "entry", "result": "pass", "warnings": warnings})
+        self.append_history(state, {**event, "warnings": warnings})
         self.capture_baseline(state, "requirements")
-        if has_ui:
+        if flags.get("needs_ux_design", has_ui):
             self.capture_baseline(state, "sources")
         self.schedule_confirmation(state)
         self.save_state(rid, state)
@@ -658,6 +694,8 @@ class Flow:
         if kind == "requirements":
             entry = self.config["entry"]
             req = self.req_dir(state["requirement_id"])
+            if "routing" in state:
+                return entry_spec.paths(req, state, entry)
             files = product_records.paths(req, entry, "documents" not in state)
             if flags.get("page_ids"):
                 files.append(page_fidelity.INTENT)
@@ -699,7 +737,7 @@ class Flow:
 
     def schedule_confirmation(self, state):
         """只在正常推进时设置下一个确认点。普通授权暂停结束后仍需检查。"""
-        if state.get("mode") != "semi" or state["status"] != "running":
+        if state.get("mode") != "semi" or state["status"] != "running" or state["flags"].get("bug"):
             return
         design = state["flags"].get("design", {})
         if "requirements" not in state["confirmations"]:
@@ -716,7 +754,9 @@ class Flow:
         state["status"] = "paused"
         state["pause"] = {
             "kind": kind, "stage": "entry" if kind == "requirements" else "ux-design",
-            "reason": self.config["confirmations"][kind], "since": now_text(),
+            "reason": ("请确认变更范围和验收条件" if kind == "requirements" and not
+                       state["flags"].get("needs_prototype", True) else self.config["confirmations"][kind]),
+            "since": now_text(),
             "artifacts": paths, "decisions": [],
         }
         self.append_history(state, {"stage": state["pause"]["stage"], "result": "waiting", "kind": kind})
@@ -742,7 +782,8 @@ class Flow:
     def affected_stages(self, state, target):
         start = "tech-design" if target == "tech" else "ux-design"
         stages = ["entry"] if target == "requirements" else []
-        return stages + [s for s in self.order[self.order.index(start):]
+        order = self.stage_order(state["flags"])
+        return stages + [s for s in order[order.index(start) if start in order else 0:]
                          if self.applicable(self.stages[s], state["flags"]) or s == "design-challenge"
                          or (s == "tech-review" and red_lines.active(state))]
 
@@ -799,7 +840,11 @@ class Flow:
         return action
 
     def progress(self, state, action):
-        stages = [s for s in self.order if self.applicable(self.stages[s], state["flags"])]
+        stages = [s for s in self.stage_order(state["flags"]) if self.applicable(self.stages[s], state["flags"])]
+        if state["stage"] == "bug-assessment" or "bug-assessment" in state["completed"]:
+            stages.insert(1, "bug-assessment")
+        if state["status"] == "no-change":
+            stages = list(state["completed"])
         head = self.git.head_commit()
         return flow_reporting.progress(self.req_dir(state["requirement_id"]), state, action, head, stages)
 
@@ -835,6 +880,10 @@ class Flow:
             technical_decisions.export(self.req_dir(rid), state)
         base = {"requirement_id": rid, "status": state["status"], "mode": state.get("mode", "legacy"),
                 "revision": state.get("revision", 0)}
+        if "routing" in state:
+            base.update(entry_version=entry_protocol.VERSION, routing=entry_protocol.summary(state))
+            if state.get("entry_clauses"):
+                base["entry_clauses"] = state["entry_clauses"]
         if withdrawal := flow_recovery.withdrawal(state):
             base["withdraw_candidate"] = withdrawal
         if policies := flow_policy.effective(state):
@@ -864,7 +913,7 @@ class Flow:
         if state.get("decision"):
             base["decision"] = state["decision"]
         if state["status"] == "preparing":
-            if state.get("fidelity_version"):
+            if state.get("fidelity_version") and state["flags"].get("has_ui", True):
                 base["ui_fidelity"] = {"guide": page_fidelity.GUIDE, "intent": page_fidelity.INTENT}
                 if state.get("path_checks_version"):
                     base["ui_fidelity"]["path_checks_version"] = state["path_checks_version"]
@@ -873,8 +922,10 @@ class Flow:
             if red_lines.active(state):
                 base["design_guards"] = {"guide": red_lines.GUIDE, "rules": "delivery-flow/red-lines.json"}
                 base["skills"] = ["volvra-redline-assessment", "volvra-product-analytics-design"]
-            return {**base, "action": "prepare", "stage": "entry", "owner": "volvra-product-owner",
-                    "owner_skill": str(owner_skill_path("volvra-product-owner"))}
+            task = (entry_protocol.prepare_action(state) if "routing" in state
+                    else {"owner": "volvra-product-owner"})
+            return {**base, **task, "action": "prepare", "stage": "entry",
+                    "owner_skill": str(owner_skill_path(task["owner"]))}
         if state["status"] in ("running", "paused"):
             changes = self.material_changes(state)
             changed = self.change_target(changes)
@@ -921,7 +972,12 @@ class Flow:
                     recovery.update(scope="requirement", runnable=[], running=[], resume_when=str(exc))
             return {**base, "action": "paused", "pause": state["pause"], "recovery": recovery}
         if state["status"] != "running":
+            if state["status"] == "no-change":
+                base.update(investigation_result=state["investigation_result"])
             return {**base, "action": state["status"]}
+        if state.get("routing_revision"):
+            return {**base, "action": "revision-required", "reason": state["routing_revision"],
+                    **self.impact(state, "requirements", {})}
         stage = state["stage"]
         cfg = self.stage_config(stage, state["flags"])
         if "engineering" in state and stage in engineering_quality.BRANCH_STAGES:
@@ -930,6 +986,9 @@ class Flow:
                 engineering_quality.check_branch(rid, self.git)
             except engineering_quality.BranchError as exc:
                 return {**base, "action": "branch-required", "stage": stage, "reason": str(exc)}
+        if upgrade := entry_protocol.expansion(state, self.git):
+            return {**base, "action": "revision-required", **upgrade,
+                    "affected_stages": self.affected_stages(state, upgrade["target"])}
         if preview:
             return {**base, "action": "run-stage", "stage": stage, "owner": cfg["owner"]}
         self.check_handoff(state)
@@ -976,6 +1035,12 @@ class Flow:
         if knowledge:
             action["knowledge"] = knowledge
         if stage == "test-case-review":
+            if state.get("routing", {}).get("entry_profile") == "change":
+                action["intent_review"] = {"fields": ["scope", "risks", "expected", "sources"],
+                                           "sources": sorted({b["source"] for b in state["routing"]["basis"]}),
+                                           "guide": "docs/design/entry-materials.md"}
+                inputs.extend(p for p in state["baselines"]["requirements"]["hashes"]
+                              if p.startswith("sources/") and p not in inputs)
             action["plan_sha256"] = state["evidence"]["plan"]["sha256"]
             action["review_inputs"] = [p for p in inputs if p.startswith(("quality/", "engineering/"))]
             action["inputs"] = [p for p in inputs if p not in action["review_inputs"]]
@@ -1038,15 +1103,25 @@ class Flow:
         if "engineering" in state:
             engineering_quality.dispatch(action, state, cfg)
         review_cycle.dispatch(action, state)
+        if "routing" in state:
+            bug_reproduction.dispatch(self.req_dir(rid), state, action)
+            if stage == "tech-design":
+                action["delivery"]["recommended_grade"] = action["routing"]["minimum_tech_grade"]
         return action
 
     def inputs(self, state):
-        paths = ["prd.md"]
-        if state["flags"]["has_ui"]:
+        paths = [entry_spec.path(state)]
+        if state.get("routing", {}).get("ui_scope") == "reuse":
+            paths.extend([page_fidelity.INTENT, page_fidelity.CONTRACT, *state["flags"].get("page_refs", [])])
+            if state["flags"].get("motion_ids"):
+                paths.append(motion_checks.SPEC)
+        if state["flags"].get("needs_prototype", state["flags"]["has_ui"]):
             paths.extend(self.config["entry"]["ui_artifacts"])
             if "ux-design" in state["completed"]:
                 paths.extend(material_paths(self.req_dir(state["requirement_id"]), "sources/design"))
         for name in state["completed"]:
+            if name == "bug-reproduce" and self.stages[state["stage"]]["owner"] != RESTRICTED_OWNER:
+                continue
             paths.extend(self.required_artifacts(self.stage_config(name, state["flags"]), state["flags"]))
         if "technical_decisions" in state and state["stage"] != "ux-design":
             paths.extend(self.stages["tech-design"]["generated_artifacts"])
@@ -1062,9 +1137,14 @@ class Flow:
         completed = set(state["completed"]) - {"ux-design", "tech-design"}
         versions = {}
         for record in reversed(state["documents"]["records"]):
-            if record["stage"] in completed and record["revision"] == state["revision"]:
+            if record["stage"] in completed and (record["revision"] == state["revision"]
+                                                 or record["stage"] in entry_protocol.DEFECT_STAGES):
                 completed.remove(record["stage"])
                 for path, digest in record["files"].items():
+                    # 首单快照只用于规划交接。登记后由台账保护旧单，允许验证追加新单。
+                    if (record["stage"] == "test-planning" and path == defect_tracking.REPORT
+                            and path in state.get("quality", {}).get("reports", {})):
+                        continue
                     versions.setdefault(path, (digest, record["id"]))
         return versions
 
@@ -1279,6 +1359,10 @@ class Flow:
             raise FlowError(f"当前阶段是 {state['stage']}，不是 {stage}")
         self.check_baselines(state)
         self.check_handoff(state)
+        if state.get("routing_revision"):
+            raise FlowError(state["routing_revision"])
+        if upgrade := entry_protocol.expansion(state, self.git):
+            raise FlowError(f"影响扩大，请先 revise {upgrade['target']}。{upgrade['reason']}")
         cfg = self.stage_config(stage, state["flags"])
         attempt = state["runs"].get(stage, 0) + 1
         path = self.req_dir(rid) / self.receipt_rel(stage, attempt)
@@ -1360,6 +1444,9 @@ class Flow:
             return
         paths = self.required_artifacts(cfg, state["flags"])
         generated = {}
+        if (stage == "test-planning" and verdict == "pass" and state.get("quality", {}).get("reproduction")
+                and bug_reproduction.PRIMARY not in state["quality"]["defects"]):
+            paths.append(defect_tracking.REPORT)
         if stage == "tech-design" and state.get("technical_decisions"):
             generated = technical_decisions.rendered_files(state["technical_decisions"])
         if stage == "verification" and self.evidence_gate(state, cfg):
@@ -1446,7 +1533,9 @@ class Flow:
         else:
             if stage not in state["completed"]:
                 state["completed"].append(stage)
-            if cfg.get("terminal"):
+            if stage in entry_protocol.DEFECT_STAGES:
+                entry_protocol.finish_investigation(state, receipt)
+            elif cfg.get("terminal"):
                 state["status"] = "awaiting-decision"
             else:
                 following = cfg.get("next") or self.next_stage(flags, stage)
@@ -1527,10 +1616,12 @@ class Flow:
         blocking_errors, must_fail = self.check_blocking(receipt["blocking_issues"], guarded=red_lines.active(state))
         errors.extend(blocking_errors)
         errors.extend(self.check_build(rid, state, cfg, receipt))
-        errors.extend(self.check_clauses(rid, cfg))
+        errors.extend(self.check_clauses(rid, cfg, state))
         if stage == "test-case-review" and not errors:
             try:
                 qa_evidence.check_plan(self.req_dir(rid), state)
+                if "routing" in state and receipt["verdict"] == "pass":
+                    entry_spec.check_intent(state, receipt)
                 if change_scope.enabled(state):
                     case_catalog.validate_review(self.root, state, receipt)
                 if receipt["verdict"] == "pass" and flow_policy.unbound(state):
@@ -1551,7 +1642,8 @@ class Flow:
             try:
                 if gate == "plan":
                     if receipt["verdict"] == "pass":
-                        clauses = prd_clause_ids(section_text(read_text(req / "prd.md"), "9"))
+                        clauses = (state["entry_clauses"] if "routing" in state else
+                                   prd_clause_ids(section_text(read_text(req / "prd.md"), "9")))
                         state["evidence"]["plan"] = qa_evidence.plan(req, state, clauses)
                         change_scope.plan(state, receipt)
                         if change_scope.enabled(state):
@@ -1631,6 +1723,10 @@ class Flow:
             errors.extend(self.check_context(rid, state, cfg, receipt))
         if not errors:
             try:
+                if "routing" in state:
+                    if stage == "tech-design" and receipt["verdict"] == "pass":
+                        entry_protocol.check_grade(state, receipt)
+                    bug_reproduction.validate(self.req_dir(rid), state, receipt, self.git, now_text())
                 change_scope.validate(state, self.git, receipt)
                 motion_checks.validate(self.req_dir(rid), state, receipt)
                 page_fidelity.validate(self.req_dir(rid), state, receipt, evidence)
@@ -1741,16 +1837,21 @@ class Flow:
                     errors.append(f"{rel} 没有绑定构建 {build_ref[:7]}")
         return errors
 
-    def check_clauses(self, rid, cfg):
+    def check_clauses(self, rid, cfg, state=None):
         rule = cfg.get("clause_check")
         if not rule:
             return []
         req = self.req_dir(rid)
-        prd_path = req / "prd.md"
         path = req / rule["file"]
-        if not prd_path.is_file() or not path.is_file():
-            return []
-        ids = prd_clause_ids(section_text(read_text(prd_path), rule["prd_section"]))
+        if state and "routing" in state:
+            ids = state["entry_clauses"]
+            if not path.is_file() or not ids:
+                return ["缺少本轮验收条款或核对报告"]
+        else:
+            prd_path = req / "prd.md"
+            if not prd_path.is_file() or not path.is_file():
+                return []
+            ids = prd_clause_ids(section_text(read_text(prd_path), rule["prd_section"]))
         reported = {ref for line in read_text(path).splitlines() if RESULT_PATTERN.search(line)
                     for ref in quality_gates.CLAUSE_PATTERN.findall(line)}
         missing = [clause for clause in ids if clause not in reported]
@@ -1899,7 +2000,8 @@ class Flow:
         return state
 
     @serialized
-    def revise(self, rid, target, reason, *, refresh_knowledge=False, design_input=None, visual_source=None, style=None):
+    def revise(self, rid, target, reason, *, refresh_knowledge=False, design_input=None, visual_source=None,
+               style=None, routing_data=None, expected_revision=None):
         """默认保留知识版本。人明确要求更新时只能从需求确认开始重新走流程。"""
         state = self.load_state(rid)
         if live_quality.busy(state):
@@ -1907,8 +2009,23 @@ class Flow:
         if change_scope.enabled(state) and qa_evidence.interrupted(
                 self.req_dir(rid) / qa_evidence.ROOT, state.get("evidence", {}).get("runs", {})):
             raise FlowError("有在途或中断的取证，请先收齐或恢复原件再修订")
-        if "mode" not in state or state["status"] not in ("paused", "running"):
-            raise FlowError("只能修订已启动且尚未结束的双模式流程")
+        route = state.get("routing")
+        updated = None
+        if routing_data is not None:
+            if not route or target != "requirements":
+                raise FlowError("只有新入口的 requirements 修订可提交分流依据")
+            updated = entry_protocol.build(self.root, self.req_dir(rid), self.git, routing_data)
+            entry_protocol.revise(state, updated, expected_revision)
+        if route and target == "ux" and not state["flags"]["needs_ux_design"]:
+            raise FlowError("原任务未做 UX 设计，请先修订需求并补交界面依据")
+        if route and target == "requirements" and updated is None:
+            if state["quality"].get("reproduction") or state.get("routing_revision"):
+                raise FlowError("已确认的独立缺陷不得清除，产品改判须提供 --routing 和 --revision")
+            if state["status"] == "preparing":
+                raise FlowError("准备期纠正分流请提供 --routing 和 --revision")
+        preparing = updated is not None and state["status"] == "preparing"
+        if "mode" not in state or (state["status"] not in ("paused", "running") and not preparing):
+            raise FlowError("只能修订未结束的双模式流程")
         if state["pause"] and not state["pause"].get("kind"):
             recovery = flow_recovery.recovery(state)
             if not (target in ("requirements", "ux") and recovery["source"] == "loop"
@@ -1938,6 +2055,13 @@ class Flow:
         elif any(v is not None for v in (design_input, visual_source, style)):
             raise FlowError("修订时只有 ux 目标可以登记设计来源和风格")
         state["impact"] = self.impact(state, target, changes)
+        if upgrade := entry_protocol.expansion(state, self.git):
+            if target != upgrade["target"] or (target == "requirements" and (not updated or not updated["level"] or
+                    routing.LEVELS.index(updated["level"]) < routing.LEVELS.index(upgrade["suggested_level"]))):
+                raise FlowError(f"实际影响已扩大，请修订 {upgrade['target']} 并补齐依据。{upgrade['reason']}")
+            if target == "tech":
+                state["tech_minimum"] = upgrade["minimum_tech_grade"]
+            state["impact"].update(upgrade=upgrade)
         if state.get("pause") and not state["pause"].get("kind"):
             state["impact"]["prior_pause"] = state["pause"]
         if refresh_knowledge:
@@ -1949,8 +2073,13 @@ class Flow:
             new = self.git.last_commit(KNOWLEDGE_DIR)
             state["impact"].update(previous_knowledge_commit=state.get("knowledge_commit"), knowledge_commit=new)
             state["knowledge_commit"] = new
+        prior = list(state["completed"])
+        metadata = {}
+        if updated is not None:
+            metadata["previous_routing"] = state["routing"]
+            metadata.update(entry_protocol.bind(state, updated))
         self.append_history(state, {
-            "stage": state["stage"], "result": "revised", "reason": reason, **state["impact"],
+            **metadata, "stage": state["stage"], "result": "revised", "reason": reason, **state["impact"],
             "revision": state["revision"], "previous_build": state["build_commit"],
             "confirmations": state["confirmations"].copy(),
         })
@@ -1985,9 +2114,16 @@ class Flow:
         if target == "requirements":
             state["flags"].pop("page_ids", None)
         if target == "tech":
-            state.update(status="running", stage="tech-design",
-                         completed=["ux-design"] if state["flags"]["has_ui"] else [])
+            retained = [s for s in prior if s in (*entry_protocol.DEFECT_STAGES, "ux-design")]
+            state.update(status="running", stage="tech-design", completed=retained)
         elif target == "requirements":
+            if route:
+                state["flags"] = entry_protocol.flags(state["routing"])
+                for key in ("entry_clauses", "start_options", "scope_inputs"):
+                    state.pop(key, None)
+                # 同类任务升档仍须核对导致升档的首个提交，不能把它变成新的起点。
+                if updated and (route["kind"] != updated["kind"] or updated["kind"] == "bug"):
+                    state.pop("delivery_base", None)
             state.update(status="preparing", stage="entry", confirmations={}, baselines={},
                          entry_revision=state["revision"])
         else:
@@ -2002,7 +2138,7 @@ class Flow:
     @serialized
     def abort(self, rid, reason):
         state = self.load_state(rid)
-        if state["status"] in ("aborted", "awaiting-decision"):
+        if state["status"] in ("aborted", "awaiting-decision", "no-change"):
             raise FlowError(f"当前状态为 {state['status']}，不能终止")
         state["status"] = "aborted"
         state["pause"] = {"reason": reason, "stage": state["stage"], "decisions": [], "since": now_text()}
@@ -2088,6 +2224,9 @@ def build_parser():
     sub = parser.add_subparsers(dest="command", required=True)
 
     live_quality.register(sub)
+    triage = sub.add_parser("triage", help="只读核对在途任务、缺陷或需求等级，不写状态")
+    triage.add_argument("--file", type=Path, required=True)
+    triage.add_argument("--requirement", help="已选定工作目录时核对 sources/ 中的依据")
     cases = sub.add_parser("cases", help="检查或同步本项目的测试资产")
     cases.add_argument("operation", choices=("status", "sync"))
     cases.add_argument("--dry-run", action="store_true", help="只预览，不写入用例库")
@@ -2097,8 +2236,8 @@ def build_parser():
     module.add_argument("requirement")
     module.add_argument("--file", type=Path, required=True)
     preflight = sub.add_parser("preflight", help="只读检查知识库、测试环境和工程基线，列出阻断项与提示项")
-    preflight.add_argument("requirement", nargs="?", help="需求标识，给出时同时检查 PRD 与评审")
-    preflight.add_argument("--ui", action="store_true", help="需求有用户可见界面，同时检查产品原型")
+    preflight.add_argument("requirement", nargs="?", help="任务标识，给出时同时检查对应的入口材料")
+    preflight.add_argument("--ui", action="store_true", default=None, help="核对有界面任务，新单默认沿用已登记界面范围")
     preflight.add_argument("--auto", action="store_true", help="已有状态时沿用原模式")
 
     workspace = sub.add_parser("workspace", help="在 prepare 前按指定基准新建需求分支或独立工作树")
@@ -2112,7 +2251,7 @@ def build_parser():
     check.add_argument("--environment", required=True)
     check.add_argument("argv", nargs="+", help="用 -- 分隔后显式传入与设计一致的命令和参数")
 
-    prepare = sub.add_parser("prepare", help="产品分析前保存运行模式")
+    prepare = sub.add_parser("prepare", help="核实单项分流依据，保存入口路径和模式")
     prepare.add_argument("requirement")
     prepare.add_argument("--auto", action="store_true", help="启用全自动模式，默认半自动")
 
@@ -2212,6 +2351,9 @@ def build_parser():
     resume.add_argument("--confirm", choices=("requirements", "style", "ux"), help="按 pause.kind 显式答复")
 
     revise = sub.add_parser("revise", help="修订需求、体验设计或技术方案，撤销受影响的确认")
+    for command in (prepare, preflight, start, revise):
+        command.add_argument("--routing", type=Path, help="入口事实 JSON。首次建单必填，旧单不补录")
+    revise.add_argument("--revision", type=int, help="重新分流时指定当前修订号")
     revise.add_argument("requirement")
     revise.add_argument("target", choices=("requirements", "ux", "tech"))
     revise.add_argument("--reason", required=True)
@@ -2227,6 +2369,15 @@ def build_parser():
 
 
 def dispatch(flow, args):
+    if args.command == "triage":
+        if args.requirement:
+            flow.check_id(args.requirement)
+        req = flow.req_dir(args.requirement) if args.requirement else None
+        print_json(routing.triage(flow.root, receipt_protocol.read_receipt(args.file), req=req, git=flow.git))
+        return 0
+    routing_data = receipt_protocol.read_receipt(args.routing) if getattr(args, "routing", None) else None
+    if getattr(args, "routing", None) and not isinstance(routing_data, dict):
+        raise FlowError("请用 JSON 对象提交单项入口事实")
     if args.command == "cases":
         try:
             print_json(case_catalog.status(flow.root, args.operation, args.dry_run))
@@ -2263,12 +2414,12 @@ def dispatch(flow, args):
             validate_base=lambda commit: requirement_name.check_base(flow.git, commit, rid)))
         return 0
     if args.command == "preflight":
-        errors, warnings = flow.preflight(rid, args.ui, args.auto)
+        errors, warnings = flow.preflight(rid, args.ui, args.auto, routing_data=routing_data)
         print_json({"ok": not errors, "errors": errors, "warnings": warnings,
-                    **(flow.project_setup(rid, args.ui, args.auto) if errors else {})})
+                    **(flow.project_setup(rid, args.ui, args.auto, routing_data=routing_data) if errors else {})})
         return 0 if not errors else 1
     if args.command == "prepare":
-        flow.prepare(rid, args.auto)
+        flow.prepare(rid, args.auto, routing_data=routing_data)
         print_json(flow.next_action(rid))
         return 0
     if args.command == "intake":
@@ -2285,9 +2436,10 @@ def dispatch(flow, args):
         return 0
     if args.command == "start":
         errors = flow.start(rid, args.ui, args.existing_code, args.visual_source, auto=args.auto,
-                            project=args.project, design_input=args.design_input, style=args.style)
+                            project=args.project, design_input=args.design_input, style=args.style,
+                            routing_data=routing_data)
         if errors:
-            print_json({"ok": False, "errors": errors, **flow.project_setup(rid, args.ui, args.auto)})
+            print_json({"ok": False, "errors": errors, **flow.project_setup(rid, args.ui, args.auto, routing_data=routing_data)})
             return 1
         print_json({"ok": True, "warnings": flow.load_state(rid)["warnings"], "next": flow.next_action(rid)})
         return 0
@@ -2335,7 +2487,8 @@ def dispatch(flow, args):
         return 0
     if args.command == "revise":
         flow.revise(rid, args.target, args.reason, refresh_knowledge=args.refresh_knowledge,
-                    design_input=args.design_input, visual_source=args.visual_source, style=args.style)
+                    design_input=args.design_input, visual_source=args.visual_source, style=args.style,
+                    routing_data=routing_data, expected_revision=args.revision)
         print_json(flow.next_action(rid))
         return 0
     if args.command == "abort":
@@ -2361,7 +2514,7 @@ def main(argv=None):
         root = args.root if args.root is not None else Path.cwd()
         flow = Flow(root, load_json(DEFAULT_CONFIG), GitOps(root), app_names=getattr(args, "app_name", ()))
         return dispatch(flow, args)
-    except (FlowError, document_history.HistoryError, OSError, UnicodeError, json.JSONDecodeError) as exc:
+    except (FlowError, document_history.HistoryError, OSError, ValueError) as exc:
         print_json({"ok": False, "errors": [str(exc)]})
         return 2
 

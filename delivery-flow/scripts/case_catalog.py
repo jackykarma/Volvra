@@ -2,24 +2,61 @@
 from contextlib import nullcontext
 from copy import deepcopy
 from hashlib import sha256
+import json
 
 import case_import
 import case_lifecycle as life
 import case_resources
 import case_store as store
 import change_scope
+import document_history
+import entry_spec
 from flow_git import GitOps
 
-DESIGN = ("prd.md", "product-intent.json", "experience/page-contracts.json",
-          "experience/interaction-spec.md", "experience/visual-spec.md", "experience/motion-spec.md")
+DESIGN = ("product-intent.json", "experience/page-contracts.json", "experience/interaction-spec.md",
+          "experience/visual-spec.md", "experience/motion-spec.md")
+
+
+def _materials(req, state):
+    if "routing" not in state:
+        return ["prd.md", *DESIGN]
+    files = [entry_spec.path(state)]
+    ui = state["routing"]["ui_scope"]
+    if ui == "design":
+        files.extend(DESIGN)
+    elif ui == "reuse":
+        files.extend(["product-intent.json", "experience/page-contracts.json"])
+        if state["flags"].get("motion_ids"):
+            files.append("experience/motion-spec.md")
+    return files
 
 
 def _references(root, group):
     req = root / "workspace" / group["requirement_id"]
     if not req.is_dir() or req.resolve() != req:
         return None
-    return {name: sha256(path.read_bytes()).hexdigest() for name in DESIGN
+    state_file = store.local(req, "flow/state.json")
+    state = json.loads(state_file.read_text(encoding="utf-8-sig")) if state_file.is_file() else {}
+    refs = {name: sha256(path.read_bytes()).hexdigest() for name in _materials(req, state)
             if (path := req / name).is_file() and path.resolve() == path and path.stat().st_nlink == 1}
+    if state.get("routing", {}).get("ui_scope") == "reuse":
+        # 旧稿或截图变化须复核用例，原件及其文件名不进入共享索引。
+        originals = set(state["flags"].get("page_refs", []))
+        originals.update(p for p in state.get("baselines", {}).get("requirements", {}).get("hashes", {})
+                         if p.startswith("sources/"))
+        digests = []
+        for name in sorted(originals):
+            if not name.startswith(("sources/", "experience/references/")):
+                raise ValueError("复用页面的来源路径无效")
+            try:
+                path = document_history.local(req, name)
+            except document_history.HistoryError as exc:
+                raise ValueError("复用页面的来源路径无效") from exc
+            if path.is_file() and path.stat().st_nlink == 1:
+                digests.append(sha256(path.read_bytes()).hexdigest())
+        refs["experience/page-contracts.json"] = store.checksum(
+            [refs.get("experience/page-contracts.json"), *digests])
+    return refs
 
 
 def _affected(data, root, base, head):

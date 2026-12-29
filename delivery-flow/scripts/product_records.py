@@ -2,6 +2,7 @@
 import re
 
 import document_history
+import quality_gates
 
 CLARIFICATION = "requirement-clarification.md"
 REVIEW = "prd-review.md"
@@ -119,3 +120,51 @@ def check(req, git, state, files, prd, review):
     text = (req / name).read_text(encoding="utf-8-sig") if name else None
     previous = prior_text(req, git, state, CLARIFICATION)
     return errors + clarification_errors(text, previous, prd, name == CLARIFICATION)
+
+
+RETIRED_CLAUSE = re.compile(
+    r"[\s*`：:|]*(?:（已删除）|\(已删除\)|【已删除】|\[已删除\]|已删除(?=[*`\s]*(?:\||$)))"
+)
+
+
+def section_text(text, number):
+    """取出 `## <number>.` 或 `## <number>、` 开头的章节正文，直到下一个二级标题。"""
+    match = re.search(rf"^## {number}[.、][^\n]*\n", text, re.M)
+    if not match:
+        return ""
+    rest = text[match.end():]
+    following = re.search(r"^## ", rest, re.M)
+    return rest[: following.start()] if following else rest
+
+
+def prd_clause_ids(section):
+    ids = []
+    for line in section.splitlines():
+        for match in quality_gates.CLAUSE_PATTERN.finditer(line):
+            # 仅剔除编号后的明确状态，保留“已删除的照片”等业务描述及同行的其他条款。
+            if RETIRED_CLAUSE.match(line, match.end()):
+                continue
+            found = match.group()
+            if found not in ids:
+                ids.append(found)
+    return ids
+
+
+def split_row(line):
+    return [cell.strip() for cell in line.strip().strip("|").split("|")]
+
+
+def table_column(section, column):
+    lines = [line.strip() for line in section.splitlines() if line.strip().startswith("|")]
+    header_index = next((i for i, line in enumerate(lines) if column in split_row(line)), None)
+    if header_index is None:
+        return []
+    col = split_row(lines[header_index]).index(column)
+    rows = []
+    for line in lines[header_index + 1:]:
+        if re.match(r"^\|\s*:?-{3,}", line):
+            continue
+        cells = split_row(line)
+        if col < len(cells):
+            rows.append((cells[0], cells[col]))
+    return rows

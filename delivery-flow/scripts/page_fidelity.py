@@ -125,6 +125,10 @@ def _revision(req, git, state, data):
             _text(row, field, key)
 
 
+def intent_ids(req):
+    return _object(_read(req, INTENT).get("pages"), INTENT).keys()
+
+
 def entry(req, git, state, review, sources, clauses, assumptions, files):
     data = _read(req, INTENT)
     pages = _object(data.get("pages"), INTENT)
@@ -143,7 +147,8 @@ def entry(req, git, state, review, sources, clauses, assumptions, files):
             raise ValueError(f"{key} 引文不在 {source} 中")
         clause = _text(page, "clause", key)
         if clause not in clauses:
-            raise ValueError(f"{key} 未对应 PRD 第 9 节有效条款")
+            label = "本次入口材料" if state.get("routing") else "PRD 第 9 节"
+            raise ValueError(f"{key} 未对应{label}有效条款")
         route = tuple(_text(page, field, key) for field in ("entry", "data", "state"))
         if route in seen:
             raise ValueError(f"{key} 入口、数据和状态重复")
@@ -157,9 +162,10 @@ def entry(req, git, state, review, sources, clauses, assumptions, files):
             _facts(page["facts"], key)
     _assumptions(req, data, assumptions, files)
     _revision(req, git, state, data)
-    checks = re.findall(r"^-[ \t]*原意核对[：:][ \t]*(.+)$", review, re.M)
-    if len(checks) != 1 or sorted(re.split(r"[,，、\s]+", checks[0].strip())) != sorted(pages):
-        raise ValueError("独立 PRD 评审须对照原件逐页核对，在本轮写一行「- 原意核对：P01、P02」")
+    if state.get("routing", {}).get("entry_profile") not in ("change", "defect"):
+        checks = re.findall(r"^-[ \t]*原意核对[：:][ \t]*(.+)$", review, re.M)
+        if len(checks) != 1 or sorted(re.split(r"[,，、\s]+", checks[0].strip())) != sorted(pages):
+            raise ValueError("独立 PRD 评审须对照原件逐页核对，在本轮写一行「- 原意核对：P01、P02」")
     return {key: page["clause"] for key, page in pages.items()}
 
 
@@ -217,12 +223,19 @@ def dispatch(action, state, req=None):
     if action["stage"] == "ux-design":
         action["fidelity"]["reference_dir"] = "experience/references/"
     inputs = action["inputs"]
-    for rel in [INTENT, *state["baselines"]["requirements"]["hashes"]]:
-        if (rel == INTENT or rel.startswith("sources/")) and rel not in inputs:
+    originals = state["baselines"]["requirements"]["hashes"]
+    pages = [INTENT, *(rel for rel in originals if rel.startswith("sources/"))]
+    if state.get("routing", {}).get("ui_scope") == "reuse":
+        pages.extend([CONTRACT, *state["flags"]["page_refs"]])
+    for rel in pages:
+        if rel not in inputs:
             inputs.append(rel)
 
 
 def dimensions(state):
+    # 复用只免去出新稿，仍须对照旧版检查文字截断、布局偏移和视觉变化。
+    if state.get("routing", {}).get("ui_scope") == "reuse":
+        return DIMENSIONS
     return DIMENSIONS[:2] if state["flags"]["visual_source"] == "skip" else DIMENSIONS
 
 
@@ -237,22 +250,12 @@ def _screenshot(req, name, folder, state):
     return qa_evidence.digest(path)
 
 
-def _design(req, state, receipt):
-    flags = state["flags"]
+def _contracts(req, state):
     pages = _read(req, INTENT)["pages"]
     specs = _read(req, CONTRACT)
     _keys(specs, pages, CONTRACT)
-    originals = state["baselines"]["sources"]["hashes"]
-    used_original = False
-    refs = []
     for key, row in specs.items():
-        source = _text(row, "source", key)
-        _text(row, "anchor", key)
-        if source in originals:
-            used_original = True
-        elif source != {"skip": PROTOTYPE, "h5": DESIGN}.get(flags["visual_source"]):
-            raise ValueError(f"{key} 设计来源须为已登记原稿或本轮补稿")
-        for field in ("interaction", "forbidden"):
+        for field in ("source", "anchor", "interaction", "forbidden"):
             _text(row, field, key)
         _ordered(row, "controls", key, empty=True)
         _facts(row.get("facts"), key)
@@ -263,6 +266,45 @@ def _design(req, state, receipt):
             raise ValueError(f"{key} 有主控件，请在原意清单补充 steps 并重新核对需求")
         if not page.get("facts", {}).items() <= row["facts"].items():
             raise ValueError(f"{key} 不得删改原始需求指定的页面特征")
+    return specs
+
+
+def reuse(req, state, files):
+    """旧稿、截图或已核实的条款替代新增设计，仍保留页面约束和本轮实测。"""
+    sources = {rel for rel in files if rel.startswith("sources/")}
+    sources.update(row["source"] for row in state["routing"]["basis"] if row["origin"] == "project")
+    refs, motions = set(), set()
+    for key, row in _contracts(req, state).items():
+        _text(row, "difference", key)
+        source = row["source"]
+        if source not in sources:
+            raise ValueError(f"{key} 须引用已归档的旧界面或分流时核实的存量规格")
+        if source.startswith("sources/") and source.lower().endswith((".png", ".jpg", ".jpeg")):
+            _screenshot(req, source, "sources", state)
+            refs.add(source)
+        if "reference" in row:
+            ref = _text(row, "reference", key)
+            _screenshot(req, ref, "experience/references", state)
+            refs.add(ref)
+        if "motion_ids" in row:
+            _ordered(row, "motion_ids", key, empty=True)
+            if len(set(row["motion_ids"])) != len(row["motion_ids"]):
+                raise ValueError(f"{key} 动效编号重复")
+            motions.update(row["motion_ids"])
+    return sorted(refs), motions
+
+
+def _design(req, state, receipt):
+    flags = state["flags"]
+    originals = state["baselines"]["sources"]["hashes"]
+    used_original = False
+    refs = []
+    for key, row in _contracts(req, state).items():
+        source = row["source"]
+        if source in originals:
+            used_original = True
+        elif source != {"skip": PROTOTYPE, "h5": DESIGN}.get(flags["visual_source"]):
+            raise ValueError(f"{key} 设计来源须为已登记原稿或本轮补稿")
         if flags["visual_source"] != "skip":
             _text(row, "layout", key)
             _text(row, "visual", key)
@@ -307,7 +349,8 @@ def _screens(req, state, stage, key, row, page, build, run):
         if not set(images) <= allowed:
             raise ValueError(f"{key} 截图未绑定本次用例的最新执行记录")
     hashes = {path: _screenshot(req, path, folder, state) for path in images}
-    refs = {state["baselines"]["ux"]["hashes"][ref] for ref in state["flags"]["page_refs"]}
+    kind = "requirements" if state.get("routing", {}).get("ui_scope") == "reuse" else "ux"
+    refs = {state["baselines"][kind]["hashes"][ref] for ref in state["flags"]["page_refs"]}
     if refs.intersection(hashes.values()):
         raise ValueError(f"{key} 不能用设计对照图冒充运行截图")
     if len(images) > 1 and page["steps"][-1]["after"] != page["initial"] and len(set(hashes.values())) == 1:

@@ -68,7 +68,7 @@ def changed(git, base, head):
     return git.changed_files(base, head)
 
 
-def affected(modules, paths):
+def affected(modules, paths, *, roots=()):
     """传播到调用方、共享数据读写方。重命名必须同时检查旧路径与新路径。"""
     direct, unknown = set(), []
     for path in paths:
@@ -77,7 +77,7 @@ def affected(modules, paths):
         if not matches:
             unknown.append(path)
         direct.update(matches)
-    touched = direct.copy()
+    touched = direct.union(roots)
     while True:
         data = {item for name in touched for item in modules[name].get("data", [])}
         more = {name for name, mod in modules.items() if touched.intersection(mod.get("depends_on", []))
@@ -85,6 +85,21 @@ def affected(modules, paths):
         if more <= touched:
             return direct, touched, unknown
         touched.update(more)
+
+
+LEVELS = ("small", "local", "cross-module", "high-risk", "system")
+
+
+def observed(paths, *, unknown=False, risk=False, shared=False):
+    """派发、升档检查和回执使用相同的实际影响下限。"""
+    common = re.compile(r"(^|/)shared/", re.I)
+    if unknown or any(SYSTEM.search(p) and not common.search(p) for p in paths):
+        return "system", "出现全局组件或无法归属的实际改动"
+    if risk or any(SENSITIVE.search(p) for p in paths):
+        return "high-risk", "发现红线、并发或敏感路径"
+    if shared or any(common.search(p) for p in paths):
+        return "cross-module", "调查或提交涉及共享模块"
+    return None, None
 
 
 def classify(state, paths=None):
@@ -95,7 +110,17 @@ def classify(state, paths=None):
     risky = [p for p in paths if SENSITIVE.search(p)]
     high = [name for name in sorted(touched) if modules[name].get("risks")]
     inputs = state.get("scope_inputs", {})
-    if any("global" in modules[m].get("risks", []) for m in touched):
+    if route := state.get("routing"):
+        # Bug 的影响范围用于安排检查，保持 routing.level 为空。技术方案等级不决定需求范围。
+        known = {row["source"] for row in route["basis"] if row["origin"] == "project"}
+        unknown = sorted(set(unknown) - known)
+        scope, _ = observed(paths,
+                            unknown=unknown or any("global" in modules[m].get("risks", []) for m in touched),
+                            risk=high or inputs.get("red_lines") or flags.get("red_line_checks")
+                            or state.get("engineering", {}).get("concurrency"),
+                            shared=len(touched | set(route["modules"])) > 1)
+        level = max(scope or "small", route["impact_level"], key=LEVELS.index)
+    elif any("global" in modules[m].get("risks", []) for m in touched):
         level = "system"
     elif (risky or high or inputs.get("red_lines") or flags.get("red_line_checks")
           or state.get("engineering", {}).get("concurrency")):
@@ -366,7 +391,7 @@ def validate(state, git, receipt):
     elif stage in AUTHORS:
         head = receipt["commit"]
         work = prepare_author(state, git, head)
-        if (stage == "implementation" and state.get("path_checks_version") == 1
+        if ((stage == "implementation" or state["flags"].get("bug")) and state.get("path_checks_version") == 1
                 and not state.get("build_commit") and hasattr(git, "changed_files")
                 and not any(not path.startswith(("workspace/", ".volvra/")) for path in work["changed"] or [])):
             raise ValueError("首版相对需求基线没有实现差异或无法验证提交关系，请核对实现提交")

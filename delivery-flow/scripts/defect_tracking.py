@@ -233,6 +233,14 @@ def validate_batch(expected, changes, blocked):
             raise ValueError(f"{key} 缺少根因、修复内容、回归用例或修复前后自测证据 {FIX_FIELDS}")
 
 
+def last_failure(bug):
+    """工程退回和规格修订可重开缺陷，但都不能证明候选版本仍有问题。"""
+    for row in reversed(bug["history"]):
+        if row["stage"] in ("bug-reproduce", "verification") and row["status"] in ("open", "reopened"):
+            return row
+    raise ValueError("缺陷没有经质量团队确认的失败对照")
+
+
 def fixes(state, receipt, now):
     ledger = state["quality"]
     bugs = ledger["defects"]
@@ -244,7 +252,7 @@ def fixes(state, receipt, now):
     for item in changes:
         key = item["id"]
         bug = bugs[key]
-        failed = next(e for e in reversed(bug["history"]) if e["stage"] == "verification")
+        failed = last_failure(bug)
         if failed["build"].startswith(receipt["commit"]) or receipt["commit"].startswith(failed["build"]):
             raise ValueError(f"{key} 不能使用确认失败的构建作为修复提交")
         change = event(state, receipt, "pending-retest", now, compare_build=failed["build"],
@@ -276,7 +284,7 @@ def check_retest_cases(bug, key, result, cases, revision):
     ids = case_ids(result["复验用例"], cases, key)
     missing = set(bug["cases"]) - set(ids)
     if missing:
-        previous = next(e for e in reversed(bug["history"]) if e["stage"] == "verification")
+        previous = last_failure(bug)
         mapped = set(re.findall(r"TC-[0-9]+", result.get("用例变更依据", "")))
         if (revision == previous["revision"] or missing & cases.keys() or not ids
                 or missing - mapped or not mapped.intersection(ids)):
@@ -337,6 +345,9 @@ def retest(state, receipt, key, bug, result, cases, runs, now):
                 raise ValueError(f"{key} 复验用例 {case} 未通过，不能关单")
         status = "closed"
     elif result["结论"] in ("部分修复，重开", "未修复，重开"):
+        if (bug["history"][0]["stage"] == "bug-reproduce"
+                and not any(cases[c]["status"] in ("failed", "unstable") for c in ids if c in bug["cases"])):
+            raise ValueError(f"{key} 重开须有本构建关联反例的失败证据，无法验证时请提交 needs-human")
         status = "reopened"
     else:
         raise ValueError(f"{key} 请明确关单或重开，无法判断时提交 needs-human")

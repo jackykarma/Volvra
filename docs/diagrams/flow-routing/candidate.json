@@ -1,0 +1,48 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "总控如何分派交付任务",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "legend": { "mode": "hidden" },
+    "output": "docs/diagrams/flow-routing/flow-routing.html"
+  },
+  "layout": { "mode": "auto" },
+  "lanes": [
+    { "id": "flow", "label": "流程总控" },
+    { "id": "product", "label": "新需求" },
+    { "id": "defect", "label": "独立缺陷" },
+    { "id": "gap", "label": "证据不足", "variant": "exception" }
+  ],
+  "mainPath": ["match", "compare", "grade", "spec", "implement"],
+  "nodes": [
+    { "id": "match", "lane": "flow", "type": "backend", "label": "匹配在途任务", "sublabel": "核对编号、分支和范围" },
+    { "id": "continue", "lane": "flow", "type": "database", "label": "沿用原单", "sublabel": "按原进度修复或修订", "explanation": "读取当前派发。原承诺内的偏差交质量核实。要改变原承诺时按影响修订，保留现有暂停和授权。" },
+    { "id": "compare", "lane": "flow", "type": "security", "label": "对照已有承诺", "sublabel": "比较实际与期望行为", "explanation": "已确认造成数据丢失等伤害时，即使规格没有写明也按缺陷处理。混合输入拆成可独立验收的事项，逐项判断。" },
+    { "id": "grade", "lane": "product", "type": "backend", "label": "判定影响范围", "sublabel": "核对波及范围和风险" },
+    { "id": "spec", "lane": "product", "type": "frontend", "label": "准备需求材料", "sublabel": "按级别和界面变化裁剪", "explanation": "微小改动写变更单，局部改动写简版规格，其余写完整规格。新增交互要有原型和设计。" },
+    { "id": "implement", "lane": "product", "type": "backend", "label": "开发与验收", "sublabel": "工程实现，质量独立验证", "explanation": "先通过适用的产品确认、技术设计和用例评审。实现后按实际影响评审、提测、验证和评估准出。" },
+    { "id": "repro", "lane": "defect", "type": "backend", "label": "核实原版问题", "sublabel": "隔离复现并核对证据" },
+    { "id": "register", "lane": "defect", "type": "database", "label": "登记缺陷", "sublabel": "绑定原构建和回归用例", "explanation": "质量团队按后果定级，工程核对修复风险。正式登记前完成方案与用例的适用评审。" },
+    { "id": "fix", "lane": "defect", "type": "backend", "label": "修复与复验", "sublabel": "工程修复，质量逐单复验", "explanation": "修复提交通过工程评审和提测检查后，质量团队对照旧版失败和新版结果逐单复验。失败则重开原单。" },
+    { "id": "hold", "lane": "gap", "type": "security", "label": "暂停相关改动", "sublabel": "先调查，仍有歧义再询问" }
+  ],
+  "edges": [
+    { "id": "matched", "from": "match", "to": "continue", "label": "属于原单", "role": "branch" },
+    { "id": "new", "from": "match", "to": "compare", "label": "独立事项", "variant": "emphasis" },
+    { "id": "change", "from": "compare", "to": "grade", "label": "新增或改变行为", "variant": "emphasis" },
+    { "id": "prepare", "from": "grade", "to": "spec", "label": "确定范围", "variant": "emphasis" },
+    { "id": "ready", "from": "spec", "to": "implement", "label": "通过必要检查", "variant": "emphasis" },
+    { "id": "suspect", "from": "compare", "to": "repro", "label": "疑似偏差或伤害", "role": "branch" },
+    { "id": "found", "from": "repro", "to": "register", "label": "确认缺陷" },
+    { "id": "assigned", "from": "register", "to": "fix", "label": "证据与用例齐备" },
+    { "id": "uncertain", "from": "compare", "to": "hold", "label": "期望不明", "role": "error", "variant": "security" },
+    { "id": "missing", "from": "repro", "to": "hold", "label": "无法证实", "role": "error", "variant": "security" },
+    { "id": "recheck", "from": "hold", "to": "compare", "label": "补齐依据", "role": "return", "variant": "dashed" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "混合输入", "items": ["把修复和新增行为分开验收。保留关联与依赖，一次只执行一单。"] },
+    { "dot": "amber", "title": "影响扩大", "items": ["发现共享写入或红线时重新评估，补齐缺失的检查后再继续。"] }
+  ]
+}

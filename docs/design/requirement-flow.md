@@ -1,8 +1,10 @@
 # 需求自动工作流设计
 
-> 更新于 2026/12/27
+> 更新于 2026/12/29
 
 ## 1. 运行模式与输入
+
+7.0.0 起，用户照常描述问题或目标。总控先核对在途任务，调查期望和实际行为，再按[入口规则](flow-routing.md)分派。纯咨询和只要方案时不启动交付。独立 Bug 从 [QA 原版复现](bug-reproduction.md)开始，确认后走 `fix` 和独立复验。新需求按微小、局部、跨模块、高风险、系统级选择[入口材料](entry-materials.md)。微小需求用变更单，局部需求用简版规格，其余用完整规格。复用已核实界面时保留实测和体验走查，省去新原型、设计和设计确认。下文完整 PRD 与设计步骤只适用于要求这些产物的路径。
 
 项目首次接入时，可在主会话调用 [`volvra-project-init`](../../delivery-flow/skills/volvra-project-init/SKILL.md)，无需需求标识。新项目先登记平台、知识库和测试环境。有了首个需求，`volvra-flow-owner` 可在候选画像下继续产品准备。入口材料通过检查后，按 `project_setup.new_phase=baseline` 完成工程选型、验证和画像确认。正式启动仍须通过[项目预检](engineering-quality.md)。
 
@@ -182,30 +184,32 @@
 
 | 阶段 | 检查内容 |
 | :--- | :--- |
-| `entry` | 半自动接受“待确认”，全自动接受“AI 已确认”，两者均接受“已确认”。评审结论为“可交付”或“修改后交付”。评审明确标注未隔离时拒绝启动。`has_ui` 为真时产品 H5 原型（`prototype/index.html`、`prototype/prototype-brief.md`）存在。第 9 节“验收要点”至少引用一条条款编号，第 8 节每条待决事项的“当前假设”非空。PRD 列出“适用红线”时，按[红线门禁](design-guards.md)检查编号和格式 |
+| `bug-reproduce`、`bug-assessment` | QA 核对原版、反例和证据。行为符合预期时产品复核，按结论重判需求或由 QA 核实无需改动。`no-change` 不产生准出建议 |
+| `entry` | 按 `routing.required` 校验，完整规格及旧单按以下要求执行。半自动接受“待确认”，全自动接受“AI 已确认”，两者均接受“已确认”。评审结论为“可交付”或“修改后交付”。评审明确标注未隔离时拒绝启动。需要新设计时产品 H5 原型（`prototype/index.html`、`prototype/prototype-brief.md`）存在。第 9 节“验收要点”至少引用一条条款编号，第 8 节每条待决事项的“当前假设”非空。PRD 列出“适用红线”时，按[红线门禁](design-guards.md)检查编号和格式 |
 | `tech-design` | 回执写明定级并提交关键决策。仅确无关键取舍的轻量方案允许写空列表并注明原因。完整级仍需独立挑战，按执行授权决定是否暂停 |
 | `implementation`、`fix` | 提交绑定简化、自审和度量。工程评审或提测打回后必须交新提交 |
 | `engineering-review`、`build-check` | 隔离身份、评审结论、工程自测、命令状态和日志摘要与当前提交一致 |
-| `verification` | 提交号匹配 `build_commit`，PRD 第 9 节条款均有结果。新需求还校验各次执行原件、判定表和适用的专项报告。用例失败、不稳定或有未关闭的阻塞问题时回执填 `fail` |
+| `verification` | 提交号匹配 `build_commit`，当前入口的有效验收条款均有结果。新需求还校验各次执行原件、判定表和适用的专项报告。用例失败、不稳定或有未关闭的阻塞问题时回执填 `fail` |
 | `ux-review` | 走查结论不是“阻断发布”；可用性走查的 `isolation` 已填写 |
 | `product-acceptance`、`release-gate` | 产物中的版本标识与 `build_commit` 一致；准出建议为三种之一 |
 
 入口只认最后一条评审记录中的结论、隔离情况和需求修订号。存在澄清记录时还检查问答、阻塞项和 PRD 引用。具体格式、旧文件名和历史恢复见[交付文档与历史](document-history.md)。
 
-PRD 中每条要求验收的条款都要有明确结果，“未验证”也要写出来。
+当前入口材料中每条要求验收的条款都要有明确结果，“未验证”也要写出来。
 
 ## 7. 脚本命令
 
 | 命令 | 作用 |
 | :--- | :--- |
 | `flow.py workspace <需求标识> [--base <本地分支名>] [--worktree]` | 可选。新需求在准备材料前指定本地基准或新建独立工作树 |
-| `flow.py prepare <需求标识> [--auto]` | 产品分析前选择模式。已有完整材料也可直接 start |
+| `flow.py triage --file <事实文件> [--requirement <需求标识>]` | 总控用[分流事实](routing-facts.md)只读预览，决定续跑、调查、拆分或新建 |
+| `flow.py prepare <需求标识> --routing <事实文件> [--auto]` | 保存单项事实、派发路径和模式。旧单沿用原记录 |
 | `flow.py switch-auto <需求标识>` | 明确切换原需求为全自动，保留授权及异常暂停 |
 | `flow.py cases status`、`flow.py cases sync [--dry-run]` | 查看、预览或同步[项目测试资产](test-assets.md)。不自动提交或上传 |
 | `flow.py module-check <需求标识> --file <JSON>` | 登记分片独立检查，见[增量交付](incremental-delivery.md) |
 | `flow.py live-qa <需求标识> --file <JSON>` | 登记专项进展、确认阻塞和领取隔离候选修复，见[质量交接](quality-delivery.md) |
-| `flow.py preflight [需求标识] [--ui] [--auto]` | 只读检查项目和适用的入口材料 |
-| `flow.py start <需求标识> --ui \| --no-ui [--auto] [--existing-code]` | 校验入口并切换到需求分支，分支不存在时创建。沿用已保存的模式。设计参数见第 1 节 |
+| `flow.py preflight [需求标识] [--routing <事实文件>] [--ui] [--auto]` | 只读检查项目和适用的入口材料 |
+| `flow.py start <需求标识> [--routing <事实文件>] --ui \| --no-ui [--auto] [--existing-code]` | 跳过 prepare 首次启动须带 `--routing`。校验入口并切换到需求分支，分支不存在时创建。沿用已保存的模式。设计参数见第 1 节 |
 | `flow.py next <需求标识>` | 返回团队技能名与路径、执行方式、隔离要求、专业技能、输入、产物和回执路径。需要上下文包时带 `knowledge.command` |
 | `flow.py evidence <需求标识> <用例编号> ...` | 在验证阶段执行测试或导入证据。参数和归档要求见[测试取证](test-evidence.md) |
 | `flow.py evidence-report <需求标识>` | 核对原件并重建 `quality/evidence/` 下的清单、判定表和离线报告。准出时脚本再次核验，旧需求不追补 |
@@ -216,7 +220,7 @@ PRD 中每条要求验收的条款都要有明确结果，“未验证”也要�
 | `flow.py test-policy <需求标识> --file <文件>` | [记录按范围生效的延期、真机限制和解除决定](paused-work.md) |
 | `flow.py pause <需求标识> --reason <原因>` | 缺少输入或执行环境不具备时暂停 |
 | `flow.py resume <需求标识> [--confirm <类型>] --decision <决定文件>` | 按暂停类型恢复，UTF-8 答复追加到 `flow/decisions.md` |
-| `flow.py revise <需求标识> <目标> --reason <原因>` | 修订需求、体验或技术方案，作废受影响的结果，保留原档案 |
+| `flow.py revise <需求标识> <目标> --reason <原因> [--routing <事实文件> --revision <当前修订号>]` | 纠正分流时按当前修订号提交新事实。修订需求、体验或技术方案，作废受影响的结果，保留原档案 |
 | `flow.py engineering-check <需求标识> --kind <检查项> --environment <环境> -- <命令及参数>` | 在独立副本中执行已登记的单项检查，保存退出码和原始日志 |
 | `flow.py status <需求标识>` | 输出当前状态和历史 |
 | `flow.py report <需求标识>` | 汇总当前提交、验收覆盖、未完成阶段、受阻项和下一步，附交付文件、指标、阶段历史与人工决定。`next` 同时更新 `flow/progress.md` |
@@ -257,7 +261,7 @@ PRD 中每条要求验收的条款都要有明确结果，“未验证”也要�
 
 | `revise` 目标 | 后续动作 |
 | --- | --- |
-| `requirements` | 重新进入产品准备，修改规格及适用的原型，重新独立复核。评审文件增加一行“需求修订：N”，N 为当前 `revision`。重新运行 start |
+| `requirements` | 重新准备本轮入口材料，按分流结果复核。有 PRD 时在评审文件增加一行“需求修订：N”，N 为当前 `revision`。重新运行 start |
 | `ux` | 保留已确认需求，重新设计、自检。半自动再确认设计。正式稿覆盖范围变化时加 `--design-input both\|visual\|interaction\|partial\|none`，也可更新 `--visual-source` 和 `--style` |
 | `tech` | 关键技术选择改变时保留产品与体验成果，重新提交方案和修订理由，按定级重跑挑战，避免把新方案的证据记到旧方案 |
 
@@ -299,13 +303,13 @@ Cursor 源清单列出公共、总控和团队技能目录。安装脚本先检�
 - `<需求英文名>` 概括本次改动的对象和动作，至少用两个不同的英文词，词中可以带数字，单词之间用单个短横线连接。纯数字、版本号不计入词数。例如「全产品体验精修与动效升级」用 `ux-motion-polish`，「收藏夹批量导出」用 `favorites-batch-export`。同一应用的不同需求应能从名称分辨。
 - `<需求ID>` 使用需求管理系统中的编号，只含大小写英文字母和数字。
 
-总控先根据用户原话、PRD 标题和范围选名。已知应用名时加 `--app-name`，多个别名可重复指定。例如为拾光 Lumen 的动效需求建单可运行 `flow.py prepare REQ-20261228-ux-motion-polish-003 --app-name "拾光 Lumen" --auto`。只写 `lumen` 无法说明本次改动。
+总控先根据用户原话、PRD 标题和范围选名。已知应用名时加 `--app-name`，多个别名可重复指定。例如为拾光 Lumen 的动效需求建单可运行 `flow.py prepare REQ-20261228-ux-motion-polish-003 --routing facts.json --app-name "拾光 Lumen" --auto`。只写 `lumen` 无法说明本次改动。
 
 `workspace`、`prepare`、带标识的 `preflight` 和直接 `start` 先按 [stages.json](../../delivery-flow/stages.json) 的 `id_pattern` 校验格式。日期只校验位数和数字。没有流程状态的新需求还要检查英文名。脚本排除常见占位词组合，核对仓库目录名、Gradle 项目名、Android 默认资源中的 `app_name`、根目录 `package.json` 中的名称和传入的应用名。`workspace` 在创建分支或工作树前也会检查所选基准提交中的名称。
 
 脚本只读取上述位置中不超过 1 MiB 的 UTF-8 普通文件。项目尚未初始化、名称存放在其他位置或配置无法解析时，总控从用户提供的材料中提取应用名。总控对照原始材料核实名称与需求是否相符。命名未通过时，保留日期和编号，自动改写名称后重试。
 
-已有 `flow/state.json` 的需求沿用原标识、目录和分支，状态中的标识必须与目录一致。`next` 和 `report` 会显示 PRD 首行的纯文本标题，便于识别旧需求。标题不参与路径计算，修订时也不改名。
+已有 `flow/state.json` 的需求沿用原标识、目录和分支，状态中的标识必须与目录一致。`next` 和 `report` 会显示本轮入口材料首行的纯文本标题，便于识别旧需求。标题不参与路径计算，修订时也不改名。
 
 ## 12. 实施状态
 
