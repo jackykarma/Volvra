@@ -36,7 +36,7 @@ python delivery-flow/scripts/project_tools.py graph verify --path <CLI绝对路�
 
 ## Android 测试环境中的 Artemis
 
-质量团队使用 `teams/quality/skills/volvra-device-testing/SKILL.md`。依据 [Google Artemis](https://github.com/google/artemis) 的获准提交核对系统要求。检查 Git、uv、兼容的 Python 和 ADB。仅盘点工具时不连接设备。进入测试后按 `docs/design/test-evidence.md` 用 `android_ui.py --package <包名>` 检查已在前台的测试应用。默认先选可用测试真机，再选模拟器，不询问用户。新项目没有应用时等首个需求再实测，不为此选型或搭工程。
+质量团队使用 `teams/quality/skills/volvra-device-testing/SKILL.md`。依据 [Google Artemis](https://github.com/google/artemis) 的获准提交核对系统要求。检查 Git、uv、兼容的 Python 和 ADB。仅盘点工具时不连接设备。进入测试后按 `docs/design/test-evidence.md` 用 `android_ui.py --package <包名>` 检查已在前台的测试应用。默认先选获准的测试真机，再选已有隔离模拟器，不询问用户。新项目没有应用时等首个需求再实测，不为此选型或搭工程。
 
 ```bash
 python delivery-flow/scripts/project_tools.py artemis plan

@@ -65,6 +65,14 @@ class ReportCheckTest(unittest.TestCase):
 
 
 class FeasibilityTest(unittest.TestCase):
+    def test_qa_reuses_existing_devices_even_without_a_device_preference(self):
+        for intake in ([], [{"key": "emulator", "decision": "仅用模拟器"}]):
+            with self.subTest(intake=intake):
+                result = qa.feasibility({"flags": {"has_ui": True}, "intake": intake})
+                actions = "".join(result["actions"])
+                self.assertIn("已有隔离模拟器", actions)
+                self.assertIn("质量团队不得新建、复制或重建模拟器", actions)
+
     def test_before_planning_no_prior_entry_grants_access(self):
         legacy = qa.feasibility({})
         self.assertFalse(legacy["planned"])

@@ -770,7 +770,7 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
             <li><strong>知识库放在哪里？</strong> 可用仓库内 Markdown、独立 Git 仓库、外部平台、文档站或混合方式。选择文档站后再选 VitePress、Docusaurus、MkDocs 或现有框架。接下来单独确认初始内容，可先建模板、整理资料、起草候选，或随需求积累。</li>
             <li><strong>知识库是否启用代码图谱？</strong> 数据团队先检查 code-review-graph，帮助查找调用方和评估变更影响。新项目等骨架提交后建图，已有工程按基线核对。不启用时用源码和 Git 调查。</li>
             <li><strong>已有工程有哪些限制？</strong> 接入已有工程时才核对技术栈、架构和测试框架。新项目只记录已有规范或你主动指定的约束。</li>
-            <li><strong>测试环境和 Git 怎么安排？</strong> 纯移动端优先用获准的测试真机，没有就用模拟器。Android 核对 SDK，单独询问是否配置 Artemis。iOS 核对 Xcode，Web 核对运行时和隔离浏览器。存量项目核对开发隔离方式和基准分支。新项目在摘要中展示默认设置，本地提交单独授权。</li>
+            <li><strong>测试环境和 Git 怎么安排？</strong> 纯移动端优先用获准的测试真机，允许回退时可用已有隔离模拟器。Android 核对 SDK，单独询问是否配置 Artemis。iOS 核对 Xcode，Web 核对运行时和隔离浏览器。存量项目核对开发隔离方式和基准分支。新项目在摘要中展示默认设置，本地提交单独授权。</li>
             <li><strong>本次执行到哪一步？</strong> 核对写入目录和计划执行的操作，选择执行、局部修改、仅建知识库或暂停。只建库可以跳过工程和环境问题。进度保存在 <code>workspace/project-init/wizard.json</code>。</li>
           </ol>
           <p>两项工具均可选择安装并配置、复用已有工具、仅查看指南、暂不启用或稍后配置。安装前会列出来源、版本和写入目录。图谱按仓库授权，设备操作另行确认。已接入项目可以说“请 volvra-project-init 只配置代码图谱”。<a href="../../delivery-flow/skills/volvra-project-init/references/tools.md">查看工具配置与验证步骤</a></p>
@@ -1162,7 +1162,8 @@ python $flow --root $project next $rid</code></pre>
           </details>
           <details>
             <summary>没有真机，真机测试会卡住流程吗</summary>
-            <div><p>验证期间缺真机，只影响依赖该环境的用例。允许模拟器时可先用模拟器，限真机的用例则记入<a href="#retests">遗留项台账</a>。已延期的测试要等限制解除。P0、必验条款或性能目标缺少本构建的合格证据，或<a href="#slice-plan">跨片联测</a>缺少有效的通过记录时，只能建议不放行。启动前仍要核对<a href="#test-environment">画像第八节</a>，项目要求的测试环境未通过验证会阻止启动。</p></div>
+            <div><p>验证期间，QA 可以启动和复用获准的<a href="../design/test-evidence.md#专用模拟器和现场保留">已有隔离模拟器</a>，不得新建、复制或重建模拟器。设备忙时排队。缺少合适的设备时，QA 把受影响的用例记入<a href="#retests">遗留项台账</a>，继续其他检查。限真机的用例要等真机补测，已延期的测试要等限制解除。</p>
+            <p>P0、必验条款或性能目标缺少本构建的合格证据，或<a href="#slice-plan">跨片联测</a>缺少有效的通过记录时，只能建议不放行。启动前仍要核对<a href="#test-environment">画像第八节</a>，项目要求的测试环境未通过验证会阻止启动。</p></div>
           </details>
           <details>
             <summary>想新增或修改技能，该改哪里</summary>
