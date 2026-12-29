@@ -75,7 +75,8 @@ def clarification_errors(text, previous, prd, strict):
     ids = {row[0] for row in rows}
     if len(ids) != len(rows) or "" in ids or (strict and not rows):
         errors.append("澄清清单为空，或编号为空、重复")
-    refs = set(LINK.findall(prd))
+    # 独立完整性评审发生在 PRD 之前，此时只检查清单和问答。
+    refs = set(LINK.findall(prd or ""))
     for item in sorted(refs - ids):
         errors.append(f"PRD 引用了不存在的澄清项 {item}")
     for row in rows:
@@ -90,7 +91,7 @@ def clarification_errors(text, previous, prd, strict):
         )):
             errors.append(f"澄清项 {item} 状态待处理：{status}")
         if strict and status not in ("不适用", "已替代"):
-            if item not in refs:
+            if prd is not None and item not in refs:
                 errors.append(f"PRD 缺少澄清项 {item} 的引用〔澄清 {item}〕")
             if not row[4] or not row[5]:
                 errors.append(f"澄清项 {item} 缺少结论或依据")

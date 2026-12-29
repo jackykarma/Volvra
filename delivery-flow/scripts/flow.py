@@ -60,6 +60,8 @@ import page_fidelity
 import performance_gate
 import product_records
 import requirement_name
+import requirement_coverage
+import requirement_plan
 import qa_evidence
 import capture_pool
 import android_ui
@@ -340,7 +342,7 @@ class Flow:
     def receipt_rel(self, stage, attempt):
         return f"flow/receipts/{stage}-{attempt}.json"
 
-    def check_entry(self, rid, has_ui=False, auto=False, state=None, *, flags=None):
+    def check_entry(self, rid, has_ui=False, auto=False, state=None, *, flags=None, validated=None, details=None):
         entry = self.config["entry"]
         state = state or {}
         revision = state.get("entry_revision", 0)
@@ -353,7 +355,8 @@ class Flow:
             try:
                 if state["status"] == "preparing":
                     routing.recheck(self.root, route, req=req, git=self.git)
-                errors = entry_spec.check(req, self.git, state, entry, auto, flags if flags is not None else {})
+                errors = entry_spec.check(req, self.git, state, entry, auto, flags if flags is not None else {},
+                                          validated=validated, details=details)
             except (OSError, ValueError, document_history.HistoryError) as exc:
                 return [f"入口材料核对失败：{exc}"]
             if errors or route["entry_profile"] != "full":
@@ -376,7 +379,9 @@ class Flow:
         status = re.search(r"状态\**[ \t]*[：:]\**[ \t]*([^｜|*\r\n]+)", "\n".join(prd.splitlines()[:15]))
         if not status or status.group(1).strip() not in allowed:
             errors.append(f"PRD 头部状态应为{'或'.join(allowed)}")
-        if not prd_clause_ids(section_text(prd, "9")):
+        ids = (entry_spec.clauses(req, state) if requirement_coverage.enabled(state.get("routing", {}))
+               else prd_clause_ids(section_text(prd, "9")))
+        if not ids:
             errors.append("PRD 第 9 节“验收要点”没有引用任何条款编号")
         for item, assumption in table_column(section_text(prd, "8"), "当前假设"):
             if assumption in EMPTY_CELLS:
@@ -392,7 +397,7 @@ class Flow:
         if has_ui and (not state or state.get("fidelity_version")):
             try:
                 pages = page_fidelity.entry(req, self.git, state, current, product_sources(req),
-                                            prd_clause_ids(section_text(prd, "9")),
+                                            ids,
                                             table_column(section_text(prd, "8"), "当前假设"), files)
                 if flags is not None:
                     flags["page_ids"] = pages
@@ -476,6 +481,9 @@ class Flow:
             return {}
         # 单独初始化和产品准备都只登记配置。需求入口材料齐备后才安排工程基线。
         baseline = rid is not None and not self.entry_errors(rid, has_ui, auto, routing_data=routing_data)
+        return self._setup_result(blocks, baseline)
+
+    def _setup_result(self, blocks, baseline):
         new = ["volvra-project-bootstrap"]
         if baseline:
             new.extend(["volvra-project-scaffold", "volvra-project-bootstrap"])
@@ -488,7 +496,7 @@ class Flow:
             "init": ["python", str(KB_SCRIPT), "--root", str(self.root), "init"],
         }}
 
-    def entry_errors(self, rid, has_ui, auto, *, routing_data=None):
+    def entry_errors(self, rid, has_ui, auto, *, routing_data=None, details=None):
         self.check_id(rid)
         state = self.load_state(rid) if self.state_path(rid).exists() else {}
         if state:
@@ -501,14 +509,17 @@ class Flow:
             entry_protocol.bind(state, route)
         if has_ui is None:
             has_ui = bool(state.get("routing") and state["flags"]["has_ui"])
-        return self.check_entry(rid, has_ui, auto, state)
+        return self.check_entry(rid, has_ui, auto, state, details=details)
 
-    def preflight(self, rid=None, has_ui=None, auto=False, *, routing_data=None):
+    def preflight(self, rid=None, has_ui=None, auto=False, *, routing_data=None, details=None):
         """只读检查接入条件和适用的入口材料，返回 (阻断项, 提示项)。"""
         if routing_data is not None and rid is None:
             raise FlowError("按分流事实预检须提供任务标识")
-        errors = self.entry_errors(rid, has_ui, auto, routing_data=routing_data) if rid is not None else []
+        errors = (self.entry_errors(rid, has_ui, auto, routing_data=routing_data, details=details)
+                  if rid is not None else [])
         blocks, warnings = self.project_checks()
+        if details is not None and blocks:
+            details.update(self._setup_result(blocks, rid is not None and not errors))
         return errors + blocks, warnings
 
     @serialized
@@ -668,7 +679,8 @@ class Flow:
                     flags["red_line_scope"] = True
         if not has_ui and any(v is not None for v in (visual_source, design_input, style)):
             raise FlowError("--visual-source、--design-input 和 --style 仅在 --ui 时有效")
-        errors = self.check_entry(rid, has_ui, auto, state, flags=flags)
+        validated = {}
+        errors = self.check_entry(rid, has_ui, auto, state, flags=flags, validated=validated)
         if flags.get("needs_ux_design", has_ui):
             project = project or ("existing" if existing_code else "new")
             supplied = design_input or ("visual" if visual_source == "external" else "none")
@@ -690,6 +702,11 @@ class Flow:
                 return ["缺少有效验收条款"]
             state.update(start_options=options, entry_clauses=clauses,
                          scope_inputs={"red_lines": sorted(rules), "clauses": len(clauses)})
+            if criteria := validated.get("criteria"):
+                state["entry_criteria"] = {
+                    k: {f: row[f] for f in ("blocking", "performance") if f in row}
+                    for k, row in criteria.items()}
+                event["criteria_sha256"] = change_scope.digest(state["entry_criteria"])
         self.git.ensure_branch(engineering_quality.target_branch(rid))
         if route and route.get("baseline_commit") and self.git.head_commit() != route["baseline_commit"]:
             raise FlowError("目标分支与已核对的提交不符，停止启动并保留原分支内容")
@@ -709,6 +726,12 @@ class Flow:
                 warnings.append("图谱不可用，改用源码检索。" + graph.get("reason", ""))
         self.append_history(state, {**event, "warnings": warnings})
         self.capture_baseline(state, "requirements")
+        if checked := validated.get("hashes"):
+            # 在核对和归档之间可能切换分支或有分析者交回修改。不能把两个版本交给 QA。
+            archived = state["baselines"]["requirements"]["hashes"]
+            new_sources = [p for p in archived.keys() - checked.keys() if p.startswith("sources/")]
+            if new_sources or not checked.items() <= archived.items():
+                return ["需求材料在入口核对与归档之间变化，请重读 next 或 preflight，按最新材料复核后再启动"]
         if flags.get("needs_ux_design", has_ui):
             self.capture_baseline(state, "sources")
         self.schedule_confirmation(state)
@@ -854,6 +877,12 @@ class Flow:
     def next_action(self, rid):
         state = self.load_state(rid)
         action = self.route(rid, state)
+        coverage = action.get("coverage", {})
+        if key := coverage.get("snapshot_sha256"):
+            try:
+                requirement_plan.remember(self.req_dir(rid), key, requirement_coverage.MATRIX, requirement_coverage.REVIEW)
+            except (OSError, ValueError, document_history.HistoryError) as exc:
+                coverage["snapshot_warning"] = f"无法保留本轮对照件，后续按全量复核：{exc}"
         # 只在这一次 next 内共享已核对摘要，下一次派发和正式门禁仍从磁盘读取。
         snapshot = {}
         progress = self.progress(state, action, snapshot=snapshot)
@@ -963,6 +992,8 @@ class Flow:
                 base["skills"] = ["volvra-redline-assessment", "volvra-product-analytics-design"]
             task = (entry_protocol.prepare_action(state) if "routing" in state
                     else {"owner": "volvra-product-owner"})
+            if requirement_coverage.enabled(state.get("routing", {})):
+                task["coverage"], _ = entry_spec.coverage(self.req_dir(rid), state)
             return {**base, **task, "action": "prepare", "stage": "entry",
                     "owner_skill": str(owner_skill_path(task["owner"]))}
         if state["status"] in ("running", "paused"):
@@ -1150,6 +1181,9 @@ class Flow:
 
     def inputs(self, state):
         paths = [entry_spec.path(state)]
+        if state.get("entry_criteria") and state["stage"] in (
+                "tech-design", "test-planning", "test-case-review", "verification", "product-acceptance", "release-gate"):
+            paths.append(requirement_coverage.MATRIX)
         if state.get("routing", {}).get("ui_scope") == "reuse":
             paths.extend([page_fidelity.INTENT, page_fidelity.CONTRACT, *state["flags"].get("page_refs", [])])
             if state["flags"].get("motion_ids"):
@@ -1768,6 +1802,7 @@ class Flow:
                     if gate == "release" and receipt["verdict"] == "pass":
                         flow_reconcile.check_release(state)
                         performance_gate.check_release(req, state, evidence)
+                        qa_evidence.check_required_criteria(state, evidence)
                         scopes = flow_policy.release_gaps(state, evidence)
                         if scopes:
                             raise ValueError(f"测试仍在延期或缺少本构建真机通过证据 {scopes}，不能放行")
@@ -2246,7 +2281,7 @@ class Flow:
         elif target == "requirements":
             if route:
                 state["flags"] = entry_protocol.flags(state["routing"])
-                for key in ("entry_clauses", "start_options", "scope_inputs"):
+                for key in ("entry_clauses", "entry_criteria", "start_options", "scope_inputs"):
                     state.pop(key, None)
                 # 同类任务升档仍须核对导致升档的首个提交，不能把它变成新的起点。
                 if updated and (route["kind"] != updated["kind"] or updated["kind"] == "bug"):
@@ -2558,9 +2593,9 @@ def dispatch(flow, args):
             validate_base=lambda commit: requirement_name.check_base(flow.git, commit, rid)))
         return 0
     if args.command == "preflight":
-        errors, warnings = flow.preflight(rid, args.ui, args.auto, routing_data=routing_data)
-        print_json({"ok": not errors, "errors": errors, "warnings": warnings,
-                    **(flow.project_setup(rid, args.ui, args.auto, routing_data=routing_data) if errors else {})})
+        details = {}
+        errors, warnings = flow.preflight(rid, args.ui, args.auto, routing_data=routing_data, details=details)
+        print_json({"ok": not errors, "errors": errors, "warnings": warnings, **details})
         return 0 if not errors else 1
     if args.command == "prepare":
         flow.prepare(rid, args.auto, routing_data=routing_data, budget_minutes=args.budget_minutes)

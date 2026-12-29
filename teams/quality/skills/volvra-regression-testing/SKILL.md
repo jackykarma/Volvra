@@ -52,7 +52,7 @@ description: 回归测试。根据实际 diff 而不是改动说明，沿调用�
 
 从用例库中选出对应用例。缺少用例时按 `volvra-test-case-design` 补写。已固定的计划须交总控重新规划，不自行增删或降低取证要求。
 
-收到 `delivery.test_batches` 时，按 `docs/design/incremental-delivery.md` 第 4 节核对待测范围。冒烟、P0、红线、技术决策、高风险模块、未关闭缺陷和项目库中的防回归用例须在当前构建实测。涉及同一入口或动效时检查关联用例。遵守用户的测试限制，无法执行时写明未验证原因。
+收到 `delivery.test_batches` 时，按 `docs/design/incremental-delivery.md` 第 4 节核对待测范围。冒烟、P0、性能、红线、技术决策、高风险模块、未关闭缺陷和项目库中的防回归用例须在当前构建实测。收到 `requirement-coverage.json` 时，按 `criteria` 中的条款号核对 `blocking: true` 的全部关联用例，换构建后逐一重测。涉及同一入口或动效时检查关联用例。遵守用户的测试限制，无法执行时写明未验证原因。
 
 逐项核对测试策略中的 P0 依据及对应用户后果。定级有误时交回规划和独立评审，不能直接降级、删掉必测项或用其他用例的成功代替。
 

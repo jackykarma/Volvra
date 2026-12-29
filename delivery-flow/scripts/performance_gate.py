@@ -15,21 +15,27 @@ def _number(value):
     return type(value) is int or type(value) is float and math.isfinite(value)
 
 
-def criterion(case, body, files):
-    lines = re.findall(r"^-[ \t]*性能[：:][ \t]*(.*)$", body, re.M)
-    if not lines:
-        return None
-    try:
-        spec = json.loads(lines[0])
-    except ValueError:
-        raise ValueError(f"{case} 性能条件须为单行 JSON，见 docs/design/routing-facts.md") from None
-    if (len(lines) != 1 or not isinstance(spec, dict)
+def validate_spec(label, spec):
+    """入口条款和测试用例共用同一套测量条件。"""
+    if (not isinstance(spec, dict)
             or set(spec) != {"metric", "unit", "op", "target", "environment", "samples"}
             or not all(meaningful(spec[k]) for k in ("metric", "unit"))
             or not isinstance(spec["op"], str) or spec["op"] not in OPS or not _number(spec["target"])
             or type(spec["samples"]) is not int or spec["samples"] < 1
             or spec["environment"] not in ("physical", "emulator", "host")):
-        raise ValueError(f"{case} 请核对性能指标、单位、比较符、目标值、环境和测量次数")
+        raise ValueError(f"{label} 请核对性能指标、单位、比较符、目标值、环境和测量次数")
+
+
+def criterion(case, body, files):
+    lines = re.findall(r"^-[ \t]*性能[：:][ \t]*(.*)$", body, re.M)
+    if not lines:
+        return None
+    try:
+        line, = lines
+        spec = json.loads(line)
+    except ValueError:
+        raise ValueError(f"{case} 性能条件须为单行 JSON，见 docs/design/routing-facts.md") from None
+    validate_spec(case, spec)
     if "readback" not in files:
         raise ValueError(f"{case} 性能用例需要回读，按实际情况选择 data、api 或 device 取证")
     return spec

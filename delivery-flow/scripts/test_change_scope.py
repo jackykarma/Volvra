@@ -46,6 +46,13 @@ class ScopeTest(FlowCase):
         self.assertEqual(result["pages"], ["P01"])
         self.assertEqual(result["motion"], ["M01"])
 
+    def test_mandatory_clause_must_be_measured_again_on_a_new_build(self):
+        self.cases[-1]["page_id"] = "P01"
+        self.s["entry_criteria"] = {"4.1.1": {"blocking": True}}
+        result = scope.calculate(self.s, Diff("src/star/Button.kt"), C1, C2)
+        self.assertEqual(result["cases"], [])
+        self.assertEqual(result["pages"], [])
+
     def test_gallery_readers_do_not_propagate_unrelated_writes_or_test_edits(self):
         test = "app/src/androidTest/java/gallery/GalleryChecks.java"
         modules = {

@@ -80,7 +80,18 @@ python $flow next $rid
 
 确认 `action=new`、`missing_sources=[]` 才执行 `prepare`。默认半自动，明确要求全自动时在 `prepare` 加 `--auto`。依据 `next.routing.required` 和[入口材料](entry-materials.md)准备变更单、原意和页面约定，完成后运行 `python $flow start $rid --ui --existing-code`。无界面改用 `--no-ui`。只有 `ui_scope=design` 才传设计输入和风格。
 
-若已有全部材料，可以用 `python $flow preflight $rid --routing help.json` 只读核对。首次直接 `start` 同样要带 `--routing`。已准备的单据沿用保存的事实和模式。旧单按 `next` 继续，无需补填入口字段。发现新事实时重读 `next`，按返回的 `target` 修订。更新入口时用当前修订号替换示例中的 `0`。
+未运行 `prepare` 时也可用 `python $flow preflight $rid --routing help.json` 只读核对，首次直接 `start` 同样要带 `--routing`。上面的文案变更和独立 Bug 不检查需求覆盖情况。
+
+若另一项新需求分流为 `brief` 或 `full`，带编号预检会返回 [`coverage`](requirement-coverage.md)。例如，假设已把新增水印的单项事实存入 `watermark.json`，原件已放入新需求目录，可执行以下命令。
+
+```powershell
+$watermark = "REQ-20261229-export-watermark-2"
+python $flow preflight $watermark --routing watermark.json
+```
+
+材料不足时，按 `coverage` 中的 `step`、`skill` 和 `reason` 处理首个缺口，沿用本步派发的输入和摘要。未建单时重跑带事实文件的预检，建单后改读 `next`。`ready` 只表示覆盖检查通过，其余入口要求仍然有效。
+
+已准备的单据沿用保存的事实和模式。旧单按 `next` 继续，无需补填入口字段。发现新事实时重读 `next`，按返回的 `target` 修订。更新入口时用当前修订号替换示例中的 `0`。
 
 ```powershell
 python $flow revise $rid requirements --routing revised.json --revision 0 --reason "另一个模块也在使用同一标题"
@@ -89,6 +100,8 @@ python $flow revise $rid requirements --routing revised.json --revision 0 --reas
 `--routing` 只接收一项事实。使用预览结果时取 `routing.facts`，保留已有 `related`。不能提交整份预览、手填等级、跳过阶段或借事实文件修改授权。
 
 ## 事实字段
+
+只提交核实的事实。新建简版和完整规格的 `coverage.strategy` 由脚本推导，不能在事实文件中指定。原件相同但模块、风险、基准提交或其他分流事实变化时，也要按[需求覆盖检查](requirement-coverage.md)重新核对。直接从预检启动时，沿用预检时的完整事实文件。
 
 文本写单行脱敏摘要，列表内不重复。使用 JSON 布尔值。每项先核对来源，不把下列例子当作默认值。
 
@@ -133,7 +146,9 @@ python $flow revise $rid requirements --routing revised.json --revision 0 --reas
 
 `ready` 表示可以开始测量，`blocked` 说明已确认的障碍，未核实时用 `unknown`。不填时按 `unknown` 提醒。总控在 `triage` 和 `next` 的 `routing.performance.advice` 看到入口提示。入口记录不授予操作权限，也不裁定是否达标。验证阶段按当前设备、[测试限制](flow-intake.md)和实际记录判断，障碍解除后可在本轮补测。
 
-**在用例评审前固定验收条件。** QA 在 `quality/test-cases.md` 的对应 `### TC-...` 下补一行，继续使用原有追溯和取证字段。不同指标、环境或要单独判定的样本组分开编号。示例中的次数只适用于本例。
+**确定性能目标。** 启用需求覆盖检查时，产品在写规格前把量化目标写入 `requirement-coverage.json` 对应条款的 `performance`，关联性能澄清项并列为必验。发现漏报性能目标，先修订分流。目标缺依据时回到澄清，不能用测量条件的 `blocked` 或 `unknown` 代替目标。
+
+**在用例评审前核对验收条件。** 矩阵中的每条性能承诺至少要有一条关联用例，性能字段必须与已审标准一致。QA 在 `quality/test-cases.md` 的对应 `### TC-...` 下补一行，继续使用原有追溯和取证字段。不同指标、环境或要单独判定的样本组分开编号。示例中的次数只适用于本例。
 
 ```markdown
 - 性能：{"metric":"首屏全部可点","unit":"ms","op":"<=","target":500,"environment":"physical","samples":3}
@@ -165,7 +180,7 @@ python $flow revise $rid requirements --routing revised.json --revision 0 --reas
 
 `expected` 和 `actual` 沿用原回读断言。本例表示目标画面可点击且打开正确内容。脚本需核对两版使用相同的测试环境、计时方法和样本，在日志中保留逐次观测依据。新项目没有旧版时可省去 `baseline_build` 和 `baseline`。独立评审检查计时代码、样本和日志，脚本校验只覆盖执行记录、构建、设备类型和数值，不判断业务起止事件是否选对。
 
-**无法计时或不达标时。** 有一项候选值超限即记失败，重试不能抹掉失败。不能测量、数据缺项或条件不符时保留缺口，无法执行的用例登记 `unverified`，继续无关功能检查。尚未确定量化目标时也可准备功能验证。规划中没有性能用例、沿用旧版结果、手工导入通过或没有当前构建合格实测时，均不能给出放行或有条件放行建议。可以交付明确标注“性能未验证”的功能调试包，按实际证据提交不放行结论。总控不为缺设备反复派修。旧任务未保存 `routing.performance` 时不追补这套格式。
+**无法计时或不达标时。** 有一项候选值超限即记失败，重试不能抹掉失败。不能测量、数据缺项或条件不符时保留缺口，无法执行的用例登记 `unverified`，继续无关功能检查。未启用需求覆盖检查的任务，尚未确定量化目标时仍可先准备功能验证。规划中没有性能用例、沿用旧版结果、手工导入通过或没有当前构建合格实测时，均不能给出放行或有条件放行建议。可以交付明确标注“性能未验证”的功能调试包，按实际证据提交不放行结论。总控不为缺设备反复派修。旧任务未保存 `routing.performance` 时不追补这套格式。
 
 ## 修订与复核
 

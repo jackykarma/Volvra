@@ -197,8 +197,10 @@ def _unaffected(state, touched, reasons, *, candidates=None):
     for bug in qa.get("defects", {}).values():
         if bug["status"] != "closed":
             safe_cases.difference_update(bug.get("cases", []))
+    mandatory = {k for k, v in state.get("entry_criteria", {}).items() if v["blocking"]}
     for c in cases:
         if (c.get("priority") == "P0" or c.get("red_lines") or c.get("decisions") or "performance" in c
+                or (candidates is None and mandatory.intersection(c.get("clauses", ())))
                 or flow_policy.restriction(state, c["id"])):
             safe_cases.discard(c["id"])
     # 同一入口或动效的任一关联用例变化，整组重新核对。

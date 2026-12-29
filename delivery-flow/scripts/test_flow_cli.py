@@ -8,6 +8,7 @@ from test_flow import (C1, DECISION, DEFECT, ENGINEERING_PLAN, FIX, GUARDS, HAPP
                        UPDATE, FlowCase, flow, profile_text)
 from test_modes import UX
 from test_routed_flow import facts
+from test_requirement_coverage import write_coverage
 import test_page_samples
 
 
@@ -85,6 +86,7 @@ class FlowCliTest(FlowCase):
             prepared = project / "workspace" / RID
             for name in ("prd.md", "volvra-prd-review.md"):
                 (prepared / name).write_bytes((self.req / name).read_bytes())
+            write_coverage(prepared, flow.load_json(prepared / "flow/state.json")["routing"])
             self.assertEqual(request("preflight", "--ui", code=1)["project_setup"]["new_phase"], "configuration")
             self.assertEqual(request("preflight", code=1)["project_setup"]["new_phase"], "baseline")
             blocked = request("start", "--no-ui", code=1)
@@ -133,6 +135,8 @@ class FlowCliTest(FlowCase):
                   "test: 更新测试稿件\n\n修改点：\n- 保存测试用正式稿")
         self.run_command(*commit)
         oid = self.run_command("git", "rev-parse", "HEAD:" + relative)
+        self.write("sources/request.md", test_page_samples.PAGE["quote"])
+        write_coverage(self.req, flow.routing.build(self.root, facts(ui="design", existing=False), req=self.req))
         self.cli("start", "--auto", "--ui", "--design-input", "visual")
         record, = self.cli("history", "--path", rel)
         self.assertEqual(self.state()["documents"]["objects"][record["files"][rel]], oid)
@@ -154,6 +158,7 @@ class FlowCliTest(FlowCase):
         self.cli("prepare", "--auto")
         self.write_prototype()
         self.write("prd.md", PRD.replace("已确认", "AI 已确认"))
+        write_coverage(self.req, self.state()["routing"])
         action = self.cli("start", "--ui")["next"]
         for stage in self.flow.order:
             self.assertEqual((action["mode"], action["stage"]), ("auto", stage))
@@ -221,6 +226,7 @@ class FlowCliTest(FlowCase):
         self.init_project()
         self.write_prototype()
         self.cli("prepare")
+        write_coverage(self.req, self.state()["routing"])
         self.assertEqual(self.cli("start", "--ui")["next"]["pause"]["kind"], "requirements")
         answer = self.root / "答复.txt"
         for kind, text in (("requirements", "确认需求"), ("style", "自由发挥")):

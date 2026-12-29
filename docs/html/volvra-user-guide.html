@@ -20,7 +20,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Volvra 9.0.0 使用指南</title>
+<title>Volvra 10.0.0 使用指南</title>
 <style>
   :root {
     --bg: #F5F6F8;
@@ -203,7 +203,7 @@
   .toc .sub { padding-left: 28px; font-size: 13px; }
   .toc li { margin: 0; }
 
-  section, h3[id], .track { scroll-margin-top: 80px; }
+  section, h3[id], h4[id], .track { scroll-margin-top: 80px; }
   section + section { margin-top: 72px; }
 
   h2 {
@@ -214,6 +214,7 @@
     font-weight: 750;
   }
   h3 { margin: 36px 0 12px; font-size: 18px; line-height: 1.45; font-weight: 650; }
+  h4 { margin: 24px 0 10px; font-size: 16px; line-height: 1.5; font-weight: 650; }
   p { margin: 0 0 16px; }
   ul, ol { margin: 0 0 18px; padding-left: 22px; }
   li { margin-bottom: 8px; }
@@ -481,7 +482,7 @@
         <i style="background:var(--product)"></i><i style="background:var(--ux)"></i><i style="background:var(--eng)"></i><i style="background:var(--qa)"></i>
       </span>
       Volvra
-      <span class="brand-ver">9.0.0 使用指南</span>
+      <span class="brand-ver">10.0.0 使用指南</span>
     </div>
     <nav class="topnav" aria-label="主要章节">
       <a href="#install">安装</a>
@@ -506,10 +507,10 @@
         把需求、规格或故障现象交给 <code>volvra-flow-owner</code>。总控先查在办任务和原有承诺，再安排产品、体验、工程、质量和知识团队协作。你也可以<a href="#roles">单独委托一个团队</a>调查或设计。
       </p>
       <p>首次使用时，先<a href="#install">安装插件</a>，再<a href="#setup">接入项目</a>。已接入的项目可以直接做<a href="#preflight">启动前检查</a>。</p>
-      <p>从旧版升级时，请先看<a href="../../CHANGELOG.md">9.0.0 升级说明</a>。整单预算和性能实测要求适用于新建任务，在途任务沿用原协议。</p>
+      <p>10.0.0 为新建的简版和完整规格增加了<a href="#clarification">需求覆盖检查</a>。在途任务沿用建单时的协议，无需补录。自定义调度器的适配要求见<a href="../../CHANGELOG.md">升级说明</a>。</p>
       <ul class="hero-facts">
         <li><b>5 + 1</b>团队 Owner 与总控</li>
-        <li><b>72</b>项团队专业技能</li>
+        <li><b>76</b>项团队专业技能</li>
         <li><b>18</b>个阶段定义，按需执行</li>
         <li><b>2</b>个插件安装目标</li>
       </ul>
@@ -666,7 +667,7 @@
           </svg>
         </div>
         <figcaption class="track-note">
-          图中合并了相邻步骤。虚线框按条件执行，复用界面跳过新设计，仍须走查。标准级和完整级方案由工程与质量独立评审同一版，收齐意见后集中修改。红色虚线标出主要退回路径。产品验收或质量交付验收打回时，先由 QA 在同一构建复核。<a href="#bug">独立 Bug 从原版复现开始</a>。
+          图中合并了相邻步骤。新单写简版或完整规格前，产品团队<a href="#clarification">并行分析、集中澄清，再独立查漏</a>。虚线框按条件执行，复用界面跳过新设计，仍须走查。标准级和完整级方案由工程与质量独立评审同一版，收齐意见后集中修改。红色虚线标出主要退回路径。产品验收或质量交付验收打回时，先由 QA 在同一构建复核。<a href="#bug">独立 Bug 从原版复现开始</a>。
         </figcaption>
       </figure>
     </div>
@@ -874,8 +875,8 @@ python $flow --root $project preflight</code></pre>
             <div class="role" style="--c:var(--product);--t:var(--product-tint)">
               <div class="role-name">产品设计<span class="role-id">volvra-product-owner</span></div>
               <div>
-                <p>核实目标和影响范围，按分流结果准备变更单、简版或完整规格。需要设计时同步交付产品原型。提测后，产品团队会按本版承诺和用户实际任务验收。</p>
-                <div class="skills"><span>需求分析</span><span>需求澄清</span><span>方案发散</span><span>价值评估</span><span>影响分析</span><span>H5 原型</span><span>PRD 编写</span><span>PRD 评审</span><span>变更评估</span><span>决策简报</span><span>产品验收</span><span>产品现状还原</span><span>另 3 项</span></div>
+                <p>核实目标和影响范围，按分流结果准备变更单、简版或完整规格。新单并行查证，合并重复问题并逐条确定验收标准。独立查漏通过后写规格，再独立评审成稿。需要设计时同步交付产品原型。提测后，产品团队会按本版承诺和用户实际任务验收。</p>
+                <div class="skills"><span>需求分析</span><span>独立需求挑战</span><span>需求澄清</span><span>非功能需求分析</span><span>制定验收标准</span><span>需求完整性评审</span><span>方案发散</span><span>价值评估</span><span>影响分析</span><span>H5 原型</span><span>PRD 编写</span><span>PRD 评审</span><span>变更评估</span><span>决策简报</span><span>产品验收</span><span>产品现状还原</span><span>另 3 项</span></div>
               </div>
             </div>
             <div class="role" style="--c:var(--ux);--t:var(--ux-tint)">
@@ -922,7 +923,7 @@ python $flow --root $project preflight</code></pre>
           </div>
           <div class="prompt" style="--c:var(--product)">
             <div class="prompt-who">产品设计</div>
-            <div class="prompt-text">请 volvra-product-owner 帮我澄清“回收站 30 天自动清理”这个需求，补齐边界条件后写 PRD，再做一次评审。</div>
+            <div class="prompt-text">请 volvra-product-owner 帮我澄清“回收站 30 天自动清理”。并行核实起算点、恢复时点和原件保护规则。已有依据的不用再问我。逐条写出验收标准，独立查漏后写 PRD，再评审成稿。</div>
           </div>
           <div class="prompt" style="--c:var(--eng)">
             <div class="prompt-who">产品化工程</div>
@@ -952,7 +953,19 @@ python $flow --root $project preflight</code></pre>
               </tbody>
             </table>
           </div>
-          <p>以 <code>next</code> 返回的 <code>routing.required</code> 为准。简版和完整版都交 <code>prd-review.md</code>，本轮独立评审须为“可交付”或“修改后交付”。短格式在“验收要点”列出编号和可观察结果。完整规格在第 9 节引用条款，第 8 节待决项交代当前假设。发现共享调用方或漏判风险时，先复核分流，再继续。</p>
+          <h4 id="clarification">写 PRD 前，哪些问题需要你回答？</h4>
+          <p>新建的简版和完整规格需求（<code>brief</code>、<code>full</code>）在准备时检查需求覆盖情况。即使你提供了现成规格，或本次没有界面改动，也要检查。微小变更、独立 Bug 和旧单沿用原流程。</p>
+          <ol>
+            <li>产品团队并行核对原话、存量影响和非功能要求。独立挑战者同时从原件和项目事实找反例。团队收齐结果，合并重复问题。新项目没有旧代码，就不做存量分析。</li>
+            <li>团队逐项核对八个需求维度、九类异常和 17 类非功能需求。这 34 项里，能从材料查到的直接记出处，不适用的说明理由。半自动只问会改变范围、行为或验收结果的未决事项。全自动只在授权内作可撤回的假设，记录依据、风险和验证方法。关键冲突或越权事项交总控处理。</li>
+            <li>产品为每项承诺写明正常、边界和异常结果。独立评审者发现遗漏就退回补证或追问。通过后，作者直接沿用已审的验收条款写 PRD。成稿仍须独立评审，不增加你的确认次数。</li>
+          </ol>
+          <p>半自动可以一起问你有权决定且互不影响的问题。例如，导出范围已定，文件重名怎么处理、空白字段如何显示，可以一次问清。若你只回答了前一项，后一项仍待确认。涉及授权、不可逆后果、关键冲突或会改变后续选项的问题，单独确认。</p>
+          <p>以“回收站 30 天自动清理”为例。若已明确从移入时起算，团队就不再问起算点。清理任务列出过期照片后，你在删除前恢复了一张。任务还要删它吗？现有规则没说清时，半自动会追问这一点。假设你要求保留，验收时就要检查清理后能否打开这张照片。</p>
+          <p>总控按需求风险选择<a href="volvra-architecture.html#coverage-strategy">评审方式</a>，你不需要手动指定。部分简单的局部改动可由同一位独立评审者先封存原意、检查需求完整性，等作者写完规格后再评审成稿。两次结论分别记录。涉及数据安全等风险时由不同评审者分别核对。</p>
+          <p>你可以在 <code>requirement-clarification.md</code> 查答复和依据，在 <code>requirement-coverage.json</code> 查每条承诺的验收标准。准备期间只改局部验收场景时，脚本会对照已审版本，符合条件就<a href="volvra-architecture.html#coverage-scope">只复核改动及关联项</a>。来源、范围或风险变化，或依赖不清时，全量复核。脚本始终检查全部条款。启动后要改承诺，先做需求修订。<a href="../design/requirement-coverage.md">查看派发步骤和退回条件</a></p>
+          <h4>核对规格与界面材料</h4>
+          <p>总控按 <code>next</code> 返回的 <code>coverage.step</code> 处理当前缺口，按 <code>routing.required</code> 准备材料。简版和完整版都交 <code>prd-review.md</code>，本轮独立评审须为“可交付”或“修改后交付”。启用覆盖检查时，简版的“验收要点”和完整版的第 9 节须沿用评审通过的条款号、预期原文和澄清引用。完整规格第 8 节的待决项要交代当前假设。发现共享调用方或漏判风险时，先复核分流，再继续。</p>
           <p>原件保存在需求目录的 <code>sources/</code>，正式稿和风格参考分别放 <code>sources/design/</code>、<code>sources/reference/</code>。后续只改工作副本。界面范围另按 <code>ui_scope</code> 判断。</p>
           <ul>
             <li><strong>无界面 <code>none</code></strong> 不交原型和页面材料，也不走体验设计或走查。验收从实际调用方核对结果。</li>
@@ -1007,7 +1020,7 @@ python $flow --root $project preflight</code></pre>
           </ul>
 
           <h3>5. 查看准出建议与经验候选</h3>
-          <p>在需求目录查看产品验收 <code>acceptance.md</code>、测试记录 <code>quality/evidence/index.html</code> 和准出报告 <code>quality/volvra-release-gate.md</code>。准出结论有“建议放行”“建议有条件放行”“建议不放行”三种。受限测试原件只供授权人员查阅。</p>
+          <p>在需求目录查看产品验收 <code>acceptance.md</code>、测试记录 <code>quality/evidence/index.html</code> 和准出报告 <code>quality/volvra-release-gate.md</code>。准出结论有“建议放行”“建议有条件放行”“建议不放行”三种。启用需求覆盖检查后，必验条款的关联用例缺少当前构建的通过证据时，只能建议不放行。受限测试原件只供授权人员查阅。</p>
           <p>即使建议不放行，准出回执通过校验后仍进入 <code>knowledge-capture</code>。数据团队交付 <code>knowledge/candidates.md</code>，没有候选也写明原因。沉淀通过后，状态变为 <code>awaiting-decision</code>。是否发布、合入主干和采纳知识候选分别由相应负责人决定。</p>
         </section>
 
@@ -1081,7 +1094,7 @@ python $flow --root $project preflight</code></pre>
           </details>
           <details>
             <summary>启动时入口门禁报错</summary>
-            <div><p>先看 <code>errors</code>。新项目只完成配置时，先按 <code>next</code> 准备本单材料，再带编号预检，等 <code>new_phase=baseline</code> 后验证骨架。已有项目先核对画像与测试环境。复查<a href="#entry">入口材料</a>时沿用原分流，新单直接启动须传单项事实。复用界面要加 <code>--ui</code>，不要另传视觉稿来源。</p></div>
+            <div><p>先看 <code>errors</code>。新项目只完成配置时，先按 <code>next</code> 准备本单材料，再带编号预检，等 <code>new_phase=baseline</code> 后验证骨架。已有项目先核对画像与测试环境。复查<a href="#entry">入口材料</a>时沿用原分流。若<a href="#clarification">需求覆盖检查</a>提示摘要过期，用 <code>next</code> 查看退回步骤，更新材料并复核。新单直接启动须传单项事实。复用界面要加 <code>--ui</code>，不要另传视觉稿来源。</p></div>
           </details>
           <details>
             <summary>没有真机，真机测试会卡住流程吗</summary>

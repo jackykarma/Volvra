@@ -11,6 +11,8 @@ import flow_intake
 from flow_git import GitOps
 from quality_gates import meaningful
 import red_lines
+import requirement_coverage
+import requirement_plan
 
 
 POLICY_VERSION = 1
@@ -148,7 +150,8 @@ def _route(data):
         level, reason = "small", "独立可撤回的一处调整，无新增交互、规则或共享影响"
     else:
         level, reason = "local", "范围已限定在单一模块，需要核对局部规则与异常"
-    route = {"policy_version": POLICY_VERSION, "kind": kind, "facts": deepcopy(data),
+    route = {"policy_version": POLICY_VERSION, "coverage_version": requirement_plan.VERSION, "kind": kind,
+             "facts": deepcopy(data),
              "modules": data["modules"].copy(), "pages": data["pages"].copy(),
              "existing_code": data["existing_code"], "ui_scope": data["ui_scope"],
              "red_lines": sorted(risk["applicable"]), "project_red_lines": sorted(risk.get("project", [])),
@@ -165,6 +168,8 @@ def _apply(route, level, reason):
     profile = "defect" if defect else PROFILE[level]
     ui = route["ui_scope"]
     required = {"change": ["change.md"], "defect": ["bug.md"]}.get(profile, ["prd.md", "prd-review.md"])
+    if route.get("coverage_version") and profile in ("brief", "full"):
+        required.extend(requirement_coverage.FILES)
     omitted = {}
     if profile == "change":
         omitted["prd-review"] = "独立用例评审同时核对原话与变更单"

@@ -23,8 +23,8 @@
     { "id": "match", "lane": "flow", "type": "backend", "label": "匹配在途任务", "sublabel": "核对编号、分支和范围" },
     { "id": "continue", "lane": "flow", "type": "database", "label": "沿用原单", "sublabel": "按原进度修复或修订", "explanation": "读取当前派发。原承诺内的偏差交质量核实。要改变原承诺时按影响修订，保留现有暂停和授权。" },
     { "id": "compare", "lane": "flow", "type": "security", "label": "对照已有承诺", "sublabel": "比较实际与期望行为", "explanation": "已确认造成数据丢失等伤害时，即使规格没有写明也按缺陷处理。混合输入拆成可独立验收的事项，逐项判断。" },
-    { "id": "grade", "lane": "product", "type": "backend", "label": "判定影响范围", "sublabel": "核对波及范围和风险" },
-    { "id": "spec", "lane": "product", "type": "frontend", "label": "准备需求材料", "sublabel": "按级别和界面变化裁剪", "explanation": "微小改动写变更单，局部改动写简版规格，其余写完整规格。新增交互要有原型和设计。" },
+    { "id": "grade", "lane": "product", "type": "backend", "label": "判定影响范围", "sublabel": "核对波及范围和风险", "detail": "有可信基线且只改局部验收条件时，按总控派发的范围复核改动及关联条款。范围变化或影响不明时全面复核。门禁每次都查全部适用要求。" },
+    { "id": "spec", "lane": "product", "type": "frontend", "label": "准备需求材料", "sublabel": "按风险安排独立评审", "detail": "微小改动写变更单。简版与完整规格都核对 34 项，漏项退回补问。完整性评审通过后写规格，再独立评审。仅简单需求可由同一名独立评审者先封存原意，再依次评审完整性和规格，分别给出结论。新增交互要有原型和设计。" },
     { "id": "implement", "lane": "product", "type": "backend", "label": "开发与验收", "sublabel": "工程实现，质量独立验证", "explanation": "先通过适用的产品确认、技术设计和用例评审。实现后按实际影响评审、提测、验证和评估准出。" },
     { "id": "repro", "lane": "defect", "type": "backend", "label": "核实原版问题", "sublabel": "隔离复现并核对证据", "detail": "QA 在维护基线上核实原始偏差。证据不足时保留调查缺口。已修复或确认没有产品缺陷且无未决问题时，以 no-change 结束。" },
     { "id": "register", "lane": "defect", "type": "database", "label": "登记缺陷", "sublabel": "绑定原构建和回归用例", "explanation": "质量团队按后果定级，工程核对修复风险。正式登记前完成方案与用例的适用评审。" },
@@ -53,6 +53,7 @@
   ],
   "cards": [
     { "dot": "cyan", "title": "混合输入", "items": ["把修复和新增行为分开验收。保留关联与依赖，一次只执行一单。"] },
-    { "dot": "amber", "title": "影响扩大", "items": ["发现共享写入或红线时重新评估，补齐缺失的检查后再继续。"] }
+    { "dot": "violet", "title": "简版与完整规格", "items": ["需求分析与独立挑战可并行。产品团队合并问题，给每条承诺写验收标准。"] },
+    { "dot": "amber", "title": "影响扩大", "items": ["发现共享写入、性能目标或红线时重新评估，补齐缺失的检查后再继续。"] }
   ]
 }

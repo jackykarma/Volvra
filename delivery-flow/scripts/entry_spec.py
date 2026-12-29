@@ -8,6 +8,8 @@ import product_records
 import quality_gates
 import receipt_protocol
 import red_lines
+import requirement_coverage
+import requirement_plan
 
 
 PRIMARY = {"change": "change.md", "brief": "prd.md", "full": "prd.md", "defect": "bug.md"}
@@ -47,6 +49,10 @@ def paths(req, state, entry):
     files = (product_records.paths(req, entry) if route["entry_profile"] in ("brief", "full")
              else [path(state)])
     files.extend(_sources(req, ui))
+    if requirement_coverage.enabled(route):
+        files.extend(requirement_coverage.FILES)
+        if base := state.get("flags", {}).get("coverage_base"):
+            files.append(requirement_plan.base_path(base))
     if ui != "none":
         files.append(page_fidelity.INTENT)
     if ui == "design":
@@ -70,7 +76,9 @@ def _read(req, name):
     return text
 
 
-def _clauses(text, profile):
+def _clauses(text, profile, *, covered=False):
+    if covered:
+        return list(requirement_coverage.assertions(text, profile))
     if profile == "full":
         ids = product_records.prd_clause_ids(product_records.section_text(text, "9"))
         if not ids:
@@ -99,7 +107,8 @@ def _clauses(text, profile):
 
 
 def clauses(req, state):
-    return _clauses(_read(req, path(state)), state["routing"]["entry_profile"])
+    route = state["routing"]
+    return _clauses(_read(req, path(state)), route["entry_profile"], covered=requirement_coverage.enabled(route))
 
 
 def _rules(text, route):
@@ -122,7 +131,7 @@ def rules(req, state):
 
 def _brief_review(req, git, state, entry, files, text):
     rule = entry["prd_review"]
-    file = rule["file"]
+    file = rule["file"] if rule["file"] in files else product_records.ALIASES[rule["file"]]
     review = _read(req, file)
     errors = product_records.check(req, git, state, files, text, review)
     if errors:
@@ -172,13 +181,30 @@ def _pages(req, git, state, entry, flags, text, ids, review, files):
         raise ValueError("原意清单的页面与分流范围不一致，请复核并修订")
 
 
-def check(req, git, state, entry, auto, flags):
+def coverage(req, state, *, verified=None):
+    route = state["routing"]
+    return requirement_coverage.inspect(req, route, state.get("entry_revision", 0),
+                                        _sources(req, route["ui_scope"]), verified=verified)
+
+
+def check(req, git, state, entry, auto, flags, *, validated=None, details=None):
     route = state["routing"]
     profile = route["entry_profile"]
     try:
+        if requirement_coverage.enabled(route):
+            hashes = {} if validated is not None else None
+            task, checked = coverage(req, state, verified=hashes)
+            if details is not None:
+                details["coverage"] = task
+            if checked is None:
+                raise ValueError(f"需求澄清 {task['step']}：{task['reason']}，见 {task['guide']}")
+            if task.get("review_scope", {}).get("mode") == "incremental":
+                flags["coverage_base"] = task["review_scope"]["base_sha256"]
+            if validated is not None:
+                validated.update(criteria=checked, hashes=hashes)
         name = path(state)
         text = _read(req, name)
-        ids = _clauses(text, profile)
+        ids = _clauses(text, profile, covered=requirement_coverage.enabled(route))
         _rules(text, route)
         files = paths(req, state, entry)
         review = None

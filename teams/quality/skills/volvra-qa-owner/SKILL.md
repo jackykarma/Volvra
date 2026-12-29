@@ -19,6 +19,8 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 
 收到 `routing` 时按 `docs/design/entry-materials.md` 核对 `entry_profile` 和本轮有效条款 `entry_clauses`。测试规划、独立评审、验证及准出共用这些条款。没有 `routing` 的在途任务沿用原约定。
 
+收到 `requirement-coverage.json` 时，按条款号查 `criteria`，把产品确认的场景和证据要求交给用例设计者。独立评审者逐条检查用例能否发现违反承诺的实现。性能条款须有追溯该编号且测量条件一致的用例。`blocking: true` 的条款必须在当前构建验证，任何关联用例缺证、未验证、失败或不稳定，都只能建议不放行。
+
 - `defect` 的 `prepare` 由 QA 核对报告来源、目标版本、现象和原承诺，写 `bug.md`。旧界面由总控协调产品和体验团队补齐依据。进入 `bug-reproduce` 后在独立上下文按 `docs/design/bug-reproduction.md` 核验原版，提交 `quality/reproduction.md` 和 `reproduction`。此时不填 `blocking_issues`，不登记修复构建。
 - 原版偏差证实后，规划者按 `reproduction` 提交 `quality/defects.md`，把原单依次关联原反例、同源变体和相邻行为。评审者先独立列风险，再核对原件、报告和用例。通过后由脚本建单。原版失败与修复构建分别取证。
 - `change` 的独立用例评审还要对照原话与 `change.md`，在 `intent_review` 中说明范围、风险和预期，列齐分流来源。若漏掉使用方、误改承诺或缺少证据，先退回补齐。

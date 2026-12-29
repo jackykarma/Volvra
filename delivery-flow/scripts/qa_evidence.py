@@ -211,6 +211,10 @@ def plan(req, state, clauses):
     cases = parse_cases(path, clauses, state["flags"]["has_ui"], strict=strict, guarded=guarded,
                         signatures=signatures, motion_ids=motion_ids, pages=state["flags"].get("page_ids"),
                         performance="performance" in state.get("routing", {}))
+    for ref, rule in state.get("entry_criteria", {}).items():
+        if "performance" in rule and not any(
+                ref in case["clauses"] and case.get("performance") == rule["performance"] for case in cases):
+            raise ValueError(f"条款 {ref} 至少需要一条追溯该条款且性能条件与 requirement-coverage.json 一致的用例")
     if guarded:
         red_lines.check_plan(state, cases)
     result = {"sha256": digest(path), "cases": cases}
@@ -815,6 +819,29 @@ def validate(req, state, stage):
     if stage == "release-gate":
         check_report(req, RELEASE, data)
     return data
+
+
+def check_required_criteria(state, evidence):
+    """仅在建议放行时检查。manifest 已核实同一构建重新规划后保留的原件。"""
+    required = {ref for ref, rule in state.get("entry_criteria", {}).items() if rule["blocking"]}
+    if not required:
+        return
+    build = state["build_commit"]
+    current = {(run["case"], run["files"][-1]["path"]) for run in evidence["runs"]
+               if (run["revision"], run["build"]) == (state["revision"], build)
+               and (not run.get("superseded") or run.get("retained")) and run["status"] == "passed"}
+    missing = required.copy()
+    gaps = []
+    for case in evidence["cases"]:
+        refs = required.intersection(case["clauses"])
+        if not refs:
+            continue
+        missing -= refs
+        if (case["status"] != "passed" or case.get("inherited_from", build) != build
+                or (case["id"], case["latest"]) not in current):
+            gaps.append(f"{'、'.join(sorted(refs))}（{case['id']}）")
+    if missing or gaps:
+        raise ValueError(f"必验条款缺少本构建通过证据 {'、'.join(sorted(missing) + gaps)}，不能建议放行")
 
 
 def main(argv=None):

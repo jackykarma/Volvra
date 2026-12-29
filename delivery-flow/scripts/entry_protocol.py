@@ -1,6 +1,7 @@
 """入口协议版本、派发范围与修订约束。只有 Flow 持有写锁并保存状态。"""
 import change_scope
 import routing
+import requirement_coverage
 from flow_git import FlowError
 
 
@@ -36,9 +37,16 @@ def check(state):
     if (type(state.get("entry_version")) is not int or state["entry_version"] != VERSION
             or first.get("entry_version") != VERSION or not isinstance(route, dict)
             or route.get("policy_version") != routing.POLICY_VERSION
+            or ("coverage_version" in route and not requirement_coverage.supported(route))
             or change_scope.digest(route) != record.get("route_sha256")
             or any(state["flags"].get(k) != v for k, v in flags(route).items())):
         raise FlowError("入口协议、分流依据或派发标志不一致，请恢复原任务或使用兼容版本")
+    if requirement_coverage.enabled(route) and state["status"] in ("running", "paused", "awaiting-decision"):
+        criteria = state.get("entry_criteria")
+        proof = next((e["criteria_sha256"] for e in reversed(history) if "criteria_sha256" in e), None)
+        if (not isinstance(criteria, dict) or not criteria or set(criteria) != set(state.get("entry_clauses", []))
+                or change_scope.digest(criteria) != proof):
+            raise FlowError("验收标准与启动记录不一致，不能跳过必验条款，请恢复本轮状态")
 
 
 def build(root, req, git, data):
@@ -57,6 +65,8 @@ def summary(state):
                                           "required", "omitted", "reasons", "policy_version", "red_lines",
                                           "project_red_lines", "impact_level", "existing_code", "modules", "pages")}
     result["guide"] = "docs/design/flow-routing.md"
+    if requirement_coverage.enabled(route):
+        result["coverage_version"] = route["coverage_version"]
     if "performance" in route:
         result["performance"] = route["performance"].copy()
     info = state["quality"].get("reproduction", {})
@@ -76,6 +86,12 @@ def revise(state, route, expected_revision):
     if type(expected_revision) is not int or expected_revision != state["revision"]:
         raise FlowError("修订分流依据须用 --revision 指定当前修订号，请重读 next")
     original = state["routing"]
+    if "coverage_version" not in original:
+        # 在途单重新分流也不追补新产物。
+        route.pop("coverage_version", None)
+        route["required"] = [p for p in route["required"] if p not in requirement_coverage.FILES]
+    else:
+        route["coverage_version"] = original["coverage_version"]
     if state["quality"].get("reproduction"):
         raise FlowError("已确认的原版问题须保留，不能改判。技术变化用 revise tech，新增需求另建关联单")
     if original["kind"] != route["kind"] and (
@@ -163,6 +179,13 @@ def prepare_action(state):
     owner = "volvra-qa-owner" if bug else "volvra-product-owner"
     skills = ["volvra-redline-assessment",
               "volvra-defect-reporting" if bug else "volvra-product-analytics-design"]
+    if requirement_coverage.enabled(state["routing"]):
+        if state["routing"]["existing_code"]:
+            skills.append("volvra-impact-analysis")
+        skills.extend(["volvra-requirement-analysis", "volvra-requirement-challenge",
+                       "volvra-requirement-clarification", "volvra-nonfunctional-requirements",
+                       "volvra-acceptance-criteria", "volvra-requirement-completeness-review",
+                       "volvra-prd-writing", "volvra-prd-review"])
     return {"owner": owner, "skills": skills, "artifacts": state["routing"]["required"],
             "execution": "subagent" if bug else "inline"}
 

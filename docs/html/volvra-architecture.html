@@ -27,7 +27,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Volvra 9.0.0 架构设计与需求交付。查看阶段流程、团队分工、33 项设计决策与 89 个技能的处理示例、失败去向和验收依据。">
+<meta name="description" content="Volvra 架构设计与需求交付。查看阶段流程、团队分工、33 项设计决策与 93 个技能的处理示例、失败去向和验收依据。">
 <title>Volvra 架构设计与模块详解</title>
 <style>
 :root {
@@ -609,7 +609,8 @@ mark { background:#ffe7aa; color:inherit }
 .text .lead { margin:12px 0 22px; font-size:17px }
 .text h4 { font-size:21px; line-height:1.5; margin:34px 0 12px }
 .text h4[data-no]:before { content:attr(data-no); display:block; font-size:13px; font-weight:650; color:var(--blue); margin-bottom:4px }
-.text h4:target,.chapter:target .chapter-name { color:var(--blue) }
+.text :is(#coverage-strategy,#coverage-scope) { margin:24px 0 10px; font-size:1.08em; line-height:1.5; break-after:avoid }
+.text h4:target,.text :is(#coverage-strategy,#coverage-scope):target,.chapter:target .chapter-name { color:var(--blue) }
 .text h4.cluster-title { font-size:22px; border-top:1px solid var(--line); padding-top:29px; display:flex; gap:13px; align-items:baseline }
 .cluster-title span { font-size:16px; color:var(--blue); flex:none }
 .text .cluster-title+h4 { margin-top:18px }
@@ -1323,13 +1324,13 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <a href="#index"><span>6.4</span>设计决策、阶段与源码索引</a>
 </details>
 </nav>
-<div class="nav-bottom">Volvra 9.0.0<br>源码标签 <code>v9.0.0</code></div>
+<div class="nav-bottom">Volvra 10.0.0<br>源码标签 <code>v10.0.0</code></div>
 </aside>
 <main>
 <section id="overview" aria-labelledby="title">
 <div class="hero">
 <div class="hero-copy">
-<div class="stamp"><b>v9.0.0</b>6 篇<a href="#module-flows">16 张模块图</a><a href="#skill-flows">26 张协作图</a></div>
+<div class="stamp"><b>v10.0.0</b>6 篇<a href="#module-flows">16 张模块图</a><a href="#skill-flows">27 张协作图</a></div>
 <h1 id="title">Volvra 架构设计<br>与模块详解</h1>
 <p>从一句需求到放行建议，五个团队如何分工？沿一条需求看交接过程，或从具体问题查方案、判断依据和返工去向。</p>
 <div class="jump"><a class="read" href="#pipeline">对比交付路径 <svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a><a href="#index">查设计索引 <svg aria-hidden="true" class="icon"><use href="#i-next"/></svg></a></div>
@@ -1421,7 +1422,7 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 </tbody></table>
 <div class="note"><strong>贯穿全书的两个问题</strong>改个标题时，如何证明入口和行为没变？后台清理任务扫描结束后，用户恢复了一张照片，如何保证它不被误删？两种改动都可能只改几行代码，验证方法却完全不同。</div>
 <h4 id="case-finder">按问题查设计方案</h4>
-<p>从一个具体现象查起，看看由谁处理、怎样判断、缺证时回到哪一步。33 项设计决策和 89 个 Skill 各有一则示例，场景、编号和数字用于说明机制，不代表项目实测结果。</p>
+<p>从一个具体现象查起，看看由谁处理、怎样判断、缺证时回到哪一步。33 项设计决策和 93 个 Skill 各有一则示例，场景、编号和数字用于说明机制，不代表项目实测结果。</p>
 <div class="case-tools">
 <div class="case-filters">
 <label>所属章节<select id="case-group"><option value="">全部章节</option></select></label>
@@ -1602,7 +1603,7 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <li class="map-mini-step step" data-track="KNR" id="co-step-a1"><a class="map-mini-title" href="#net-plugin-resolve"><em>01</em><span><b>插件 · 装载技能</b><small>清单、版本与团队入口</small></span></a><a class="map-dest forward" data-track="NRK" href="#co-step-b1"><b>装载完成</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>02　总控 · 核对原单与分流</span></a></li>
 <li class="map-mini-step in" data-track="KNR" id="co-step-b1"><a class="map-mini-title" href="#net-control-route"><em>02</em><span><b>总控 · 核对原单与分流</b><small>续办读状态，新单先查风险</small></span></a><a class="map-dest forward" data-track="N" href="#co-step-a2"><b>新需求</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>04　产品 · 划定需求范围</span></a><a class="map-dest forward" data-track="R" href="#co-step-c2"><b>独立 Bug</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>07　质量 · 原版独立复现</span></a></li>
 <li class="map-mini-step step" data-track="KNR" id="co-step-c1"><a class="map-mini-title" href="#net-knowledge-entry"><em>03</em><span><b>知识 · 提供项目依据</b><small>固定生效版本，按权限组包</small></span></a><a class="map-dest success" data-track="NRK" href="#co-step-b1"><b>按需投递</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>02　总控 · 核对原单与分流</span></a></li>
-<li class="map-mini-step step" data-track="FN" id="co-step-a2"><a class="map-mini-title" href="#net-product-discover"><em>04</em><span><b>产品 · 划定需求范围</b><small>原话、影响与不变项</small></span></a><a class="map-dest forward" data-track="N" href="#co-step-a3"><b>交入口材料</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>05　产品 · 确认验收依据</span></a></li>
+<li class="map-mini-step step" data-track="FN" id="co-step-a2"><a class="map-mini-title" href="#flow-product"><em>04</em><span><b>产品 · 划定需求范围</b><small>并行分析，独立查漏</small></span></a><a class="map-dest forward" data-track="N" href="#co-step-a3"><b>交入口材料</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>05　产品 · 确认验收依据</span></a></li>
 <li class="map-mini-step step" data-track="FN" id="co-step-a3"><a class="map-mini-title" href="#net-product-spec"><em>05</em><span><b>产品 · 确认验收依据</b><small>变更单或经过评审的规格</small></span></a><a class="map-dest repeat" data-track="F" href="#co-step-a2"><b>补正原意</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>04　产品 · 划定需求范围</span></a><a class="map-dest branch" data-track="N" href="#co-step-b2"><b>有界面</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>06　体验 · 对齐页面契约</span></a><a class="map-dest forward" data-track="N" href="#co-step-b3"><b>无界面</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>09　工程 · 设计并定级</span></a></li>
 <li class="map-mini-step step" data-track="N" id="co-step-b2"><a class="map-mini-title" href="#net-experience-design"><em>06</em><span><b>体验 · 对齐页面契约</b><small>新稿或旧版与允许差异</small></span></a><a class="map-dest forward" data-track="N" href="#co-step-b3"><b>页面契约</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>09　工程 · 设计并定级</span></a></li>
 <li class="map-mini-step step" data-track="FR" id="co-step-c2"><a class="map-mini-title" href="#net-quality-intake"><em>07</em><span><b>质量 · 原版独立复现</b><small>缺证补查，无需改动则结束</small></span></a><a class="map-dest branch" data-track="R" href="#co-step-c3"><b>疑属预期</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>08　产品 · 复核预期行为</span></a><a class="map-dest forward" data-track="R" href="#co-step-b3"><b>确认缺陷</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>09　工程 · 设计并定级</span></a></li>
@@ -1730,7 +1731,7 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <a class="map-point step co-sys" data-track="KNR" data-loc="a1" href="#net-plugin-resolve" transform="translate(185 58)" aria-label="插件。装载技能。清单、版本与团队入口。装载完成，到总控的核对原单与分流"><title>插件 · 装载技能，查看设计依据</title><rect class="map-box" x="-121" y="-36" width="242" height="72" rx="11"/><rect class="co-badge" x="-108" y="-24" width="47" height="25" rx="5"/><text class="co-team" x="-84.5" y="-6">插件</text><text class="map-action" x="-51" y="-5">装载技能</text><text class="map-help" x="-105" y="22">清单、版本与团队入口</text></a>
 <a class="map-point in co-sys" data-track="KNR" data-loc="b1" href="#net-control-route" transform="translate(500 58)" aria-label="总控。核对原单与分流。续办读状态，新单先查风险。新需求，到产品的划定需求范围。独立 Bug，到质量的原版独立复现"><title>总控 · 核对原单与分流，查看设计依据</title><rect class="map-box" x="-121" y="-36" width="242" height="72" rx="11"/><rect class="co-badge" x="-108" y="-24" width="47" height="25" rx="5"/><text class="co-team" x="-84.5" y="-6">总控</text><text class="map-action" x="-51" y="-5">核对原单与分流</text><text class="map-help" x="-105" y="22">续办读状态，新单先查风险</text></a>
 <a class="map-point step co-kb" data-track="KNR" data-loc="c1" href="#net-knowledge-entry" transform="translate(815 58)" aria-label="知识。提供项目依据。固定生效版本，按权限组包。按需投递，到总控的核对原单与分流"><title>知识 · 提供项目依据，查看设计依据</title><rect class="map-box" x="-121" y="-36" width="242" height="72" rx="11"/><rect class="co-badge" x="-108" y="-24" width="47" height="25" rx="5"/><text class="co-team" x="-84.5" y="-6">知识</text><text class="map-action" x="-51" y="-5">提供项目依据</text><text class="map-help" x="-105" y="22">固定生效版本，按权限组包</text></a>
-<a class="map-point step co-pm" data-track="FN" data-loc="a2" href="#net-product-discover" transform="translate(185 176)" aria-label="产品。划定需求范围。原话、影响与不变项。交入口材料，到产品的确认验收依据"><title>产品 · 划定需求范围，查看设计依据</title><rect class="map-box" x="-121" y="-36" width="242" height="72" rx="11"/><rect class="co-badge" x="-108" y="-24" width="47" height="25" rx="5"/><text class="co-team" x="-84.5" y="-6">产品</text><text class="map-action" x="-51" y="-5">划定需求范围</text><text class="map-help" x="-105" y="22">原话、影响与不变项</text></a>
+<a class="map-point step co-pm" data-track="FN" data-loc="a2" href="#flow-product" transform="translate(185 176)" aria-label="产品。划定需求范围。并行分析，独立查漏。交入口材料，到产品的确认验收依据"><title>产品 · 划定需求范围，查看设计依据</title><rect class="map-box" x="-121" y="-36" width="242" height="72" rx="11"/><rect class="co-badge" x="-108" y="-24" width="47" height="25" rx="5"/><text class="co-team" x="-84.5" y="-6">产品</text><text class="map-action" x="-51" y="-5">划定需求范围</text><text class="map-help" x="-105" y="22">并行分析，独立查漏</text></a>
 <a class="map-point step co-pm" data-track="FN" data-loc="a3" href="#net-product-spec" transform="translate(185 294)" aria-label="产品。确认验收依据。变更单或经过评审的规格。补正原意，到产品的划定需求范围。有界面，到体验的对齐页面契约。无界面，到工程的设计并定级"><title>产品 · 确认验收依据，查看设计依据</title><rect class="map-box" x="-121" y="-36" width="242" height="72" rx="11"/><rect class="co-badge" x="-108" y="-24" width="47" height="25" rx="5"/><text class="co-team" x="-84.5" y="-6">产品</text><text class="map-action" x="-51" y="-5">确认验收依据</text><text class="map-help" x="-105" y="22">变更单或经过评审的规格</text></a>
 <a class="map-point step co-ux" data-track="N" data-loc="b2" href="#net-experience-design" transform="translate(500 176)" aria-label="体验。对齐页面契约。新稿或旧版与允许差异。页面契约，到工程的设计并定级"><title>体验 · 对齐页面契约，查看设计依据</title><rect class="map-box" x="-121" y="-36" width="242" height="72" rx="11"/><rect class="co-badge" x="-108" y="-24" width="47" height="25" rx="5"/><text class="co-team" x="-84.5" y="-6">体验</text><text class="map-action" x="-51" y="-5">对齐页面契约</text><text class="map-help" x="-105" y="22">新稿或旧版与允许差异</text></a>
 <a class="map-point step co-qa" data-track="FR" data-loc="c2" href="#net-quality-intake" transform="translate(815 176)" aria-label="质量。原版独立复现。缺证补查，无需改动则结束。疑属预期，到产品的复核预期行为。确认缺陷，到工程的设计并定级"><title>质量 · 原版独立复现，查看设计依据</title><rect class="map-box" x="-121" y="-36" width="242" height="72" rx="11"/><rect class="co-badge" x="-108" y="-24" width="47" height="25" rx="5"/><text class="co-team" x="-84.5" y="-6">质量</text><text class="map-action" x="-51" y="-5">原版独立复现</text><text class="map-help" x="-105" y="22">缺证补查，无需改动则结束</text></a>
@@ -1759,7 +1760,7 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <a class="map-point step co-sys" data-track="K" data-loc="a10" href="#net-plugin-resolve" transform="translate(185 1237)" aria-label="维护。验收补丁。人工决定是否合入与发版。新版本重新装载，到插件的装载技能"><title>维护 · 验收补丁，查看设计依据</title><rect class="map-box" x="-121" y="-36" width="242" height="72" rx="11"/><rect class="co-badge" x="-108" y="-24" width="47" height="25" rx="5"/><text class="co-team" x="-84.5" y="-6">维护</text><text class="map-action" x="-51" y="-5">验收补丁</text><text class="map-help" x="-105" y="22">人工决定是否合入与发版</text></a>
 <g class="co-shared"><rect x="64" y="1060" width="872" height="80" rx="11"/><text class="co-band-title" x="83" y="1088">贯穿各阶段</text><text x="195" y="1088">总控核对预算和活动，团队按范围交回执。遇到中断先核实原件。</text><a href="#flow-state" transform="translate(132.0 1115)"><rect x="-57" y="-15" rx="5" width="114" height="30"/><text y="5">回执与门禁</text></a><a href="#flow-history" transform="translate(254.5 1115)"><rect x="-57" y="-15" rx="5" width="114" height="30"/><text y="5">修订与版本</text></a><a href="#flow-parallel" transform="translate(377.0 1115)"><rect x="-57" y="-15" rx="5" width="114" height="30"/><text y="5">隔离与并行</text></a><a href="#flow-trace" transform="translate(499.5 1115)"><rect x="-57" y="-15" rx="5" width="114" height="30"/><text y="5">风险追溯</text></a><a href="#flow-incremental" transform="translate(622.0 1115)"><rect x="-57" y="-15" rx="5" width="114" height="30"/><text y="5">增量复验</text></a><a href="#flow-recovery" transform="translate(744.5 1115)"><rect x="-57" y="-15" rx="5" width="114" height="30"/><text y="5">中断恢复</text></a><a href="#flow-common" transform="translate(867.0 1115)"><rect x="-57" y="-15" rx="5" width="114" height="30"/><text y="5">公共技能</text></a></g>
 </svg></div>
-<figcaption>工程和质量可并行评审同一版方案。总控按队列登记回执，收齐意见后集中退回修改。独立 Bug 复用界面时也要核对页面契约并走查。即便建议不放行，也要先整理候选经验，再交负责人决定。知识入库另行审批。</figcaption>
+<figcaption>产品团队按分流结果<a href="#net-product-coverage">并行查证、合并问题</a>。简版和完整 PRD 都要通过需求完整性评审和成稿评审。微小改动用变更单。工程和质量可并行评审同一版方案。总控按队列登记回执，收齐意见后集中退回修改。独立 Bug 复用界面时也要核对页面契约并走查。即便建议不放行，也要先整理候选经验，再交负责人决定。知识入库另行审批。</figcaption>
 </figure>
 <h4 id="exchange">一次阶段交接如何发生</h4>
 <figure><div class="pathline"><div>读取状态<small>next</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>组装依据<small>kb.py pack</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>团队执行<small>产物与回执</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>校验并保存<small>complete</small></div></div></figure>
@@ -1835,7 +1836,7 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <tr><td data-label="入口与示例">微小 <code>small</code></td><td data-label="判断依据">已有项目内单模块、至多一处既有页面、仅一项可撤回的独占文案或资源变化，无提级因素。</td><td data-label="权威材料与原意复核"><code>change.md</code> 写旧值、新值、不变项和撤回方法。独立用例评审兼查原意。</td><td data-label="方案下限和验证重点">可轻量。验证改动处、相邻行为与冒烟，保留独立代码评审。</td></tr>
 <tr><td data-label="入口与示例">局部 <code>local</code></td><td data-label="判断依据">范围已限定在单模块，含新增规则、状态等局部变化，没有更高风险。</td><td data-label="权威材料与原意复核">简版 <code>prd.md</code> 与独立增量评审，说明正常、异常和不改范围。</td><td data-label="方案下限和验证重点">至少标准。覆盖新增行为、边界和相邻路径。</td></tr>
 </tbody></table>
-<p>表中按脚本判定顺序排列。命中更广的范围时仍保留红线。完整规格和简版规格都保留独立评审记录，完整规格用第 9 节引用条款，短格式从“验收要点”读取编号。<code>entry_clauses</code> 让下游能沿用同一套条款追溯。</p>
+<p>表中按脚本判定顺序排列。命中更广的范围时仍保留红线。新单的简版和完整规格都要先通过<a href="#net-product-coverage">需求完整性评审</a>，成稿后再独立评审 PRD。完整规格用第 9 节引用条款，短格式从“验收要点”读取编号。启动时，脚本用 <code>entry_clauses</code> 记录条款编号。启用需求覆盖检查时，另用 <code>entry_criteria</code> 保存每条是否必验和适用的性能条件。</p>
 <h4 id="ui-scope">要验收界面，就一定要重新画稿吗？</h4>
 <table class="stack">
 <thead><tr><th scope="col">界面范围</th><th scope="col">入口与体验工作</th><th scope="col">构建验收</th></tr></thead>
@@ -1940,7 +1941,7 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
   <path d="M100 137V532M300 137V532" stroke="#a4b5cf" stroke-width="1.7" stroke-dasharray="3 6"/>
   <rect x="26" y="281" width="148" height="78" fill="#f5f8fd"/>
   <rect x="226" y="281" width="148" height="78" fill="#fcfdff"/>
-  <text x="100" y="313">需求基线</text><text x="100" y="338">回查原件与澄清</text>
+  <text x="100" y="313">需求基线</text><text x="100" y="338">回查原意与验收</text>
   <text x="300" y="313">设计基线</text><text x="300" y="338">盲测后对照原稿</text>
 </g>
 <g class="edge main" data-track="">
@@ -2047,7 +2048,7 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <g class="step data" data-track="reuse" transform="translate(900 172)"><rect x="-75" y="-22" width="150" height="44" rx="8"/><text y="6">按阶段投递</text></g>
 </svg>
 <div class="mini-flow">
-<div class="mini-step product" data-track=""><span>产品</span><div><b>规格与产品原型</b></div></div>
+<div class="mini-step product" data-track=""><span>产品</span><div><b>规格与产品原型</b><small>遗漏承诺时退回澄清，复核后再修订规格</small></div></div>
 <div class="mini-step ux" data-track=""><span>体验</span><div><b>交互与视觉</b></div></div>
 <div class="mini-step dev" data-track="design"><span>工程</span><div><b>技术方案</b></div></div>
 <div class="mini-step dev" data-track="design"><span>工程</span><div><b>工程方案评审</b><small>收齐双方意见后集中修改</small></div></div>
@@ -2067,7 +2068,7 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <ol class="mini-path" aria-label="所选回路的交接顺序"></ol>
 <div class="loop-live" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
-<figcaption>图 2　总控按阶段交接，上游团队交出的产物经脚本校验后供下游使用。图中合并了代码评审和提测检查。复用旧界面跳过新设计，仍要核对功能、交互、布局和视觉。无界面才同时跳过体验走查。轻量方案省去两项方案评审。</figcaption>
+<figcaption>图 2　总控按阶段交接，上游团队交出的产物经脚本校验后供下游使用。产品团队并行分析，收齐问题再澄清，通过<a href="#net-product-coverage">完整性评审</a>后写规格和适用原型。图中合并了代码评审和提测检查。复用旧界面跳过新设计，仍要核对功能、交互、布局和视觉。无界面才同时跳过体验走查。轻量方案省去两项方案评审。</figcaption>
 </figure>
 <div class="loop-list">
 <h4 id="return-budget">返工回到哪里，何时暂停？</h4>
@@ -2388,7 +2389,7 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 </section>
 <section class="cluster"><h4 class="cluster-title" id="control-4"><span>3.1.4</span>团队调度与独立上下文</h4>
 <h4 id="d03" data-no="决策 03">分开指定执行方式与隔离要求</h4>
-<p><code>execution</code> 回答在哪个会话做。工程、质量默认委派，体验设计、产品验收、经验沉淀通常在主会话执行。<code>isolation</code> 回答哪些信息不能提前知道。要求隔离的阶段优先使用新上下文，即使团队通常在主会话工作。</p>
+<p><code>execution</code> 回答在哪个会话做。工程、质量默认委派，体验设计、产品验收、经验沉淀通常在主会话执行。<code>isolation</code> 回答哪些信息不能提前知道。要求隔离的阶段优先使用新上下文，即使团队通常在主会话工作。产品准备时，挑战者和完整性评审者分别按 <a href="#requirement-coverage"><code>coverage.inputs</code></a> 取材，两人都不继承作者对话。</p>
 <p>盲测若先读了设计稿，执行者就会沿着作者预想的路线操作。总控先交角色、目标、场景与构建，待盲测报告落盘再交稿件。用例评审同样把原始输入与 <code>review_inputs</code> 分开发送。</p>
 <div class="note"><strong>独立性有两道检查</strong>脚本可以查会话标识是否缺失或复用。宿主和总控还要保证执行者确实没有继承前文。强制独立的评审做不到隔离时，交 <code>needs-human</code>。允许降级的任务须披露 <code>degraded</code> 和具体缺口。</div>
 <section class="worked-example" id="eg-d03" data-ref="d03">
@@ -2411,10 +2412,10 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <div class="text">
 <h3 class="chapter-name"><span>3.2</span>产品模块</h3>
 <p class="lead">产品团队把原话整理成可以验证的承诺，交给体验、工程和质量。验收时再回到最早的依据，检查交付结果有没有偏离原始目标。</p>
-<nav class="focus-links" aria-label="相关设计"><a href="#prd-proof">查原意与规格</a><a href="#prd-branch">空列表的三种原因</a><a href="#product-proof">可验收的条款</a></nav>
-<details class="local-map"><summary>本节目录　5 个主题，16 个 Skill</summary><div><a href="#product-1">3.2.1　职责与路由</a><div><a href="#skill-volvra-product-owner">产品团队 Owner</a></div></div>
+<nav class="focus-links" aria-label="相关设计"><a href="#requirement-coverage">查写稿前的门禁</a><a href="#prd-proof">查原意与规格</a><a href="#prd-branch">空列表的三种原因</a><a href="#product-proof">可验收的条款</a></nav>
+<details class="local-map"><summary>本节目录　5 个主题，20 个 Skill</summary><div><a href="#product-1">3.2.1　职责与路由</a><div><a href="#skill-volvra-product-owner">产品团队 Owner</a></div></div>
 <div><a href="#product-2">3.2.2　机会与范围</a><div><a href="#skill-volvra-opportunity-discovery">需求发现</a><a href="#skill-volvra-brainstorm">头脑风暴</a><a href="#skill-volvra-value-assessment">价值评估</a><a href="#skill-volvra-product-planning">产品规划</a><a href="#skill-volvra-product-reconstruction">还原产品现状</a></div></div>
-<div><a href="#product-3">3.2.3　分析与澄清</a><div><a href="#skill-volvra-requirement-analysis">需求分析</a><a href="#skill-volvra-requirement-clarification">需求澄清</a><a href="#skill-volvra-impact-analysis">存量影响分析</a><a href="#skill-volvra-change-assessment">产品变更评估</a><a href="#skill-volvra-decision-brief">决策简报</a></div></div>
+<div><a href="#product-3">3.2.3　分析与澄清</a><div><a href="#skill-volvra-requirement-analysis">需求分析</a><a href="#skill-volvra-requirement-clarification">需求澄清</a><a href="#skill-volvra-impact-analysis">存量影响分析</a><a href="#skill-volvra-change-assessment">产品变更评估</a><a href="#skill-volvra-decision-brief">决策简报</a><a href="#skill-volvra-requirement-challenge">独立需求挑战</a><a href="#skill-volvra-nonfunctional-requirements">非功能需求分析</a><a href="#skill-volvra-acceptance-criteria">制定验收标准</a><a href="#skill-volvra-requirement-completeness-review">需求完整性评审</a></div></div>
 <div><a href="#product-4">3.2.4　规格、原型与度量</a><div><a href="#skill-volvra-prd-writing">PRD 撰写</a><a href="#skill-volvra-h5-prototype">H5 原型输出</a><a href="#skill-volvra-product-analytics-design">产品指标与埋点</a></div></div>
 <div><a href="#product-5">3.2.5　独立评审与验收</a><div><a href="#skill-volvra-prd-review">PRD 评审</a><a href="#skill-volvra-product-acceptance">产品验收</a></div></div></details>
 <div class="foldbar enhance"><button class="fold">展开本节全部技能</button></div><figure class="module-map" aria-labelledby="flow-product">
@@ -2424,12 +2425,13 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <div class="map-pane"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 810 646" class="map-art" role="group" aria-label="从用户原话到可验收的需求。选择节点阅读设计依据。">
 <path class="map-wire forward" data-pair="b1 a2" d="M353 107 L353 125 Q353 134 344 134 L196 134 Q187 134 187 143 L187 158" marker-end="url(#map-tip-forward)"/>
 <path class="map-wire forward" data-pair="b1 b2" d="M405 107 L405 158" marker-end="url(#map-tip-forward)"/>
-<path class="map-wire forward" data-pair="b1 c2" d="M457 107 L457 125 Q457 134 466 134 L614 134 Q623 134 623 143 L623 158" marker-end="url(#map-tip-forward)"/>
 <path class="map-wire forward" data-pair="a2 a3" d="M135 231 L135 282" marker-end="url(#map-tip-forward)"/>
-<path class="map-wire forward" data-pair="b2 b3" d="M405 231 L405 282" marker-end="url(#map-tip-forward)"/>
-<path class="map-wire forward" data-pair="c2 b3" d="M623 231 L623 249 Q623 258 614 258 L466 258 Q457 258 457 267 L457 282" marker-end="url(#map-tip-forward)"/>
-<path class="map-wire repeat" data-pair="b3 c3" d="M506 320 L571 320" marker-end="url(#map-tip-repeat)"/>
-<path class="map-wire repeat" data-pair="c3 b3" d="M623 355 L623 372 Q623 381 614 381 L466 381 Q457 381 457 372 L457 358" marker-end="url(#map-tip-repeat)"/>
+<path class="map-wire forward" data-pair="b2 c2" d="M506 182 L578 182" marker-end="url(#map-tip-forward)"/>
+<path class="map-wire repeat" data-pair="c2 b2" d="M581 210 L509 210" marker-end="url(#map-tip-repeat)"/>
+<path class="map-wire forward" data-pair="c2 c3" d="M675 231 L675 282" marker-end="url(#map-tip-forward)"/>
+<path class="map-wire forward" data-pair="c3 b3" d="M574 320 L509 320" marker-end="url(#map-tip-forward)"/>
+<path class="map-wire repeat" data-pair="b3 b2" d="M405 285 L405 234" marker-end="url(#map-tip-repeat)"/>
+<path class="map-wire repeat" data-pair="b3 c3" d="M457 355 L457 372 Q457 381 466 381 L614 381 Q623 381 623 372 L623 358" marker-end="url(#map-tip-repeat)"/>
 <path class="map-wire forward" data-pair="a3 b4" d="M187 355 L187 373 Q187 382 196 382 L344 382 Q353 382 353 391 L353 406" marker-end="url(#map-tip-forward)"/>
 <path class="map-wire forward" data-pair="b3 b4" d="M405 355 L405 406" marker-end="url(#map-tip-forward)"/>
 <path class="map-wire forward" data-pair="b4 b5" d="M405 479 L405 530" marker-end="url(#map-tip-forward)"/>
@@ -2437,22 +2439,25 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <path class="map-wire success" data-pair="b5 c5" d="M506 568 L571 568" marker-end="url(#map-tip-success)"/>
 <path class="map-wire repeat" data-pair="a5 b5" d="M187 603 L187 620 Q187 629 196 629 L344 629 Q353 629 353 620 L353 606" marker-end="url(#map-tip-repeat)"/>
 <g class="map-label forward" data-pair="b1 a2" transform="translate(270 134)"><rect x="-33" y="-10" width="66" height="20" rx="4"/><text y="5">微小改动</text></g>
-<g class="map-label forward" data-pair="b1 b2" transform="translate(405 134)"><rect x="-33" y="-10" width="66" height="20" rx="4"/><text y="5">局部需求</text></g>
-<g class="map-label forward" data-pair="b1 c2" transform="translate(540 134)"><rect x="-47" y="-10" width="94" height="20" rx="4"/><text y="5">跨模块或更高</text></g>
-<g class="map-label repeat" data-pair="b3 c3" transform="translate(540 304)"><rect x="-26" y="-10" width="52" height="20" rx="4"/><text y="5">有歧义</text></g>
-<g class="map-label repeat" data-pair="c3 b3" transform="translate(540 381)"><rect x="-26" y="-10" width="52" height="20" rx="4"/><text y="5">修订稿</text></g>
+<g class="map-label forward" data-pair="b1 b2" transform="translate(405 134)"><rect x="-54" y="-10" width="108" height="20" rx="4"/><text y="5">简版或完整规格</text></g>
+<g class="map-label forward" data-pair="b2 c2" transform="translate(540 167)"><rect x="-19" y="-10" width="38" height="20" rx="4"/><text y="5">送审</text></g>
+<g class="map-label repeat" data-pair="c2 b2" transform="translate(540 225)"><rect x="-19" y="-10" width="38" height="20" rx="4"/><text y="5">补漏</text></g>
+<g class="map-label forward" data-pair="c2 c3" transform="translate(675 258)"><rect x="-19" y="-10" width="38" height="20" rx="4"/><text y="5">通过</text></g>
+<g class="map-label forward" data-pair="c3 b3" transform="translate(540 304)"><rect x="-19" y="-10" width="38" height="20" rx="4"/><text y="5">成稿</text></g>
+<g class="map-label repeat" data-pair="b3 b2" transform="translate(405 258)"><rect x="-33" y="-10" width="66" height="20" rx="4"/><text y="5">承诺变化</text></g>
+<g class="map-label repeat" data-pair="b3 c3" transform="translate(540 381)"><rect x="-19" y="-10" width="38" height="20" rx="4"/><text y="5">退改</text></g>
 <g class="map-label forward" data-pair="a3 b4" transform="translate(270 382)"><rect x="-26" y="-10" width="52" height="20" rx="4"/><text y="5">变更单</text></g>
 <g class="map-label forward" data-pair="b3 b4" transform="translate(405 382)"><rect x="-19" y="-10" width="38" height="20" rx="4"/><text y="5">通过</text></g>
 <g class="map-label forward" data-pair="b4 b5" transform="translate(405 506)"><rect x="-68" y="-10" width="136" height="20" rx="4"/><text y="5">验证及适用走查完成</text></g>
 <g class="map-label repeat" data-pair="b5 a5" transform="translate(270 552)"><rect x="-19" y="-10" width="38" height="20" rx="4"/><text y="5">打回</text></g>
 <g class="map-label success" data-pair="b5 c5" transform="translate(540 552)"><rect x="-19" y="-10" width="38" height="20" rx="4"/><text y="5">通过</text></g>
 <g class="map-label repeat" data-pair="a5 b5" transform="translate(270 629)"><rect x="-33" y="-10" width="66" height="20" rx="4"/><text y="5">完成复核</text></g>
-<a class="map-point in" href="#prd-proof" data-loc="b1" aria-label="原话与现有约定。查范围、依据与例外。微小改动，到写变更单。局部需求，到写简版规格。跨模块或更高，到写完整规格" transform="translate(405 72)"><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="26"/><text class="map-action" font-size="18.0" y="-4">原话与现有约定</text><text class="map-help" font-size="15.5" y="20">查范围、依据与例外</text></a>
+<a class="map-point in" href="#prd-proof" data-loc="b1" aria-label="原话与现有约定。查范围、依据与例外。微小改动，到写变更单。简版或完整规格，到并行分析再澄清" transform="translate(405 72)"><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="26"/><text class="map-action" font-size="18.0" y="-4">原话与现有约定</text><text class="map-help" font-size="15.5" y="20">查范围、依据与例外</text></a>
 <a class="map-point step" href="#levels" data-loc="a2" aria-label="写变更单。旧值、新值与不变项。到标明不变项" transform="translate(135 196)"><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">写变更单</text><text class="map-help" font-size="15.5" y="20">旧值、新值与不变项</text></a>
-<a class="map-point step" href="#skill-volvra-prd-writing" data-loc="b2" aria-label="写简版规格。增量和直接依赖。到独立评审通过？" transform="translate(405 196)"><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">写简版规格</text><text class="map-help" font-size="15.5" y="20">增量和直接依赖</text></a>
-<a class="map-point step" href="#product-4" data-loc="c2" aria-label="写完整规格。编号条款与适用原型。到独立评审通过？" transform="translate(675 196)"><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">写完整规格</text><text class="map-help" font-size="15.5" y="20">编号条款与适用原型</text></a>
-<a class="map-point ask" href="#skill-volvra-prd-review" data-loc="b3" aria-label="独立评审通过？。原意、反例与验收条件。有歧义，到定位歧义。通过，到按模式确认范围" transform="translate(405 320)"><path class="map-box" d="M-83 -35 H83 L101 0 83 35 H-83 L-101 0Z"/><text class="map-action" font-size="18.0" y="-4">独立评审通过？</text><text class="map-help" font-size="15.5" y="20">原意、反例与验收条件</text></a>
-<a class="map-point stop" href="#skill-volvra-requirement-clarification" data-loc="c3" aria-label="定位歧义。修订后按原问题复核。修订稿，到独立评审通过？" transform="translate(675 320)"><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">定位歧义</text><text class="map-help" font-size="15.5" y="20">修订后按原问题复核</text></a>
+<a class="map-point step" href="#net-product-coverage" data-loc="b2" aria-label="并行分析再澄清。合并问题，逐条定验收。送审，到需求完整？" transform="translate(405 196)"><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">并行分析再澄清</text><text class="map-help" font-size="15.5" y="20">合并问题，逐条定验收</text></a>
+<a class="map-point ask" href="#skill-volvra-requirement-completeness-review" data-loc="c2" aria-label="需求完整？。独立查遗漏与冲突。补漏，到并行分析再澄清。通过，到编写规格" transform="translate(675 196)"><path class="map-box" d="M-83 -35 H83 L101 0 83 35 H-83 L-101 0Z"/><text class="map-action" font-size="18.0" y="-4">需求完整？</text><text class="map-help" font-size="15.5" y="20">独立查遗漏与冲突</text></a>
+<a class="map-point step" href="#skill-volvra-prd-writing" data-loc="c3" aria-label="编写规格。沿用已审的验收条款。成稿，到PRD 评审通过？" transform="translate(675 320)"><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">编写规格</text><text class="map-help" font-size="15.5" y="20">沿用已审的验收条款</text></a>
+<a class="map-point ask" href="#skill-volvra-prd-review" data-loc="b3" aria-label="PRD 评审通过？。独立核对原意与条款。承诺变化，到并行分析再澄清。退改，到编写规格。通过，到按模式确认范围" transform="translate(405 320)"><path class="map-box" d="M-83 -35 H83 L101 0 83 35 H-83 L-101 0Z"/><text class="map-action" font-size="18.0" y="-4">PRD 评审通过？</text><text class="map-help" font-size="15.5" y="20">独立核对原意与条款</text></a>
 <a class="map-point step" href="#case-quality" data-loc="a3" aria-label="标明不变项。留待用例评审复核原意。变更单，到按模式确认范围" transform="translate(135 320)"><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">标明不变项</text><text class="map-help" font-size="15.5" y="20">留待用例评审复核原意</text></a>
 <a class="map-point step" href="#d11" data-loc="b4" aria-label="按模式确认范围。交设计、工程与测试。验证及适用走查完成，到产品验收通过？" transform="translate(405 444)"><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">按模式确认范围</text><text class="map-help" font-size="15.5" y="20">交设计、工程与测试</text></a>
 <a class="map-point ask" href="#skill-volvra-product-acceptance" data-loc="b5" aria-label="产品验收通过？。从原入口核对当前构建。打回，到同一构建重验。通过，到按需独立复核交付" transform="translate(405 568)"><path class="map-box" d="M-83 -35 H83 L101 0 83 35 H-83 L-101 0Z"/><text class="map-action" font-size="18.0" y="-4">产品验收通过？</text><text class="map-help" font-size="15.5" y="20">从原入口核对当前构建</text></a>
@@ -2461,20 +2466,20 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 </svg></div>
 <div class="map-hint">点步骤查依据，点下方分支跳到对应步骤。</div>
 <ol class="map-mobile" aria-label="从用户原话到可验收的需求，按路径阅读">
-<li class="map-mini-step in" id="step-product-b1"><a class="map-mini-title" href="#prd-proof"><em>01</em><span><b>原话与现有约定</b><small>查范围、依据与例外</small></span></a><a href="#step-product-a2" class="map-dest forward"><b>微小改动</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>02　写变更单</span></a><a href="#step-product-b2" class="map-dest forward"><b>局部需求</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>03　写简版规格</span></a><a href="#step-product-c2" class="map-dest forward"><b>跨模块或更高</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>04　写完整规格</span></a></li>
+<li class="map-mini-step in" id="step-product-b1"><a class="map-mini-title" href="#prd-proof"><em>01</em><span><b>原话与现有约定</b><small>查范围、依据与例外</small></span></a><a href="#step-product-a2" class="map-dest forward"><b>微小改动</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>02　写变更单</span></a><a href="#step-product-b2" class="map-dest forward"><b>简版或完整规格</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>03　并行分析再澄清</span></a></li>
 <li class="map-mini-step step" id="step-product-a2"><a class="map-mini-title" href="#levels"><em>02</em><span><b>写变更单</b><small>旧值、新值与不变项</small></span></a><a href="#step-product-a3" class="map-dest forward"><b>接着</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>07　标明不变项</span></a></li>
-<li class="map-mini-step step" id="step-product-b2"><a class="map-mini-title" href="#skill-volvra-prd-writing"><em>03</em><span><b>写简版规格</b><small>增量和直接依赖</small></span></a><a href="#step-product-b3" class="map-dest forward"><b>接着</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>05　独立评审通过？</span></a></li>
-<li class="map-mini-step step" id="step-product-c2"><a class="map-mini-title" href="#product-4"><em>04</em><span><b>写完整规格</b><small>编号条款与适用原型</small></span></a><a href="#step-product-b3" class="map-dest forward"><b>接着</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>05　独立评审通过？</span></a></li>
-<li class="map-mini-step ask" id="step-product-b3"><a class="map-mini-title" href="#skill-volvra-prd-review"><em>05</em><span><b>独立评审通过？</b><small>原意、反例与验收条件</small></span></a><a href="#step-product-c3" class="map-dest repeat"><b>有歧义</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>06　定位歧义</span></a><a href="#step-product-b4" class="map-dest forward"><b>通过</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>08　按模式确认范围</span></a></li>
-<li class="map-mini-step stop" id="step-product-c3"><a class="map-mini-title" href="#skill-volvra-requirement-clarification"><em>06</em><span><b>定位歧义</b><small>修订后按原问题复核</small></span></a><a href="#step-product-b3" class="map-dest repeat"><b>修订稿</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>05　独立评审通过？</span></a></li>
+<li class="map-mini-step step" id="step-product-b2"><a class="map-mini-title" href="#net-product-coverage"><em>03</em><span><b>并行分析再澄清</b><small>合并问题，逐条定验收</small></span></a><a href="#step-product-c2" class="map-dest forward"><b>送审</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>04　需求完整？</span></a></li>
+<li class="map-mini-step ask" id="step-product-c2"><a class="map-mini-title" href="#skill-volvra-requirement-completeness-review"><em>04</em><span><b>需求完整？</b><small>独立查遗漏与冲突</small></span></a><a href="#step-product-b2" class="map-dest repeat"><b>补漏</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>03　并行分析再澄清</span></a><a href="#step-product-c3" class="map-dest forward"><b>通过</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>05　编写规格</span></a></li>
+<li class="map-mini-step step" id="step-product-c3"><a class="map-mini-title" href="#skill-volvra-prd-writing"><em>05</em><span><b>编写规格</b><small>沿用已审的验收条款</small></span></a><a href="#step-product-b3" class="map-dest forward"><b>成稿</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>06　PRD 评审通过？</span></a></li>
+<li class="map-mini-step ask" id="step-product-b3"><a class="map-mini-title" href="#skill-volvra-prd-review"><em>06</em><span><b>PRD 评审通过？</b><small>独立核对原意与条款</small></span></a><a href="#step-product-b2" class="map-dest repeat"><b>承诺变化</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>03　并行分析再澄清</span></a><a href="#step-product-c3" class="map-dest repeat"><b>退改</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>05　编写规格</span></a><a href="#step-product-b4" class="map-dest forward"><b>通过</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>08　按模式确认范围</span></a></li>
 <li class="map-mini-step step" id="step-product-a3"><a class="map-mini-title" href="#case-quality"><em>07</em><span><b>标明不变项</b><small>留待用例评审复核原意</small></span></a><a href="#step-product-b4" class="map-dest forward"><b>变更单</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>08　按模式确认范围</span></a></li>
 <li class="map-mini-step step" id="step-product-b4"><a class="map-mini-title" href="#d11"><em>08</em><span><b>按模式确认范围</b><small>交设计、工程与测试</small></span></a><a href="#step-product-b5" class="map-dest forward"><b>验证及适用走查完成</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>09　产品验收通过？</span></a></li>
 <li class="map-mini-step ask" id="step-product-b5"><a class="map-mini-title" href="#skill-volvra-product-acceptance"><em>09</em><span><b>产品验收通过？</b><small>从原入口核对当前构建</small></span></a><a href="#step-product-a5" class="map-dest repeat"><b>打回</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>10　同一构建重验</span></a><a href="#step-product-c5" class="map-dest success"><b>通过</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>11　按需独立复核交付</span></a></li>
 <li class="map-mini-step stop" id="step-product-a5"><a class="map-mini-title" href="#d25"><em>10</em><span><b>同一构建重验</b><small>先由质量团队核实</small></span></a><a href="#step-product-b5" class="map-dest repeat"><b>完成复核</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>09　产品验收通过？</span></a></li>
 <li class="map-mini-step end" id="step-product-c5"><a class="map-mini-title" href="#qa-audit"><em>11</em><span><b>按需独立复核交付</b><small>再评估准出风险</small></span></a></li>
 </ol>
-<figcaption>按影响范围选择材料。微小改动的原意由独立用例评审兼查。完整规格首轮独立评审先封存原意，第二轮复核阻塞和联动条款。独立 Bug 从 QA 复现开始。</figcaption></figure>
-<section class="net-set" aria-labelledby="collab-product"><h4 id="collab-product">Skill 协作图</h4><nav class="net-choices" aria-label="选择协作任务"><a href="#net-product-discover">范围与取舍</a><a href="#net-product-spec">规格与验收</a></nav>
+<figcaption>新需求在准备时按影响分流。微小改动由独立用例评审兼查原意。简版和完整 PRD 都先查需求完整性，再撰写和评审规格。只改文稿就退给作者。承诺有遗漏或变化时退回澄清，补齐验收标准再复核。独立 Bug 从 QA 复现开始。</figcaption></figure>
+<section class="net-set" aria-labelledby="collab-product"><h4 id="collab-product">Skill 协作图</h4><nav class="net-choices" aria-label="选择协作任务"><a href="#net-product-discover">范围与取舍</a><a href="#net-product-coverage">澄清与补漏</a><a href="#net-product-spec">规格与验收</a></nav>
 <figure class="skill-net" id="net-product-discover" aria-labelledby="net-product-discover-name">
 <div class="map-toolbar"><a href="#skill-flows" class="map-index"><svg class="icon" aria-hidden="true"><use href="#i-flow"/></svg>Skill 协作 3.2A</a><button class="map-expand enhance" type="button" aria-haspopup="dialog" aria-label="放大查看怎样把不同意见写成可确认的范围"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg>放大查看</button></div>
 <h5 class="map-heading" id="net-product-discover-name">怎样把不同意见写成可确认的范围</h5>
@@ -2506,42 +2511,109 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <g class="map-label branch" data-pair="c3 b3" transform="translate(540 304)"><rect x="-33" y="-10" width="66" height="20" rx="4"/><text y="5">规则冲突</text></g>
 <g class="map-label forward" data-pair="a3 a4" transform="translate(135 382)"><rect x="-40" y="-10" width="80" height="20" rx="4"/><text y="5">候选与实验</text></g>
 <g class="map-label branch" data-pair="a4 a5" transform="translate(135 506)"><rect x="-33" y="-10" width="66" height="20" rx="4"/><text y="5">值得投入</text></g>
-<g class="map-label forward" data-pair="b3 b5" transform="translate(405 444)"><rect x="-47" y="-10" width="94" height="20" rx="4"/><text y="5">答复与未决项</text></g>
+<g class="map-label forward" data-pair="b3 b5" transform="translate(405 444)"><rect x="-47" y="-10" width="94" height="20" rx="4"/><text y="5">疑问与依据</text></g>
 <g class="map-label branch" data-pair="c3 c4" transform="translate(675 382)"><rect x="-47" y="-10" width="94" height="20" rx="4"/><text y="5">已有承诺变动</text></g>
 <g class="map-label branch" data-pair="c4 c5" transform="translate(675 506)"><rect x="-33" y="-10" width="66" height="20" rx="4"/><text y="5">需人决定</text></g>
 <g class="map-label success" data-pair="a5 b5" transform="translate(270 552)"><rect x="-33" y="-10" width="66" height="20" rx="4"/><text y="5">版本边界</text></g>
 <g class="map-label success" data-pair="c5 b5" transform="translate(540 552)"><rect x="-33" y="-10" width="66" height="20" rx="4"/><text y="5">裁定结果</text></g>
 <a class="map-point in" href="#skill-volvra-product-owner" data-loc="b1" aria-label="核对原始材料。volvra-product-owner。机会待查，到寻找机会和反证。原话与约束，到拆出任务与限制。需还原，到还原已有规则" transform="translate(405 72)"> <title>volvra-product-owner</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="26"/><text class="map-action" font-size="18.0" y="-4">核对原始材料</text><text class="map-help" font-size="15.0" y="20">product-owner</text></a>
 <a class="map-point step" href="#skill-volvra-opportunity-discovery" data-loc="a2" aria-label="寻找机会和反证。volvra-opportunity-discovery。需探索方案，到提出不同做法" transform="translate(135 196)"> <title>volvra-opportunity-discovery</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">寻找机会和反证</text><text class="map-help" font-size="14.4" y="20">opportunity-discovery</text></a>
-<a class="map-point step" href="#skill-volvra-requirement-analysis" data-loc="b2" aria-label="拆出任务与限制。volvra-requirement-analysis。问题已明确，到提出不同做法。含糊或冲突，到澄清原意" transform="translate(405 196)"> <title>volvra-requirement-analysis</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">拆出任务与限制</text><text class="map-help" font-size="15.0" y="20">requirement-analysis</text></a>
+<a class="map-point step" href="#skill-volvra-requirement-analysis" data-loc="b2" aria-label="拆出任务与限制。volvra-requirement-analysis。问题已明确，到提出不同做法。含糊或冲突，到登记待查问题" transform="translate(405 196)"> <title>volvra-requirement-analysis</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">拆出任务与限制</text><text class="map-help" font-size="15.0" y="20">requirement-analysis</text></a>
 <a class="map-point step" href="#skill-volvra-product-reconstruction" data-loc="c2" aria-label="还原已有规则。volvra-product-reconstruction。现状与依赖，到列出受影响对象" transform="translate(675 196)"> <title>volvra-product-reconstruction</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">还原已有规则</text><text class="map-help" font-size="13.7" y="20">product-reconstruction</text></a>
 <a class="map-point step" href="#skill-volvra-brainstorm" data-loc="a3" aria-label="提出不同做法。volvra-brainstorm。候选与实验，到比较收益与成本" transform="translate(135 320)"> <title>volvra-brainstorm</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">提出不同做法</text><text class="map-help" font-size="15.0" y="20">brainstorm</text></a>
-<a class="map-point step" href="#skill-volvra-requirement-clarification" data-loc="b3" aria-label="澄清原意。volvra-requirement-clarification。答复与未决项，到汇总已确认范围" transform="translate(405 320)"> <title>volvra-requirement-clarification</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">澄清原意</text><text class="map-help" font-size="12.1" y="20">requirement-clarification</text></a>
-<a class="map-point step" href="#skill-volvra-impact-analysis" data-loc="c3" aria-label="列出受影响对象。volvra-impact-analysis。规则冲突，到澄清原意。已有承诺变动，到评估已确认的变更" transform="translate(675 320)"> <title>volvra-impact-analysis</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">列出受影响对象</text><text class="map-help" font-size="15.0" y="20">impact-analysis</text></a>
+<a class="map-point step" href="#skill-volvra-requirement-clarification" data-loc="b3" aria-label="登记待查问题。volvra-requirement-clarification。疑问与依据，到汇总范围与疑问" transform="translate(405 320)"> <title>volvra-requirement-clarification</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">登记待查问题</text><text class="map-help" font-size="12.1" y="20">requirement-clarification</text></a>
+<a class="map-point step" href="#skill-volvra-impact-analysis" data-loc="c3" aria-label="列出受影响对象。volvra-impact-analysis。规则冲突，到登记待查问题。已有承诺变动，到评估已确认的变更" transform="translate(675 320)"> <title>volvra-impact-analysis</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">列出受影响对象</text><text class="map-help" font-size="15.0" y="20">impact-analysis</text></a>
 <a class="map-point step" href="#skill-volvra-value-assessment" data-loc="a4" aria-label="比较收益与成本。volvra-value-assessment。值得投入，到划定首版范围" transform="translate(135 444)"> <title>volvra-value-assessment</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">比较收益与成本</text><text class="map-help" font-size="15.0" y="20">value-assessment</text></a>
 <a class="map-point step" href="#skill-volvra-change-assessment" data-loc="c4" aria-label="评估已确认的变更。volvra-change-assessment。需人决定，到整理裁定选项" transform="translate(675 444)"> <title>volvra-change-assessment</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">评估已确认的变更</text><text class="map-help" font-size="15.0" y="20">change-assessment</text></a>
-<a class="map-point step" href="#skill-volvra-product-planning" data-loc="a5" aria-label="划定首版范围。volvra-product-planning。版本边界，到汇总已确认范围" transform="translate(135 568)"> <title>volvra-product-planning</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">划定首版范围</text><text class="map-help" font-size="15.0" y="20">product-planning</text></a>
-<a class="map-point step" href="#skill-volvra-decision-brief" data-loc="c5" aria-label="整理裁定选项。volvra-decision-brief。裁定结果，到汇总已确认范围" transform="translate(675 568)"> <title>volvra-decision-brief</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">整理裁定选项</text><text class="map-help" font-size="15.0" y="20">decision-brief</text></a>
-<a class="map-point end" href="#skill-volvra-product-owner" data-loc="b5" aria-label="汇总已确认范围。volvra-product-owner" transform="translate(405 568)"> <title>volvra-product-owner</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="26"/><text class="map-action" font-size="18.0" y="-4">汇总已确认范围</text><text class="map-help" font-size="15.0" y="20">product-owner</text></a>
+<a class="map-point step" href="#skill-volvra-product-planning" data-loc="a5" aria-label="划定首版范围。volvra-product-planning。版本边界，到汇总范围与疑问" transform="translate(135 568)"> <title>volvra-product-planning</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">划定首版范围</text><text class="map-help" font-size="15.0" y="20">product-planning</text></a>
+<a class="map-point step" href="#skill-volvra-decision-brief" data-loc="c5" aria-label="整理裁定选项。volvra-decision-brief。裁定结果，到汇总范围与疑问" transform="translate(675 568)"> <title>volvra-decision-brief</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">整理裁定选项</text><text class="map-help" font-size="15.0" y="20">decision-brief</text></a>
+<a class="map-point end" href="#skill-volvra-product-owner" data-loc="b5" aria-label="汇总范围与疑问。volvra-product-owner" transform="translate(405 568)"> <title>volvra-product-owner</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="26"/><text class="map-action" font-size="18.0" y="-4">汇总范围与疑问</text><text class="map-help" font-size="15.0" y="20">product-owner</text></a>
 </svg></div>
 <div class="map-hint">点技能查看详情，点下方分支跳到下一步。</div>
 <ol class="map-mobile" aria-label="怎样把不同意见写成可确认的范围，按路径阅读">
 <li class="map-mini-step in" id="step-net-product-discover-b1"><a class="map-mini-title" title="volvra-product-owner" href="#skill-volvra-product-owner"><em>01</em><span><b>核对原始材料</b><small>product-owner</small></span></a><a href="#step-net-product-discover-a2" class="map-dest branch"><b>机会待查</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>02　寻找机会和反证</span></a><a href="#step-net-product-discover-b2" class="map-dest forward"><b>原话与约束</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>03　拆出任务与限制</span></a><a href="#step-net-product-discover-c2" class="map-dest branch"><b>需还原</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>04　还原已有规则</span></a></li>
 <li class="map-mini-step step" id="step-net-product-discover-a2"><a class="map-mini-title" title="volvra-opportunity-discovery" href="#skill-volvra-opportunity-discovery"><em>02</em><span><b>寻找机会和反证</b><small>opportunity-discovery</small></span></a><a href="#step-net-product-discover-a3" class="map-dest branch"><b>需探索方案</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>05　提出不同做法</span></a></li>
-<li class="map-mini-step step" id="step-net-product-discover-b2"><a class="map-mini-title" title="volvra-requirement-analysis" href="#skill-volvra-requirement-analysis"><em>03</em><span><b>拆出任务与限制</b><small>requirement-analysis</small></span></a><a href="#step-net-product-discover-a3" class="map-dest branch"><b>问题已明确</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>05　提出不同做法</span></a><a href="#step-net-product-discover-b3" class="map-dest branch"><b>含糊或冲突</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>06　澄清原意</span></a></li>
+<li class="map-mini-step step" id="step-net-product-discover-b2"><a class="map-mini-title" title="volvra-requirement-analysis" href="#skill-volvra-requirement-analysis"><em>03</em><span><b>拆出任务与限制</b><small>requirement-analysis</small></span></a><a href="#step-net-product-discover-a3" class="map-dest branch"><b>问题已明确</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>05　提出不同做法</span></a><a href="#step-net-product-discover-b3" class="map-dest branch"><b>含糊或冲突</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>06　登记待查问题</span></a></li>
 <li class="map-mini-step step" id="step-net-product-discover-c2"><a class="map-mini-title" title="volvra-product-reconstruction" href="#skill-volvra-product-reconstruction"><em>04</em><span><b>还原已有规则</b><small>product-reconstruction</small></span></a><a href="#step-net-product-discover-c3" class="map-dest forward"><b>现状与依赖</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>07　列出受影响对象</span></a></li>
 <li class="map-mini-step step" id="step-net-product-discover-a3"><a class="map-mini-title" title="volvra-brainstorm" href="#skill-volvra-brainstorm"><em>05</em><span><b>提出不同做法</b><small>brainstorm</small></span></a><a href="#step-net-product-discover-a4" class="map-dest forward"><b>候选与实验</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>08　比较收益与成本</span></a></li>
-<li class="map-mini-step step" id="step-net-product-discover-b3"><a class="map-mini-title" title="volvra-requirement-clarification" href="#skill-volvra-requirement-clarification"><em>06</em><span><b>澄清原意</b><small>requirement-clarification</small></span></a><a href="#step-net-product-discover-b5" class="map-dest forward"><b>答复与未决项</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>12　汇总已确认范围</span></a></li>
-<li class="map-mini-step step" id="step-net-product-discover-c3"><a class="map-mini-title" title="volvra-impact-analysis" href="#skill-volvra-impact-analysis"><em>07</em><span><b>列出受影响对象</b><small>impact-analysis</small></span></a><a href="#step-net-product-discover-b3" class="map-dest branch"><b>规则冲突</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>06　澄清原意</span></a><a href="#step-net-product-discover-c4" class="map-dest branch"><b>已有承诺变动</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>09　评估已确认的变更</span></a></li>
+<li class="map-mini-step step" id="step-net-product-discover-b3"><a class="map-mini-title" title="volvra-requirement-clarification" href="#skill-volvra-requirement-clarification"><em>06</em><span><b>登记待查问题</b><small>requirement-clarification</small></span></a><a href="#step-net-product-discover-b5" class="map-dest forward"><b>疑问与依据</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>12　汇总范围与疑问</span></a></li>
+<li class="map-mini-step step" id="step-net-product-discover-c3"><a class="map-mini-title" title="volvra-impact-analysis" href="#skill-volvra-impact-analysis"><em>07</em><span><b>列出受影响对象</b><small>impact-analysis</small></span></a><a href="#step-net-product-discover-b3" class="map-dest branch"><b>规则冲突</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>06　登记待查问题</span></a><a href="#step-net-product-discover-c4" class="map-dest branch"><b>已有承诺变动</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>09　评估已确认的变更</span></a></li>
 <li class="map-mini-step step" id="step-net-product-discover-a4"><a class="map-mini-title" title="volvra-value-assessment" href="#skill-volvra-value-assessment"><em>08</em><span><b>比较收益与成本</b><small>value-assessment</small></span></a><a href="#step-net-product-discover-a5" class="map-dest branch"><b>值得投入</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>10　划定首版范围</span></a></li>
 <li class="map-mini-step step" id="step-net-product-discover-c4"><a class="map-mini-title" title="volvra-change-assessment" href="#skill-volvra-change-assessment"><em>09</em><span><b>评估已确认的变更</b><small>change-assessment</small></span></a><a href="#step-net-product-discover-c5" class="map-dest branch"><b>需人决定</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>11　整理裁定选项</span></a></li>
-<li class="map-mini-step step" id="step-net-product-discover-a5"><a class="map-mini-title" title="volvra-product-planning" href="#skill-volvra-product-planning"><em>10</em><span><b>划定首版范围</b><small>product-planning</small></span></a><a href="#step-net-product-discover-b5" class="map-dest success"><b>版本边界</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>12　汇总已确认范围</span></a></li>
-<li class="map-mini-step step" id="step-net-product-discover-c5"><a class="map-mini-title" title="volvra-decision-brief" href="#skill-volvra-decision-brief"><em>11</em><span><b>整理裁定选项</b><small>decision-brief</small></span></a><a href="#step-net-product-discover-b5" class="map-dest success"><b>裁定结果</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>12　汇总已确认范围</span></a></li>
-<li class="map-mini-step end" id="step-net-product-discover-b5"><a class="map-mini-title" title="volvra-product-owner" href="#skill-volvra-product-owner"><em>12</em><span><b>汇总已确认范围</b><small>product-owner</small></span></a></li>
+<li class="map-mini-step step" id="step-net-product-discover-a5"><a class="map-mini-title" title="volvra-product-planning" href="#skill-volvra-product-planning"><em>10</em><span><b>划定首版范围</b><small>product-planning</small></span></a><a href="#step-net-product-discover-b5" class="map-dest success"><b>版本边界</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>12　汇总范围与疑问</span></a></li>
+<li class="map-mini-step step" id="step-net-product-discover-c5"><a class="map-mini-title" title="volvra-decision-brief" href="#skill-volvra-decision-brief"><em>11</em><span><b>整理裁定选项</b><small>decision-brief</small></span></a><a href="#step-net-product-discover-b5" class="map-dest success"><b>裁定结果</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>12　汇总范围与疑问</span></a></li>
+<li class="map-mini-step end" id="step-net-product-discover-b5"><a class="map-mini-title" title="volvra-product-owner" href="#skill-volvra-product-owner"><em>12</em><span><b>汇总范围与疑问</b><small>product-owner</small></span></a></li>
 </ol>
-<figcaption>产品 Owner 按缺口选择调查或分析。范围已定可以直接编写入口材料。存量现状只能证明“现在怎么做”，是否保留要对照用户原意。需要人拍板时，把分歧、选项和代价写入决策简报。</figcaption></figure>
+<figcaption>产品 Owner 按缺口选择调查或分析。当前行为是否保留，要对照用户原意。需要人拍板时，把分歧、选项和代价写入决策简报。即使已划定范围，新单写规格前仍要<a href="#net-product-coverage">澄清并复核需求</a>。</figcaption></figure>
+<figure class="skill-net" id="net-product-coverage" aria-labelledby="net-product-coverage-name">
+<div class="map-toolbar"><a href="#skill-flows" class="map-index"><svg class="icon" aria-hidden="true"><use href="#i-flow"/></svg>Skill 协作 3.2B</a><button class="map-expand enhance" type="button" aria-haspopup="dialog" aria-label="放大查看写规格前怎样找到遗漏的需求"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg>放大查看</button></div>
+<h5 class="map-heading" id="net-product-coverage-name">写规格前怎样找到遗漏的需求</h5>
+<div class="map-key net-key"><span>交接</span><span>退回</span><span>按需</span><span>交付</span><b>独立执行</b></div>
+<div class="net-instruction">点节点可查技能或依据。灰色框表示工具、材料或人工环节。</div>
+<div class="map-pane"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 810 646" class="map-art net-art" role="group" aria-label="写规格前怎样找到遗漏的需求。选择节点阅读设计依据。">
+<path class="map-wire forward" data-pair="b1 a2" d="M342 107 V111 Q342 119 334 119 H113 Q105 119 105 127 V158" marker-end="url(#map-tip-forward)"/>
+<path class="map-wire forward" data-pair="a2 b3" d="M105 231 V261 Q105 269 113 269 H334 Q342 269 342 277 V282" marker-end="url(#map-tip-forward)"/>
+<path class="map-wire branch" data-pair="b1 b2" d="M384 107 V132 Q384 140 376 140 H313 Q305 140 305 148 V158" marker-end="url(#map-tip-branch)"/>
+<path class="map-wire forward" data-pair="b2 b3" d="M305 231 V238 Q305 246 313 246 H376 Q384 246 384 254 V282" marker-end="url(#map-tip-forward)"/>
+<path class="map-wire forward" data-pair="b1 a3" d="M426 107 V132 Q426 140 434 140 H497 Q505 140 505 148 V158" marker-end="url(#map-tip-forward)"/>
+<path class="map-wire forward" data-pair="a3 b3" d="M505 231 V238 Q505 246 497 246 H434 Q426 246 426 254 V282" marker-end="url(#map-tip-forward)"/>
+<path class="map-wire forward" data-pair="b1 c2" d="M468 107 V111 Q468 119 476 119 H697 Q705 119 705 127 V158" marker-end="url(#map-tip-forward)"/>
+<path class="map-wire forward" data-pair="c2 b3" d="M705 231 V261 Q705 269 697 269 H476 Q468 269 468 277 V282" marker-end="url(#map-tip-forward)"/>
+<path class="map-wire forward" data-pair="b3 b4" d="M405 355 L405 406" marker-end="url(#map-tip-forward)"/>
+<path class="map-wire forward" data-pair="b4 c4" d="M506 430 L571 430" marker-end="url(#map-tip-forward)"/>
+<path class="map-wire repeat" data-pair="c4 b4" d="M574 458 L509 458" marker-end="url(#map-tip-repeat)"/>
+<path class="map-wire forward" data-pair="c4 c5" d="M675 479 L675 530" marker-end="url(#map-tip-forward)"/>
+<path class="map-wire repeat" data-pair="c5 b4" d="M623 533 L623 515 Q623 506 614 506 L466 506 Q457 506 457 497 L457 482" marker-end="url(#map-tip-repeat)"/>
+<path class="map-wire success" data-pair="c5 b5" d="M574 568 L509 568" marker-end="url(#map-tip-success)"/>
+<path class="map-wire forward" data-pair="b5 a5" d="M304 568 L239 568" marker-end="url(#map-tip-forward)"/>
+<path class="map-wire repeat" data-pair="a5 b4" d="M135 533 V453 Q135 444 144 444 H301" marker-end="url(#map-tip-repeat)"/>
+<path class="map-wire repeat" data-pair="a5 b5" d="M187 603 L187 620 Q187 629 196 629 L344 629 Q353 629 353 620 L353 606" marker-end="url(#map-tip-repeat)"/>
+<g class="map-label forward" data-pair="b1 a2" transform="translate(209 119)"><rect x="-33" y="-10" width="66" height="20" rx="4"/><text y="5">原始要求</text></g>
+<g class="map-label forward" data-pair="a2 b3" transform="translate(209 269)"><rect x="-40" y="-10" width="80" height="20" rx="4"/><text y="5">目标与范围</text></g>
+<g class="map-label branch" data-pair="b1 b2" transform="translate(344 140)"><rect x="-33" y="-10" width="66" height="20" rx="4"/><text y="5">有旧代码</text></g>
+<g class="map-label forward" data-pair="b2 b3" transform="translate(344 246)"><rect x="-40" y="-10" width="80" height="20" rx="4"/><text y="5">影响与依赖</text></g>
+<g class="map-label forward" data-pair="b1 a3" transform="translate(466 140)"><rect x="-33" y="-10" width="66" height="20" rx="4"/><text y="5">项目约束</text></g>
+<g class="map-label forward" data-pair="a3 b3" transform="translate(466 246)"><rect x="-33" y="-10" width="66" height="20" rx="4"/><text y="5">质量要求</text></g>
+<g class="map-label forward" data-pair="b1 c2" transform="translate(601 119)"><rect x="-47" y="-10" width="94" height="20" rx="4"/><text y="5">仅原件与事实</text></g>
+<g class="map-label forward" data-pair="c2 b3" transform="translate(601 269)"><rect x="-40" y="-10" width="80" height="20" rx="4"/><text y="5">原意与风险</text></g>
+<g class="map-label forward" data-pair="b3 b4" transform="translate(405 382)"><rect x="-33" y="-10" width="66" height="20" rx="4"/><text y="5">待查问题</text></g>
+<g class="map-label forward" data-pair="b4 c4" transform="translate(540 415)"><rect x="-19" y="-10" width="38" height="20" rx="4"/><text y="5">承诺</text></g>
+<g class="map-label repeat" data-pair="c4 b4" transform="translate(540 473)"><rect x="-26" y="-10" width="52" height="20" rx="4"/><text y="5">有歧义</text></g>
+<g class="map-label forward" data-pair="c4 c5" transform="translate(675 506)"><rect x="-40" y="-10" width="80" height="20" rx="4"/><text y="5">澄清与验收</text></g>
+<g class="map-label repeat" data-pair="c5 b4" transform="translate(540 506)"><rect x="-40" y="-10" width="80" height="20" rx="4"/><text y="5">补证或追问</text></g>
+<g class="map-label success" data-pair="c5 b5" transform="translate(540 552)"><rect x="-19" y="-10" width="38" height="20" rx="4"/><text y="5">通过</text></g>
+<g class="map-label forward" data-pair="b5 a5" transform="translate(270 552)"><rect x="-19" y="-10" width="38" height="20" rx="4"/><text y="5">送审</text></g>
+<g class="map-label repeat" data-pair="a5 b4" transform="translate(220 444)"><rect x="-33" y="-10" width="66" height="20" rx="4"/><text y="5">承诺变化</text></g>
+<g class="map-label repeat" data-pair="a5 b5" transform="translate(270 629)"><rect x="-19" y="-10" width="38" height="20" rx="4"/><text y="5">退改</text></g>
+<a class="map-point in" href="#skill-volvra-product-owner" data-loc="b1" aria-label="并行分发原件。volvra-product-owner。原始要求，到从原意推导问题。有旧代码，到核对存量影响。项目约束，到查非功能需求。仅原件与事实，到独立提出反例" transform="translate(405 72)"> <title>volvra-product-owner</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="26"/><text class="map-action" font-size="18.0" y="-4">并行分发原件</text><text class="map-help" font-size="15.0" y="20">product-owner</text></a>
+<a class="map-point step" href="#skill-volvra-requirement-analysis" data-loc="a2" aria-label="从原意推导问题。volvra-requirement-analysis。目标与范围，到合并问题并去重" transform="translate(105 196)"> <title>volvra-requirement-analysis</title><rect class="map-box" x="-92" y="-35" width="184" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">从原意推导问题</text><text class="map-help" font-size="13.5" y="20">requirement-analysis</text></a>
+<a class="map-point step" href="#skill-volvra-impact-analysis" data-loc="b2" aria-label="核对存量影响。volvra-impact-analysis。影响与依赖，到合并问题并去重" transform="translate(305 196)"> <title>volvra-impact-analysis</title><rect class="map-box" x="-92" y="-35" width="184" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">核对存量影响</text><text class="map-help" font-size="13.5" y="20">impact-analysis</text></a>
+<a class="map-point step" href="#skill-volvra-nonfunctional-requirements" data-loc="a3" aria-label="查非功能需求。volvra-nonfunctional-requirements。质量要求，到合并问题并去重" transform="translate(505 196)"> <title>volvra-nonfunctional-requirements</title><rect class="map-box" x="-92" y="-35" width="184" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-11">查非功能需求</text><text class="map-help" font-size="13" y="7">nonfunctional-<tspan x="0" dy="15">requirements</tspan></text></a>
+<a class="map-point review" href="#skill-volvra-requirement-challenge" data-loc="c2" aria-label="独立提出反例。volvra-requirement-challenge。原意与风险，到合并问题并去重" transform="translate(705 196)"> <title>volvra-requirement-challenge</title><rect class="map-box" x="-92" y="-35" width="184" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">独立提出反例</text><text class="map-help" font-size="13.5" y="20">requirement-challenge</text></a>
+<a class="map-point step" href="#skill-volvra-product-owner" data-loc="b3" aria-label="合并问题并去重。volvra-product-owner。待查问题，到按答复追查分歧" transform="translate(405 320)"> <title>volvra-product-owner</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">合并问题并去重</text><text class="map-help" font-size="15.0" y="20">product-owner</text></a>
+<a class="map-point step" href="#skill-volvra-requirement-clarification" data-loc="b4" aria-label="按答复追查分歧。volvra-requirement-clarification。承诺，到逐条制定验收标准" transform="translate(405 444)"> <title>volvra-requirement-clarification</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">按答复追查分歧</text><text class="map-help" font-size="12.0" y="20">requirement-clarification</text></a>
+<a class="map-point step" href="#skill-volvra-acceptance-criteria" data-loc="c4" aria-label="逐条制定验收标准。volvra-acceptance-criteria。有歧义，到按答复追查分歧。澄清与验收，到独立查漏与复核" transform="translate(675 444)"> <title>volvra-acceptance-criteria</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">逐条制定验收标准</text><text class="map-help" font-size="15.0" y="20">acceptance-criteria</text></a>
+<a class="map-point review" href="#skill-volvra-requirement-completeness-review" data-loc="c5" aria-label="独立查漏与复核。volvra-requirement-completeness-review。补证或追问，到按答复追查分歧。通过，到按原编号写规格" transform="translate(675 568)"> <title>volvra-requirement-completeness-review</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-11">独立查漏与复核</text><text class="map-help" font-size="13" y="7">requirement-<tspan x="0" dy="15">completeness-review</tspan></text></a>
+<a class="map-point step" href="#skill-volvra-prd-writing" data-loc="b5" aria-label="按原编号写规格。volvra-prd-writing。送审，到独立评审成稿" transform="translate(405 568)"> <title>volvra-prd-writing</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">按原编号写规格</text><text class="map-help" font-size="15.0" y="20">prd-writing</text></a>
+<a class="map-point review" href="#skill-volvra-prd-review" data-loc="a5" aria-label="独立评审成稿。volvra-prd-review。承诺变化，到按答复追查分歧。退改，到按原编号写规格" transform="translate(135 568)"> <title>volvra-prd-review</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">独立评审成稿</text><text class="map-help" font-size="15.0" y="20">prd-review</text></a>
+</svg></div>
+<div class="map-hint">点技能查看详情，点下方分支跳到下一步。</div>
+<ol class="map-mobile" aria-label="写规格前怎样找到遗漏的需求，按路径阅读">
+<li class="map-mini-step in" id="step-net-product-coverage-b1"><a class="map-mini-title" title="volvra-product-owner" href="#skill-volvra-product-owner"><em>01</em><span><b>并行分发原件</b><small>product-owner</small></span></a><a href="#step-net-product-coverage-a2" class="map-dest forward"><b>原始要求</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>02　从原意推导问题</span></a><a href="#step-net-product-coverage-b2" class="map-dest branch"><b>有旧代码</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>03　核对存量影响</span></a><a href="#step-net-product-coverage-a3" class="map-dest forward"><b>项目约束</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>04　查非功能需求</span></a><a href="#step-net-product-coverage-c2" class="map-dest forward"><b>仅原件与事实</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>05　独立提出反例</span></a></li>
+<li class="map-mini-step step" id="step-net-product-coverage-a2"><a class="map-mini-title" title="volvra-requirement-analysis" href="#skill-volvra-requirement-analysis"><em>02</em><span><b>从原意推导问题</b><small>requirement-analysis</small></span></a><a href="#step-net-product-coverage-b3" class="map-dest forward"><b>目标与范围</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>06　合并问题并去重</span></a></li>
+<li class="map-mini-step step" id="step-net-product-coverage-b2"><a class="map-mini-title" title="volvra-impact-analysis" href="#skill-volvra-impact-analysis"><em>03</em><span><b>核对存量影响</b><small>impact-analysis</small></span></a><a href="#step-net-product-coverage-b3" class="map-dest forward"><b>影响与依赖</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>06　合并问题并去重</span></a></li>
+<li class="map-mini-step step" id="step-net-product-coverage-a3"><a class="map-mini-title" title="volvra-nonfunctional-requirements" href="#skill-volvra-nonfunctional-requirements"><em>04</em><span><b>查非功能需求</b><small>nonfunctional-requirements</small></span></a><a href="#step-net-product-coverage-b3" class="map-dest forward"><b>质量要求</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>06　合并问题并去重</span></a></li>
+<li class="map-mini-step review" id="step-net-product-coverage-c2"><a class="map-mini-title" title="volvra-requirement-challenge" href="#skill-volvra-requirement-challenge"><em>05</em><span><b>独立提出反例</b><small>requirement-challenge</small></span></a><a href="#step-net-product-coverage-b3" class="map-dest forward"><b>原意与风险</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>06　合并问题并去重</span></a></li>
+<li class="map-mini-step step" id="step-net-product-coverage-b3"><a class="map-mini-title" title="volvra-product-owner" href="#skill-volvra-product-owner"><em>06</em><span><b>合并问题并去重</b><small>product-owner</small></span></a><a href="#step-net-product-coverage-b4" class="map-dest forward"><b>待查问题</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>07　按答复追查分歧</span></a></li>
+<li class="map-mini-step step" id="step-net-product-coverage-b4"><a class="map-mini-title" title="volvra-requirement-clarification" href="#skill-volvra-requirement-clarification"><em>07</em><span><b>按答复追查分歧</b><small>requirement-clarification</small></span></a><a href="#step-net-product-coverage-c4" class="map-dest forward"><b>承诺</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>08　逐条制定验收标准</span></a></li>
+<li class="map-mini-step step" id="step-net-product-coverage-c4"><a class="map-mini-title" title="volvra-acceptance-criteria" href="#skill-volvra-acceptance-criteria"><em>08</em><span><b>逐条制定验收标准</b><small>acceptance-criteria</small></span></a><a href="#step-net-product-coverage-b4" class="map-dest repeat"><b>有歧义</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>07　按答复追查分歧</span></a><a href="#step-net-product-coverage-c5" class="map-dest forward"><b>澄清与验收</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>09　独立查漏与复核</span></a></li>
+<li class="map-mini-step review" id="step-net-product-coverage-c5"><a class="map-mini-title" title="volvra-requirement-completeness-review" href="#skill-volvra-requirement-completeness-review"><em>09</em><span><b>独立查漏与复核</b><small>requirement-completeness-review</small></span></a><a href="#step-net-product-coverage-b4" class="map-dest repeat"><b>补证或追问</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>07　按答复追查分歧</span></a><a href="#step-net-product-coverage-b5" class="map-dest success"><b>通过</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>10　按原编号写规格</span></a></li>
+<li class="map-mini-step step" id="step-net-product-coverage-b5"><a class="map-mini-title" title="volvra-prd-writing" href="#skill-volvra-prd-writing"><em>10</em><span><b>按原编号写规格</b><small>prd-writing</small></span></a><a href="#step-net-product-coverage-a5" class="map-dest forward"><b>送审</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>11　独立评审成稿</span></a></li>
+<li class="map-mini-step review" id="step-net-product-coverage-a5"><a class="map-mini-title" title="volvra-prd-review" href="#skill-volvra-prd-review"><em>11</em><span><b>独立评审成稿</b><small>prd-review</small></span></a><a href="#step-net-product-coverage-b4" class="map-dest repeat"><b>承诺变化</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>07　按答复追查分歧</span></a><a href="#step-net-product-coverage-b5" class="map-dest repeat"><b>退改</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>10　按原编号写规格</span></a></li>
+</ol>
+<figcaption>需求分析、非功能分析和独立挑战可并行。存量项目同时核对旧代码。挑战者与作者隔离。产品 Owner 收齐结果，合并重复问题，查证后再提问。独立评审者发现遗漏就退回补证或追问，通过后才<a href="#net-product-spec">写规格并独立评审成稿</a>。</figcaption></figure>
 <figure class="skill-net" id="net-product-spec" aria-labelledby="net-product-spec-name">
-<div class="map-toolbar"><a href="#skill-flows" class="map-index"><svg class="icon" aria-hidden="true"><use href="#i-flow"/></svg>Skill 协作 3.2B</a><button class="map-expand enhance" type="button" aria-haspopup="dialog" aria-label="放大查看谁写规格，谁检验原意"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg>放大查看</button></div>
+<div class="map-toolbar"><a href="#skill-flows" class="map-index"><svg class="icon" aria-hidden="true"><use href="#i-flow"/></svg>Skill 协作 3.2C</a><button class="map-expand enhance" type="button" aria-haspopup="dialog" aria-label="放大查看谁写规格，谁检验原意"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg>放大查看</button></div>
 <h5 class="map-heading" id="net-product-spec-name">谁写规格，谁检验原意</h5>
 <div class="map-key net-key"><span>交接</span><span>退回</span><span>按需</span><span>交付</span><b>独立执行</b></div>
 <div class="net-instruction">点节点可查技能或依据。灰色框表示工具、材料或人工环节。</div>
@@ -2562,7 +2634,7 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <path class="map-wire forward" data-pair="b5 a5" d="M304 568 L239 568" marker-end="url(#map-tip-forward)"/>
 <path class="map-wire repeat" data-pair="a5 b5" d="M187 603 L187 620 Q187 629 196 629 L344 629 Q353 629 353 620 L353 606" marker-end="url(#map-tip-repeat)"/>
 <path class="map-wire branch" data-pair="a5 a6" d="M135 603 L135 654" marker-end="url(#map-tip-branch)"/>
-<g class="map-label forward" data-pair="b1 b2" transform="translate(405 134)"><rect x="-40" y="-10" width="80" height="20" rx="4"/><text y="5">已确认范围</text></g>
+<g class="map-label forward" data-pair="b1 b2" transform="translate(405 134)"><rect x="-40" y="-10" width="80" height="20" rx="4"/><text y="5">完整性通过</text></g>
 <g class="map-label branch" data-pair="b2 a3" transform="translate(270 258)"><rect x="-26" y="-10" width="52" height="20" rx="4"/><text y="5">新设计</text></g>
 <g class="map-label branch" data-pair="b2 c3" transform="translate(540 258)"><rect x="-26" y="-10" width="52" height="20" rx="4"/><text y="5">需采集</text></g>
 <g class="map-label forward" data-pair="b2 b3" transform="translate(429 258)"><rect x="-19" y="-10" width="38" height="20" rx="4"/><text y="5">送审</text></g>
@@ -2578,10 +2650,10 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <g class="map-label forward" data-pair="b5 a5" transform="translate(270 552)"><rect x="-33" y="-10" width="66" height="20" rx="4"/><text y="5">验证通过</text></g>
 <g class="map-label repeat" data-pair="a5 b5" transform="translate(270 629)"><rect x="-33" y="-10" width="66" height="20" rx="4"/><text y="5">验收打回</text></g>
 <g class="map-label branch" data-pair="a5 a6" transform="translate(135 630)"><rect x="-40" y="-10" width="80" height="20" rx="4"/><text y="5">通过且适用</text></g>
-<a class="map-point in" href="#skill-volvra-product-owner" data-loc="b1" aria-label="分发原件与范围。volvra-product-owner。已确认范围，到编写可验收条款" transform="translate(405 72)"> <title>volvra-product-owner</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="26"/><text class="map-action" font-size="18.0" y="-4">分发原件与范围</text><text class="map-help" font-size="15.0" y="20">product-owner</text></a>
-<a class="map-point step" href="#skill-volvra-prd-writing" data-loc="b2" aria-label="编写可验收条款。volvra-prd-writing。新设计，到演示关键交互。需采集，到定义指标与采集。送审，到隔离评审" transform="translate(405 196)"> <title>volvra-prd-writing</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">编写可验收条款</text><text class="map-help" font-size="15.0" y="20">prd-writing</text></a>
+<a class="map-point in" href="#skill-volvra-product-owner" data-loc="b1" aria-label="交接原件与验收标准。volvra-product-owner。完整性通过，到按已审条款写规格" transform="translate(405 72)"> <title>volvra-product-owner</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="26"/><text class="map-action" font-size="18.0" y="-4">交接原件与验收标准</text><text class="map-help" font-size="15.0" y="20">product-owner</text></a>
+<a class="map-point step" href="#skill-volvra-prd-writing" data-loc="b2" aria-label="按已审条款写规格。volvra-prd-writing。新设计，到演示关键交互。需采集，到定义指标与采集。送审，到隔离评审" transform="translate(405 196)"> <title>volvra-prd-writing</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">按已审条款写规格</text><text class="map-help" font-size="15.0" y="20">prd-writing</text></a>
 <a class="map-point step" href="#skill-volvra-h5-prototype" data-loc="a3" aria-label="演示关键交互。volvra-h5-prototype。原型，到隔离评审。评审通过后，到补齐交互与设计" transform="translate(135 320)"> <title>volvra-h5-prototype</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">演示关键交互</text><text class="map-help" font-size="15.0" y="20">h5-prototype</text></a>
-<a class="map-point review" href="#skill-volvra-prd-review" data-loc="b3" aria-label="隔离评审。volvra-prd-review。退补，到编写可验收条款。通过并确认，到实现确认范围" transform="translate(405 320)"> <title>volvra-prd-review</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">隔离评审</text><text class="map-help" font-size="15.0" y="20">prd-review</text></a>
+<a class="map-point review" href="#skill-volvra-prd-review" data-loc="b3" aria-label="隔离评审。volvra-prd-review。退补，到按已审条款写规格。通过并确认，到实现确认范围" transform="translate(405 320)"> <title>volvra-prd-review</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">隔离评审</text><text class="map-help" font-size="15.0" y="20">prd-review</text></a>
 <a class="map-point step" href="#skill-volvra-product-analytics-design" data-loc="c3" aria-label="定义指标与采集。volvra-product-analytics-design。指标，到隔离评审。采集要求，到落实指标与成本" transform="translate(675 320)"> <title>volvra-product-analytics-design</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">定义指标与采集</text><text class="map-help" font-size="12.6" y="20">product-analytics-design</text></a>
 <a class="map-point step" href="#skill-volvra-ux-owner" data-loc="a4" aria-label="补齐交互与设计。volvra-ux-owner。页面契约，到实现确认范围" transform="translate(135 444)"> <title>volvra-ux-owner</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">补齐交互与设计</text><text class="map-help" font-size="15.0" y="20">ux-owner</text></a>
 <a class="map-point step" href="#skill-volvra-dev-owner" data-loc="b4" aria-label="实现确认范围。volvra-dev-owner。提测构建，到独立验证本版" transform="translate(405 444)"> <title>volvra-dev-owner</title><rect class="map-box" x="-101" y="-35" width="202" height="70" rx="10"/><text class="map-action" font-size="18.0" y="-4">实现确认范围</text><text class="map-help" font-size="15.0" y="20">dev-owner</text></a>
@@ -2592,10 +2664,10 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 </svg></div>
 <div class="map-hint">点技能查看详情，点下方分支跳到下一步。</div>
 <ol class="map-mobile" aria-label="谁写规格，谁检验原意，按路径阅读">
-<li class="map-mini-step in" id="step-net-product-spec-b1"><a class="map-mini-title" title="volvra-product-owner" href="#skill-volvra-product-owner"><em>01</em><span><b>分发原件与范围</b><small>product-owner</small></span></a><a href="#step-net-product-spec-b2" class="map-dest forward"><b>已确认范围</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>02　编写可验收条款</span></a></li>
-<li class="map-mini-step step" id="step-net-product-spec-b2"><a class="map-mini-title" title="volvra-prd-writing" href="#skill-volvra-prd-writing"><em>02</em><span><b>编写可验收条款</b><small>prd-writing</small></span></a><a href="#step-net-product-spec-a3" class="map-dest branch"><b>新设计</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>03　演示关键交互</span></a><a href="#step-net-product-spec-c3" class="map-dest branch"><b>需采集</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>05　定义指标与采集</span></a><a href="#step-net-product-spec-b3" class="map-dest forward"><b>送审</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>04　隔离评审</span></a></li>
+<li class="map-mini-step in" id="step-net-product-spec-b1"><a class="map-mini-title" title="volvra-product-owner" href="#skill-volvra-product-owner"><em>01</em><span><b>交接原件与验收标准</b><small>product-owner</small></span></a><a href="#step-net-product-spec-b2" class="map-dest forward"><b>完整性通过</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>02　按已审条款写规格</span></a></li>
+<li class="map-mini-step step" id="step-net-product-spec-b2"><a class="map-mini-title" title="volvra-prd-writing" href="#skill-volvra-prd-writing"><em>02</em><span><b>按已审条款写规格</b><small>prd-writing</small></span></a><a href="#step-net-product-spec-a3" class="map-dest branch"><b>新设计</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>03　演示关键交互</span></a><a href="#step-net-product-spec-c3" class="map-dest branch"><b>需采集</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>05　定义指标与采集</span></a><a href="#step-net-product-spec-b3" class="map-dest forward"><b>送审</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>04　隔离评审</span></a></li>
 <li class="map-mini-step step" id="step-net-product-spec-a3"><a class="map-mini-title" title="volvra-h5-prototype" href="#skill-volvra-h5-prototype"><em>03</em><span><b>演示关键交互</b><small>h5-prototype</small></span></a><a href="#step-net-product-spec-b3" class="map-dest forward"><b>原型</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>04　隔离评审</span></a><a href="#step-net-product-spec-a4" class="map-dest branch"><b>评审通过后</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>06　补齐交互与设计</span></a></li>
-<li class="map-mini-step review" id="step-net-product-spec-b3"><a class="map-mini-title" title="volvra-prd-review" href="#skill-volvra-prd-review"><em>04</em><span><b>隔离评审</b><small>prd-review</small></span></a><a href="#step-net-product-spec-b2" class="map-dest repeat"><b>退补</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>02　编写可验收条款</span></a><a href="#step-net-product-spec-b4" class="map-dest success"><b>通过并确认</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>07　实现确认范围</span></a></li>
+<li class="map-mini-step review" id="step-net-product-spec-b3"><a class="map-mini-title" title="volvra-prd-review" href="#skill-volvra-prd-review"><em>04</em><span><b>隔离评审</b><small>prd-review</small></span></a><a href="#step-net-product-spec-b2" class="map-dest repeat"><b>退补</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>02　按已审条款写规格</span></a><a href="#step-net-product-spec-b4" class="map-dest success"><b>通过并确认</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>07　实现确认范围</span></a></li>
 <li class="map-mini-step step" id="step-net-product-spec-c3"><a class="map-mini-title" title="volvra-product-analytics-design" href="#skill-volvra-product-analytics-design"><em>05</em><span><b>定义指标与采集</b><small>product-analytics-design</small></span></a><a href="#step-net-product-spec-b3" class="map-dest forward"><b>指标</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>04　隔离评审</span></a><a href="#step-net-product-spec-c4" class="map-dest branch"><b>采集要求</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>08　落实指标与成本</span></a></li>
 <li class="map-mini-step step" id="step-net-product-spec-a4"><a class="map-mini-title" title="volvra-ux-owner" href="#skill-volvra-ux-owner"><em>06</em><span><b>补齐交互与设计</b><small>ux-owner</small></span></a><a href="#step-net-product-spec-b4" class="map-dest forward"><b>页面契约</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>07　实现确认范围</span></a></li>
 <li class="map-mini-step step" id="step-net-product-spec-b4"><a class="map-mini-title" title="volvra-dev-owner" href="#skill-volvra-dev-owner"><em>07</em><span><b>实现确认范围</b><small>dev-owner</small></span></a><a href="#step-net-product-spec-b5" class="map-dest forward"><b>提测构建</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>09　独立验证本版</span></a></li>
@@ -2604,15 +2676,45 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <li class="map-mini-step step" id="step-net-product-spec-a5"><a class="map-mini-title" title="volvra-product-acceptance" href="#skill-volvra-product-acceptance"><em>10</em><span><b>从原入口验收</b><small>product-acceptance</small></span></a><a href="#step-net-product-spec-b5" class="map-dest repeat"><b>验收打回</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>09　独立验证本版</span></a><a href="#step-net-product-spec-a6" class="map-dest branch"><b>通过且适用</b><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg><span>11　复核质量交付</span></a></li>
 <li class="map-mini-step end" id="step-net-product-spec-a6"><a class="map-mini-title" title="volvra-quality-review" href="#skill-volvra-quality-review"><em>11</em><span><b>复核质量交付</b><small>quality-review</small></span></a></li>
 </ol>
-<figcaption>评审者先独立记录原意，再读 <code>prd.md</code>，把问题写入 <code>prd-review.md</code>。微小需求的 <code>change.md</code> 由独立用例评审兼核原意。产品在验证和适用的体验走查后交 <code>acceptance.md</code>。打回时，QA 先核查同一构建。</figcaption></figure></section>
-
+<figcaption>新单按<a href="#net-product-coverage">完整性评审</a>通过的条款写 PRD。评审者先独立记录原意，再读 <code>prd.md</code>，把问题写入 <code>prd-review.md</code>。只有符合<a href="#coverage-strategy">简单需求条件</a>的首轮评审可由同一位独立评审者接续。微小需求的 <code>change.md</code> 由独立用例评审兼核原意。产品在验证和适用的体验走查后交 <code>acceptance.md</code>。打回时，QA 先核查同一构建。</figcaption></figure></section>
+<h4 id="requirement-coverage">写 PRD 前要补齐什么？</h4>
+<p>新建的简版和完整规格需求（<code>brief</code>、<code>full</code>）在准备阶段按 <code>routing.coverage_version=2</code> 核对需求。即使已有规格或没有界面，也要完成 34 项检查。微小变更、独立 Bug 和旧单沿用原约定。正式阶段和用户确认点不变。</p>
+<p>总控按 <code>flow.py next</code> 返回的 <code>coverage.step</code> 处理当前缺口。只把本步指定的输入交给执行者，更新材料后重读 <code>next</code>。独立挑战、完整性评审和 PRD 评审分别使用脚本给出的 <code>source_sha256</code>、<code>coverage_sha256</code> 和 <code>prd_sha256</code> 核对版本。详见<a href="../design/requirement-coverage.md">需求覆盖门禁与字段说明</a>。</p>
+<table class="stack">
+<thead><tr><th scope="col">准备步骤</th><th scope="col">谁负责、交什么</th><th scope="col">何时退回</th></tr></thead>
+<tbody>
+<tr><td data-label="准备步骤"><code>challenge</code></td><td data-label="谁负责、交什么">按 <code>coverage.parallel</code> 并行分析需求、存量影响和非功能要求。独立挑战者同时从原件与事实找反例，写 <code>flow/review/requirement-challenge.json</code>。</td><td data-label="何时退回">没有旧代码就不派存量分析。名额不足可分批执行。原件变化要重新挑战，挑战者看过作者结论就换人。</td></tr>
+<tr><td data-label="准备步骤"><code>clarify</code></td><td data-label="谁负责、交什么">产品 Owner 收齐结果，在 <code>requirement-clarification.md</code> 记录依据和答复，在 <code>requirement-coverage.json</code> 关联原意、风险、适用性、假设和验收标准。已明确且相互独立的承诺可并行制定验收标准，由 Owner 统一写入。</td><td data-label="何时退回">半自动可一起问互不影响的问题，逐条记答复。有前后依赖时先问决定分支的那一项。涉及授权、不可逆后果和关键冲突时单独确认。</td></tr>
+<tr><td data-label="准备步骤"><code>review</code></td><td data-label="谁负责、交什么">由作者和挑战者之外的独立评审者查漏，交 <code>flow/review/requirement-completeness.json</code>。</td><td data-label="何时退回">遗漏或冲突退回澄清。补齐后按<a href="#coverage-scope">本次复核范围</a>重新审查。</td></tr>
+<tr><td data-label="准备步骤"><code>prd</code></td><td data-label="谁负责、交什么">完整性评审通过后，作者用 <code>coverage.acceptance_lines</code> 填写 <code>prd.md</code> 的验收要点。独立评审者对照封存的原意核对成稿，在 <code>prd-review.md</code> 追加结论。</td><td data-label="何时退回">条款、预期原文或澄清引用不一致时修正文稿。承诺改变要先更新澄清和验收标准，重新复核。</td></tr>
+<tr><td data-label="准备步骤"><code>ready</code></td><td data-label="谁负责、交什么">本项检查通过，总控继续核对其余入口材料。</td><td data-label="何时退回">带编号预检和启动均重新检查。材料摘要过期时，按提示回到相应步骤。</td></tr>
+</tbody></table>
+<p>澄清时逐项检查目标、范围、前提、规则、异常、术语与状态、冲突、AI 能力八个维度，另查九类异常和 <a href="#skill-volvra-nonfunctional-requirements">17 类非功能需求</a>。适用项关联承诺，允许排除的项目写明理由。每条承诺都要能判定正常、边界与异常结果。</p>
+<h5 id="coverage-strategy">哪些评审可以由同一人接续？</h5>
+<p>脚本先从<a href="#levels">分流事实</a>推导 <code>coverage.strategy</code>，再按覆盖矩阵复核策略。策略决定评审怎样交接，不改变入口等级、验收要求或工程方案下限。</p>
+<table class="stack">
+<thead><tr><th scope="col">策略</th><th scope="col">适用条件</th><th scope="col">评审安排</th></tr></thead>
+<tbody>
+<tr><td data-label="策略">高风险 <code>high-risk</code></td><td data-label="适用条件">红线、不可逆操作、迁移、协议、关键一致性、性能、并发或写入等风险优先。矩阵中涉及 AI、隐私、数据安全、信息安全或合规时也按高风险处理。</td><td data-label="评审安排">两次评审分开。完整性评审全量核对，并检查风险对应的专项要求。</td></tr>
+<tr><td data-label="策略">复杂 <code>complex</code></td><td data-label="适用条件">未命中上述风险的跨模块或系统级需求。</td><td data-label="评审安排">两次评审分开。完整性评审全量核对，覆盖共享影响和关联入口。</td></tr>
+<tr><td data-label="策略">简单 <code>simple</code></td><td data-label="适用条件">无关联事项的存量局部改动，仅涉及规则、文案或资源，无界面或只复用一个页面。存在 AI 假设时不能接续。</td><td data-label="评审安排">首轮允许同一位独立评审者先查完整性，待作者写完规格再审成稿。两份结论都须对应各自的当前版本。</td></tr>
+<tr><td data-label="策略">普通 <code>standard</code></td><td data-label="适用条件">其余局部需求。</td><td data-label="评审安排">两次评审分开。核对本次变化及依赖。</td></tr>
+</tbody></table>
+<p>接续时，先只交 <code>coverage.seal_inputs</code> 指定的原件和项目事实，由评审者封存 <code>flow/review/原意清单.md</code>。总控重读 <code>next</code> 后才交完整性评审材料，评审者在报告中写入本轮 <code>intent_sha256</code>。成稿后，只有收到 <code>coverage.resume_reviewer</code> 才能找回指定评审者。</p>
+<p>未满足条件或会话中断时，保留仍有效的完整性结论，另派独立 PRD 评审者，先封存原意再读成稿。后续轮次换新会话，核对首轮封存的原意、问题编号和改动。每轮都要记录评审者、隔离情况、修订号和覆盖核对摘要。</p>
+<h5 id="coverage-scope">改一项验收标准时，需要重查哪些条款？</h5>
+<p>准备期可在矩阵的 <code>dependencies</code> 中列出每条验收标准的关联项。简单或普通需求填齐依赖且通过全量完整性评审后，<code>next</code> 在 <code>flow/review/bases/</code> 留存对照件。同一修订内只改场景文字，且来源、澄清、适用性、依赖、条款编号、归属和必验性都未变，才可能缩小复核范围。</p>
+<p><code>preflight</code> 只读材料，不保存对照件。收到 <code>snapshot_warning</code> 时，后续按全量复核。增量复核始终对照已通过的全量评审，不能以增量结果继续缩小范围。</p>
+<p>脚本从改动项出发，双向追踪条款间的依赖和引用，再按共用的原意、问题、澄清项、前提、术语与状态、冲突、异常和非功能要求查找关联。看到 <code>coverage.review_scope.mode=incremental</code> 时，独立评审者按 <code>review_scope.required</code> 核对，在报告中填写 <code>checked</code> 和 <code>base_sha256</code>。若范围覆盖全部条款、缺少可靠基线、关联不清或风险有变，按 <code>checks_required</code> 全量复核。每次门禁仍检查整份矩阵、引用和摘要。增量复核通过后，PRD 仍要按当前版本独立评审。</p>
+<p>例如，4.1.1 规定哪些记录进入列表，4.1.2 规定按同一范围计数，4.1.3 单独约定日期格式。只补充 4.1.1 的边界样例，复核也要看 4.1.2 的统计结果。确认日期格式与两项都无关联且派发允许时，才可沿用 4.1.3 的核对结果。若改成可以看到其他成员的记录，访问范围已变，先重新核对分流与澄清，再全量评审。</p>
+<p>启动时，脚本将当前原件、挑战记录、澄清清单、覆盖矩阵、原意清单、规格和评审记录纳入需求基线。技术方案、测试规划、独立用例评审、验证、产品验收和准出都能从 <code>inputs</code> 取得 <code>requirement-coverage.json</code>。启动后要修改承诺，先做<a href="#d09">需求修订</a>。</p>
 <h4 id="prd-proof">怎样防止一份写得很完整的规格把需求写错？</h4>
 <p>假设用户说“只显示有权限查看的照片，没照片时告诉我怎么添加”。如果把它写成“只要列表长度为零就显示添加按钮”，开发和测试完全可能按同一条错误规则交付。产品要把数据来源、读取结果和用户能做的事分开。</p><ol class="safeguards" aria-label="从原话到产品验收">
-<li><div><strong>先记录不能丢掉的限定词</strong><p>把“有权限查看”与“没照片”分别写进原始依据。查当前授权规则和数据读取路径，再区分读取成功、读取失败、尚未授权。不能把当前实现的空数组当成业务定义。</p>
+<li><div><strong>先记录不能丢掉的限定词</strong><p>分析者核对“有权限查看”的范围和读取路径。独立挑战者从原话追问，读取超时也算“没照片”吗？产品 Owner 收齐结果，汇总各方问题。不能把当前实现的空数组当成业务定义。</p>
 <div class="verdict"><b>何时澄清</b>如果只授权部分照片，未授权照片是否计入“没照片”会影响文案和用户操作。找不到有效约定时，先明确这一点。</div></div></li>
-<li><div><strong>用两种会产生不同结果的解释检验条款</strong><p>假设产品已确认只判断可见范围。产品按条款写出前提、操作、用户看到的结果与禁止的副作用，再让原型走完异常路径。只有影响承诺和结果的歧义才需要集中决策。</p>
+<li><div><strong>用两种会产生不同结果的解释检验条款</strong><p>假设产品已确认只判断可见范围。产品逐项写出前提、操作、预期和禁止后果。若验收只区分零张和非零，完整性评审者就用读取超时的反例退回补漏。复核通过后再写规格和适用原型。现有依据未能解决且会影响承诺和结果的歧义，才需要人决定。</p>
 <div class="verdict"><b>产物</b>完整规格的验收章节引用条款编号。需要新界面时，原型和说明应能走到读取失败、重试和成功恢复，不能只演示空相册。</div></div></li>
-<li><div><strong>把作者的理解与原始要求分开查</strong><p>独立评审者先读原件，保存原意清单，再逐条检查保留、丢失、改写和无来源的决定。用独立复述、写测试用例和构造反例三种方法寻找分歧。</p>
+<li><div><strong>把作者的理解与原始要求分开查</strong><p>独立 PRD 评审者先读原件，保存原意清单，再逐条检查保留、丢失、改写和无来源的决定。用独立复述、写测试用例和构造反例三种方法寻找分歧。</p>
 <div class="verdict"><b>退回条件</b>如果加载失败和读取成功都能解释为“没照片”，评审应要求补清边界。只把“空状态”改为“暂无内容”仍没有处理原因。</div></div></li>
 <li><div><strong>回到实际构建验证任务结果</strong><p>产品验收时从原始入口使用相同权限和数据，分别制造成功与读取失败。按用户目标确认点“重试”会重新读取，已有照片没有被误导为不存在。</p>
 <div class="verdict"><b>分歧处理</b>产品打回后，QA 先在同一构建核实。确认实现问题才登记缺陷。若业务改为允许展示其他来源，先修订承诺和数据范围。</div></div></li>
@@ -2634,12 +2736,12 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <p>已有明确条款时直接核实输入缺口。业务方向尚未决定时先做发现和规划。提出方、撰写者与独立复核者分别保留依据。</p>
 <details class="skill" id="skill-volvra-product-owner">
 <summary><span class="s-title"><span class="ordinal">3.2.1.1</span><strong>产品团队 Owner</strong><code>volvra-product-owner</code></span><span class="problem">一句“优化导出”既可能要求恢复已有能力，也可能增加用户承诺。产品、原型和验收各按自己的理解做，最后很难说清哪一版算数。</span></summary>
-<dl class="explain"><dt>参与协作</dt><dd class="net-backlinks"><a href="#net-product-discover"><span>3.2</span> 范围与取舍</a><a href="#net-product-spec"><span>3.2</span> 规格与验收</a><a href="#net-control-route"><span>3.1</span> 接单与分流</a><a href="#net-history-revise"><span>4.2</span> 需求与版本</a></dd>
+<dl class="explain"><dt>参与协作</dt><dd class="net-backlinks"><a href="#net-product-coverage"><span>3.2</span> 澄清与补漏</a><a href="#net-product-discover"><span>3.2</span> 范围与取舍</a><a href="#net-product-spec"><span>3.2</span> 规格与验收</a><a href="#net-control-route"><span>3.1</span> 接单与分流</a><a href="#net-history-revise"><span>4.2</span> 需求与版本</a></dd>
 <dt>设计目标</dt><dd>让每条承诺有原始依据、当前版本和验收去向，产品负责人能看到仍须拍板的选择。</dd>
 <dt>方案设计</dt><dd>按总控派发的入口选择变更单、简版或完整规格。独立 Bug 由 QA 准备报告，产品核实现有约定及恢复范围。</dd>
 <dt>选择与代价</dt><dd>已确认范围可省去机会发现和规划，微小变更把原意核对并入独立用例评审。代价是必须先查清影响范围。</dd>
 <dt>工作原理</dt><dd>用同一编号关联澄清、规则和验收条款。设计有变化时同步改适用原型，复用旧界面时交给体验团队核实旧版依据。</dd>
-<dt>执行与交接</dt><dd>核对原单和材料，选择专业技能，交独立评审。半自动把规格与适用原型一起确认，全自动在授权内记录假设。构建就绪后按原承诺验收。</dd>
+<dt>执行与交接</dt><dd>核对原单和材料。按派发并行分析，收齐问题后统一澄清。独立复核通过后写规格，再按<a href="#coverage-strategy">评审安排</a>交成稿。半自动把规格与适用原型一起确认，全自动在授权内记录假设。构建就绪后按原承诺验收。</dd>
 <dt>异常处理</dt><dd>发现共享依赖、遗漏红线或新增交互，交总控重新分流。改变已确认承诺时保留原决定，先评估影响。</dd>
 <dt>验证依据</dt><dd>对照 routing.required 检查本轮文件，再从 <code>acceptance.md</code> 抽取一个结论，反查构建、条款和 sources/ 原件。</dd></dl>
 
@@ -2760,12 +2862,12 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <p>把“没有结果”拆成无匹配、数据未载入和无权限。三者的恢复动作不同，只有会改变范围、后果或验收结果的未知项才需要交人决定。</p>
 <details class="skill" id="skill-volvra-requirement-analysis">
 <summary><span class="s-title"><span class="ordinal">3.2.3.1</span><strong>需求分析</strong><code>volvra-requirement-analysis</code></span><span class="problem">会议纪要里一句“可能要加导出按钮”，经过几次转述就容易变成必须交付的功能。用户究竟要查数据还是交报表，仍然不清楚。</span></summary>
-<dl class="explain"><dt>参与协作</dt><dd class="net-backlinks"><a href="#net-product-discover"><span>3.2</span> 范围与取舍</a></dd>
+<dl class="explain"><dt>参与协作</dt><dd class="net-backlinks"><a href="#net-product-coverage"><span>3.2</span> 澄清与补漏</a><a href="#net-product-discover"><span>3.2</span> 范围与取舍</a></dd>
 <dt>设计目标</dt><dd>在设计前区分用户任务、已定边界、原因假设和方案建议，保留每项判断的来源与确定程度。</dd>
 <dt>方案设计</dt><dd>优先摘录原始对话并登记说话人、时间和出处。按可核实的事实、有权人已定的决定、需求方建议和分析者推断拆句。</dd>
 <dt>选择与代价</dt><dd>直接从方案写规格会省一次分析，但一个按钮可以服务完全不同的任务。先保留维持现状的对照，给后续方案选择留下空间。</dd>
 <dt>工作原理</dt><dd>用语气和限定词约束判断。例如“倾向升级时开始算，待评估”仍需核实。多个可能原因分别记录证据，避免替需求方选定解释。</dd>
-<dt>执行与交接</dt><dd>拿到一句话、纪要或需求单后，整理原话，再抽取目标、原因和已有边界，把会影响后续设计的问题交澄清环节。</dd>
+<dt>执行与交接</dt><dd>拿到一句话、纪要或需求单后，整理原话，再抽取目标、原因和已有边界，结合存量影响提出问题，交 Owner 与独立挑战者的问题合并。</dd>
 <dt>异常处理</dt><dd>只有功能名看不出目标时明确注明目标不明。相互冲突的说法保留各自出处，等澄清后按编号关闭。</dd>
 <dt>验证依据</dt><dd>在 <code>requirement-analysis.md</code> 中核对每项已定决定能否回查授权和原话。沿用已有旧文件时继续在原处维护。</dd></dl>
 
@@ -2780,14 +2882,14 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <div class="skill-ref"><a class="source" href="../../teams/product-design/skills/volvra-requirement-analysis/SKILL.md">teams/product-design/skills/volvra-requirement-analysis/SKILL.md</a><a href="#skill-index">查技能索引</a></div></details>
 <details class="skill" id="skill-volvra-requirement-clarification">
 <summary><span class="s-title"><span class="ordinal">3.2.3.2</span><strong>需求澄清</strong><code>volvra-requirement-clarification</code></span><span class="problem">“删除前弹窗”里有两个决定。能否跳过确认直接影响数据处理，弹窗长什么样则由体验团队判断。混在一起询问容易漏掉真正改变验收的规则。</span></summary>
-<dl class="explain"><dt>参与协作</dt><dd class="net-backlinks"><a href="#net-product-discover"><span>3.2</span> 范围与取舍</a></dd>
+<dl class="explain"><dt>参与协作</dt><dd class="net-backlinks"><a href="#net-product-coverage"><span>3.2</span> 澄清与补漏</a><a href="#net-product-discover"><span>3.2</span> 范围与取舍</a></dd>
 <dt>设计目标</dt><dd>让同一输入和条件只有一个可以验收的结果，逐项区分用户答复、已有事实、授权和 AI 假设。</dd>
 <dt>方案设计</dt><dd>问题清单用 C-01 等编号跟踪当前结论，真实问答用 Q-01 等编号按时间追加。新决定引用被替代的记录，保留原话与回答人。</dd>
 <dt>选择与代价</dt><dd>把所有细节交给人决定会打断工作。只将可能改变目标、业务行为或验收判定的问题留给产品，其他问题按职责移交。</dd>
 <dt>工作原理</dt><dd>先问两个不同的答案是否会改变测试结果，再用例子和反例检验。用户要求保留原件，并不自动推出必须先导入文件。</dd>
-<dt>执行与交接</dt><dd>从原始材料、分析结论和评审意见找空白。半自动和单独调用逐项澄清，全自动先查证，再给授权内假设写依据、风险与验证办法。</dd>
+<dt>执行与交接</dt><dd>合并重复问题，保留各自依据。半自动可集中问同一人能决定且互不影响的问题，逐条记录答复，未答项保留待问。授权、不可逆后果和关键冲突单独确认。若一个答案决定另一问是否成立，先问前者，再按答复重排。全自动先查证，再给授权内假设写依据、风险与验证办法。</dd>
 <dt>异常处理</dt><dd>涉及主路径改变、人工承诺冲突或越权操作时交总控处理。无人实际回答时不填问答记录。</dd>
-<dt>验证依据</dt><dd>核对 <code>requirement-clarification.md</code> 中有效编号是否被规格引用，阻塞开工的问题尚未解决时不得标为可进入 PRD。</dd></dl>
+<dt>验证依据</dt><dd>核对 <code>requirement-clarification.md</code> 中有效编号是否被规格引用，阻塞开工的问题尚未解决时不能交稿。新单还要独立复核需求完整性。</dd></dl>
 
 <section class="worked-example" id="eg-skill-volvra-requirement-clarification" data-ref="skill-volvra-requirement-clarification">
 <div class="example-caption"><span>情境示例</span><a href="#skill-volvra-requirement-clarification">技能 · 需求澄清</a></div>
@@ -2800,7 +2902,7 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <div class="skill-ref"><a class="source" href="../../teams/product-design/skills/volvra-requirement-clarification/SKILL.md">teams/product-design/skills/volvra-requirement-clarification/SKILL.md</a><a href="#skill-index">查技能索引</a></div></details>
 <details class="skill" id="skill-volvra-impact-analysis">
 <summary><span class="s-title"><span class="ordinal">3.2.3.3</span><strong>存量影响分析</strong><code>volvra-impact-analysis</code></span><span class="problem">把回收站保留期从 30 天改成 7 天，新用户只会看到一个新默认值，升级用户却可能在当天失去已保存两周的照片。</span></summary>
-<dl class="explain"><dt>参与协作</dt><dd class="net-backlinks"><a href="#net-product-discover"><span>3.2</span> 范围与取舍</a></dd>
+<dl class="explain"><dt>参与协作</dt><dd class="net-backlinks"><a href="#net-product-coverage"><span>3.2</span> 澄清与补漏</a><a href="#net-product-discover"><span>3.2</span> 范围与取舍</a></dd>
 <dt>设计目标</dt><dd>在写原型和规格前列清受影响人群、旧数据处置、必须保持的行为及每种后果能否撤回。</dd>
 <dt>方案设计</dt><dd>逐项对照当前行为与目标变化，检查页面和其他入口、业务规则、依赖方、版本共存、并发、性能及适用的 AI 输出。</dd>
 <dt>选择与代价</dt><dd>只读旧 PRD 省时，却遗漏用户已依赖的排序和默认值。当前版本实测与代码能说明现状，已对外作过的承诺还要查历史材料。</dd>
@@ -2858,6 +2960,86 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 </section>
 
 <div class="skill-ref"><a class="source" href="../../teams/product-design/skills/volvra-decision-brief/SKILL.md">teams/product-design/skills/volvra-decision-brief/SKILL.md</a><a href="#skill-index">查技能索引</a></div></details>
+<details class="skill" id="skill-volvra-requirement-challenge">
+<summary><span class="s-title"><span class="ordinal">3.2.3.6</span><strong>独立需求挑战</strong><code>volvra-requirement-challenge</code></span><span class="problem">如果所有人都从同一份分析稿出发，谁会想到作者没提过的场景？</span></summary>
+<dl class="explain"><dt>参与协作</dt><dd class="net-backlinks"><a href="#net-product-coverage"><span>3.2</span> 澄清与补漏</a></dd>
+<dt>设计目标</dt><dd>在集中澄清前，独立还原用户原意，提出能改变结果的风险问题。</dd>
+<dt>方案设计</dt><dd>挑战者只看指定的原件和项目事实，不继承作者对话，也不读分析结论、候选问题或工作稿。</dd>
+<dt>选择与代价</dt><dd>各项分析可能提出相同问题，由产品 Owner 收齐后合并，保留各自依据。</dd>
+<dt>工作原理</dt><dd>用 I-01 等编号标出原文和限定条件。改变身份、权限、时序与对象状态，用 D-01 等编号记录场景、风险和关联原意。</dd>
+<dt>执行与交接</dt><dd>按本轮修订和来源摘要提交 <code>flow/review/requirement-challenge.json</code>，由 Owner 统一核实和提问。</dd>
+<dt>异常处理</dt><dd>接触过作者结论时请求更换执行者。原件不全先补证，不能代替后续评审者写原意清单。</dd>
+<dt>验证依据</dt><dd>每个问题能回到一条原意，每份指定来源都有记录。原件变化后重做挑战。</dd></dl>
+
+<section class="worked-example" id="eg-skill-volvra-requirement-challenge" data-ref="skill-volvra-requirement-challenge">
+<div class="example-caption"><span>情境示例</span><a href="#skill-volvra-requirement-challenge">技能 · 独立需求挑战</a></div>
+<h5>成员开始批量下载后被移出相册，剩下的照片还能下载吗？</h5>
+<p><b>处理过程</b>从“仅成员可下载”推演两种时序。一次在点击前取消资格，一次在首张下载后取消。后者能区分只在开始时检查和逐张检查。</p>
+<p><b>验证与处置</b>记录两种做法对未下载照片的影响，交 Owner 核实生效时点。原文未说明时先保留问题。</p>
+<a class="find-more" href="#case-finder">返回问题索引</a>
+</section>
+
+<div class="skill-ref"><a class="source" href="../../teams/product-design/skills/volvra-requirement-challenge/SKILL.md">teams/product-design/skills/volvra-requirement-challenge/SKILL.md</a><a href="#skill-index">查技能索引</a></div></details>
+<details class="skill" id="skill-volvra-nonfunctional-requirements">
+<summary><span class="s-title"><span class="ordinal">3.2.3.7</span><strong>非功能需求分析</strong><code>volvra-nonfunctional-requirements</code></span><span class="problem">“打开要快”可能指看到第一张照片，也可能指整页都能操作。</span></summary>
+<dl class="explain"><dt>参与协作</dt><dd class="net-backlinks"><a href="#net-product-coverage"><span>3.2</span> 澄清与补漏</a></dd>
+<dt>设计目标</dt><dd>明确哪些质量要求适用、依据是什么、如何判定。</dd>
+<dt>方案设计</dt><dd>按 17 类约束逐项核查。适用项关联承诺，排除项写清哪个前提不成立。</dd>
+<dt>选择与代价</dt><dd>复用已有目标前先核对设备、数据量和使用条件。材料未提到或暂时测不了，都不能直接排除。</dd>
+<dt>工作原理</dt><dd>对可量化的目标核对样本、环境、起止点、统计方法、单位、比较符和阈值来源。禁止后果可用观察或数据回读验证。</dd>
+<dt>执行与交接</dt><dd>与需求分析并行核查质量要求。交产品 Owner 汇总，有分歧先查证，已明确的承诺直接用于制定验收标准。</dd>
+<dt>异常处理</dt><dd>发现未登记的性能目标或风险，交总控复核分流。缺测时保留验证缺口。</dd>
+<dt>验证依据</dt><dd>在 <code>requirement-coverage.json</code> 中反查适用项的澄清依据和验收方法，核实排除理由。</dd></dl>
+
+<section class="worked-example" id="eg-skill-volvra-nonfunctional-requirements" data-ref="skill-volvra-nonfunctional-requirements">
+<div class="example-caption"><span>情境示例</span><a href="#skill-volvra-nonfunctional-requirements">技能 · 非功能需求分析</a></div>
+<h5>相册已显示缩略图，点开第一张还要等，算打开完成了吗？</h5>
+<p><b>处理过程</b>把“首张可见”和“首张可操作”分开。对照用户任务核实终点，再查约定的机型、冷热状态、照片数量和目标值。</p>
+<p><b>验证与处置</b>若约定以可操作为准，单凭首屏截图无法验收。按约定测到可操作时刻，阈值没有依据时退回澄清。</p>
+<a class="find-more" href="#case-finder">返回问题索引</a>
+</section>
+
+<div class="skill-ref"><a class="source" href="../../teams/product-design/skills/volvra-nonfunctional-requirements/SKILL.md">teams/product-design/skills/volvra-nonfunctional-requirements/SKILL.md</a><a href="#skill-index">查技能索引</a></div></details>
+<details class="skill" id="skill-volvra-acceptance-criteria">
+<summary><span class="s-title"><span class="ordinal">3.2.3.8</span><strong>制定验收标准</strong><code>volvra-acceptance-criteria</code></span><span class="problem">相同的“恢复成功”提示，可能对应可打开的原件，也可能只恢复了缩略图。</span></summary>
+<dl class="explain"><dt>参与协作</dt><dd class="net-backlinks"><a href="#net-product-coverage"><span>3.2</span> 澄清与补漏</a></dd>
+<dt>设计目标</dt><dd>让每项功能和质量承诺都有可观察、能复验的结果。</dd>
+<dt>方案设计</dt><dd>为已明确的承诺及 AI 假设分配三段式条款号，关联有效澄清项。逐条写明前提、动作、预期和禁止后果。</dd>
+<dt>选择与代价</dt><dd>同一决定产生不同结果时拆开验收，便于区分失败原因。具体用例和实测由 QA 负责。</dd>
+<dt>工作原理</dt><dd>为每条承诺给出正常、边界和异常场景，核对验证环境、方法和是否必验。</dd>
+<dt>执行与交接</dt><dd>写入 <code>requirement-coverage.json</code> 的 <code>criteria</code>，独立复核通过后交 PRD 沿用编号、预期原文和澄清引用。</dd>
+<dt>异常处理</dt><dd>两种相反的行为都能通过，或阈值与禁止后果无依据时，返回澄清。</dd>
+<dt>验证依据</dt><dd>逐条从承诺找到验收标准，再从条款反查依据。至少一条核心承诺必须验收。</dd></dl>
+
+<section class="worked-example" id="eg-skill-volvra-acceptance-criteria" data-ref="skill-volvra-acceptance-criteria">
+<div class="example-caption"><span>情境示例</span><a href="#skill-volvra-acceptance-criteria">技能 · 制定验收标准</a></div>
+<h5>相册里已经出现照片，重启后却打不开原图。</h5>
+<p><b>处理过程</b>假设已约定恢复后可离线打开原图。验收时退出应用、断网重进，打开原图核对内容。再检查重试是否产生重复副本。</p>
+<p><b>验证与处置</b>检查刚到期时能否恢复，以及写入中断后如何继续。若原件去留仍不明确，先查规则再定预期。</p>
+<a class="find-more" href="#case-finder">返回问题索引</a>
+</section>
+
+<div class="skill-ref"><a class="source" href="../../teams/product-design/skills/volvra-acceptance-criteria/SKILL.md">teams/product-design/skills/volvra-acceptance-criteria/SKILL.md</a><a href="#skill-index">查技能索引</a></div></details>
+<details class="skill" id="skill-volvra-requirement-completeness-review">
+<summary><span class="s-title"><span class="ordinal">3.2.3.9</span><strong>需求完整性评审</strong><code>volvra-requirement-completeness-review</code></span><span class="problem">每个问题都有回答，仍可能遗漏两个操作同时发生时的结果。</span></summary>
+<dl class="explain"><dt>参与协作</dt><dd class="net-backlinks"><a href="#net-product-coverage"><span>3.2</span> 澄清与补漏</a></dd>
+<dt>设计目标</dt><dd>在写 PRD 前找出遗漏、冲突、越权假设和无法判定的验收条件。</dd>
+<dt>方案设计</dt><dd>由作者和挑战者之外的独立评审者先读原件，再查挑战、澄清和验收矩阵。</dd>
+<dt>选择与代价</dt><dd>复核既有记录之外，还要自己构造反例，检查双方都没有提过的条件。</dd>
+<dt>工作原理</dt><dd>追踪每条原意和风险问题。交叉检查适用性、排除理由、假设和验收标准，试判正常、边界与异常结果。</dd>
+<dt>执行与交接</dt><dd>将检查编号、反例、问题与结论写入 <code>flow/review/requirement-completeness.json</code>，关联本轮材料摘要。</dd>
+<dt>异常处理</dt><dd>退回 Owner 补证或追问，按<a href="#coverage-scope">派发范围</a>重新复核。评审者不改写答案。</dd>
+<dt>验证依据</dt><dd>核对修订、摘要、独立身份和检查范围。问题清零且结论通过后才写 PRD。成稿仍须独立评审。</dd></dl>
+
+<section class="worked-example" id="eg-skill-volvra-requirement-completeness-review" data-ref="skill-volvra-requirement-completeness-review">
+<div class="example-caption"><span>情境示例</span><a href="#skill-volvra-requirement-completeness-review">技能 · 需求完整性评审</a></div>
+<h5>规则写明“已恢复的不清理”，清理任务却在恢复前就列好了名单。</h5>
+<p><b>处理过程</b>构造先扫描、再恢复、最后清理的场景。若按扫描名单和按执行时状态处理都能通过现有条款，指出缺失的判断时点。</p>
+<p><b>验证与处置</b>退回澄清并更新验收标准。复核时用相同时序重新判定，确认保留已恢复照片的规则与到期清理规则一致。</p>
+<a class="find-more" href="#case-finder">返回问题索引</a>
+</section>
+
+<div class="skill-ref"><a class="source" href="../../teams/product-design/skills/volvra-requirement-completeness-review/SKILL.md">teams/product-design/skills/volvra-requirement-completeness-review/SKILL.md</a><a href="#skill-index">查技能索引</a></div></details>
 </section>
 <section class="cluster"><h4 class="cluster-title" id="product-4"><span>3.2.4</span>规格、原型与度量</h4>
 <h4 id="d11" data-no="决策 11">分别保存原始意图、工作稿和确认</h4>
@@ -2875,12 +3057,12 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <p>用户明确要求时可用 <code>switch-auto</code> 切换到全自动。切换模式保留手动暂停与操作限制。对已确认过的 PRD，半自动仍核对本轮范围。</p>
 <details class="skill" id="skill-volvra-prd-writing">
 <summary><span class="s-title"><span class="ordinal">3.2.4.1</span><strong>PRD 撰写</strong><code>volvra-prd-writing</code></span><span class="problem">“进入页面时暂停”和“允许暂停”可能被写成同一句话，工程却能交出两种行为。仅查按钮的用例发现不了这种变化。</span></summary>
-<dl class="explain"><dt>参与协作</dt><dd class="net-backlinks"><a href="#net-product-spec"><span>3.2</span> 规格与验收</a><a href="#net-history-revise"><span>4.2</span> 需求与版本</a><a href="#net-trace-guard"><span>4.4</span> 保护决策与验证</a></dd>
+<dl class="explain"><dt>参与协作</dt><dd class="net-backlinks"><a href="#net-product-coverage"><span>3.2</span> 澄清与补漏</a><a href="#net-product-spec"><span>3.2</span> 规格与验收</a><a href="#net-history-revise"><span>4.2</span> 需求与版本</a><a href="#net-trace-guard"><span>4.4</span> 保护决策与验证</a></dd>
 <dt>设计目标</dt><dd>使工程、设计和测试能独立根据同一条款判定输入、状态、用户结果及不得出现的后果。</dd>
 <dt>方案设计</dt><dd>按入口在 <code>prd.md</code> 写简版或完整规格。简版聚焦本次增量、异常与不变项。完整规格补前提、状态、授权、待决事项及适用的 AI 质量下限。</dd>
 <dt>选择与代价</dt><dd>完整结构便于复杂依赖交接，小改动逐章补空项反而模糊重点。微小变更走变更单，独立缺陷使用 QA 的 <code>bug.md</code>。</dd>
 <dt>工作原理</dt><dd>为规则和例子保留稳定编号。新界面原意按入口、数据范围和状态拆分，收到路径检查要求时用 initial 与 steps 分开描述初态和操作结果。</dd>
-<dt>执行与交接</dt><dd>回查原话、有效澄清和存量影响，列目标与排除项，写规则、负向条件及红线验收。同步适用原型和 <code>product-intent.json</code> 后交独立评审。</dd>
+<dt>执行与交接</dt><dd>用 <code>coverage.acceptance_lines</code> 复用已审条款号、预期原文和澄清引用。回查原话、有效澄清和存量影响，列目标与排除项，写规则、负向条件及红线验收。同步适用原型和 <code>product-intent.json</code> 后交独立评审。</dd>
 <dt>异常处理</dt><dd>无法唯一判定时返回澄清。全自动授权内假设写明依据和推翻办法。改动一项决定时同步修正引用它的例子与断言。</dd>
 <dt>验证依据</dt><dd>从验收要点反查有效条款和澄清编号，再分别推演正常、失败和恢复路径。完整 PRD 第 9 节应能直接指导用例规划。</dd></dl>
 
@@ -2938,14 +3120,14 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <p>规格评审判断这份材料是否足以让不同团队得到一致预期。产品验收检查实际交付是否满足该预期。若规格和代码犯了同样的错，评审者仍能用原件指出遗漏。</p>
 <details class="skill" id="skill-volvra-prd-review">
 <summary><span class="s-title"><span class="ordinal">3.2.5.1</span><strong>PRD 评审</strong><code>volvra-prd-review</code></span><span class="problem">作者熟悉上下文，可能把没有写出的条件自动补齐。评审者若先看工作稿，也容易只在作者划出的范围内寻找错误。</span></summary>
-<dl class="explain"><dt>参与协作</dt><dd class="net-backlinks"><a href="#net-product-spec"><span>3.2</span> 规格与验收</a></dd>
+<dl class="explain"><dt>参与协作</dt><dd class="net-backlinks"><a href="#net-product-coverage"><span>3.2</span> 澄清与补漏</a><a href="#net-product-spec"><span>3.2</span> 规格与验收</a></dd>
 <dt>设计目标</dt><dd>让未参与写作的人发现遗漏、越权假设和两种合理解释会产生不同用户结果的关键歧义。</dd>
 <dt>方案设计</dt><dd>隔离作者对话，先读原件并封存原意清单，再读工作稿和适用原型。简版评本次变化及依赖，变更单由独立用例评审者核对原意。</dd>
 <dt>选择与代价</dt><dd>首轮列全阻塞项，集中修改后第二轮只复验原问题和联动条款，避免每轮重审全文。新的需求修订要核对对应版本。</dd>
 <dt>工作原理</dt><dd>用独立复述、验收样例和反例检验条款。例如让播放器先自动播放再暂停，可以揭露“可暂停”遗漏了进入时机。</dd>
 <dt>执行与交接</dt><dd>核对原话、红线和澄清，再双向比对条款及页面原意。按问题编号列出影响和修法，给出可交付、修改后交付或不可交付的结论。</dd>
 <dt>异常处理</dt><dd>无法隔离时自查只能作参考。缺原件注明未核对原意。两轮后仍有分歧，集中处理决定并核对落实情况，阻塞未清不得开工。</dd>
-<dt>验证依据</dt><dd>核对 flow/review/原意清单.md 和 <code>prd-review.md</code> 最新追加记录，分清记录序号、评审轮次与本次需求修订号。</dd></dl>
+<dt>验证依据</dt><dd>核对 <code>flow/review/原意清单.md</code> 和 <code>prd-review.md</code> 最新追加记录，分清记录序号、评审轮次与本次需求修订号。启用需求覆盖检查时，最新一轮的“覆盖核对”须匹配 <code>prd_sha256</code>。版本 2 同时核对“评审者”所填会话标识。</dd></dl>
 
 <section class="worked-example" id="eg-skill-volvra-prd-review" data-ref="skill-volvra-prd-review">
 <div class="example-caption"><span>情境示例</span><a href="#skill-volvra-prd-review">技能 · PRD 评审</a></div>
@@ -2978,8 +3160,8 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <div class="skill-ref"><a class="source" href="../../teams/product-design/skills/volvra-product-acceptance/SKILL.md">teams/product-design/skills/volvra-product-acceptance/SKILL.md</a><a href="#skill-index">查技能索引</a></div></details>
 </section>
 
-<div class="refs"><strong>核对依据</strong><a class="source" href="../../docs/design/entry-materials.md">entry-materials.md</a><a class="source" href="../../delivery-flow/scripts/product_records.py">product_records.py</a><a class="source" href="../../delivery-flow/scripts/entry_spec.py">entry_spec.py</a><a class="source" href="../../docs/design/document-history.md">document-history.md</a><a class="source" href="../../teams/product-design/skills/volvra-prd-review/SKILL.md">SKILL.md</a><a class="source" href="../../teams/product-design/skills/volvra-product-acceptance/SKILL.md">SKILL.md</a></div></div>
-<aside class="margin"><nav aria-label="3.2 节目录"><h4>本节内容</h4><a href="#flow-product">从用户原话到可验收的需求</a><a href="#collab-product">Skill 协作图</a><a href="#prd-proof">怎样防止一份写得很完整的规格把需求写错？</a><a href="#prd-branch">给工程和测试同一张判断表</a><a href="#product-proof">把一句“恢复成功”变成两个可以验收的结果</a><a href="#product-1">职责与路由</a><a href="#product-2">机会与范围</a><a href="#product-3">分析与澄清</a><a href="#product-4">规格、原型与度量</a><a href="#d11">分别保存原始意图、工作稿和确认</a><a href="#product-5">独立评审与验收</a></nav><a class="up" href="#part3">返回本篇开头</a></aside></article>
+<div class="refs"><strong>核对依据</strong><a class="source" href="../../docs/design/entry-materials.md">entry-materials.md</a><a class="source" href="../design/requirement-coverage.md">requirement-coverage.md</a><a class="source" href="../../delivery-flow/scripts/requirement_plan.py">requirement_plan.py</a><a class="source" href="../../delivery-flow/scripts/requirement_coverage.py">requirement_coverage.py</a><a class="source" href="../../delivery-flow/scripts/product_records.py">product_records.py</a><a class="source" href="../../delivery-flow/scripts/entry_spec.py">entry_spec.py</a><a class="source" href="../../docs/design/document-history.md">document-history.md</a><a class="source" href="../../teams/product-design/skills/volvra-prd-review/SKILL.md">SKILL.md</a><a class="source" href="../../teams/product-design/skills/volvra-product-acceptance/SKILL.md">SKILL.md</a></div></div>
+<aside class="margin"><nav aria-label="3.2 节目录"><h4>本节内容</h4><a href="#flow-product">从用户原话到可验收的需求</a><a href="#collab-product">Skill 协作图</a><a href="#requirement-coverage">写 PRD 前要补齐什么？</a><a href="#coverage-strategy">何时可接续评审？</a><a href="#coverage-scope">哪些条款须重查？</a><a href="#prd-proof">怎样防止一份写得很完整的规格把需求写错？</a><a href="#prd-branch">给工程和测试同一张判断表</a><a href="#product-proof">把一句“恢复成功”变成两个可以验收的结果</a><a href="#product-1">职责与路由</a><a href="#product-2">机会与范围</a><a href="#product-3">分析与澄清</a><a href="#product-4">规格、原型与度量</a><a href="#d11">分别保存原始意图、工作稿和确认</a><a href="#product-5">独立评审与验收</a></nav><a class="up" href="#part3">返回本篇开头</a></aside></article>
 <article id="experience" class="chapter">
 <div class="text">
 <h3 class="chapter-name"><span>3.3</span>体验模块</h3>
@@ -4736,7 +4918,7 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <p>发布后，负责人确认实际上线的版本，团队再导入已核实的累计反馈。若漏掉旧入口，查规划里有没有这个风险。没有就补用例，测过却误判就补原件检查，已披露未测则追踪补测。通过后续<a href="#d27">已知故障发现率、结论抽检失败率和回归保护率</a>观察改动是否有效。没有样本时不推断效果。</p><nav class="focus-links" aria-label="相关设计"><a href="#code-quality">工程怎样防错</a><a href="#qa-verdict">核对结果判定</a><a href="#quality-1">进入质量 Skill 详解</a></nav>
 <section class="cluster"><h4 class="cluster-title" id="quality-1"><span>3.5.1</span>职责、挑战与测试规划</h4>
 <h4 id="d19" data-no="决策 19">先写能区分错误实现的用例</h4>
-<p>规划时从完整 PRD 第 9 节或变更单、简版规格、缺陷报告的验收要点提取条款编号，建立多对多追溯关系。每条关键规则至少列两种不同的错误实现，并引用能区分它们的用例。<code>quality/test-cases.md</code> 还需写优先级、取证类型、前置数据、操作步骤，以及应该和不应该发生的结果。</p>
+<p>规划时从完整 PRD 第 9 节或变更单、简版规格、缺陷报告的验收要点提取条款编号，建立多对多追溯关系。启用覆盖检查时，每条性能承诺至少有一条关联用例，其性能条件与验收标准一致。每条关键规则至少列两种不同的错误实现，并引用能区分它们的用例。<code>quality/test-cases.md</code> 还需写优先级、取证类型、前置数据、操作步骤，以及应该和不应该发生的结果。</p>
 <table class="stack">
 <thead><tr><th scope="col">评审者看到什么</th><th scope="col">为什么应打回</th><th scope="col">怎样确认问题已解决</th></tr></thead>
 <tbody>
@@ -5161,7 +5343,7 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <table class="stack">
 <thead><tr><th scope="col">检查结果</th><th scope="col">准出限制</th></tr></thead>
 <tbody><tr><td data-label="检查结果">有未关闭、重开或待复验的阻塞缺陷</td><td data-label="准出限制">先回到缺陷处理流程，不能直接完成准出。</td></tr>
-<tr><td data-label="检查结果">P0 或必验用例缺通过证据，必验决定缺 <code>supported</code>，或红线复核阻塞</td><td data-label="准出限制">只能建议不放行。涉及红线又存在未验证专项或隔离降级时也适用。</td></tr>
+<tr><td data-label="检查结果">P0、必验用例或必验条款的关联用例缺本构建通过证据，必验决定缺 <code>supported</code>，或红线复核阻塞</td><td data-label="准出限制">只能建议不放行。涉及红线又存在未验证专项或隔离降级时也适用。</td></tr>
 <tr><td data-label="检查结果">存在已批准延期的 P1、未解除的<a href="#ux-conditions">体验条件</a>、旧附件缺失登记、部分未验证项或允许的隔离降级</td><td data-label="准出限制">不能建议无条件放行。需披露编号、影响、补测或解除条件。全部未验证时只能建议不放行。</td></tr>
 <tr><td data-label="检查结果">没有上述阻塞或缺口</td><td data-label="准出限制">评估者结合实际证据给出建议，最终决定权仍在负责人。</td></tr>
 </tbody></table>
@@ -5918,7 +6100,7 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <p>派发前发现基线变化时，<code>next</code> 在 <code>revision-required</code> 中列出 <code>changed_files</code> 和 <code>affected_stages</code>。误改先用 <code>history</code> 查记录，再用 <code>restore</code> 导出到需求目录之外的新目录，核对后恢复。导出本身不改分支、现行稿或状态。</p>
 <table class="stack">
 <thead><tr><th scope="col">修订目标</th><th scope="col">什么发生了变化</th><th scope="col">保留与重跑</th></tr></thead>
-<tbody><tr><td data-label="修订目标"><code>requirements</code></td><td data-label="什么发生了变化">业务规则、澄清、产品流程或原型。</td><td data-label="保留与重跑">回到准备阶段，重做独立评审和适用的确认。旧记录留档。</td></tr>
+<tbody><tr><td data-label="修订目标"><code>requirements</code></td><td data-label="什么发生了变化">业务规则、澄清、产品流程或原型。</td><td data-label="保留与重跑">回到准备阶段，按本单协议重新核对需求覆盖情况，重做独立评审和适用的确认。旧记录留档。</td></tr>
 <tr><td data-label="修订目标"><code>ux</code></td><td data-label="什么发生了变化">替换正式稿、变更交互或视觉，产品规则不变。</td><td data-label="保留与重跑">保留需求确认，从体验设计重跑。</td></tr>
 <tr><td data-label="修订目标"><code>tech</code></td><td data-label="什么发生了变化">关键实现取舍被推翻或检查计划改变。</td><td data-label="保留与重跑">保留需求和体验成果，从技术方案重跑，再规划测试。</td></tr>
 </tbody></table>
@@ -6393,7 +6575,7 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <tr><td data-label="同一需求、同一修订和计划">C 出现失败或未验证</td><td data-label="TC-02 的记录">新记录优先。</td><td data-label="到 C 版时怎样判断">不能退回旧构建的通过记录。同构建同计划先失败再通过仍为不稳定。</td></tr>
 </tbody></table>
 <p>脚本按 <code>impact_map</code> 从实际差异追踪调用方、共享数据、页面和动效。文件改名要查新旧路径。缺少映射、风险扩大、敏感或全局路径受影响、来源无法核实时，扩大到完整核查。</p>
-<p>用例评审先看 <code>delivery.mapping_review</code> 的未归属文件、全页关联和复用上限。独立测试文件用 <code>test_paths</code> 精确归属。两个只读方不会单因读取同一数据而互相触发复验。写入方改变仍须检查读写双方，旧 <code>data</code> 维持双向传播。性能用例始终在本版实测。见<a href="../design/incremental-delivery.md">映射示例</a>。</p>
+<p>用例评审先看 <code>delivery.mapping_review</code> 的未归属文件、全页关联和复用上限。独立测试文件用 <code>test_paths</code> 精确归属。两个只读方不会单因读取同一数据而互相触发复验。写入方改变仍须检查读写双方，旧 <code>data</code> 维持双向传播。性能用例和关联必验条款的用例均须在本构建实测。见<a href="../design/incremental-delivery.md">映射示例</a>。</p>
 <div class="note"><strong>这些项目仍要在当前构建实测</strong>冒烟、P0、红线、技术决策、高风险模块、未关闭缺陷和防回归用例。受影响的页面与动效也要重新检查。全量单测、静态检查和正式准出要求继续生效。</div>
 <h4 id="disputes">同一构建只有一条争议时</h4>
 <p>TC-01 为冒烟，TC-02 已通过，TC-03 使用错了样本。QA 把尚未确认的失败登记为 <code>case_exceptions</code>，说明属于用例、环境、取证还是需求问题。先查共同原因，再重新规划和独立评审。</p>
@@ -6690,7 +6872,7 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 
 <h4 id="d32" data-no="决策 32">让已启动的需求沿用原交付约定</h4>
 <p>项目以根目录 <code>VERSION</code> 为版本来源。<code>plugin_version.py</code> 负责核对和同步两份宿主清单。回执或产物的不兼容变化升主版本，兼容的新能力升次版本，修复与文档调整升补丁版本。</p>
-<p>运行时还要查看每条需求的状态。缺少 <code>mode</code> 的在途需求沿用 <code>legacy</code>。没有 <code>documents</code> 的历史流程继续使用旧快照，未启用 <code>engineering</code> 的工作沿用原提测交接。只有收到 <code>quality.version=2</code> 才按专项任务和独立质量交付验收执行。7.0 起新任务按 <code>routing</code> 分流，8.0 新建界面需求按 <code>visual_checks_version=1</code> 检查窗口、控件和动效。旧单未启用的字段不用追补。</p>
+<p>运行时还要查看每条需求的状态。缺少 <code>mode</code> 的在途需求沿用 <code>legacy</code>。没有 <code>documents</code> 的历史流程继续使用旧快照，未启用 <code>engineering</code> 的工作沿用原提测交接。只有收到 <code>quality.version=2</code> 才按专项任务和独立质量交付验收执行。7.0 起新任务按 <code>routing</code> 分流，8.0 新建界面需求按 <code>visual_checks_version=1</code> 检查窗口、控件和动效。<code>brief</code> 和 <code>full</code> 按建单时的 <code>routing.coverage_version</code> 执行<a href="#requirement-coverage">需求覆盖检查</a>。版本 2 支持并行分析和按关联复核。版本 1 或未启用检查的旧单沿用原协议，重新分流也不自动升级。</p>
 <p>兼容旧流程需要保留相应的代码分支和回归样本，增加了维护成本。好处是恢复工作时可直接沿用旧约定。过去没有记录的人工确认、上下文隔离和测试原件，升级后也不能补造。</p>
 <section class="worked-example" id="eg-d32" data-ref="d32">
 <div class="example-caption"><span>情境示例</span><a href="#d32">决策 32 · 让已启动的需求沿用原交付约定</a></div>
@@ -7337,7 +7519,7 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <div class="case">
 <section><h4>把“到期”写成可区分的条件</h4>
 <p>新增规则按需求处理。删除原件不可逆，入口按高风险准备完整 PRD，技术方案为完整级。假定原界面可核实且交互不变，选择 <code>reuse</code>。半自动只确认本次规格，新构建仍要实测恢复入口。<a href="#pipeline" data-example="high-risk">在路径图中查看这组条件</a></p>
-<p>产品把起算点定为移入回收站的时刻。条款 4.1.1 要求清理满 720 小时的照片，4.1.2 要求保留未到期和已恢复的照片。到期与否按连续小时计算。PRD 第 9 节引用这两个编号。</p></section>
+<p>分析者查起算点，存量分析者核实恢复入口，非功能分析者核对原件保护。独立挑战者同时提出“扫描后才恢复”的反例。假设用户明确从移入回收站的时刻起算，并要求保留已恢复的照片。这次会删除原件，按高风险策略全量核查。产品先把两项承诺写成验收标准，通过完整性评审后写入 PRD，成稿另交独立评审者。条款 4.1.1 要求清理满 720 小时的照片，4.1.2 要求保留未到期和已恢复的照片。到期与否按连续小时计算。PRD 第 9 节引用这两个编号。</p></section>
 <section><h4>查出恢复与清理争用的记录</h4>
 <p>工程发现后台任务先扫描，再逐项写入。用户可能在两步之间恢复照片。只保存扫描列表的成本低，却会把过期的状态带入执行。<code>TD-001</code> 要求在仓储内按版本、回收站状态和到期条件原子地取得清理权，冲突时跳过。<a href="#race-window">逐步对比两种实现</a>。原件可能丢失，R01 适用，方案定为完整级。其余红线仍要逐项判断。</p></section>
 <section><h4>用两条用例分开验证时间与并发</h4>
@@ -7433,10 +7615,10 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <tr><td data-label="阶段"><span id="phase-release-gate" class="anchor"></span><a href="#d26">准出评估</a><br><code>release-gate</code></td><td data-label="团队与执行"><a href="#skill-volvra-qa-owner">质量</a><br>默认委派</td><td data-label="目的、方法与主要产物">如实报告风险不代表风险已解除。复查当前构建、红线、决定、未验证项和未解除的条件，给出三种建议之一。<div class="related" id="related-release-gate"><a href="#skill-volvra-release-gate">准出评估</a></div><code>quality/volvra-release-gate.md</code></td><td data-label="交接与失败处理">合法的不放行建议同样进入沉淀。是否发布由负责人决定。</td></tr>
 <tr><td data-label="阶段"><span id="phase-knowledge-capture" class="anchor"></span><a href="#d30">经验沉淀</a><br><code>knowledge-capture</code></td><td data-label="团队与执行"><a href="#skill-volvra-data-owner">知识</a><br>主会话</td><td data-label="目的、方法与主要产物">避免失败经验随会话结束丢失，或将未经复核的解释直接写入规则。汇总取舍、反例与缺口，按事件归组，形成候选清单。<div class="related" id="related-knowledge-capture"><a href="#skill-volvra-knowledge-capture">经验沉淀</a></div><code>knowledge/candidates.md</code></td><td data-label="交接与失败处理">首次失败可补交一次，连续两次失败暂停。通过后等待放行决定。</td></tr>
 </tbody></table></div>
-<h4 id="skill-flows">按任务查找 26 张 Skill 协作图</h4><p>按任务查看 89 个 Skill 在 16 个模块和机制中的分工。箭头标出触发条件或交付材料。紫色框表示独立执行，灰色框表示脚本、人工确认或中间材料。图中省略 <code>volvra-</code> 前缀，点击技能可查看全名。</p><nav class="net-catalog" aria-label="按任务查技能协作"><div><a href="#collab-control"><span>3.1</span> 流程总控与执行引擎</a><div><a href="#net-control-route">接单与分流<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a><a href="#net-control-survey">存量联合调查<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-product"><span>3.2</span> 产品模块</a><div><a href="#net-product-discover">范围与取舍<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a><a href="#net-product-spec">规格与验收<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-experience"><span>3.3</span> 体验模块</a><div><a href="#net-experience-design">设计交接<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a><a href="#net-experience-review">两轮独立走查<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-engineering"><span>3.4</span> 工程模块</a><div><a href="#net-engineering-design">调查与方案<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a><a href="#net-engineering-gate">独立评审<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a><a href="#net-engineering-build">编码与提测<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-quality"><span>3.5</span> 质量模块</a><div><a href="#net-quality-plan">策略与用例<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a><a href="#net-quality-verify">并行专项<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a><a href="#net-quality-retest">缺陷与复验<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a><a href="#net-quality-release">验收与准出<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a><a href="#net-quality-intake">接入与报错<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-knowledge"><span>3.6</span> 知识与数据模块</a><div><a href="#net-knowledge-entry">项目建档<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a><a href="#net-knowledge-learn">经验与更新<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-state"><span>4.1</span> 阶段状态与回执</a><div><a href="#net-state-receipt">阶段回执<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-history"><span>4.2</span> 版本、分支与需求修订</a><div><a href="#net-history-revise">需求与版本<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-parallel"><span>4.3</span> 上下文隔离与并行调度</a><div><a href="#net-parallel-wait">派发与等待<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-trace"><span>4.4</span> 从风险追溯到准出</a><div><a href="#net-trace-guard">保护决策与验证<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-incremental"><span>4.5</span> 测试资产复用与增量复验</a><div><a href="#net-incremental-reuse">用例与结果<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-recovery"><span>4.6</span> 故障恢复与证据完整性</a><div><a href="#net-recovery-resume">中断恢复<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-plugin"><span>5.1</span> 打包、安装与版本兼容</a><div><a href="#net-plugin-resolve">装载与调度<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-eval"><span>5.2</span> EVAL 评测系统</a><div><a href="#net-eval-measure">两类评测<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-rsi"><span>5.3</span> RSI 递归改进系统</a><div><a href="#net-rsi-improve">独立复测<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-common"><span>5.4</span> 公共技能与辅助工具</a><div><a href="#net-common-format">文档与配图<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div></nav>
-<h4 id="skill-index">89 个 Skill 的查阅入口</h4>
+<h4 id="skill-flows">按任务查找 27 张 Skill 协作图</h4><p>按任务查看 93 个 Skill 在 16 个模块和机制中的分工。箭头标出触发条件或交付材料。紫色框表示独立执行，灰色框表示脚本、人工确认或中间材料。图中省略 <code>volvra-</code> 前缀，点击技能可查看全名。</p><nav class="net-catalog" aria-label="按任务查技能协作"><div><a href="#collab-control"><span>3.1</span> 流程总控与执行引擎</a><div><a href="#net-control-route">接单与分流<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a><a href="#net-control-survey">存量联合调查<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-product"><span>3.2</span> 产品模块</a><div><a href="#net-product-discover">范围与取舍<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a><a href="#net-product-coverage">澄清与补漏<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a><a href="#net-product-spec">规格与验收<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-experience"><span>3.3</span> 体验模块</a><div><a href="#net-experience-design">设计交接<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a><a href="#net-experience-review">两轮独立走查<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-engineering"><span>3.4</span> 工程模块</a><div><a href="#net-engineering-design">调查与方案<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a><a href="#net-engineering-gate">独立评审<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a><a href="#net-engineering-build">编码与提测<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-quality"><span>3.5</span> 质量模块</a><div><a href="#net-quality-plan">策略与用例<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a><a href="#net-quality-verify">并行专项<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a><a href="#net-quality-retest">缺陷与复验<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a><a href="#net-quality-release">验收与准出<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a><a href="#net-quality-intake">接入与报错<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-knowledge"><span>3.6</span> 知识与数据模块</a><div><a href="#net-knowledge-entry">项目建档<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a><a href="#net-knowledge-learn">经验与更新<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-state"><span>4.1</span> 阶段状态与回执</a><div><a href="#net-state-receipt">阶段回执<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-history"><span>4.2</span> 版本、分支与需求修订</a><div><a href="#net-history-revise">需求与版本<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-parallel"><span>4.3</span> 上下文隔离与并行调度</a><div><a href="#net-parallel-wait">派发与等待<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-trace"><span>4.4</span> 从风险追溯到准出</a><div><a href="#net-trace-guard">保护决策与验证<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-incremental"><span>4.5</span> 测试资产复用与增量复验</a><div><a href="#net-incremental-reuse">用例与结果<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-recovery"><span>4.6</span> 故障恢复与证据完整性</a><div><a href="#net-recovery-resume">中断恢复<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-plugin"><span>5.1</span> 打包、安装与版本兼容</a><div><a href="#net-plugin-resolve">装载与调度<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-eval"><span>5.2</span> EVAL 评测系统</a><div><a href="#net-eval-measure">两类评测<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-rsi"><span>5.3</span> RSI 递归改进系统</a><div><a href="#net-rsi-improve">独立复测<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div><div><a href="#collab-common"><span>5.4</span> 公共技能与辅助工具</a><div><a href="#net-common-format">文档与配图<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></a></div></div></nav>
+<h4 id="skill-index">93 个 Skill 的查阅入口</h4>
 <p>按阅读主题分类。对照评测归入第 5 篇，其源码位于质量团队目录。打开技能条目即可查看其设计说明与源码路径。</p>
-<div class="catalog-tools enhance"><input type="search" id="filter-skills" aria-label="筛选技能" placeholder="按团队、技能名或编号筛选"><output id="matching" aria-live="polite">89 项</output></div>
+<div class="catalog-tools enhance"><input type="search" id="filter-skills" aria-label="筛选技能" placeholder="按团队、技能名或编号筛选"><output id="matching" aria-live="polite">93 项</output></div>
 <ul class="catalog"><li><a href="#skill-volvra-project-init"><span>3.1.1.1　总控</span><strong>项目初始化与接入</strong><code>volvra-project-init</code></a></li>
 <li><a href="#skill-volvra-flow-owner"><span>3.1.2.1　总控</span><strong>交付总控</strong><code>volvra-flow-owner</code></a></li>
 <li><a href="#skill-volvra-redline-assessment"><span>3.1.2.2　总控</span><strong>红线评估</strong><code>volvra-redline-assessment</code></a></li>
@@ -7451,6 +7633,10 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <li><a href="#skill-volvra-impact-analysis"><span>3.2.3.3　产品</span><strong>存量影响分析</strong><code>volvra-impact-analysis</code></a></li>
 <li><a href="#skill-volvra-change-assessment"><span>3.2.3.4　产品</span><strong>产品变更评估</strong><code>volvra-change-assessment</code></a></li>
 <li><a href="#skill-volvra-decision-brief"><span>3.2.3.5　产品</span><strong>决策简报</strong><code>volvra-decision-brief</code></a></li>
+<li><a href="#skill-volvra-requirement-challenge"><span>3.2.3.6　产品</span><strong>独立需求挑战</strong><code>volvra-requirement-challenge</code></a></li>
+<li><a href="#skill-volvra-nonfunctional-requirements"><span>3.2.3.7　产品</span><strong>非功能需求分析</strong><code>volvra-nonfunctional-requirements</code></a></li>
+<li><a href="#skill-volvra-acceptance-criteria"><span>3.2.3.8　产品</span><strong>制定验收标准</strong><code>volvra-acceptance-criteria</code></a></li>
+<li><a href="#skill-volvra-requirement-completeness-review"><span>3.2.3.9　产品</span><strong>需求完整性评审</strong><code>volvra-requirement-completeness-review</code></a></li>
 <li><a href="#skill-volvra-prd-writing"><span>3.2.4.1　产品</span><strong>PRD 撰写</strong><code>volvra-prd-writing</code></a></li>
 <li><a href="#skill-volvra-h5-prototype"><span>3.2.4.2　产品</span><strong>H5 原型输出</strong><code>volvra-h5-prototype</code></a></li>
 <li><a href="#skill-volvra-product-analytics-design"><span>3.2.4.3　产品</span><strong>产品指标与埋点</strong><code>volvra-product-analytics-design</code></a></li>
@@ -7527,11 +7713,12 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <li><a href="#skill-humanizer-zh"><span>5.4.2.5　公共</span><strong>中文润色</strong><code>humanizer-zh</code></a></li>
 <li><a href="#skill-pptx"><span>5.4.2.6　公共</span><strong>演示文稿制作</strong><code>pptx</code></a></li></ul>
 <h4 id="sources">源码与验证入口</h4>
-<p>本文对应 Volvra 9.0.0。自定义调度器和性能取证脚本的适配要求见<a href="../../CHANGELOG.md">升级说明</a>。未注明目录的流程脚本在 <code>delivery-flow/scripts/</code>，知识脚本在 <code>teams/knowledge-data/scripts/</code>。需求产物路径相对于目标项目的 <code>workspace/&lt;需求标识&gt;/</code>。</p>
+<p>本文对应 Volvra 10.0.0。自定义调度器和性能取证脚本的适配要求见<a href="../../CHANGELOG.md">升级说明</a>。未注明目录的流程脚本在 <code>delivery-flow/scripts/</code>，知识脚本在 <code>teams/knowledge-data/scripts/</code>。需求产物路径相对于目标项目的 <code>workspace/&lt;需求标识&gt;/</code>。</p>
 <table class="stack">
 <thead><tr><th scope="col">要核对的内容</th><th scope="col">源文件与测试入口</th></tr></thead>
 <tbody>
 <tr><td data-label="要核对的内容">阶段与路由</td><td data-label="源文件与测试入口"><a class="source" href="../../delivery-flow/stages.json">stages.json</a>、<a class="source" href="../../delivery-flow/scripts/flow.py">flow.py</a>、<a class="source" href="../../delivery-flow/scripts/routing.py">routing.py</a>、<a class="source" href="../../delivery-flow/scripts/test_routed_flow.py">test_routed_flow.py</a></td></tr>
+<tr><td data-label="要核对的内容">需求准备与复核</td><td data-label="源文件与测试入口"><a class="source" href="../design/requirement-coverage.md">requirement-coverage.md</a>、<a class="source" href="../../delivery-flow/scripts/requirement_coverage.py">requirement_coverage.py</a>、<a class="source" href="../../delivery-flow/scripts/test_requirement_coverage.py">test_requirement_coverage.py</a>、<a class="source" href="../../delivery-flow/scripts/requirement_plan.py">requirement_plan.py</a>、<a class="source" href="../../delivery-flow/scripts/test_requirement_plan.py">test_requirement_plan.py</a></td></tr>
 <tr><td data-label="要核对的内容">方案和回执</td><td data-label="源文件与测试入口"><a class="source" href="../../delivery-flow/scripts/review_cycle.py">review_cycle.py</a>、<a class="source" href="../../delivery-flow/scripts/receipt_protocol.py">receipt_protocol.py</a>、<a class="source" href="../../delivery-flow/scripts/test_review_cycle.py">test_review_cycle.py</a>、<a class="source" href="../../delivery-flow/scripts/test_receipt_protocol.py">test_receipt_protocol.py</a></td></tr>
 <tr><td data-label="要核对的内容">页面与复验</td><td data-label="源文件与测试入口"><a class="source" href="../../delivery-flow/scripts/test_page_fidelity.py">test_page_fidelity.py</a>、<a class="source" href="../../delivery-flow/scripts/test_motion.py">test_motion.py</a>、<a class="source" href="../../delivery-flow/scripts/test_reuse_rounds.py">test_reuse_rounds.py</a>、<a class="source" href="../../delivery-flow/scripts/test_live_quality.py">test_live_quality.py</a></td></tr>
 <tr><td data-label="要核对的内容">知识与安装</td><td data-label="源文件与测试入口"><a class="source" href="../../teams/knowledge-data/scripts/kb.py">kb.py</a>、<a class="source" href="../../scripts/plugin_version.py">plugin_version.py</a>、<a class="source" href="../../scripts/install_plugin.py">install_plugin.py</a></td></tr>
@@ -7544,7 +7731,7 @@ python -m unittest discover -s scripts</pre>
 </div>
 </article>
 </section>
-<footer class="foot"><span>Volvra 架构设计说明书　v9.0.0</span><a href="#overview">返回架构总览</a></footer>
+<footer class="foot"><span>Volvra 架构设计说明书　v10.0.0</span><a href="#overview">返回架构总览</a></footer>
 </main>
 </div>
 <dialog id="map-dialog" aria-labelledby="map-title" aria-describedby="map-summary">
