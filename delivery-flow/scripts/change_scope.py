@@ -603,6 +603,21 @@ def recovery(req, state, action, *, snapshot=None):
         if result["status"] == "failed":
             failures[case] = result
         results[case] = failures.get(case, result)
+    # 已登记的缺口只在条件恢复后重回取证队列。归档仍保留原判定，直到本轮有新的实测。
+    queue = action.get("retests", {})
+    if ready := queue.get("ready"):
+        delivery = action["delivery"]
+        delivery["test_batches"]["retest"] = list(ready)
+        delivery["verification_scope"]["retest"] = len(ready)
+        for case in ready:
+            results.pop(case, None)
+    # 只登记了缺口、尚未发出操作的用例没有试跑结果，不能用来拦住独立用例。
+    for case in queue.get("waiting", {}):
+        result = results.get(case)
+        if (result and result["status"] == "unverified"
+                and (queue.get("conditions", {}).get(case) in ("physical", "emulator", "device", "resources")
+                     or result.get("source") == "import" and result.get("files") == [])):
+            del results[case]
     for case, result in results.items():
         recovery = result and result.get("recovery")
         if recovery and case not in live.get("paused_cases", []) and recovery["kind"] != "policy":

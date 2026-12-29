@@ -50,6 +50,8 @@ description: 在主会话处理一句话、问题报告、需求材料或已有�
 - 独立用例评审先交风险清单，再提供依赖表、`delivery.asset_review` 和对应的脱敏定义。通过时按派发交回 `impact_sha256`、`asset_sha256`。验证和准出后核对归档告警。交付前运行 `flow.py cases status`，说明变更、待复核和未导入的来源。按项目已确认的本地提交策略处理 `.volvra/testing/`，不可在复验中途改变待测提交，不自动推送。
 - 工程与 QA 共用本需求的 `flow/capture.json`。按已有授权填写 `devices` 和设备名单，先运行 `emulator_pool.py list` 核对占用。默认复用一台隔离模拟器，忙时排队。不得按分片、缺陷、专项或工作树复制 AVD。确需同时隔离两种状态时，遵循[测试取证](../../../docs/design/test-evidence.md)的双机和现场保留规则。
 - 先用 `qa_evidence.py --plan <用例文件> --resources <配置文件>` 预检，再按 `delivery.capture.ready` 和 `owners` 派发。清洁安装和升级前样本分别试跑，核实定位、读屏、回读、录屏及所需帧时钟。试跑后重读 `next`。受阻组保留原件，其余组继续。汇总前核对 `evidence.report_pending`，需要时运行 `flow.py evidence-report`。
+- 按[遗留项与自动补测](../../../docs/design/test-evidence.md#遗留项与自动补测)处理 `retests`。每批取证后、环境变化时和阶段交接前重读 `next`。让 QA 登记缺口，先派其他可执行用例，不为缺设备反复派修或等待。验证中的补测已并入取证批次，只按 `delivery.capture.ready` 派一次。不得用台账代替证据。
+- 已过验证且 `retests.can_resume=true` 时，先收齐在途工作。没有待交回执时，派发下一阶段前自动执行 `flow.py retests <需求标识> --resume`，按返回的新轮次补测并重新验收、评估准出。若条件又变，重读队列，继续其他工作。已待负责人决定的原单保留历史，需继续交付时按原单关联规则办理。不得自动解除延期、暂停或放宽设备限制。
 - 任务状态变化、发现、确认和领取修复时运行 `flow.py live-qa <需求标识> --file <JSON>`，格式见[质量交接](../../../docs/design/quality-delivery.md)。每次先调度 `quality.live.repairs`，工程以隔离工作树开始修复，QA 原分支继续不受影响的用例。暂停项只归档已有证据或登记未验证，禁止在旧构建继续触发。不得自动合并或发布。
 - `quality.recovery_queue` 和 `recovery_steps` 给出异常类别和建议操作。自动核对脚本、素材、环境和原件，能安全恢复时补齐并只重排受影响的操作。重复失败须换修法或补新证据，已写入的操作先回读，不能盲目重放。仅在缺少授权、实际资源或必须由人决定时请求介入。
 - 实时专项失联时先核实原进程已停，再按 `quality.live.handoff_ready` 交给新隔离会话。暂停期的 `recovery.overdue` 只提示超时，撤销须核对原执行者和停止依据。TDD 有未登记日志时核实命令及副作用，用 `engineering_tdd.py <需求标识> recover` 补登记。旧计划附件丢失按[测试取证](../../../docs/design/test-evidence.md)重测和独立登记，准出时保留缺失说明。

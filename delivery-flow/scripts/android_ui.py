@@ -1,5 +1,7 @@
 """在指定的隔离 Android 设备上选一次执行方式。测试开始后绝不换工具重放。"""
 import argparse
+from contextlib import contextmanager
+from contextvars import ContextVar
 import hashlib
 import json
 from pathlib import Path
@@ -64,13 +66,29 @@ def validate(data):
 
 
 SERIAL = re.compile(r"[a-zA-Z0-9_:.+-]+")
+_probe_deadline = ContextVar("probe_deadline", default=None)
+
+
+@contextmanager
+def probe_budget(seconds):
+    """一次调度的只读补测探测共用时限，不改变正式取证的超时设置。"""
+    token = _probe_deadline.set(time.monotonic() + seconds)
+    try:
+        yield
+    finally:
+        _probe_deadline.reset(token)
 
 
 def _adb(command, *args):
     if not command:
         raise ValueError("未找到可信的 ADB")
+    timeout = 20
+    if (deadline := _probe_deadline.get()) is not None:
+        timeout = min(timeout, deadline - time.monotonic())
+        if timeout <= 0:
+            raise ValueError("本轮设备检查已超时")
     try:
-        result = subprocess.run([*command, *args], capture_output=True, stdin=subprocess.DEVNULL, timeout=20)
+        result = subprocess.run([*command, *args], capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout)
     except (OSError, subprocess.TimeoutExpired):
         raise ValueError("ADB 不可用或超时") from None
     if result.returncode:

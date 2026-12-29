@@ -275,6 +275,7 @@ def schedule(req, state, action, results):
     cases = {c["id"]: c for c in state["evidence"]["plan"]["cases"]}
     items = config.get("cases", {})
     paused = set(action["quality"].get("live", {}).get("paused_cases", []))
+    conditions = action.get("retests", {}).get("conditions", {})
     groups, proven, blocked, cache, checked = {}, set(), {}, {}, set()
     for key in [*results, *todo]:
         if key not in cases or key in paused and key not in results:
@@ -288,7 +289,12 @@ def schedule(req, state, action, results):
         try:
             if key not in results:
                 preflight(root, item, checked=checked)
-            group = (rule, item.get("setup", ""), item.get("lane", ""), tuple(sorted(cases[key]["requires"])),
+            # 同一台设备上的功能试跑不能证明性能测量可用。已开始的操作仍保留原分组。
+            environment = cases[key].get("performance", {}).get("environment")
+            waiting_for = conditions.get(key)
+            target = ("performance", environment) if environment else (
+                waiting_for if waiting_for in ("physical", "emulator", "device") else None)
+            group = (rule, target, item.get("setup", ""), item.get("lane", ""), tuple(sorted(cases[key]["requires"])),
                      tuple(item.get("scripts", [])), bool(item.get("ui_plan")), item.get("recording_ms", 0))
             if key in results:
                 result = results[key]

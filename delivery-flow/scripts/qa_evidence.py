@@ -21,6 +21,7 @@ import motion_checks
 import performance_gate
 import quality_gates
 import red_lines
+import retest_conditions
 
 PLAN = "quality/test-cases.md"
 ROOT = "quality/evidence"
@@ -336,7 +337,7 @@ def recover(req, state):
 
 def collect(req, state, case, *, build, environment, summary, status=None, command=None, android=None,
             record=False, timeout=300, log=None, readback=None, screenshot=(), recording=(), ui=None, device=None,
-            allocate=None, resources=None, before_execute=None):
+            allocate=None, resources=None, before_execute=None, wait_for=None, required_device=None):
     """先分配独占目录。采集故障和失败一并入账，避免重跑抹掉失败。"""
     if state["stage"] != "verification" or state["status"] != "running":
         raise ValueError("只能在验证阶段采集证据")
@@ -345,6 +346,18 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
     cases = {item["id"]: item for item in check_plan(req, state)}
     if case not in cases or not environment.strip() or not summary.strip():
         raise ValueError("请指定已规划的用例、执行环境和判定说明")
+    unstarted = status == "unverified" and not (
+        command or ui or android or device or record or log or readback or screenshot or recording)
+    if wait_for is not None and not unstarted:
+        raise ValueError("--wait-for 仅适用于没有附件且尚未执行的 --status unverified")
+    if wait_for in ("physical", "emulator"):
+        if required_device and wait_for != required_device:
+            raise ValueError("不能改变已登记的补测设备类型")
+        required_device = wait_for
+    if required_device and unstarted and wait_for != "manual":
+        wait_for = required_device
+    pending = (retest_conditions.registration(req, state, cases[case], resources or {}, wait_for)
+               if unstarted else "manual")
     if command or ui:
         if command is not None and (not command or not command[0]):
             raise ValueError("--exec 后需提供测试或回读命令")
@@ -367,6 +380,12 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
         raise ValueError(f"{case} 性能达标须用 --exec 实测，不能手工导入通过")
     script = None
     worker_config = resources or {}
+    if required_device and (command or ui or status == "passed"):
+        if not device or worker_config.get("devices", "auto") not in ("auto", required_device):
+            raise ValueError("请按已登记的补测设备类型绑定测试应用和设备")
+        if device.physical_only and required_device != "physical":
+            raise ValueError("补测设备与限真机要求冲突")
+        worker_config = {**worker_config, "devices": required_device}
     if command or ui:
         import case_resources
         scripts = state.get("case_assets", {}).get(case, {}).get("scripts", [])
@@ -406,8 +425,17 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
                     code = capture(directory, command, **options)
             elif allocate or legacy_device:
                 project = req.parents[1]
-                capture_pool.preflight(project, config, command)
+                try:
+                    capture_pool.preflight(project, config, command)
+                except (OSError, ValueError):
+                    # 仅当已登记的资源本身也未通过检查时，才可在恢复后重排。
+                    if not android or android == "auto":
+                        pending = retest_conditions.preflight_failure(req, state, cases[case], config, device)
+                    raise
+                if device and android == "auto":
+                    pending = retest_conditions.registration(req, state, cases[case], resources, required_device or "device")
                 with capture_pool.workers(project, req, worker_config, case, options):
+                    pending = "manual"  # 设备分配后可能已发出操作；不可按异常文字推断可重放。
                     if before_execute:
                         before_execute()
                     code = capture(directory, command, **options)
@@ -504,6 +532,17 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
             errors.append(str(exc))
             result["summary"] += f"（取证依赖不完整，{exc}）"
     result["status"] = status
+    if required_device and status == "passed" and result.get("device_kind") != required_device:
+        result["summary"] += "（实际设备与补测要求不符）"
+        result["status"] = status = "unverified"
+    if status == "unverified":
+        if required_device:
+            result["required_device"] = required_device
+            if pending != "manual":
+                pending = required_device
+        result["wait_for"] = pending
+        if device and pending in retest_conditions.DEVICES:
+            result["wait_package"] = device.package
     if state.get("delivery_version") == 6 and status != "passed":
         result["recovery"] = capture_pool.classify(
             errors, status, result["exit_code"], flow_policy.restriction(state, case))

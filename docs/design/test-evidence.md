@@ -96,7 +96,7 @@ python delivery-flow/scripts/qa_evidence.py --package org.example.demo --record 
 
 ### 分组试跑和共享原件
 
-`delivery.test_batches` 列出尚未取证且未停测、未沿用旧记录的用例。已停测的范围另查 `quality.live.paused_cases`。先看 `delivery.capture.issues`，再按 `ready` 和 `owners` 分配本批操作。脚本按安装或数据初态 `setup`、共享环境 `lane`、取证类型、脚本、是否有 UI 计划、录屏时长和真机限制分组。未填写 `setup` 时按相同初态处理。清洁安装、已授权和旧版升级要分别填写，例如 `empty`、`authorized`、`upgrade`。这些字段供调度使用，不会自动恢复设备。
+`delivery.test_batches` 列出尚未取证的独立用例和[条件已恢复的补测](#遗留项与自动补测)，排除已停测和沿用旧记录的用例。已停测的范围另查 `quality.live.paused_cases`。先看 `delivery.capture.issues`，再按 `ready` 和 `owners` 分配本批操作。脚本按安装或数据初态 `setup`、共享环境 `lane`、取证类型、脚本、是否有 UI 计划、录屏时长、性能目标环境和设备限制分组。未填写 `setup` 时按相同初态处理。清洁安装、已授权和旧版升级要分别填写，例如 `empty`、`authorized`、`upgrade`。这些字段供调度使用，不会自动恢复设备。
 
 1. 每组先运行 `pilots` 指定的正式用例。用合成素材核对入口、控件定位、读屏、数据回读、录屏和所需帧时钟。前面的设备试采只检查采集能力，无法替代这次执行。
 2. 重读 `next`。试跑通过且取证条件仍一致时，同组其他用例才可一起派发。若单条用例已停测或中断后封存为未验证，先看 `pilots` 是否改派了同组其他编号，不自动重放原操作。若有共用环境、脚本、样本或原件问题，按 `blocked` 的原因和解除条件处理，先做其他组。保留断言失败，按[实时缺陷流程](quality-delivery.md)暂停受影响的路径。试跑结果只代表该用例。
@@ -236,8 +236,33 @@ python delivery-flow/scripts/flow.py evidence $rid TC-01 --build $build --enviro
 无法执行时登记原因，保留已取得的部分证据。
 
 ```powershell
-python delivery-flow/scripts/flow.py evidence $rid TC-01 --build $build --environment "仅有模拟器" --status unverified --summary "缺少目标设备，无法验证系统后台清理"
+python delivery-flow/scripts/flow.py evidence $rid TC-01 --build $build --environment "仅有模拟器" --status unverified --wait-for physical --summary "缺少测试真机，尚未执行系统后台清理"
 ```
+
+## 遗留项与自动补测
+
+例如，TC-01 要在真机上测首屏耗时，TC-02 检查接口返回值。缺真机时，QA 先为 TC-01 登记 `unverified`，再执行 TC-02。两项都要求回读，也能独立调度。缺设备不触发工程返工。已执行且超限的性能用例仍记失败。
+
+**查台账。** 在需求目录查看 `quality/retest-ledger.json`，或运行下列命令。台账单独列出用例、关联条款、优先级、原因、等待条件、首次和最近记录路径。路径相对于 `quality/evidence/`。同一修订、提测构建和计划轮次内，同一编号多次缺测只保留一项，历次原件都保留。台账与原件按相同权限管理，原因和环境说明须脱敏。
+
+```powershell
+python delivery-flow/scripts/flow.py retests $rid
+python delivery-flow/scripts/flow.py next $rid
+```
+
+**登记条件。** 只有尚未执行且没有附件的 `--status unverified` 可以附加 `--wait-for`。已指定性能设备、限真机或标有 `device` 的用例按原要求推断。配置中可预检的脚本或样本缺失时也可自动识别。用例未指定条件、仅有自由文字说明时，不靠关键词猜测。
+
+| 等待条件 | 恢复依据 |
+| --- | --- |
+| `physical`、`emulator`、`device` | 分别等测试真机、模拟器或任一获准的测试设备。核对设备范围、白名单、占用和原计划。显式指定真机或模拟器时，补测必须绑定对应设备与测试应用，不能手工导入通过 |
+| `resources` | 按 `flow/capture.json` 或用例资产复查已登记的脚本、样本、UI 计划。无可核对的依赖时保留缺口 |
+| `manual` | 先核实授权、外部环境或是否已经操作。确认后按原用例继续取证。已启动的操作、归档中断和附有部分原件的记录不自动重放 |
+
+**调度。** 总控每批之后、收到环境变化通知时和交接前读 `next`。脚本按需探测，不常驻监听。查询和调度只读检查可用性，不启动应用或执行用例。单次调度的补测探测共用 5 秒 ADB 调用预算。若上次自动选机时指定了前台应用，探测也要核对应用包名。设备变忙、脚本无效、延期、停测、暂停、预算检查点或构建不符时，查看 `retests.waiting`。只登记了缺口的用例不占试跑名额。共用环境确已故障或原件损坏时，仍按同组保护规则处理。
+
+1. 在验证阶段，`retests.ready` 中的编号自动进入 `delivery.test_batches.retest`。QA 只执行 `delivery.capture.ready` 当前派给自己的编号，避免多个专项重复触发。开测前重新分配设备，核实测试应用、样本和授权。
+2. 已完成验证、仍在走查、验收、质量复核、准出或经验沉淀时，若 `retests.can_resume=true`，总控收齐在途回执，在下一次派发前运行 `python delivery-flow/scripts/flow.py retests $rid --resume`。命令重查环境和提测原件。若状态变化或已有待交回执，先按新队列处理。补测沿用修订和构建，保留其他用例的原件，重新生成验证轮次并重走后续验收和准出。相同缺口没有新记录时不会反复重开。已待负责人决定的原单保留历史，后续交付另建关联单。
+3. 补测仍用 `flow.py evidence` 归档。台账的 `pending` 表示待补测，`passed` 表示补测通过，`failed` 或 `unstable` 按[失败处理](quality-gates.md)跟进。换构建、修订或重新规划后，旧项标为 `superseded`，保留原判定。导出丢失时可用 `retests` 重建，执行原件异常则先恢复原件。台账不替代准出证据。
 
 ## 判定、归档和准出
 

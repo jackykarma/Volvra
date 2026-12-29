@@ -68,6 +68,8 @@ import android_ui
 import quality_gates
 import quality_tasks
 import quality_feedback
+import retest_conditions
+import retest_ledger
 import technical_decisions
 import red_lines
 import red_line_review
@@ -291,6 +293,8 @@ class Flow:
         if "dispatch_budget" in state:
             flow_budget.record(state, now_text())
         write_json(self.state_path(rid), state)
+        if state.get("retest_ledger"):
+            retest_ledger.export(self.req_dir(rid), state, locked=True)
         if "technical_decisions" in state:
             technical_decisions.export(self.req_dir(rid), state)
 
@@ -887,6 +891,11 @@ class Flow:
         snapshot = {}
         progress = self.progress(state, action, snapshot=snapshot)
         action["progress"] = progress
+        if change_scope.enabled(state) and state.get("evidence", {}).get("runs"):
+            queue = retest_ledger.dispatch(self.req_dir(rid), state, action, snapshot, progress["head"])
+            if state.get("retest_ledger") or queue["waiting"]:
+                action["retests"] = queue
+                progress["retests"] = {k: len(queue[k]) for k in ("ready", "waiting")}
         if change_scope.enabled(state) and (state.get("mode") == "auto" or state["stage"] == "verification"):
             change_scope.recovery(self.req_dir(rid), state, action, snapshot=snapshot)
         path = self.flow_dir(rid) / "progress.md"
@@ -895,6 +904,48 @@ class Flow:
             pending.write_text(flow_reporting.progress_markdown(progress), encoding="utf-8")
             pending.replace(path)
         return action
+
+    def retests(self, rid, *, resume=False):
+        state = self.load_state(rid)
+        original = deepcopy(state) if resume else None
+        action = self.route(rid, state, preview=True)
+        snapshot = {}
+        progress = self.progress(state, action, snapshot=snapshot)
+        queue = retest_ledger.dispatch(self.req_dir(rid), state, action, snapshot, progress["head"])
+        if resume:
+            if not queue["can_resume"]:
+                raise FlowError("当前阶段没有可恢复的补测，请核对 retests 中的等待原因")
+            self._resume_retests(rid, original, state, queue["ready"])
+        return {**queue, "items": list(retest_ledger.entries(state))}
+
+    def resume_retests(self, rid):
+        self.retests(rid, resume=True)
+
+    @serialized
+    def _resume_retests(self, rid, original, state, ready):
+        # 探测设备时不占用写锁。锁内复核阶段、策略、构建与原件，实际开测仍须重新分配资源。
+        if self.load_state(rid) != original:
+            raise FlowError("探测期间流程已变化，请重读 next")
+        action = self.route(rid, state, preview=True)
+        if (action["action"] != "run-stage" or action.get("knowledge_alert")
+                or self.git.head_commit() != state["build_commit"]):
+            raise FlowError("当前构建或派发条件已变化，请重读 next")
+        req = self.req_dir(rid)
+        stage = state["stage"]
+        if (req / self.receipt_rel(stage, state["runs"].get(stage, 0) + 1)).exists():
+            raise FlowError("请先交回当前阶段已经写好的回执，再按新队列补测")
+        self.check_handoff(state)
+        try:
+            if "engineering" in state:
+                engineering_quality.check_current(state, self.git)
+                engineering_quality.check_evidence(req, state)
+            qa_evidence.manifest(req, state)
+        except (ValueError, OSError) as exc:
+            raise FlowError(str(exc)) from exc
+        retest_ledger.reopen(state, ready)
+        self.append_history(state, {"stage": stage, "result": "retest", "cases": ready,
+                                    "commit": state["build_commit"], "revision": state["revision"]})
+        self.save_state(rid, state)
 
     def progress(self, state, action, *, snapshot=None):
         stages = [s for s in self.stage_order(state["flags"]) if self.applicable(self.stages[s], state["flags"])]
@@ -1371,6 +1422,7 @@ class Flow:
                     engineering_quality.check_current(latest, self.git)
 
         result = qa_evidence.collect(req, state, case, allocate=allocate, resources=policy,
+                                     required_device=retest_ledger.required_device(state, case),
                                      before_execute=before_execute, **options)
         rel = qa_evidence.run_path(result["revision"], result["build"], case, result["run"]) + "/result.json"
         # 同期完成的其他用例、实时缺陷和任务进度须从最新状态合并。
@@ -1387,6 +1439,7 @@ class Flow:
                 raise FlowError("同一用例执行轮次已改变，请先核对原件")
             runs[rel] = state["evidence"]["runs"][rel]
             verdict, data = qa_evidence.preview(req, latest, result)
+            retest_ledger.record(latest, result, rel, verdict)
             self.save_state(rid, latest)
             if data is not None:
                 qa_evidence.export(req, data)
@@ -1404,6 +1457,12 @@ class Flow:
             if archive_loss is not None:
                 qa_evidence.archive_loss(req, state, archive_loss, now_text())
             data = qa_evidence.manifest(req, state)
+            if recover:
+                verdicts = {row["id"]: row["status"] for row in data["cases"]}
+                for run in data["runs"]:
+                    if (not run.get("superseded") and run["build"] == state["build_commit"]
+                            and run["revision"] == state["revision"]):
+                        retest_ledger.record(state, run, run["files"][-1]["path"], verdicts[run["case"]])
             if state["evidence"].pop("report_pending", None) or recover or archive_loss is not None:
                 self.save_state(rid, state)
             qa_evidence.export(req, data)
@@ -2489,6 +2548,8 @@ def build_parser():
     collect.add_argument("--build", required=True, help="被测构建对应的提交号")
     collect.add_argument("--environment", required=True, help="设备、系统、配置和数据条件")
     collect.add_argument("--summary", required=True, help="检查内容、实际观察或未验证的原因")
+    collect.add_argument("--wait-for", choices=retest_conditions.CHOICES,
+                         help="仅未执行时登记补测条件，限 --status unverified 且无附件")
     collect.add_argument("--readback", type=Path, help="回读结果 JSON，含 expected 和 actual")
     collect.add_argument("--screenshot", type=Path, action="append", help="PNG/JPEG 截图，可多次指定")
     collect.add_argument("--recording", type=Path, action="append", help="MP4/WebM 录屏，可多次指定")
@@ -2505,6 +2566,9 @@ def build_parser():
     source.add_argument("--status", choices=("passed", "failed", "unverified"), help="导入执行判定")
     source.add_argument("--exec", dest="test_command", nargs=argparse.REMAINDER,
                         help="末尾指定测试程序和参数，自动采集日志与退出码")
+    retests = sub.add_parser("retests", help="查询补测台账并核对当前环境")
+    retests.add_argument("requirement")
+    retests.add_argument("--resume", action="store_true", help="在阶段交接时返回同构建验证，重新验收与准出")
     report = sub.add_parser("evidence-report", help="校验原件并重建证据清单、判定表和离线报告")
     report.add_argument("requirement")
     report.add_argument("--recover", action="store_true", help="保留中断的原件并登记为未验证或失败")
@@ -2638,13 +2702,20 @@ def dispatch(flow, args):
     if args.command == "evidence":
         result = flow.record_evidence(
             rid, args.case, build=args.build, environment=args.environment, summary=args.summary,
-            status=args.status, command=args.test_command, android=args.android, record=args.record,
+            status=args.status, wait_for=args.wait_for, command=args.test_command, android=args.android, record=args.record,
             ui_plan=args.ui_plan, package=args.package, artemis=args.artemis,
             artemis_version=args.artemis_version, allow_model=args.allow_model,
             timeout=args.timeout, log=args.log, readback=args.readback,
             screenshot=args.screenshot, recording=args.recording)
         print_json(result)
         return 0 if result["case_status"] == "passed" else 1
+    if args.command == "retests":
+        if args.resume:
+            flow.resume_retests(rid)
+            print_json(flow.next_action(rid))
+        else:
+            print_json(flow.retests(rid))
+        return 0
     if args.command == "evidence-report":
         review = receipt_protocol.read_receipt(args.archive_loss) if args.archive_loss else None
         print_json({"cases": flow.evidence_report(rid, args.recover, archive_loss=review),

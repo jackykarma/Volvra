@@ -1019,6 +1019,10 @@ python $flow --root $project preflight</code></pre>
             <li>全自动暂停期间，只继续 <code>recovery.runnable</code> 明列且已有授权的任务。收齐或按原因撤回在办专项后再恢复。候选修复仍须正式评审与复验。<a href="../design/paused-work.md">查看暂停期间允许的工作</a>。</li>
           </ul>
 
+          <h4 id="retests">环境恢复后如何补测</h4>
+          <p>例如，首屏性能必须在真机上验收，当前只有模拟器。QA 会登记未验证和原因，其他可独立执行的测试照常进行。你可以说“列出还在等真机的用例和已经完成的测试”，也可以在需求目录查看 <code>quality/retest-ledger.json</code>。</p>
+          <p>总控每次读取 <code>next</code> 时检查补测条件，没有后台进程持续监听设备。真机接入后，若会话已停，告诉总控“真机已接入，继续原单”。验证阶段可执行的遗留项会自动排入补测批次。流程已进入后续阶段且仍在运行时，总控可在交接时回到原构建补测，再重新验收。已交负责人决定的原单保留历史，另建关联单跟进。<a href="volvra-architecture.html#retests">查看调度规则</a>。</p>
+
           <h3>5. 查看准出建议与经验候选</h3>
           <p>在需求目录查看产品验收 <code>acceptance.md</code>、测试记录 <code>quality/evidence/index.html</code> 和准出报告 <code>quality/volvra-release-gate.md</code>。准出结论有“建议放行”“建议有条件放行”“建议不放行”三种。启用需求覆盖检查后，必验条款的关联用例缺少当前构建的通过证据时，只能建议不放行。受限测试原件只供授权人员查阅。</p>
           <p>即使建议不放行，准出回执通过校验后仍进入 <code>knowledge-capture</code>。数据团队交付 <code>knowledge/candidates.md</code>，没有候选也写明原因。沉淀通过后，状态变为 <code>awaiting-decision</code>。是否发布、合入主干和采纳知识候选分别由相应负责人决定。</p>
@@ -1039,6 +1043,7 @@ python $flow --root $project preflight</code></pre>
                 <tr><td><code>preflight [ID] [--ui] [--routing 事实.json] [--auto]</code></td><td>只读检查<a href="#preflight">项目条件</a>。带编号再查本单入口材料。按事实预检须带编号。已建单默认沿用登记的界面范围与模式</td></tr>
                 <tr><td><code>start ID --ui|--no-ui [--existing-code] [--routing 事实.json] [--auto]</code></td><td>改存量工程加 <code>--existing-code</code>。跳过 <code>prepare</code> 直接新建时必须传 <code>--routing</code>，全自动另加 <code>--auto</code>。复用界面仍传 <code>--ui</code>，省略设计参数</td></tr>
                 <tr><td><code>next ID</code></td><td>读取当前动作、材料、授权限制、回执路径或恢复条件。阶段任务如有 <code>knowledge.command</code>，原样执行组装上下文</td></tr>
+                <tr><td><code>retests ID [--resume]</code></td><td>查看<a href="#retests">遗留项台账</a>。验证结束后，仍在运行的任务有可补测项时，总控可加 <code>--resume</code> 返回同一构建的验证阶段。该命令不解除暂停或延期</td></tr>
                 <tr><td><code>switch-auto ID</code></td><td>按用户明确指令，把准备中、运行中或暂停的半自动任务切换为全自动</td></tr>
                 <tr><td><code>complete ID 阶段 [--revision 修订号 --attempt 轮次]</code></td><td>校验回执和产物。安全重试时同时传入派发的修订号和轮次。退出码为 0 表示已接受回执，仍可能是打回，继续查返回的 <code>next</code></td></tr>
                 <tr><td><code>status ID</code></td><td>查看阶段、状态和历史。查进度可读需求目录下的 <code>flow/progress.md</code></td></tr>
@@ -1055,6 +1060,17 @@ python $flow --root $project preflight</code></pre>
           </div>
           <p>仅 <code>ui_scope=design</code> 时，按需给 <code>start</code> 增加设计参数。<code>--project new|existing</code> 选择设计依据。<code>--design-input both|visual|interaction|partial</code> 标注正式稿覆盖范围。<code>--style</code> 填已有偏好。<code>--visual-source h5|external|skip</code> 选择交付方式。只有完整视觉稿可选 <code>external</code>，仅在无正式稿且无风格偏好时才可明确跳过视觉稿。</p>
           <p>工程和质量取证还要绑定构建与环境。按本轮派发查看<a href="../design/engineering-quality.md">工程检查</a>、<a href="../design/test-evidence.md">测试取证与中断恢复</a>和<a href="../design/test-assets.md">用例库维护</a>。跨需求可复用测试设计，不能直接沿用其他需求的通过结论。</p>
+
+          <p>例如，TC-01 的性能计划指定真机。缺真机且尚未执行时，QA 按下例登记。沿用<a href="#knowledge">接入时的 PowerShell 变量</a>，把 <code>$rid</code> 和 <code>$build</code> 换成本次需求标识和提测提交号。只有尚未执行、没有附件的未验证记录可以指定等待条件。</p>
+          <div class="code">
+            <div class="code-bar"><span>PowerShell · 登记遗留项并查看补测安排</span><button class="copy" type="button">复制</button></div>
+            <pre><code>$rid = 'REQ-20261229-startup-performance-1'
+$build = '&lt;本次提测的完整提交号&gt;'
+python $flow --root $project evidence $rid TC-01 --build $build --environment "仅有模拟器" --status unverified --summary "缺少测试真机，尚未测量首屏耗时"
+python $flow --root $project retests $rid
+python $flow --root $project next $rid</code></pre>
+          </div>
+          <p>普通用例可用 <code>--wait-for physical</code> 等真机，<code>emulator</code> 等模拟器，<code>device</code> 等符合项目限制的设备，<code>resources</code> 等已登记的样本、脚本或 UI 计划通过预检。显式指定真机或模拟器时，补测要绑定对应设备与测试应用。需要先核实现场或权限时填 <code>manual</code>。已经开始的操作若中断，先核对现场，不自动重放。<a href="../design/test-evidence.md#遗留项与自动补测">查看完整规则</a>。</p>
 
           <h3>项目知识库（kb.py）</h3>
           <p>在 Volvra 仓库根目录运行 <code>python teams/knowledge-data/scripts/kb.py --root &lt;项目路径&gt; &lt;命令&gt;</code>。参见<a href="#knowledge">首次建库示例</a>和<a href="data-knowledge-lifecycle.html">分层与维护</a>。</p>
@@ -1098,7 +1114,7 @@ python $flow --root $project preflight</code></pre>
           </details>
           <details>
             <summary>没有真机，真机测试会卡住流程吗</summary>
-            <div><p>通常优先使用获准的测试真机，没有时使用模拟器。若项目要求真机，<a href="#test-environment">画像第八节</a>中该项未验证会阻止启动。用户指定仅限真机或延期时，总控保留限制，不会擅自改用模拟器或删除用例。缺少 P0 或必验决策的通过证据时，只能建议不放行。</p></div>
+            <div><p>验证期间缺真机，只影响依赖该环境的用例。允许模拟器时可先用模拟器，限真机的用例则记入<a href="#retests">遗留项台账</a>。已延期的测试要等限制解除。P0、必验条款或性能目标缺少本构建的合格证据时，只能建议不放行。启动前仍要核对<a href="#test-environment">画像第八节</a>，项目要求的测试环境未通过验证会阻止启动。</p></div>
           </details>
           <details>
             <summary>想新增或修改技能，该改哪里</summary>
@@ -1122,6 +1138,7 @@ python $flow --root $project preflight</code></pre>
           <li><a class="sub" href="#start">启动或继续</a></li>
           <li><a class="sub" href="#bug">独立 Bug</a></li>
           <li><a class="sub" href="#resume">暂停与返工</a></li>
+          <li><a class="sub" href="#retests">遗留项与补测</a></li>
           <li><a href="#commands">命令速查</a></li>
           <li><a href="#faq">常见问题</a></li>
         </ol>

@@ -20,6 +20,7 @@ import quality_feedback
 import red_line_review
 import red_lines
 import requirement_name
+import retest_ledger
 
 
 STAGES = {
@@ -121,8 +122,9 @@ def _coverage(req, state, revision, build, current, policies, *, snapshot=None, 
             continue
         count += 1
         if snapshot is not None:
-            snapshot[rel] = {k: run[k] for k in ("status", "source", "recovery", "capture_signature")
-                             if k in run}
+            # 仅内部调度使用。未验证原件可用于重建旧任务的补测台账，不把正文带进进度报告。
+            snapshot[rel] = run if run["status"] == "unverified" else {
+                k: run[k] for k in ("case", "status", "time", "source", "recovery", "capture_signature") if k in run}
         statuses.setdefault(case, []).append(run["status"])
         if physical:
             devices[case] = {k: run.get(k) for k in ("case", "build", "revision", "device_kind")}
@@ -497,6 +499,9 @@ def progress_markdown(progress):
         lines.append("- 暂无取证记录，覆盖范围未知。")
     if raw["unreadable"]:
         lines.append(f"- {raw['unreadable']} 份取证摘要无法核对，未计入结果。")
+    if backlog := p.get("retests"):
+        lines.append(f"- [补测台账](../quality/retest-ledger.json)　待条件具备或核实 {backlog['waiting']} 项，"
+                     f"可安排 {backlog['ready']} 项。")
     if verified := p["verification"]:
         scope = "当前" if verified["current"] else "历史"
         label = "补核的历史失败回执" if verified["recovered"] else scope + "正式独立验证"
@@ -727,6 +732,11 @@ def report(state, receipts, documents, decisions):
         lines.extend(engineering_metrics.report(state["engineering"]))
     if state.get("evidence", {}).get("runs"):
         lines.append("测试证据：quality/evidence/index.html（历史记录见 manifest.json）")
+    if state.get("retest_ledger"):
+        totals = Counter(row["status"] for row in retest_ledger.entries(state))
+        lines.append(f"补测台账 `{retest_ledger.PATH}`　待补测 {totals['pending']} 项，"
+                     f"已通过 {totals['passed']} 项，失败或不稳定 {totals['failed'] + totals['unstable']} 项，"
+                     f"旧计划或构建 {totals['superseded']} 项。")
     quality = summary.get("quality", {})
     if "red_lines" in quality:
         lines.extend(red_line_review.report(quality["red_lines"]))
