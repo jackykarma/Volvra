@@ -18,6 +18,8 @@
 
 ## 2. 设计阶段固定检查计划
 
+项目有现成工具时优先沿用。缺少相应工具的 Python 项目可以接入[代码结构检查](structure-check.md)。核心规则还可以在 `commands` 增加[变异检查](mutation-check.md) `mutation`。未选用时无需填豁免，选用后必须在提测提交上通过。开发时先跑选定的反例，避免到提测才发现测试识别不了错误。
+
 `tech-design` 按[技术方案约定](design-guards.md)定级，使用 `volvra-code-design` 形成 `engineering/code-design.md`。以下各字段单独一行。用具体的下一次改动比较方案，说明引入模式、沿用已有实现或直接写条件分支的取舍。
 
 ```text
@@ -61,6 +63,8 @@
 - `measure_from` 可将指标绑定到已登记的检查命令。每个被绑定的命令只输出一行度量 JSON，例如 `VOLVRA_METRICS {"nesting": 4}`。同一命令负责多个指标时，将数值合写在这一行。漏写、重复输出或与作者填报值不一致都会阻断提测。未绑定的指标由作者测量，在简化报告注明口径、命令和依据，评审者独立复核。改动关键方案或检查计划时先 `revise tech`。
 
 ## 3. 实现或修复
+
+有 `engineering.trace` 时先按[首版实现查漏](engineering-trace.md)预检。下文示例展示 TDD 取证字段，新单每个切片还需填写 `clauses`、`paths` 和 `counterexample`。首版逐条核对验收要求，后续按本次修改的文件核对关联条款。
 
 按[编码标准 D7](../../teams/product-engineering/standards/coding-and-test-standard.md)执行测试驱动开发（TDD）。存量行为缺少保护时先补特征测试。新增行为、行为变更和缺陷修复按可观察的行为切片。每片只改到测试通过，随后用 `volvra-code-simplification` 简化并复测，再用 `volvra-code-review` 自审。
 
@@ -189,3 +193,23 @@ python delivery-flow/scripts/flow.py --root D:/Product engineering-check REQ-202
 `flow.py metrics <需求标识>` 的 `engineering` 给出历轮指标、相对基线的差值、来源、提测检查状态、评审结论、阻塞项和技术债。`trend[].checked` 表示该轮已通过工程取证校验。未绑定工具的指标仍需独立判断。`flow.py report <需求标识>` 列出可阅读的变化和日志位置。
 
 同一需求内按修订和提交比较，跨需求复盘时先核对口径。将反复退回的原因转成回归用例或项目检查规则。经验沉淀阶段把未结技术债、处理条件、实际收益和反例作为知识候选，交负责人确认。
+
+## 7. 复盘首版和返工
+
+在 `flow.py report <需求标识>` 的「工程质量」中查首版提交和独立评审结论，再按阻塞项编号回看失败场景。`flow.py metrics <需求标识>` 的 `engineering.first_pass` 从现有记录计算，无需补交回执。原有顶层 `first_pass_rate` 衡量各阶段的首次判定，包含格式和门禁错误，不能用来评价首版代码。
+
+首次通过作者自审、交给独立工程评审的提交算需求首版，独立 Bug 取第一次交审的修复提交。`first_revision` 是该提交的修订号，`first_review` 是它的正式评审结果。尚无判定时为 `null`。即使修复或修订后通过，也保留首版的退回或未知状态。
+
+`by_revision` 按修订号列出有候选提交的各版。每行统计该修订至今的记录。
+
+| 字段 | 口径 |
+|---|---|
+| `first_commit`、`first_review`、`reviews` | 本修订首次送审的完整提交号、该提交的评审结果、已有正式结论的评审次数 |
+| `first_blockers`、`later_blockers` | 首评、后续评审各自新增的阻塞项数。按首次登记的提交和轮次归属，已解决项保留，旧问题复验和技术债不重复计入 |
+| `review_returns`、`build_returns` | 独立工程评审、提测检查正式退回的次数。格式补交、门禁拒绝和暂停不计 |
+| `qa_new` | QA 在验证阶段新登记的缺陷数，含延期 P1。排除原版复现单和建议 |
+| `qa_retests`、`qa_reopens` | QA 逐单复验的次数及其中判定重开的次数。因修订或工程退回自动重开的记录不计 |
+
+未进入相应检查时，退回数和新增数为 `null`。缺少缺陷历史时，QA 统计也为 `null`。后续才发现的问题可能是首轮漏检，也可能由修复引入。对照原提交和修复提交重放反例，才能判断原因。
+
+跨需求时，把同一项目中可比较的各份 `metrics` 结果传入 [`first_pass_metrics.aggregate(reports)`](../../delivery-flow/scripts/first_pass_metrics.py)。每个需求只取首版，需求编号重复时报错。`numerator` 为首评通过数，`denominator` 为已判定通过或退回的需求数。`unknown` 单列未判定和旧流程无记录的需求。`rate_percent` 是百分数，分母为零时为 `null`。比较前同时核对样本量、风险和评审范围。

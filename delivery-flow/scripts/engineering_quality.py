@@ -3,9 +3,12 @@ import re
 from contextlib import contextmanager, nullcontext
 
 import capture_pool
+import change_scope
+import defect_tracking
 import engineering_evidence as evidence
 import engineering_metrics as metrics
 import engineering_tdd as tdd
+import engineering_trace as trace
 import review_cycle
 from qa_evidence import local
 from quality_gates import fields
@@ -28,7 +31,7 @@ REQUIRED_SKILLS = {"volvra-code-design", "volvra-code-simplification", "volvra-e
 
 def initial():
     return {"version": 1, "round": 0, "designers": [], "authors": [], "reviews": [], "trend": [], "issues": {},
-            "tdd_version": 1}
+            "tdd_version": 1, "trace_version": 1}
 
 
 def dispatch(action, state, cfg):
@@ -38,11 +41,17 @@ def dispatch(action, state, cfg):
     eng = state["engineering"]
     info = {"guide": GUIDE, "round": eng["round"]}
     action["engineering"] = info
+    if trace.enabled(state) and stage in ("tech-design", *AUTHORS, "engineering-review"):
+        changed = action.get("delivery", {}).get("changed")
+        if stage == "engineering-review":
+            changed = state["delivery_risk"]["changed"]
+        info["trace"] = trace.context(state, changed)
     if stage in (*AUTHORS, "build-check"):
         info["resources"] = capture_pool.capacity()
     if stage == "tech-design":
         action["skills"].extend(cfg["engineering_skills"])
-        info.update(require_executor=True, required_checks=evidence.REQUIRED, optional_checks=evidence.OPTIONAL)
+        info.update(require_executor=True, required_checks=evidence.REQUIRED, optional_checks=evidence.OPTIONAL,
+                    exemptible_checks=evidence.EXEMPTIBLE)
         return
     info.update(standard=eng["standard"], baseline=eng["baseline"], limits=eng["limits"],
                 concurrency=eng["concurrency"], open_items=metrics.open_items(eng))
@@ -100,13 +109,15 @@ def checked(value):
 
 
 def design(req, state, receipt):
+    if trace.enabled(state):
+        trace.check_design(state, receipt["technical_decisions"])
     plan = receipt.get("engineering_plan")
     if not isinstance(plan, dict) or not metrics.specific(plan.get("standard")):
         raise ValueError("engineering_plan.standard 需给出项目编码约定及度量口径")
     evidence.validate_commands(plan.get("commands"))
     commands = plan["commands"]
     excluded = plan.get("exemptions", {})
-    if (not isinstance(excluded, dict) or set(excluded) != set(evidence.OPTIONAL) - commands.keys()
+    if (not isinstance(excluded, dict) or set(excluded) != set(evidence.EXEMPTIBLE) - commands.keys()
             or not all(metrics.specific(reason) for reason in excluded.values())):
         raise ValueError("复杂度、重复和架构检查须配置命令，未接入项逐一说明原因和替代检查")
     metrics.check_limits(plan)
@@ -143,6 +154,30 @@ def reviewers(eng):
     return {r["executor"] for r in eng["reviews"]} | set(eng.get("candidate_reviewers", []))
 
 
+def preview_trace(req, state, draft, *, head=None, git=None):
+    if state["stage"] not in change_scope.AUTHORS or state["status"] != "running":
+        raise ValueError("只在实现或修复阶段预检切片")
+    if not isinstance(draft, dict):
+        raise ValueError("请用含 tdd 数组的 JSON 对象预检")
+    revision = draft.get("revision", state["revision"])
+    if type(revision) is not int or revision != state["revision"]:
+        raise ValueError("草稿修订号已过期，请按当前派发重新核对")
+    planning = head is None
+    fixes = []
+    if not planning:
+        if draft.get("commit") != head or draft.get("stage", state["stage"]) != state["stage"]:
+            raise ValueError("预检须绑定当前阶段和需求分支的完整 HEAD")
+        fixes = draft.get("fixes", [])
+        pending = defect_tracking.pending(state["quality"]["defects"], "open", "reopened")
+        defect_tracking.validate_batch(pending, fixes, draft.get("blocked_fixes", []))
+    paths = None if planning else change_scope.changed(git, state.get("build_commit") or state["delivery_base"], head)
+    items = draft.get("tdd")
+    coverage = trace.validate(state, items, paths, planning=planning, fixes=fixes)
+    if not planning:
+        tdd.validate(req, state, {**draft, "stage": state["stage"]})
+    return dict(ok=True, mode="plan" if planning else "check", commit=head, tests=len(items), **coverage)
+
+
 def author(req, state, receipt):
     eng = state["engineering"]
     commit = receipt["commit"]
@@ -164,6 +199,9 @@ def author(req, state, receipt):
     if eng["concurrency"] and not metrics.specific(data["并发验证"]):
         raise ValueError("需提供可复现的并发验证证据")
     if receipt["verdict"] == "pass" and "tdd_version" in eng:
+        if trace.enabled(state):
+            trace.validate(state, receipt.get("tdd"), state["delivery_risk"]["changed"],
+                           fixes=receipt.get("fixes", []))
         tdd.validate(req, state, receipt)
     if name not in eng["authors"]:
         eng["authors"].append(name)

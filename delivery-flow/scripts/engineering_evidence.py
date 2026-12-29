@@ -8,11 +8,13 @@ from datetime import datetime
 from pathlib import Path
 
 import capture_pool
+import receipt_protocol
 from qa_evidence import digest, local
 
 ROOT = "engineering/evidence"
 REQUIRED = ("build", "static", "unit", "regression")
-OPTIONAL = ("complexity", "duplication", "architecture")
+EXEMPTIBLE = ("complexity", "duplication", "architecture")
+OPTIONAL = (*EXEMPTIBLE, "mutation")
 TIMEOUT = 3600
 
 # 只判定日志能明确说明的空跑。自定义框架没有通用摘要时仍由独立评审核对。
@@ -61,10 +63,21 @@ def no_tests_passed(lines):
 
 
 def _empty_suite(path, kind):
-    if kind not in ("unit", "regression"):
+    if kind not in ("unit", "regression", "mutation"):
         return False
     with path.open(encoding="utf-8", errors="replace") as log:
         next(log, None)  # 参数和环境也可能含有摘要样例，只检查实际输出。
+        if kind == "mutation":
+            # 只有显式选择的变异全部被测试识别才能放行，空跑、重复摘要均不可采信。
+            rows = [line.strip().removeprefix("VOLVRA_MUTATION ") for line in log
+                    if re.match(r"^\s*VOLVRA_MUTATION\b", line)]
+            try:
+                summary = receipt_protocol.parse(rows[0].encode()) if len(rows) == 1 else None
+            except (ValueError, RecursionError):
+                return True
+            return not (isinstance(summary, dict) and set(summary) == {"total", "killed"}
+                        and all(type(value) is int for value in summary.values())
+                        and summary["total"] == summary["killed"] > 0)
         return no_tests_passed(log)
 
 
@@ -190,7 +203,9 @@ def execute(root, req, entry, env, before_execute=None):
             entry["exit_code"] = _execute(root, entry["commit"], env, entry["command"], log, before_execute)
             if entry["exit_code"] == 0:
                 if _empty_suite(path, kind):
-                    entry["error"] = f"{kind} 没有实际通过的用例，请核查测试发现、跳过和预期失败记录"
+                    entry["error"] = ("mutation 需提供一份有效的 VOLVRA_MUTATION 摘要，选中的变异都要被测试识别"
+                                      if kind == "mutation" else
+                                      f"{kind} 没有实际通过的用例，请核查测试发现、跳过和预期失败记录")
                 else:
                     entry["status"] = "passed"
                     if kind in ("unit", "regression"):

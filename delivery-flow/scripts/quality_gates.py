@@ -16,6 +16,10 @@ def meaningful(value):
             and not re.fullmatch(r"<[^>]*>", value.strip()))
 
 
+def specific(value):
+    return meaningful(value) and value.strip() not in ("无", "略", "同上", "通过", "不适用")
+
+
 def fields(text, names, label):
     """只识别行首字段。禁止同名字段覆盖前一条结论。"""
     result = {}

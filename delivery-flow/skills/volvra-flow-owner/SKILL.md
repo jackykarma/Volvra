@@ -263,6 +263,7 @@ python delivery-flow/scripts/flow.py start <需求标识> [--routing <单项事�
 - `format-error` 只补交格式，保留证据和业务判定。若误建分稿，把本次新增内容并入所派报告，只清理本任务自行创建的分稿，保留已有文件。按下一轮路径提交，不能原样重复错误。遇到相同错误先核对本轮派发契约。
 - 方案评审与挑战回执顶层照填 `design_attempt=review.design_attempt`。方案和用例的阻塞项写入 `blocking_issues`，作者按编号填 `repairs`，独立复验者按编号填 `resolved`。遗漏编号不能通过。
 - 派发 `engineering.tdd` 时，工程作者按 `docs/design/engineering-quality.md` 逐片用脚本记录测试，在实现或修复的通过回执填写 `tdd`。独立评审核对同一测试在实现前后及最终提交的表现。
+- 派发 `engineering.trace` 时，按 `docs/design/engineering-trace.md` 交接。工程作者先用 `trace --plan` 查漏，提交后用 `trace --check` 核对差异与测试。预检失败在原阶段补正，不占用返工次数。复盘用 `metrics` 的 `engineering.first_pass` 区分首评退回、后续新增和 QA 重开。
 - `verdict` 为 `needs-human` 时，写明待决事项。尚无定级或提交时省略 `tech_grade` 或 `commit`，脚本暂停在当前阶段。
 - `isolation=true` 的阶段必须填 `isolated` 或 `degraded`。只在实际隔离了上下文和输入时填 `isolated`。降级时在产物顶部写明“未完全隔离上下文，可信度受限”，并将缺口交给准出评估。普通委派无需填写此字段。
 

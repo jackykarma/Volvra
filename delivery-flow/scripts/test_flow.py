@@ -454,6 +454,13 @@ class FlowCase(unittest.TestCase):
                 and receipt["verdict"] == "pass" and "tdd" not in receipt):
             from test_engineering_tdd import seed_tdd
             seed_tdd(self.req, state, receipt)
+            if state.get("entry_clauses"):
+                base = state.get("build_commit") or state["delivery_base"]
+                paths = self.git.changed_files(base, receipt["commit"])
+                for item in receipt["tdd"]:
+                    item.update(clauses=state["entry_clauses"], paths=paths,
+                                counterexample="清理任务在第 29 天误删" if "retention.py" in paths
+                                else "入口返回旧值或访问空列表的首项")
             self.flow.save_state(RID, state)
         if stage in ("tech-design", "tech-review", "design-challenge", "test-planning", "test-case-review",
                      "verification", "quality-review"):

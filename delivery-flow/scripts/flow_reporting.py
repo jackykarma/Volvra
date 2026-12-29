@@ -9,6 +9,7 @@ import change_scope
 import defect_tracking
 import engineering_metrics
 import entry_spec
+import first_pass_metrics
 import flow_policy
 import flow_reconcile
 import flow_support
@@ -679,7 +680,8 @@ def metrics(state, receipts):
         "skipped_skills": skipped,
         "blocking_issues": blocking,
         **({"design_guards": red_lines.summary(state)} if red_lines.current(state) else {}),
-        **({"engineering": engineering_metrics.summary(state["engineering"])} if "engineering" in state else {}),
+        **({"engineering": {**engineering_metrics.summary(state["engineering"]),
+                            "first_pass": first_pass_metrics.summary(state)}} if "engineering" in state else {}),
         **({"quality": quality} if quality else {}),
         **({"feasibility": feasibility} if feasibility else {}),
         **({"knowledge": knowledge_flow.summary(state)} if "knowledge_usage" in state else {}),
@@ -730,6 +732,7 @@ def report(state, receipts, documents, decisions):
                      f"反馈采纳 {stats['used']}，有误 {stats['error']}，漏检 {stats['missed']}，未用 {stats['unused']}")
     if state.get("engineering", {}).get("trend"):
         lines.extend(engineering_metrics.report(state["engineering"]))
+        lines.extend(first_pass_metrics.report(summary["engineering"]["first_pass"]))
     if state.get("evidence", {}).get("runs"):
         lines.append("测试证据：quality/evidence/index.html（历史记录见 manifest.json）")
     if state.get("retest_ledger"):

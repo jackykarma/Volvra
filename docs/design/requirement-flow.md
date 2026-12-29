@@ -209,7 +209,7 @@
 | `entry` | 按 `routing.required` 校验，以下为完整规格的校验要点，其他入口按[材料类型](entry-materials.md)核对，旧单沿用原协议。半自动接受“待确认”，全自动接受“AI 已确认”，两者均接受“已确认”。评审结论为“可交付”或“修改后交付”。评审明确标注未隔离时拒绝启动。需要新设计时产品 H5 原型（`prototype/index.html`、`prototype/prototype-brief.md`）存在。第 9 节“验收要点”列齐全部有效条款，至少一条，第 8 节每条待决事项的“当前假设”非空。PRD 列出“适用红线”时，按[红线门禁](design-guards.md)检查编号和格式 |
 | `ux-design` | 有 `design_review` 时核对分流、逐页观察、评审身份或降级说明。自主设计核对试选依据与选择，正式稿核对每页的覆盖维度和原件来源。通过后封存当版规格、页面契约与对照图 |
 | `tech-design` | 回执写明定级并提交关键决策。仅确无关键取舍的轻量方案允许写空列表并注明原因。完整级仍需独立挑战，按执行授权决定是否暂停 |
-| `implementation`、`fix` | 提交绑定简化、自审和度量。工程评审或提测打回后必须交新提交 |
+| `implementation`、`fix` | 提交绑定简化、自审和度量。收到 `engineering.trace` 时按条款、反例与实际差异核对切片。工程评审或提测打回后必须交新提交 |
 | `engineering-review`、`build-check` | 先核实独立评审者身份和本轮评审结论。提测时再核对工程自测、命令状态和日志摘要是否对应同一提交 |
 | `verification` | 提交号匹配 `build_commit`，当前入口的有效验收条款均有结果。新需求还校验各次执行原件、判定表和适用的专项报告。用例失败、不稳定或有未关闭的阻塞问题时回执填 `fail` |
 | `ux-review` | 先隔离盲测，再核对还原。两份报告均不得阻断发布。按派发提交[页面实测](page-fidelity.md)和[动效核对](motion.md)。新版要求记录窗口和控件位置，有对照图时另报实测环境，判定动效通过时提交 `motion_checks` |
@@ -235,6 +235,7 @@
 | `flow.py next <需求标识>` | 返回团队技能名与路径、执行方式、隔离要求、专业技能、输入、产物和回执路径。需要上下文包时带 `knowledge.command` |
 | `flow.py heartbeat <需求标识> --token <标记>` | 仅在核实原任务仍有进展后使用。不会重置预算 |
 | `flow.py checkpoint <需求标识> --file <文件>` | 在整单预算到期或失联时登记核查结果。用户指定首次预算时在 `prepare` 或直接 `start` 加 `--budget-minutes` |
+| `flow.py trace <需求标识>` | 按文件和条款反查本修订的工程证据。编码前加 `--plan <草稿>`，交审前加 `--check <草稿或回执>`，只读预检不推进阶段。见[首版实现查漏](engineering-trace.md) |
 | `flow.py page-check <需求标识> <页面编号> --file <单页实测 JSON>` | 在工程实现或修复时预检一页的实测数据和截图，不推进阶段。见[页面验收](page-fidelity.md) |
 | `flow.py evidence <需求标识> <用例编号> ...` | 在验证阶段执行测试或导入证据。参数和归档要求见[测试取证](test-evidence.md) |
 | `flow.py evidence-report <需求标识>` | 核对原件并重建 `quality/evidence/` 下的清单、判定表和离线报告。准出时脚本再次核验，旧需求不追补 |

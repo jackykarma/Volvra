@@ -4,11 +4,7 @@ import math
 import re
 
 from qa_evidence import local
-from quality_gates import meaningful
-
-
-def specific(value):
-    return meaningful(value) and value.strip() not in ("无", "略", "同上", "通过", "不适用")
+from quality_gates import specific
 
 
 def numbers(data, label):

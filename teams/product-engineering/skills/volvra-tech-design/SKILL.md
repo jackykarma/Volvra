@@ -21,6 +21,8 @@ description: 编写技术方案、实现方案或比较技术选型。按新项�
 
 收到 `decision_field=technical_decisions` 时，两种模式、所有定级都按 `docs/design/technical-decisions.md` 在回执中提交结构化记录。覆盖架构、技术选型、接口、数据、性能、安全、复用和质量取舍。按实际情况区分 AI 自主决定、AI 提议且人工已确认、人工指定。各项决定从 `TD-001` 起依次编号，技术方案正文用同一编号。
 
+收到 `engineering.trace` 时，每项决定在 `spec_refs` 引用至少一个本轮验收编号。用真实输入推演一条能推翻选择的路径，先验证代价最大的未知项。已有项目工具优先。Python 项目可按 `docs/design/structure-check.md` 测基线，关键边界可在计划中选用 `docs/design/mutation-check.md`。限定到能改变结果的条件和反例。
+
 重做方案仍交全量列表。保留原编号，改变选择或依据时写 `revision_reason`。已被推翻的选择须先修订。仅当轻量方案无关键取舍且从未记录决定时，交空列表并写 `no_decision_reason`。脚本生成 `engineering/technical-decisions.json` 和同名 Markdown，不列作手工产物。
 
 收到 `design_guards` 时读 `docs/design/design-guards.md` 和 `delivery-flow/red-lines.json`。在 `tech-design` 回执按契约提交 `design_guards`，覆盖项目类型、预研、红线及排除依据、产品埋点、技术埋点和止损选择。适用红线、新增埋点和选用的止损措施关联有效 `TD-xxx`。同一决定能解释多项保护时共用编号。旧流程未派发时保留原回执格式。

@@ -45,6 +45,8 @@ description: 产品化工程师团队 Owner。负责存量调查、新工程架�
 
 ### 工程阶段的交接
 
+收到 `engineering.trace` 时按 `docs/design/engineering-trace.md` 组织工作。先核对阻塞条款、禁止结果、边界和故障恢复，优先实现一条能暴露最大不确定性的真实路径。用同一份 `tdd` 草稿做开工预检和提交复查。按改动文件逐条复测受影响的旧约定。交接时说明仍依赖真机、外部环境或独立验收的部分。
+
 接到 `routing.performance` 时先按 `volvra-performance-optimization` 复现并测量原版。入口条件受限时记录可证明的等待关系和不能验证的指标，优先交出核心路径可用的调试包，明确其验证范围。首轮评审集中交回可复现的阻塞项。复验从原编号、提交差异和受影响的调用方展开，新发现注明与这次改动的关系，不把无关建议并入本轮。
 
 构建前查 `engineering.resources` 和[主机余量](../../../../docs/design/test-evidence.md)。手动构建先用 `emulator_pool.py capacity`，确需启动现有隔离设备时用 `preflight`。名额不足就先完成只读检查，不在其他工作树另起并行构建。

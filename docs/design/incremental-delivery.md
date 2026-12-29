@@ -70,6 +70,8 @@ python delivery-flow/scripts/flow.py next $rid
 
 ## 3. 实现期间的独立检查
 
+派发 `engineering.trace` 时，按[条款追溯](engineering-trace.md)检查首版和修复。作者开工前按预计文件核对切片，提交后按实际差异逐文件核对旧约定。该检查不替代下文的高风险分片检查，也不缩小 QA 依据调用关系和共享数据确定的回归范围。
+
 工程按模块分片提交，完成一片就执行相关测试并核对页面和动效。回到当前需求分支读 `next`。`delivery.pending_checks` 中每一项都要另派隔离评审者核对真实提交、失败反例和实测结果。`@unmapped` 表示在映射外识别到的高风险差异。以真实值填写以下记录。
 
 ```json

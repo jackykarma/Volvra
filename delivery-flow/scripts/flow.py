@@ -51,6 +51,7 @@ import flow_reconcile
 import flow_recovery
 import flow_support
 import engineering_quality
+import engineering_trace
 import knowledge_flow
 import case_catalog
 import change_scope
@@ -1236,8 +1237,9 @@ class Flow:
 
     def inputs(self, state):
         paths = [entry_spec.path(state)]
-        if state.get("entry_criteria") and state["stage"] in (
-                "tech-design", "test-planning", "test-case-review", "verification", "product-acceptance", "release-gate"):
+        if state.get("entry_criteria") and (state["stage"] in (
+                "tech-design", "test-planning", "test-case-review", "verification", "product-acceptance", "release-gate")
+                or engineering_trace.enabled(state) and state["stage"] in (*change_scope.AUTHORS, "engineering-review")):
             paths.append(requirement_coverage.MATRIX)
         if state.get("routing", {}).get("ui_scope") == "reuse":
             paths.extend([page_fidelity.INTENT, page_fidelity.CONTRACT, *state["flags"].get("page_refs", [])])
@@ -2548,6 +2550,11 @@ def build_parser():
     complete.add_argument("--revision", type=int, help="与 --attempt 一起指定派发修订号，支持安全重试")
     complete.add_argument("--attempt", type=int, help="next 返回的本阶段轮次")
 
+    trace = sub.add_parser("trace", help="按条款与文件查询工程证据，或在交回前预检行为切片")
+    trace.add_argument("requirement")
+    mode = trace.add_mutually_exclusive_group()
+    mode.add_argument("--plan", type=Path, help="编码前预检预计条款、路径与反例")
+    mode.add_argument("--check", type=Path, help="提交后按 Git 差异和 TDD 日志预检回执")
     page = sub.add_parser("page-check", help="预检当前工程提交的单页实测记录，不推进流程")
     page.add_argument("requirement")
     page.add_argument("page")
@@ -2647,6 +2654,24 @@ def dispatch(flow, args):
         else:
             flow.live_qa(rid, load_json(args.file))
         print_json(flow.next_action(rid))
+        return 0
+    if args.command == "trace":
+        state = flow.load_state(rid)
+        if not engineering_trace.enabled(state):
+            raise FlowError("本单尚未启用工程条款追溯，请核对启动状态和 next 派发")
+        req = flow.req_dir(rid)
+        if args.plan or args.check:
+            flow.check_baselines(state)
+            flow.check_handoff(state)
+            draft = receipt_protocol.read_receipt(args.plan or args.check)
+            head = engineering_quality.checked_head(state, flow.git) if args.check else None
+            print_json(engineering_quality.preview_trace(req, state, draft, head=head, git=flow.git))
+        else:
+            cases = []
+            if (state["stage"] in engineering_trace.QA_STAGES and state.get("build_commit")
+                    and state["evidence"].get("plan")):
+                cases = qa_evidence.manifest(req, state)["cases"]
+            print_json(engineering_trace.report(state, cases))
         return 0
     if args.command == "page-check":
         state = flow.load_state(rid)
