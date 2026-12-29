@@ -12,7 +12,9 @@ LINK_FIELDS = ("paths", "test_paths", "depends_on", "data", "reads", "writes", "
 TEST_FILE = re.compile(r"^(?:tests?|__tests__)/|(?:^|/)src/(?:test|androidTest)/|/__tests__/")
 SYSTEM = re.compile(r"(^|/)(?:themes?|navigation|global|common|shared|core|design.system|"
                     r"build\.gradle|package(?:-lock)?\.json|.*\.lock|AndroidManifest\.xml)(?:[./_-]|$)", re.I)
-SENSITIVE = re.compile(r"permission|privacy|auth(?:orization)?|credential|migration|schema|database|"
+# 独立的 author(s) 表示作者。后缀区分大小写，避免把 AuthOrGuest 或 AUTHORIZATION 当作作者。
+AUTHOR_SUFFIX = r"(?-i:ors?(?![a-z])|ORS?(?![a-zA-Z]))"
+SENSITIVE = re.compile(rf"permission|privacy|auth(?!{AUTHOR_SUFFIX})|credential|migration|schema|database|"
                        r"repository|payment|billing|session|encrypt|\.sql$|权限|撤权|隐私|迁移|持久化|支付", re.I)
 
 
@@ -170,6 +172,28 @@ def calculate(state, git, base, head):
             "pages": sorted(safe_pages), "motion": sorted(safe_motion), "cases": sorted(safe_cases)}
 
 
+def _required_cases(state, *, cross_build):
+    """复用筛选和派发说明共用必测规则。同构建重评可保留有效的必验条款实测。"""
+    qa = state.get("quality", {})
+    groups = {
+        "冒烟": set(state.get("impact_map", {}).get("smoke", [])),
+        "防回归": set(state.get("regression_cases", [])),
+        "用例争议": set(qa.get("exceptions", {})),
+        "未关闭缺陷": {key for bug in qa.get("defects", {}).values() if bug["status"] != "closed"
+                       for key in bug.get("cases", [])},
+    }
+    mandatory = {k for k, v in state.get("entry_criteria", {}).items() if v["blocking"]}
+    for case in state["evidence"]["plan"]["cases"]:
+        key = case["id"]
+        for label, active in (("P0", case.get("priority") == "P0"), ("红线", case.get("red_lines")),
+                              ("技术决策", case.get("decisions")), ("性能", "performance" in case),
+                              ("必验条款", cross_build and mandatory.intersection(case.get("clauses", ()))),
+                              ("测试限制", flow_policy.restriction(state, key))):
+            if active:
+                groups.setdefault(label, set()).add(key)
+    return groups
+
+
 def _unaffected(state, touched, reasons, *, candidates=None):
     mapping = state.get("impact_map", {})
     modules = mapping.get("modules", {})
@@ -188,21 +212,10 @@ def _unaffected(state, touched, reasons, *, candidates=None):
     safe_cases = excluded("cases", {c["id"] for c in cases})
     if candidates is not None:
         safe_cases.intersection_update(candidates)
-    safe_cases.difference_update(mapping.get("smoke", []))
-    safe_cases.difference_update(state.get("regression_cases", []))
+    safe_cases.difference_update(*_required_cases(state, cross_build=candidates is None).values())
     qa = state.get("quality", {})
     safe_pages.difference_update(f["page"] for f in qa.get("page_findings", {}).values()
                                  if not f.get("verified_build"))
-    safe_cases.difference_update(qa.get("exceptions", {}))
-    for bug in qa.get("defects", {}).values():
-        if bug["status"] != "closed":
-            safe_cases.difference_update(bug.get("cases", []))
-    mandatory = {k for k, v in state.get("entry_criteria", {}).items() if v["blocking"]}
-    for c in cases:
-        if (c.get("priority") == "P0" or c.get("red_lines") or c.get("decisions") or "performance" in c
-                or (candidates is None and mandatory.intersection(c.get("clauses", ())))
-                or flow_policy.restriction(state, c["id"])):
-            safe_cases.discard(c["id"])
     # 同一入口或动效的任一关联用例变化，整组重新核对。
     while True:
         size = len(safe_cases) + len(safe_pages) + len(safe_motion)
@@ -453,8 +466,10 @@ def validate(state, git, receipt):
         return
     stage = state["stage"]
     executor = str(receipt.get("executor", "")).strip()
-    if stage == "test-case-review" and state.get("impact_map"):
-        if receipt.get("impact_sha256") != digest(state["impact_map"]):
+    if stage == "test-case-review":
+        import qa_evidence
+        qa_evidence.check_api_cases(state, state["evidence"]["plan"]["cases"])
+        if state.get("impact_map") and receipt.get("impact_sha256") != digest(state["impact_map"]):
             raise ValueError("独立评审须确认当前模块依赖和冒烟集，填写 impact_sha256")
     elif stage in AUTHORS:
         head = receipt["commit"]
@@ -498,6 +513,43 @@ def mapping_review(state, req):
     _, _, missing = affected(modules, sorted(set(paths) | scripts))
     preview["unmapped"] = missing
     return preview
+
+
+def _verification_reasons(state, pending):
+    """仅向 QA 解释本轮派发。必测或原件失效不扩大工程评审的 Git 差异范围。"""
+    import live_quality
+    delta = state.get("delta", {})
+    modules = state.get("impact_map", {}).get("modules", {})
+    reuse = state.get("reuse", {})
+    groups = _required_cases(state, cross_build=reuse.get("source") != state["build_commit"])
+
+    def cases_of(names):
+        return {key for name in names for key in modules.get(name, {}).get("cases", [])}
+
+    groups["直接改动"] = cases_of(delta.get("direct", []))
+    groups["依赖或共享数据"] = cases_of(delta.get("indirect", []))
+    groups["高风险模块"] = cases_of(m for m in modules if modules[m].get("risks"))
+    groups["未归属用例"] = pending - cases_of(modules)
+    groups["待核实发现"] = live_quality.retest_cases(state) - groups["未关闭缺陷"]
+    full = delta.get("full_reasons", [])
+    candidates = set(delta.get("cases", []))
+    prior = state.get("qa_anchor", {}).get("passed", {})
+    reasons = {}
+    for key in sorted(pending):
+        labels = [label for label, ids in groups.items() if key in ids]
+        if full:
+            labels.extend(full)
+        elif not labels:
+            if delta and key not in candidates:
+                labels.append("关联页面或动效须重验")
+            elif key in reuse.get("proofs", {}) or key in prior:
+                labels.append("证据失效")
+            else:
+                labels.append("无可沿用的通过记录")
+        reasons[key] = labels
+    if not full and len(pending) == len(state["evidence"]["plan"]["cases"]):
+        full = sorted({label for labels in reasons.values() for label in labels})
+    return {"case_reasons": reasons, "full_reasons": full}
 
 
 def dispatch(state, action, git, req=None):
@@ -550,7 +602,7 @@ def dispatch(state, action, git, req=None):
             "planned": len(plan_data["cases"]), "recorded": len(recorded),
             "inherited": len(reuse), "pending": sum(map(len, queue.values())),
             "p0": sum(c.get("priority") == "P0" for c in plan_data["cases"]),
-            "full_reasons": state.get("delta", {}).get("full_reasons", []),
+            **_verification_reasons(state, {key for batch in queue.values() for key in batch}),
         }
 
 
@@ -610,6 +662,7 @@ def recovery(req, state, action, *, snapshot=None):
         delivery["test_batches"]["retest"] = list(ready)
         delivery["verification_scope"]["retest"] = len(ready)
         for case in ready:
+            delivery["verification_scope"]["case_reasons"][case] = ["取证条件恢复，补测缺口"]
             results.pop(case, None)
     # 只登记了缺口、尚未发出操作的用例没有试跑结果，不能用来拦住独立用例。
     for case in queue.get("waiting", {}):
@@ -618,6 +671,10 @@ def recovery(req, state, action, *, snapshot=None):
                 and (queue.get("conditions", {}).get(case) in ("physical", "emulator", "device", "resources")
                      or result.get("source") == "import" and result.get("files") == [])):
             del results[case]
+    # 后续空登记不能抹去已经发出操作的中断现场，按原件决定哪些共享环境仍须等待。
+    for case, rel in queue.get("prior_operations", {}).items():
+        if snapshot and snapshot.get(rel):
+            results[case] = snapshot[rel]
     for case, result in results.items():
         recovery = result and result.get("recovery")
         if recovery and case not in live.get("paused_cases", []) and recovery["kind"] != "policy":

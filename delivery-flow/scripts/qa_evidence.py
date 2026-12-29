@@ -150,6 +150,15 @@ def parse_cases(path, clauses, ui, *, strict=False, guarded=False, signatures=No
     return cases
 
 
+def _api_changed(state):
+    return "api" in state.get("routing", {}).get("facts", {}).get("changes", [])
+
+
+def check_api_cases(state, cases):
+    if _api_changed(state) and not any("api" in c["tags"] for c in cases):
+        raise ValueError("入口含 api 改动，须补充标注 api 的可执行接口用例，重新规划并独立评审")
+
+
 def feasibility(state):
     """只读预检。授权摘要只用于定位核对项，不能代替当次授权或试采。"""
     cases = state.get("evidence", {}).get("plan", {}).get("cases", [])
@@ -173,6 +182,8 @@ def feasibility(state):
     actions = []
     if not cases:
         actions.append("起草后运行 qa_evidence.py --plan <用例文件>，按断言核对取证标签。")
+    if _api_changed(state):
+        actions.append("入口含 api 改动，须针对接口契约和异常路径设计 api 用例，核对独立回读与接口专项范围。")
     if "performance" in state.get("routing", {}):
         actions.append("按 docs/design/routing-facts.md 在性能用例标注目标和测量条件。功能包不代表性能通过。")
         metrics = [c["id"] for c in cases if "performance" in c]
@@ -212,6 +223,7 @@ def plan(req, state, clauses):
     cases = parse_cases(path, clauses, state["flags"]["has_ui"], strict=strict, guarded=guarded,
                         signatures=signatures, motion_ids=motion_ids, pages=state["flags"].get("page_ids"),
                         performance="performance" in state.get("routing", {}))
+    check_api_cases(state, cases)
     for ref, rule in state.get("entry_criteria", {}).items():
         if "performance" in rule and not any(
                 ref in case["clauses"] and case.get("performance") == rule["performance"] for case in cases):
@@ -781,7 +793,7 @@ def reports(state):
         paths.append("quality/ui-fidelity-test.md")
     if "device" in tags:
         paths.append("quality/device-test.md")
-    if "api" in tags:
+    if "api" in tags or _api_changed(state):
         paths.append("quality/integration-test.md")
     return paths
 
@@ -862,6 +874,7 @@ def validate(req, state, stage):
 
 def check_required_criteria(state, evidence):
     """仅在建议放行时检查。manifest 已核实同一构建重新规划后保留的原件。"""
+    check_api_cases(state, evidence["cases"])
     required = {ref for ref, rule in state.get("entry_criteria", {}).items() if rule["blocking"]}
     if not required:
         return

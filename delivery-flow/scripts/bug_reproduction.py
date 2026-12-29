@@ -9,7 +9,7 @@ import flow_support
 import live_quality
 import qa_evidence
 import red_lines
-from quality_gates import meaningful
+from quality_gates import CLAUSE_PATTERN, meaningful
 from quality_tasks import executor
 
 
@@ -33,6 +33,8 @@ def dispatch(req, state, action):
     if stage == "bug-reproduce":
         info.update(outcomes=[*PASS, "inconclusive"], fields=list(DETAILS),
                     evidence_dir="quality/reproduction/", restrictions=flow_policy.effective(state))
+        if len(state["entry_clauses"]) > 1:
+            info["terminal_check"] = "结束调查须核实全部断言。回读用 clause_ids、日志用完整条款号标明所核实的断言。"
         if qa.get("assessment") == "no-change":
             info["outcomes"].remove("expected-behavior")
             info["recheck"] = "产品已复核无需改动。独立核实偏差或终局结论，仍有分歧用 needs-human。"
@@ -80,6 +82,8 @@ def _evidence(req, data, state, *, signature=None):
     if "defer" in rules:
         raise ValueError("原版涉及延期测试范围，停止取证并登记缺口")
     files, matched, physical = {}, False, False
+    terminal = data["outcome"] in TERMINAL
+    covered = set()
     for name in _list(data, "evidence"):
         path = qa_evidence.local(req, name)
         kind = next((k for k, ext in qa_evidence.EXTENSIONS.items() if path.suffix.lower() in ext), None)
@@ -93,15 +97,28 @@ def _evidence(req, data, state, *, signature=None):
                 raise ValueError("原版回读与复现回执中的提交、环境或结果不一致")
             matched = True
             physical |= row.get("device_kind") == "physical"
+            if terminal and ("physical-only" not in rules or row.get("device_kind") == "physical"):
+                if "clause_ids" in row:
+                    refs = _list(row, "clause_ids")
+                    if set(refs) - set(data["clause_ids"]):
+                        raise ValueError(f"{name} 中的 clause_ids 与复现回执不一致")
+                    covered.update(refs)
+                elif len(data["clause_ids"]) == 1:
+                    covered.update(data["clause_ids"])
         elif kind == "log" and "R01" not in data["red_lines"]:
             text = path.read_text(encoding="utf-8-sig")
-            matched |= (all(data[k] in text for k in ("baseline_commit", "environment", "actual", "expected"))
-                        and (signature is None or signature in text))
+            if (all(data[k] in text for k in ("baseline_commit", "environment", "actual", "expected"))
+                    and (signature is None or signature in text)):
+                matched = True
+                if terminal and "physical-only" not in rules:
+                    covered.update(data["clause_ids"] if len(data["clause_ids"]) == 1 else CLAUSE_PATTERN.findall(text))
         files[name] = qa_evidence.digest(path)
     if "physical-only" in rules and not physical:
         raise ValueError("原版测试限真机，须有同一构建的真机回读")
     if not matched:
         raise ValueError("原版缺少与提交、环境及实际和期望结果对应的日志或回读，R01 必须有回读")
+    if terminal and (missing := set(data["clause_ids"]) - covered):
+        raise ValueError(f"结束调查前须补查以下断言，并在回读 clause_ids 或日志中标明编号 {sorted(missing)}")
     return files
 
 
@@ -139,12 +156,14 @@ def _investigate(req, state, receipt, git, now):
         clauses = _list(data, "clause_ids")
         if not clauses or set(clauses) - set(state["entry_clauses"]):
             raise ValueError("原始反例须绑定 bug.md 中有效的验收断言")
+        if outcome in TERMINAL and (missing := set(state["entry_clauses"]) - set(clauses)):
+            raise ValueError(f"结束调查前须补查 bug.md 中遗漏的断言 {sorted(missing)}，保留已核实的原件")
         risks = _list(data, "red_lines")
         if set(risks) - red_lines.RULES.keys() or set(state["routing"].get("red_lines", [])) - set(risks):
             raise ValueError("红线编号无效或遗漏入口红线")
         report = qa_evidence.local(req, REPORT)
         text = report.read_text(encoding="utf-8-sig")
-        if any(key not in text for key in (base, outcome, *clauses)):
+        if base not in text or outcome not in text or set(clauses) - set(CLAUSE_PATTERN.findall(text)):
             raise ValueError("原版复现报告须引用当前提交、调查结论和验收断言")
         if outcome == "confirmed":
             if (data.get("severity") not in ("P0", "P1") or data["actual"].strip() == data["expected"].strip()
@@ -300,5 +319,9 @@ def validate(req, state, receipt, git, now):
                     or not git.descends_from(original["baseline_commit"], commit)):
                 raise ValueError("修复提交必须可追溯到原版与最近一次失败对照，不能复用失败构建")
     if stage in ("verification", "product-acceptance", "quality-review", "release-gate"):
-        if qa["defects"].get(PRIMARY, {}).get("status") != "closed":
+        status = qa["defects"].get(PRIMARY, {}).get("status")
+        if (stage != "release-gate" and status == "pending-retest"
+                and PRIMARY in qa.get("delivery", {}).get("pending_retests", [])):
+            return
+        if status != "closed":
             raise ValueError("独立 Bug 未经本轮验证并关单")

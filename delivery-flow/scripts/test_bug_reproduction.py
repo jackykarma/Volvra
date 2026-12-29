@@ -264,6 +264,69 @@ class BugReproduction(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "至少修复"):
             self.validate("fix", commit=head, fixes=[], executor="author")
 
+    def test_terminal_results_require_each_entry_clause_in_receipt_report_and_originals(self):
+        self.state["entry_clauses"].append("4.1.2")
+        self.data.pop("severity")
+        for outcome in ("already-fixed", "no-product-defect"):
+            with self.subTest(outcome=outcome):
+                self.state["quality"].pop("reproduction_history", None)
+                self.data.update(outcome=outcome, actual=self.data["expected"])
+                self.write_reproduction()
+                with self.assertRaisesRegex(ValueError, r"4\.1\.2"):
+                    self.validate()
+                both = dict(self.data, clause_ids=["4.1.2", "4.1.1"])
+                self.write(REPORT, f"{self.a} 4.1.1 4.1.20 {outcome}")
+                with self.assertRaisesRegex(ValueError, "报告"):
+                    self.validate(reproduction=both)
+                self.write(REPORT, f"{self.a} 4.1.1 4.1.2 {outcome}")
+                with self.assertRaisesRegex(ValueError, r"4\.1\.2"):
+                    self.validate(reproduction=both)
+                self.assertNotIn("reproduction_history", self.state["quality"])
+                # 保留第一条的原件，只为缺失条款补查。
+                extra = "quality/reproduction/second.log"
+                self.write(extra, f"{self.a} Android 15 空列表提示 4.1.2")
+                self.validate(reproduction=dict(both, evidence=[PATH, extra]))
+                entry = self.state["quality"]["reproduction_history"][0]
+                self.assertEqual(set(entry["evidence"]), {PATH, extra})
+
+    def test_verified_retest_gap_allows_handoff_but_never_positive_release(self):
+        self.validate()
+        self.plan()
+        self.validate("test-case-review")
+        bug = self.state["quality"]["defects"]["BUG-1"]
+        bug["status"] = "pending-retest"
+        with self.assertRaisesRegex(ValueError, "关单"):
+            self.validate("verification")
+        self.state["quality"]["delivery"] = {"pending_retests": ["BUG-1"]}
+        for stage in ("verification", "product-acceptance", "quality-review"):
+            self.validate(stage)
+        self.validate("release-gate", verdict="fail")
+        with self.assertRaisesRegex(ValueError, "关单"):
+            self.validate("release-gate")
+        self.state["quality"]["defects"]["BUG-1"]["status"] = "reopened"
+        with self.assertRaisesRegex(ValueError, "关单"):
+            self.validate("verification")
+
+    def test_confirmed_can_report_first_failure_before_other_checks(self):
+        self.state["entry_clauses"].append("4.1.2")
+        self.validate()
+        self.assertEqual(self.state["quality"]["reproduction"]["clause_ids"], ["4.1.1"])
+
+    def test_terminal_physical_policy_requires_each_clause_on_device(self):
+        flow_policy.record(self.state, dict(scope="导出", actor="human", rule="physical-only", reason="仅真机"), "now")
+        self.state["entry_clauses"].append("4.1.2")
+        self.data.pop("severity")
+        self.data.update(outcome="already-fixed", actual=self.data["expected"], clause_ids=["4.1.1", "4.1.2"])
+        self.write(REPORT, f"{self.a} 4.1.1 4.1.2 already-fixed")
+        extra = "quality/reproduction/second.json"
+        self.data["evidence"].append(extra)
+        self.write(PATH, json.dumps(dict(self.data, clause_ids=["4.1.1"], device_kind="physical")))
+        self.write(extra, json.dumps(dict(self.data, clause_ids=["4.1.2"], device_kind="emulator")))
+        with self.assertRaisesRegex(ValueError, r"4\.1\.2"):
+            self.validate()
+        self.write(extra, json.dumps(dict(self.data, clause_ids=["4.1.2"], device_kind="physical")))
+        self.validate()
+
     def test_terminal_result_cannot_hide_decisions_or_knowledge_review(self):
         self.data.pop("severity")
         for outcome in ("no-product-defect", "already-fixed"):

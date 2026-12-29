@@ -896,6 +896,7 @@ class Flow:
         action["progress"] = progress
         if change_scope.enabled(state) and state.get("evidence", {}).get("runs"):
             queue = retest_ledger.dispatch(self.req_dir(rid), state, action, snapshot, progress["head"])
+            quality_tasks.show_page_gaps(state, action, queue)
             if state.get("retest_ledger") or queue["waiting"]:
                 action["retests"] = queue
                 progress["retests"] = {k: len(queue[k]) for k in ("ready", "waiting")}
@@ -908,21 +909,26 @@ class Flow:
             pending.replace(path)
         return action
 
-    def retests(self, rid, *, resume=False):
+    def retests(self, rid, *, resume=False, confirmed=(), supplement=()):
+        if (confirmed or supplement) and not resume:
+            raise FlowError("--confirm-ready 和 --supplement 只能与 --resume 一起使用")
         state = self.load_state(rid)
         original = deepcopy(state) if resume else None
         action = self.route(rid, state, preview=True)
         snapshot = {}
         progress = self.progress(state, action, snapshot=snapshot)
-        queue = retest_ledger.dispatch(self.req_dir(rid), state, action, snapshot, progress["head"])
+        queue = retest_ledger.dispatch(self.req_dir(rid), state, action, snapshot, progress["head"],
+                                       confirmed=confirmed, supplement=supplement)
         if resume:
+            if queue.get("confirmation_error"):
+                raise FlowError(queue["confirmation_error"])
             if not queue["can_resume"]:
                 raise FlowError("当前阶段没有可恢复的补测，请核对 retests 中的等待原因")
-            self._resume_retests(rid, original, state, queue["ready"])
+            self._resume_retests(rid, original, state, [*queue["ready"], *queue.get("supplement", [])])
         return {**queue, "items": list(retest_ledger.entries(state))}
 
-    def resume_retests(self, rid):
-        self.retests(rid, resume=True)
+    def resume_retests(self, rid, *, confirmed=(), supplement=()):
+        self.retests(rid, resume=True, confirmed=confirmed, supplement=supplement)
 
     @serialized
     def _resume_retests(self, rid, original, state, ready):
@@ -946,6 +952,7 @@ class Flow:
         except (ValueError, OSError) as exc:
             raise FlowError(str(exc)) from exc
         retest_ledger.reopen(state, ready)
+        quality_tasks.resume_review(state)
         self.append_history(state, {"stage": stage, "result": "retest", "cases": ready,
                                     "commit": state["build_commit"], "revision": state["revision"]})
         self.save_state(rid, state)
@@ -1103,7 +1110,7 @@ class Flow:
             return {**base, "action": "revision-required", "reason": state["routing_revision"],
                     **self.impact(state, "requirements", {})}
         stage = state["stage"]
-        cfg = self.stage_config(stage, state["flags"])
+        cfg = page_fidelity.conclusion_config(state, self.stage_config(stage, state["flags"]))
         if "engineering" in state and stage in engineering_quality.BRANCH_STAGES:
             base["target_branch"] = engineering_quality.target_branch(rid)
             try:
@@ -1394,6 +1401,8 @@ class Flow:
             return capture_pool.load(config) if config.exists() else {}
 
         policy = resources()
+        if (options.get("command") or options.get("ui")) and retest_ledger.supplement_only(state, case):
+            raise FlowError("本轮只允许补交原件，禁止重放操作")
         if (options.get("android") and "devices" not in policy and any(
                 i["key"] in ("emulator", "performance-device") for i in state.get("intake", []))):
             raise FlowError("请先按已有设备约定配置 flow/capture.json 的 devices，不要重新询问用户")
@@ -1445,6 +1454,8 @@ class Flow:
                 raise FlowError("同一用例执行轮次已改变，请先核对原件")
             runs[rel] = state["evidence"]["runs"][rel]
             verdict, data = qa_evidence.preview(req, latest, result)
+            if verdict in ("failed", "unstable"):
+                latest.get("quality", {}).get("delivery", {}).pop("resume_round", None)
             retest_ledger.record(latest, result, rel, verdict)
             self.save_state(rid, latest)
             if data is not None:
@@ -1465,6 +1476,8 @@ class Flow:
             data = qa_evidence.manifest(req, state)
             if recover:
                 verdicts = {row["id"]: row["status"] for row in data["cases"]}
+                if set(verdicts.values()) & {"failed", "unstable"}:
+                    state.get("quality", {}).get("delivery", {}).pop("resume_round", None)
                 for run in data["runs"]:
                     if (not run.get("superseded") and run["build"] == state["build_commit"]
                             and run["revision"] == state["revision"]):
@@ -1535,7 +1548,7 @@ class Flow:
             raise FlowError(state["routing_revision"])
         if upgrade := entry_protocol.expansion(state, self.git):
             raise FlowError(f"影响扩大，请先 revise {upgrade['target']}。{upgrade['reason']}")
-        cfg = self.stage_config(stage, state["flags"])
+        cfg = page_fidelity.conclusion_config(state, self.stage_config(stage, state["flags"]))
         attempt = state["runs"].get(stage, 0) + 1
         path = self.req_dir(rid) / self.receipt_rel(stage, attempt)
         receipt = None
@@ -1895,7 +1908,8 @@ class Flow:
                         raise ValueError("产品验收有未关闭的阻塞项，请登记缺陷，意见不一致时提交 needs-human 交负责人裁定")
                     if coordinated:
                         delivery = quality_tasks.board(req, state)
-                    defect_tracking.verify(self.req_dir(rid), state, receipt, evidence, now_text())
+                    defect_tracking.verify(self.req_dir(rid), state, receipt, evidence, now_text(),
+                                           delivery=delivery if coordinated else None)
                     if coordinated:
                         quality_tasks.finish(state, receipt, delivery, evidence)
                     must_fail = bool(defect_tracking.pending(bugs, "open", "reopened")
@@ -1913,11 +1927,14 @@ class Flow:
                         raise ValueError("仍有未核实的失败用例或缺陷发现，不能放行")
                     if state["flags"].get("red_line_checks"):
                         red_line_review.release(req, state, receipt)
-                    if coordinated and quality_tasks.check_release(req, state):
+                    if coordinated and quality_tasks.check_release(req, state, receipt["verdict"]):
                         test_statuses.add("unverified")
                         if red_lines.current(state).get("red_lines") and receipt["verdict"] == "pass":
                             raise ValueError("红线版本存在未验证专项或隔离降级，不得放行")
-                    if defect_tracking.pending(bugs, "open", "reopened", "pending-retest"):
+                    waiting = defect_tracking.pending(bugs, "pending-retest")
+                    disclosed = state["quality"].get("delivery", {}).get("pending_retests", [])
+                    if (defect_tracking.pending(bugs, "open", "reopened") or
+                            waiting and (receipt["verdict"] != "fail" or set(waiting) != set(disclosed))):
                         raise ValueError("仍有未消解的阻塞缺陷")
                     deferred = defect_tracking.pending(bugs, "deferred")
                     if deferred and receipt["verdict"] == "pass":
@@ -2587,6 +2604,10 @@ def build_parser():
     retests = sub.add_parser("retests", help="查询补测台账并核对当前环境")
     retests.add_argument("requirement")
     retests.add_argument("--resume", action="store_true", help="在阶段交接时返回同构建验证，重新验收与准出")
+    retests.add_argument("--confirm-ready", action="append", default=[], metavar="TC-ID",
+                         help="确认指定用例的等待条件已恢复，须与 --resume 同用，可重复")
+    retests.add_argument("--supplement", action="append", default=[], metavar="TC-ID",
+                         help="只补交已执行用例的原件，须与 --resume 同用，可重复")
     report = sub.add_parser("evidence-report", help="校验原件并重建证据清单、判定表和离线报告")
     report.add_argument("requirement")
     report.add_argument("--recover", action="store_true", help="保留中断的原件并登记为未验证或失败")
@@ -2747,10 +2768,10 @@ def dispatch(flow, args):
         return 0 if result["case_status"] == "passed" else 1
     if args.command == "retests":
         if args.resume:
-            flow.resume_retests(rid)
+            flow.resume_retests(rid, confirmed=args.confirm_ready, supplement=args.supplement)
             print_json(flow.next_action(rid))
         else:
-            print_json(flow.retests(rid))
+            print_json(flow.retests(rid, confirmed=args.confirm_ready, supplement=args.supplement))
         return 0
     if args.command == "evidence-report":
         review = receipt_protocol.read_receipt(args.archive_loss) if args.archive_loss else None

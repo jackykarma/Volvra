@@ -7,8 +7,10 @@ import change_scope as scope
 import motion_checks
 import page_fidelity as fidelity
 import qa_evidence
+import routing
 from test_flow import FlowCase, RID, C1, C2, HAPPY, flow
 import test_page_samples as samples
+from test_routed_flow import facts
 
 
 MAP = {"modules": {"star": {"paths": ["src/star/"], "cases": ["TC-01"], "data": ["favorites"]},
@@ -158,6 +160,43 @@ class ScopeTest(FlowCase):
         diff.paths = None
         self.assertEqual(scope.module_work(self.s, diff, C2)["checks"], ["@unmapped"])
         self.assertEqual(scope.classify(self.s, ["src/star/permissions.kt"])["level"], "high-risk")
+
+    def test_author_identifier_and_authentication_share_routing_and_delta_rules(self):
+        self.write("sources/request.md", "只改作者名称")
+        route = routing.build(self.root, dict(facts(), basis=[
+            dict(source="sources/request.md", finding="只改作者名称")]), req=self.req, git=self.git)
+        for file in ("AuthorNameLabel.kt", "BookAuthorId.kt", "author/name.py", "AUTHOR_INFO.xml",
+                     "authors/label.py"):
+            path = "src/star/" + file
+            with self.subTest(path=path):
+                self.assertEqual(routing.escalate(route, paths=[path])["level"], "small")
+                self.assertEqual(scope.calculate(self.s, Diff(path), C1, C2)["cases"], ["TC-04"])
+                self.assertFalse(scope.module_work(self.s, Diff(path), C2)["checks"])
+                self.assertTrue(scope._still_valid(MAP["modules"], "editor", [path]))
+        for file in ("auth.py", "AuthToken.kt", "AuthOrGuest.kt", "auth/session.ts", "OAuth2Callback.kt", "UserAuth.kt",
+                     "authorization.py", "Authorizer.kt", "AuthorisationGate.kt", "AUTHORIZATION.cs",
+                     "Authentication.kt", "auth_service.py", "Author/Permissions.kt", "Schema.sql"):
+            path = "src/star/" + file
+            with self.subTest(path=path):
+                self.assertEqual(routing.escalate(route, paths=[path])["level"], "high-risk")
+                self.assertFalse(scope.calculate(self.s, Diff(path), C1, C2)["cases"])
+                self.assertEqual(scope.module_work(self.s, Diff(path), C2)["checks"], ["star"])
+                self.assertFalse(scope._still_valid(MAP["modules"], "editor", [path]))
+
+    def test_verification_distinguishes_mandatory_retests_from_global_changes(self):
+        self.s["entry_criteria"] = {"4.1.1": {"blocking": True}}
+        scope.prepare_author(self.s, Diff("src/star/Icon.kt"), C2)
+        self.s.update(stage="verification", build_commit=C2)
+        action = {}
+        scope.dispatch(self.s, action, self.git, self.req)
+        summary = action["delivery"]["verification_scope"]
+        self.assertIn("必验条款", summary["full_reasons"])
+        self.assertIn("直接改动", summary["case_reasons"]["TC-01"])
+        self.assertIn("冒烟", summary["case_reasons"]["TC-01"])
+        for key in ("TC-02", "TC-03"):
+            self.assertIn("依赖或共享数据", summary["case_reasons"][key])
+        self.assertIn("必验条款", summary["case_reasons"]["TC-04"])
+        self.assertEqual(self.s["delta"]["full_reasons"], [])
 
     def test_mapping_checked_by_independent_reviewer(self):
         for field, item in (("paths", "../app"), ("pages", "P55"), ("depends_on", "unknown")):

@@ -6,7 +6,7 @@ import change_scope
 import flow_policy
 import live_quality
 from qa_evidence import digest, local
-from quality_gates import fields, meaningful
+from quality_gates import fields, meaningful, specific
 
 REPORT = "quality/defects.md"
 RETEST = "quality/retest.md"
@@ -142,10 +142,17 @@ def record(bug, change):
     bug["history"].append(change)
 
 
+def waiting_for_evidence(state, bug):
+    last = bug["history"][-1]
+    return (last["status"] == "pending-retest" and last["stage"] == "verification"
+            and last["revision"] == state["revision"] and last["report"]["结论"] == "待补测")
+
+
 def revise(state, reason, now):
     """修订废止待验构建，保留原始单据和最后一次确认失败的版本。"""
     for bug in state["quality"]["defects"].values():
-        if bug["status"] == "pending-retest":
+        # 其他单的修复被工程退回，不影响同一修订已交付、仅缺复验证据的单。
+        if bug["status"] == "pending-retest" and not waiting_for_evidence(state, bug):
             record(bug, {"status": "reopened", "stage": "revise", "revision": state["revision"],
                          "at": now, "build": bug["history"][-1]["build"], "reason": reason})
 
@@ -343,12 +350,36 @@ def discover(req, state, receipt, cases, runs, now):
     return linked
 
 
-def retest(state, receipt, key, bug, result, cases, runs, now):
+def failure_evidence(value):
+    return specific(value) and value.strip() not in ("未验证", "未执行", "待补测", "无证据", "无设备")
+
+
+def independent_failure(state, receipt, key, result, statuses, delivery):
+    """没有失败用例时，核对独立复验者写明的实际偏差及本轮专项回执。"""
+    if receipt.get("isolation") != "isolated" or not any(
+            (match := re.fullmatch(r"(?:失败|不稳定|未通过)[，,：: ]+(.+)", result.get(name, "")))
+            and failure_evidence(match[1]) for name in CHECKS):
+        return False
+    if state.get("delivery_version") != 6 and "unverified" not in statuses:
+        return True
+    # board 已按轮次、原件摘要和执行隔离校验专项。验收汇总不能自证重开依据。
+    return any(name != "acceptance" and task["status"] == "done" and task["result"] == "failed"
+               and key in task["defects"] and task["binding"]["build"] == receipt["commit"]
+               and task["executor"] != str(receipt.get("executor", "")).strip()
+               for name, task in (delivery or {}).get("tasks", {}).items())
+
+
+def retest(state, receipt, key, bug, result, cases, runs, now, delivery=None):
     fix = bug["history"][-1]
+    # 等待期间若合入了其他单的修复，复验当前提测构建，保留本单原修复记录。
+    build = state["build_commit"] if waiting_for_evidence(state, bug) else fix["build"]
     if (not matches(result["对照构建"], fix["compare_build"])
-            or not matches(result["修复构建"], receipt["commit"]) or fix["build"] != receipt["commit"]):
+            or not matches(result["修复构建"], receipt["commit"]) or build != receipt["commit"]):
         raise ValueError(f"{key} 复验须绑定本轮修复前后构建")
     ids = check_retest_cases(bug, key, result, cases, state["revision"])
+    statuses = {cases[c]["status"] for c in ids}
+    failed = statuses & {"failed", "unstable"}
+    details = {}
     if result["结论"] == "关单":
         if receipt.get("isolation") != "isolated":
             raise ValueError(f"{key} 关单需要独立复验")
@@ -364,14 +395,23 @@ def retest(state, receipt, key, bug, result, cases, runs, now):
                 raise ValueError(f"{key} 复验用例 {case} 未通过，不能关单")
         status = "closed"
     elif result["结论"] in ("部分修复，重开", "未修复，重开"):
-        if (bug["history"][0]["stage"] == "bug-reproduce"
-                and not any(cases[c]["status"] in ("failed", "unstable") for c in ids if c in bug["cases"])):
-            raise ValueError(f"{key} 重开须有本构建关联反例的失败证据，无法验证时请提交 needs-human")
+        if not failure_evidence(result.get("证据")) or not (
+                failed or independent_failure(state, receipt, key, result, statuses, delivery)):
+            raise ValueError(f"{key} 重开须有本构建关联用例或独立复验的失败证据，不能以未验证代替")
         status = "reopened"
+    elif result["结论"] == "待补测":
+        if state.get("delivery_version") != 6 or state["quality"].get("version") != 2:
+            raise ValueError(f"{key} 此流程不支持待补测，无法验证时请提交 needs-human")
+        if ("unverified" not in statuses or failed or result["回归保护用例"] != fix["regression"]
+                or independent_failure(state, receipt, key, result, statuses, delivery)):
+            raise ValueError(f"{key} 待补测须有未验证用例、无失败或不稳定证据，并保留原回归保护用例")
+        status = "pending-retest"
+        details = {name: fix[name] for name in ("compare_build", *FIX_FIELDS)}
     else:
-        raise ValueError(f"{key} 请明确关单或重开，无法判断时提交 needs-human")
+        raise ValueError(f"{key} 请明确关单、重开或待补测，无法判断时提交 needs-human")
+    paths = runs(ids)
     bug["cases"] = ids
-    record(bug, event(state, receipt, status, now, report=result, runs=runs(ids)))
+    record(bug, event(state, receipt, status, now, report=result, runs=paths, **details))
 
 
 def reconcile_cases(state, receipt, cases, missing, linked, runs, now):
@@ -413,7 +453,7 @@ def reconcile_cases(state, receipt, cases, missing, linked, runs, now):
     ledger["exceptions"] = current
 
 
-def verify(req, state, receipt, evidence, now):
+def verify(req, state, receipt, evidence, now, delivery=None):
     ledger = state["quality"]
     bugs = ledger["defects"]
     expected = pending(bugs, "pending-retest")
@@ -459,7 +499,7 @@ def verify(req, state, receipt, evidence, now):
         for key in expected:
             bug = bugs[key]
             original = bug["cases"]
-            retest(state, receipt, key, bug, retests[key], cases, runs, now)
+            retest(state, receipt, key, bug, retests[key], cases, runs, now, delivery)
             if bug["status"] == "closed":
                 flow_policy.check_close(state, key, original, bug["cases"], evidence)
             if bug["status"] == "reopened":
@@ -467,7 +507,8 @@ def verify(req, state, receipt, evidence, now):
     elif RETEST in receipt["artifacts"]:
         raise ValueError(f"本轮没有待复验单，不能提交 {RETEST}")
     reconcile_cases(state, receipt, cases, failed - linked, linked, runs, now)
-    blocking = pending(bugs, "open", "reopened", "pending-retest")
+    # 待补测仍阻止放行，单独存在时不派发工程修复。
+    blocking = pending(bugs, "open", "reopened")
     if bool(blocking or ledger["exceptions"]) != (receipt["verdict"] == "fail"):
         raise ValueError(f"验证失败须有阻塞缺陷，未消解的缺陷不能通过：{blocking}")
     ledger["verified"] = {"build": receipt["commit"], "revision": state["revision"],

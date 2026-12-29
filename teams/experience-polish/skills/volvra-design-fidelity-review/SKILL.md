@@ -9,6 +9,8 @@ description: 设计还原走查。对照设计稿、交互稿与 Design Token �
 
 先对照原始画面写下预期，再从实际入口重走。逐项检查控件数量、顺序、分组、遮罩、真实内容和操作结果。控件存在、点击成功或布局未越界都不能证明还原。收到 `fidelity` 时按 `docs/design/page-fidelity.md` 独立留存窗口并填写 `page_checks`，发现差异交回修复。
 
+收到 `fidelity.unverified_pages` 时逐行写明缺证页面编号和“未验证”。这些页面不填 `page_checks`，其余入口仍须独立走查。未发现实际阻塞时按 `unverified` 交付，保留旧条件待复验。
+
 收到 `fidelity.path_checks_version=1` 时，在同一次走查中记录 `initial` 和 `steps`。首次操作前留 `screen`，末步后留 `after_screen`。无操作步骤时只留首图。
 
 收到 `fidelity.visual_checks_version=1` 时，独立测量主控件 `bounds`，记录 `capture` 的窗口标识、定位方法和每步入口依据。有对照图时核对 `profile` 和动态遮罩，逐项确认像素差异是否影响设计。收到 `motion.receipt_field` 时按 `docs/design/motion.md` 对每项通过的动效提交 `motion_checks` 和走查录屏，复看触发、首尾状态、打断与减弱效果。
@@ -69,7 +71,7 @@ description: 设计还原走查。对照设计稿、交互稿与 Design Token �
 
 - 走查对象：<版本/环境>
 - 对照基线：<设计稿/交互稿/Token 版本>
-- 验收结论：通过 / 修复 P1 后建议发布 / 阻断发布
+- 验收结论：通过 / 修复 P1 后建议发布 / 阻断发布 / 未验证（仅当本轮派发允许）
 
 ## 一、问题清单
 | # | 级别（P0/P1/建议） | 维度（结构/Token/状态/动效/适配） | 位置 | 设计意图 vs 实际实现 | 修复建议 |

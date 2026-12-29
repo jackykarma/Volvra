@@ -7,6 +7,7 @@ from tempfile import NamedTemporaryFile
 import android_ui
 import capture_pool
 import change_scope
+import flow_policy
 import live_quality
 import qa_evidence
 import retest_conditions
@@ -14,6 +15,7 @@ import retest_conditions
 
 PATH = "quality/retest-ledger.json"
 FOLLOWING = ("ux-review", "product-acceptance", "quality-review", "release-gate", "knowledge-capture")
+MAX_AUTO_RETESTS = 2
 
 
 def _key(state, case):
@@ -25,6 +27,12 @@ def required_device(state, case):
     item = state.get("retest_ledger", {}).get(_key(state, case))
     if item and item["outcome"] == "unverified" and item["plan"] == state["evidence"]["plan"]["sha256"]:
         return item.get("required_device")
+
+
+def supplement_only(state, case):
+    item = state.get("retest_ledger", {}).get(_key(state, case))
+    return bool(item and item["plan"] == state["evidence"]["plan"]["sha256"]
+                and item.get("supplement_round") == live_quality.round_id(state))
 
 
 def record(state, run, rel, verdict):
@@ -41,7 +49,8 @@ def record(state, run, rel, verdict):
                 "priority": definition.get("priority"), "first": rel, "created": run["time"]}
         state.setdefault("retest_ledger", {})[key] = item
     if run["status"] == "unverified":
-        item.update(reason=run["summary"], environment=run["environment"], package=run.get("wait_package"),
+        item.update(reason=run["summary"], environment=run["environment"],
+                    package=run.get("wait_package") or item.get("package"),
                     required_device=run.get("required_device"),
                     wait_for=retest_conditions.condition(state, run["definition"], run))
     item.update(latest=rel, updated=run["time"], outcome=verdict)
@@ -97,22 +106,77 @@ def _hold(state, action, head):
     return ""
 
 
-def _check(req, state, item, case, config, cache):
+def _check(req, state, item):
     key = item["case"]
     if key in live_quality.paused_cases(state):
         return "当前用例已停测"
-    if state["stage"] != "verification" and item.get("resumed") == item["latest"]:
-        return "已安排过本轮补测，须核实未执行原因"
+    if flow_policy.restriction(state, key) == "defer":
+        return "用户已延期，待解除后再测"
     number = qa_evidence.next_number(state["evidence"]["runs"], state["revision"], state["build_commit"], key)
     path = qa_evidence.run_path(state["revision"], state["build_commit"], key, number)
     if qa_evidence.local(req, f"{qa_evidence.ROOT}/{path}").exists():
         return "正在取证或有待恢复的原件"
-    return retest_conditions.check(req, state, case, item["wait_for"], config, cache, package=item["package"])
+    return ""
 
 
-def dispatch(req, state, action, snapshot, head):
+def _cause(state, case, run):
+    kind = (run.get("recovery") or {}).get("kind")
+    return retest_conditions.condition(state, case, run), kind if kind in ("script", "fixture") else None
+
+
+def _pending(state, item, case, runs, decision):
+    """只数当前计划的不同原件。重读 next、恢复归档或重建台账都不累计次数。"""
+    key = item["case"]
+    reason = _cause(state, case, runs[-1][1])
+    decision["unstarted"][key] = sum(
+        retest_conditions.unstarted(run) and _cause(state, case, run) == reason
+        and (not run.get("wait_package") or run["wait_package"] == item["package"])
+        for _, run in runs)
+    # 新的无附件登记不能抹掉既有操作、部分证据或中断现场。
+    prior = next(((rel, run) for rel, run in reversed(runs) if not retest_conditions.unstarted(run)), None)
+    decision["conditions"][key] = "manual" if prior else item["wait_for"]
+    if prior:
+        rel, run = prior
+        if rel != item["latest"] and run["status"] == "unverified":
+            decision.setdefault("prior_operations", {})[key] = rel
+    return bool(prior)
+
+
+def _assign(req, state, item, case, prior, decision, confirmed, supplement, config, cache):
+    key = item["case"]
+    following = state["stage"] in FOLLOWING
+    if prior:
+        decision["supplementable"].append(key)
+        if following and key in supplement:
+            decision["supplement"].append(key)
+            return ""
+        return ("核对已执行的操作和原件，禁止重放。"
+                + (f"仅补交原件可用 --resume --supplement {key}" if following else "用 evidence 补交原件"))
+
+    resumed = item.get("resumed") == item["latest"]
+    active = resumed and not following and item.get("resumed_round") == live_quality.round_id(state)
+    manual = item["wait_for"] == "manual"
+    exhausted = decision["unstarted"][key] > MAX_AUTO_RETESTS
+    if not active and (manual or exhausted or resumed):
+        if following:
+            decision["confirmable"].append(key)
+        if key not in confirmed:
+            reason = "同一条件多次未执行，停止自动补测" if exhausted else "须核实未执行原因"
+            return reason + (f"，确认条件恢复后用 --resume --confirm-ready {key}" if following
+                             else "，确认现场和授权后用 evidence 取证")
+    condition = item.get("required_device") or item["wait_for"]
+    issue = retest_conditions.check(req, state, case, condition, config, cache, package=item["package"],
+                                    confirmed=active or key in confirmed)
+    if not issue:
+        decision["conditions"][key] = condition
+        decision["ready"].append(key)
+    return issue
+
+
+def dispatch(req, state, action, snapshot, head, *, confirmed=(), supplement=()):
     """next 每次重新核实条件，不启动应用、重放命令、改变阶段或认可通过。"""
-    decision = {"ledger": PATH, "ready": [], "waiting": {}, "conditions": {}, "can_resume": False}
+    decision = {"ledger": PATH, "ready": [], "waiting": {}, "conditions": {}, "can_resume": False,
+                "unstarted": {}, "confirmable": [], "supplementable": [], "supplement": []}
     plan = state.get("evidence", {}).get("plan")
     if not plan or not state.get("build_commit"):
         return decision
@@ -139,13 +203,14 @@ def dispatch(req, state, action, snapshot, head):
             continue
         verdict = qa_evidence.verdict([r["status"] for _, r in runs])
         if not previous:
-            record(state, gaps[0][1], gaps[0][0], "unverified")
+            for rel, gap in gaps:
+                record(state, gap, rel, "unverified")
         rel, run = runs[-1]
         record(state, run, rel, verdict)
         item = state["retest_ledger"][_key(state, key)]
         if verdict == "unverified" and item["plan"] == plan["sha256"]:
-            decision["conditions"][key] = item["wait_for"]
-            pending.append((item, cases[key]))
+            prior = _pending(state, item, cases[key], runs, decision)
+            pending.append((item, cases[key], prior))
     if state.get("retest_ledger") and (warning := export(req, state)):
         decision["warning"] = warning
     if not pending:
@@ -162,22 +227,37 @@ def dispatch(req, state, action, snapshot, head):
         except (ValueError, OSError):
             hold = "请先核对用例计划和取证配置"
     with android_ui.probe_budget(5):
-        for item, case in pending:
+        for item, case, prior in pending:
             try:
-                reason = hold or _check(req, state, item, case, config, cache)
+                reason = (hold or _check(req, state, item)
+                          or _assign(req, state, item, case, prior, decision, confirmed, supplement, config, cache))
             except (ValueError, OSError, TypeError):
                 reason = "测试环境暂不可用"
             if reason:
                 decision["waiting"][item["case"]] = reason
-            else:
-                decision["ready"].append(item["case"])
-    if decision["ready"] and state["stage"] in FOLLOWING:
+    requested = [*confirmed, *supplement]
+    invalid = set(confirmed) - set(decision["confirmable"]).intersection(decision["ready"])
+    invalid.update(set(supplement) - set(decision["supplement"]))
+    if len(set(requested)) != len(requested):
+        decision["confirmation_error"] = "同一补测编号只能指定一次"
+        return decision
+    if invalid:
+        decision["confirmation_error"] = "，".join(
+            f"{key} {decision['waiting'].get(key, '不在对应的待确认范围，请核对 retests')}" for key in sorted(invalid))
+        return decision
+    if (decision["ready"] or decision["supplement"]) and state["stage"] in FOLLOWING:
         attempt = state["runs"].get(state["stage"], 0) + 1
         if (req / "flow/receipts" / f"{state['stage']}-{attempt}.json").exists():
             decision["resume_after"] = "交回当前阶段已写好的回执后再核对补测条件"
             return decision
         decision["can_resume"] = True
         decision["command"] = ["retests", state["requirement_id"], "--resume"]
+        for option, cases in (("--confirm-ready", confirmed), ("--supplement", supplement)):
+            for key in cases:
+                decision["command"].extend((option, key))
+        # 其他用例恢复也会进入新一轮验证，不能因此放开有操作历史的缺口。
+        for key in decision["supplementable"]:
+            state["retest_ledger"][_key(state, key)]["supplement_round"] = live_quality.round_id(state)
     return decision
 
 
@@ -185,6 +265,7 @@ def reopen(state, ready):
     for case in ready:
         item = state["retest_ledger"][_key(state, case)]
         item["resumed"] = item["latest"]
+        item["resumed_round"] = live_quality.round_id(state)
     state["completed"] = [stage for stage in state["completed"]
                           if stage != "verification" and stage not in FOLLOWING]
     state["stage"] = "verification"

@@ -212,6 +212,15 @@ def _prior(state, stage, req=None):
     return prior
 
 
+def conclusion_config(state, cfg):
+    """未取得页面证据时仍可交走查报告，但不得建议发布。"""
+    if state["stage"] != "ux-review" or not state.get("quality", {}).get("delivery", {}).get("unverified_pages"):
+        return cfg
+    return {**cfg, "conclusions": [
+        {**rule, "codes": {"unverified": "未验证", "fail": rule["codes"]["fail"]}}
+        for rule in cfg["conclusions"]]}
+
+
 def dispatch(action, state, req=None):
     if state.get("ux_conditions", {}).get("items") and action["stage"] in (
             "ux-review", "product-acceptance", "quality-review", "release-gate", "fix"):
@@ -221,6 +230,11 @@ def dispatch(action, state, req=None):
         return
     action["fidelity"] = {"guide": GUIDE, "intent": INTENT, "contract": CONTRACT, "pages": pages,
                           "dimensions": list(dimensions(state)), "stage": action["stage"]}
+    gaps = {}
+    if action["stage"] in ("ux-review", "product-acceptance", "quality-review", "release-gate"):
+        gaps = state.get("quality", {}).get("delivery", {}).get("unverified_pages", {})
+        if gaps:
+            action["fidelity"]["unverified_pages"] = gaps
     if _path_checks(state):
         action["fidelity"]["path_checks_version"] = state["path_checks_version"]
         if state.get("visual_checks_version") == 1:
@@ -228,8 +242,8 @@ def dispatch(action, state, req=None):
     if action["stage"] in OBSERVE + TRACE:
         action["fidelity"]["receipt_field"] = "page_checks"
         if change_scope.enabled(state):
-            prior = _prior(state, action["stage"], req)
-            action["fidelity"]["required_pages"] = sorted(set(pages) - prior.keys())
+            prior = {k: v for k, v in _prior(state, action["stage"], req).items() if k not in gaps}
+            action["fidelity"]["required_pages"] = sorted(set(pages) - prior.keys() - gaps.keys())
             action["fidelity"]["inherited_pages"] = {k: item["build"] for k, item in prior.items()}
     if action["stage"] in ("implementation", "fix"):
         action["fidelity"]["check"] = ["python", "delivery-flow/scripts/flow.py", "page-check",
@@ -489,12 +503,14 @@ def register(state, data, record):
                        "build": record["commit"], "verified_build": None}
 
 
-def _recheck(req, state, stage, rows, build):
+def _recheck(req, state, stage, rows, build, gaps=()):
     if stage not in ("implementation", "fix", "verification"):
         return
     for key, item in pending(state).items():
         if qa_evidence.digest(_local(req, item["report"])) != item["sha256"]:
             raise ValueError(f"{key} 原始专项报告已变化")
+        if stage == "verification" and item["page"] in gaps:
+            continue
         matched = [p for p, row in rows.items() if isinstance(row.get("retest"), dict)
                    and meaningful(row["retest"].get(key))]
         if len(matched) != 1 or (item["page"] in rows and matched != [item["page"]]):
@@ -536,7 +552,7 @@ def _review_conditions(req, state, receipt):
     # 重新验证会替换 quality.delivery。保留上次尚未处置的条件，不能靠换构建或改结论消单。
     for key, item in items.items():
         item["first_build"] = prior.get(key, {}).get("first_build", build)
-    if receipt["verdict"] == "fail":
+    if receipt["verdict"] == "fail" or "unverified" in receipt["conclusions"].values():
         state["ux_conditions"] = {"build": build, "items": {**prior, **items}, "retests": {}}
         return
     retests = receipt.get("ux_retests", {})
@@ -592,13 +608,22 @@ def validate(req, state, receipt, evidence=None):
         release(req, state)
         return
     pages, specs = _read(req, INTENT)["pages"], _read(req, CONTRACT)
-    rows = receipt.get("page_checks")
+    gaps = (state.get("quality", {}).get("delivery", {}).get("unverified_pages", {})
+            if stage in ("verification", "ux-review", "product-acceptance") else {})
+    if gaps and stage in ("ux-review", "product-acceptance"):
+        for name in (UX_REPORTS if stage == "ux-review" else ["acceptance.md"]):
+            report = _local(req, name).read_text(encoding="utf-8-sig")
+            for key in gaps:
+                if not any("未验证" in line and re.search(rf"(?<![\w-]){re.escape(key)}(?![\w-])", line, re.ASCII)
+                           for line in report.splitlines()):
+                    raise ValueError(f"{name} 须在同一行注明 {key} 未验证")
+    rows = receipt.get("page_checks", {} if gaps else None)
     if prior is None:
         prior = _prior(state, stage, req)
     supplied = _object(rows, f"{stage} page_checks")
-    inherited = {key: item for key, item in prior.items() if key not in supplied}
+    inherited = {key: item for key, item in prior.items() if key not in supplied and key not in gaps}
     rows = {**{key: item["row"] for key, item in inherited.items()}, **supplied}
-    _keys(rows, pages, f"{stage} page_checks")
+    _keys(rows, pages.keys() - gaps.keys(), f"{stage} page_checks")
     build = receipt["commit"] if stage in ("implementation", "fix") else state["build_commit"]
     hashes, proofs = {}, {}
     for key, row in rows.items():
@@ -622,7 +647,7 @@ def validate(req, state, receipt, evidence=None):
                 raise ValueError(f"{key} 须提供该入口的独立窗口记录")
             hashes.update(images)
             proofs[key] = proof
-    _recheck(req, state, stage, supplied, build)
+    _recheck(req, state, stage, supplied, build, gaps)
     records = state.setdefault("page_reviews", {})
     if stage in ("implementation", "fix"):
         for later in ("implementation", "fix", "engineering-review", "verification", "ux-review", "product-acceptance"):
@@ -631,6 +656,8 @@ def validate(req, state, receipt, evidence=None):
         records.pop("ux-review", None)
         records.pop("product-acceptance", None)
     records[stage] = {"build": build, "screens": hashes, "rows": rows}
+    if gaps:
+        records[stage]["unverified_pages"] = gaps
     if _visual(state) and proofs:
         records[stage]["visual_metrics"] = {k: p["visual_metrics"] for k, p in proofs.items()}
     if change_scope.enabled(state) and stage in ("implementation", "fix", "engineering-review",
@@ -656,6 +683,8 @@ def release(req, state):
         record = reviews.get(stage)
         if not record or record["build"] != state["build_commit"] or stage not in state["completed"]:
             raise ValueError(f"缺少当前构建的页面核对 {stage}")
+        if record.get("unverified_pages"):
+            raise ValueError("仍有未验证页面，不能建议放行")
         for path, checksum in record["screens"].items():
             if qa_evidence.digest(_local(req, path)) != checksum:
                 raise ValueError(f"页面证据变动 {path}，须重新核对")
@@ -669,6 +698,10 @@ def report(state):
         cells = []
         for stage in _build_stages(reviews):
             record = reviews.get(stage, {})
+            if (stage in state["completed"] and record.get("build") == state["build_commit"]
+                    and key in record.get("unverified_pages", {})):
+                cells.append("未验证")
+                continue
             source = record.get("inherited", {}).get(key)
             result = f"继承 {source[:12]}" if source else "通过"
             cells.append(result if stage in state["completed"] and record.get("build") == state["build_commit"]

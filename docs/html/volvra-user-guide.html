@@ -20,7 +20,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Volvra 12.0.0 使用指南</title>
+<title>Volvra 13.0.0 使用指南</title>
 <style>
   :root {
     --bg: #F5F6F8;
@@ -482,7 +482,7 @@
         <i style="background:var(--product)"></i><i style="background:var(--ux)"></i><i style="background:var(--eng)"></i><i style="background:var(--qa)"></i>
       </span>
       Volvra
-      <span class="brand-ver">12.0.0 使用指南</span>
+      <span class="brand-ver">13.0.0 使用指南</span>
     </div>
     <nav class="topnav" aria-label="主要章节">
       <a href="#install">安装</a>
@@ -1029,7 +1029,7 @@ python $flow --root $project preflight</code></pre>
             <li><strong>证实偏差</strong>才进入技术设计。QA 规划原始反例、同源变体和相邻行为，用例独立评审通过后，工程从 <code>fix</code> 开始。新提交通过工程评审与提测检查后，独立 QA 对照原失败版本逐项复验。仍失败或不稳定就重开原编号。</li>
             <li><strong>条件不足</strong>先补齐设备、样本或版本证据。偶发问题一次未复现，不能据此结案。</li>
             <li><strong>现有行为符合约定但用户期望不同</strong>时，产品团队复核。需要新增行为就重新按需求分流，维持原约定则交 QA 再核实，仍有分歧交人裁定。</li>
-            <li><strong>目标版本已修复或已排除产品缺陷</strong>且无未决项时，以 <code>no-change</code> 结束调查，保留依据，不生成修复提交或准出建议。<a href="../design/bug-reproduction.md">查看复现和复验规则</a>。</li>
+            <li><strong>目标版本已修复或已排除产品缺陷</strong>，所有原始断言均有证据且无未决项时，以 <code>no-change</code> 结束调查，保留依据，不生成修复提交或准出建议。<a href="../design/bug-reproduction.md">查看复现和复验规则</a>。</li>
           </ul>
 
           <h3 id="resume">4. 处理暂停与返工</h3>
@@ -1046,8 +1046,11 @@ python $flow --root $project preflight</code></pre>
           </ul>
 
           <h4 id="retests">环境恢复后如何补测</h4>
+          <p>总控按需求或缺陷确定测试范围。接口改动必须有接口用例。修复后读 <code>delivery.verification_scope.case_reasons</code> 查看每条用例为什么要重测，整批重测看 <code>full_reasons</code>。只有一条用例缺素材时，先测不受影响的路径。</p>
           <p>例如，首屏性能必须在真机上验收，当前只有模拟器。QA 会登记未验证和原因，其他可独立执行的测试照常进行。你可以说“列出还在等真机的用例和已经完成的测试”，也可以在需求目录查看 <code>quality/retest-ledger.json</code>。</p>
           <p>总控每次读取 <code>next</code> 时检查补测条件，没有后台进程持续监听设备。真机接入后，若会话已停，告诉总控“真机已接入，继续原单”。验证阶段可执行的遗留项会自动排入补测批次。流程已进入后续阶段且仍在运行时，总控可在交接时回到原构建补测，再重新验收。已交负责人决定的原单保留历史，另建关联单跟进。<a href="volvra-architecture.html#retests">查看调度规则</a>。</p>
+          <p>首次登记后，同一条件下最多自动补测两次。开测前设备仍掉线时，只暂停该项。确认设备稳定后，可告诉总控“TC-02 的真机已恢复，核对后继续”。同一构建上通过核验的代码审查可以沿用。补测发现新失败或不稳定时重新审查。</p>
+          <p>缺设备不会把待复验的缺陷重新派给工程。缺陷仍待补测或页面缺证时，其他验收可以继续，准出只能建议不放行。操作可能已经生效时先回读现场，只补交原件。</p>
 
           <h3>5. 查看准出建议与经验候选</h3>
           <p>在需求目录查看产品验收 <code>acceptance.md</code>、测试记录 <code>quality/evidence/index.html</code> 和准出报告 <code>quality/volvra-release-gate.md</code>。准出结论有“建议放行”“建议有条件放行”“建议不放行”三种。启用需求覆盖检查后，必验条款的关联用例缺少当前构建的通过证据时，只能建议不放行。受限测试原件只供授权人员查阅。</p>
@@ -1070,6 +1073,8 @@ python $flow --root $project preflight</code></pre>
                 <tr><td><code>start ID --ui|--no-ui [--existing-code] [--routing 事实.json] [--auto]</code></td><td>改存量工程加 <code>--existing-code</code>。跳过 <code>prepare</code> 直接新建时必须传 <code>--routing</code>，全自动另加 <code>--auto</code>。复用界面仍传 <code>--ui</code>，省略设计参数</td></tr>
                 <tr><td><code>next ID</code></td><td>读取当前动作、材料、授权限制、回执路径或恢复条件。阶段任务如有 <code>knowledge.command</code>，原样执行组装上下文</td></tr>
                 <tr><td><code>retests ID [--resume]</code></td><td>查看<a href="#retests">遗留项台账</a>。验证结束后，仍在运行的任务有可补测项时，总控可加 <code>--resume</code> 返回同一构建的验证阶段。该命令不解除暂停或延期</td></tr>
+                <tr><td><code>retests ID --resume --confirm-ready TC-02</code></td><td>核实条件后，恢复 <code>confirmable</code> 列出的未执行项。可重复指定不同编号，仍须满足原设备和授权要求</td></tr>
+                <tr><td><code>retests ID --resume --supplement TC-03</code></td><td>只补交 <code>supplementable</code> 中已操作用例的原件，不重新执行命令或界面操作。可与其他已恢复项合批</td></tr>
                 <tr><td><code>switch-auto ID</code></td><td>按用户明确指令，把准备中、运行中或暂停的半自动任务切换为全自动</td></tr>
                 <tr><td><code>complete ID 阶段 [--revision 修订号 --attempt 轮次]</code></td><td>校验回执和产物。安全重试时同时传入派发的修订号和轮次。退出码为 0 表示已接受回执，仍可能是打回，继续查返回的 <code>next</code></td></tr>
                 <tr><td><code>status ID</code></td><td>查看阶段、状态和历史。查进度可读需求目录下的 <code>flow/progress.md</code></td></tr>

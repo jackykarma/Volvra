@@ -53,13 +53,15 @@ def definitions(state):
     active = reports(state)
     for key, skill, path, trigger, check in (
         ("ui", "ui-fidelity-testing", "ui-fidelity-test.md", "有界面", "对照设计、条件矩阵和截图"),
-        ("api", "integration-api-testing", "integration-test.md", "用例含 api", "核对契约、异常与持久化结果"),
+        ("api", "integration-api-testing", "integration-test.md", "入口含 api 改动或用例含 api", "核对契约、异常与持久化结果"),
         ("device", "device-testing", "device-test.md", "用例含 device", "核对机型、系统条件和回读"),
     ):
         ids = [c["id"] for c in cases if key in c["tags"]
                or (key == "ui" and "motion_version" in state and "motion" in c["tags"])]
         if key == "ui" and flags.get("motion_ids"):
             check += "，按动效编号核对触发、打断、减弱效果及本构建录屏"
+        if key == "api" and not ids and "quality/" + path in active:
+            check = "旧计划缺少 api 用例，只能报未验证。须补充 api 用例并重新规划、评审"
         add(key, skill, path, trigger, ids, check,
             None if "quality/" + path in active else "未触发：" + trigger)
     add("retest", "defect-retest", "retest.md", "有待复验缺陷", retest, "逐单核对原反例、变体及相邻行为",
@@ -125,6 +127,51 @@ def read_task(req, key, task, binding, required_defects=None, pending=None):
         task["page_checks"] = data["page_checks"]
 
 
+def _review_inputs(state):
+    decisions = state.get("technical_decisions", {}).get("decisions", [])
+    return change_scope.digest({
+        "inputs": {k: state.get(k) for k in (
+            "revision", "build_commit", "delivery_base", "baselines", "impact_map", "flags",
+            "routing", "knowledge_commit", "delivery_risk", "test_policies", "entry_criteria")},
+        "design": [{k: v for k, v in row.items() if k != "updates"} for row in decisions],
+        "refuted": [item for row in decisions for item in row.get("updates", []) if item["result"] == "refuted"],
+        "plan": state["evidence"]["plan"]["sha256"],
+    })
+
+
+def resume_review(state):
+    # 仅补测台账能开启沿用。验收打回、重新规划和工程修复均另行评审。
+    delivery = state.get("quality", {}).get("delivery", {})
+    if delivery.get("review_inputs"):
+        delivery["resume_round"] = live_quality.round_id(state)
+
+
+def _prior_review(req, state, cycle, task):
+    qa = state["quality"]
+    delivery = qa.get("delivery", {})
+    if (delivery.get("resume_round") != cycle or delivery.get("degraded")
+            or state.get("ux_conditions", {}).get("items") or state["flags"].get("red_line_checks")
+            or state.get("engineering", {}).get("concurrency")
+            or any(qa.get(key) for key in ("exceptions", "pending_findings", "product_issues", "red_line_gaps"))
+            or any(row["status"] != "dismissed" for row in live_quality.findings(state).values()
+                   if row["round"] == cycle)
+            or delivery.get("review_inputs") != _review_inputs(state) or local(req, task["receipt"]).exists()):
+        return None
+    old = delivery["tasks"]["review"]
+    binding = old["binding"]
+    if (binding["build"] != state["build_commit"] or old["status"] != "done"
+            or old["result"] != "passed" or old["defects"] or old["exception_cases"]):
+        return None
+    # 不伪造新回执。下游仍绑定原报告、原执行人和原回执的摘要。
+    prior = dict(task, receipt=old["receipt"])
+    try:
+        read_task(req, "review", prior, {k: v for k, v in binding.items() if k != "sha256"})
+    except (ValueError, OSError):
+        return None
+    if prior.get("digest") == old["digest"] and prior.get("binding") == binding:
+        return dict(prior, reused_from=binding["round"])
+
+
 def board(req, state):
     cycle = live_quality.round_id(state)
     tasks = definitions(state)
@@ -141,6 +188,9 @@ def board(req, state):
         transfers = live_quality.handoffs(state, cycle, key)
         suffix = f".handoff-{len(transfers)}" if transfers else ""
         task["receipt"] = f"flow/tasks/{cycle}/{key}{suffix}.json"
+        if key == "review" and not transfers and (prior := _prior_review(req, state, cycle, task)):
+            tasks[key] = prior
+            continue
         parents = [tasks[p] for p in task["depends_on"]]
         if any(p["status"] != "done" for p in parents):
             continue
@@ -212,9 +262,14 @@ def dispatch(req, action, state, git=None):
             q["ready"] = [key for key in q["ready"]
                           if key not in q["live"]["in_flight"] and key not in q["live"]["handoff_ready"]]
             review = q["tasks"]["review"]
-            review["review_scope"] = scope = review_scope(state, git)
-            review["scope"] = ("原反例、累计修复差异、调用方及共享数据读写路径" if scope["mode"] == "fix"
-                               else "本需求相对基线的全部实现变更及其受影响路径")
+            if "reused_from" in review:
+                review["review_scope"] = {"mode": "reuse", "round": review["reused_from"],
+                                          "build": state["build_commit"], "changed": []}
+                review["scope"] = "同构建补测，沿用已核验的独立审查"
+            else:
+                review["review_scope"] = scope = review_scope(state, git)
+                review["scope"] = ("原反例、累计修复差异、调用方及共享数据读写路径" if scope["mode"] == "fix"
+                                   else "本需求相对基线的全部实现变更及其受影响路径")
             for task in q["tasks"].values():
                 if isinstance(task["scope"], list):
                     task["paused_cases"] = sorted(set(task["scope"]) & set(q["live"]["paused_cases"]))
@@ -236,12 +291,15 @@ def dispatch(req, action, state, git=None):
                 task["inputs"] = original if key in ("review", "exploration") else list(action["inputs"])
             task["inputs"].extend(q["tasks"][p]["artifact"] for p in task["depends_on"])
             if not task["skip_reason"]:
-                active.append(task["skill"])
+                if "reused_from" not in task:
+                    active.append(task["skill"])
                 if task["artifact"] not in action["artifacts"]:
                     action["artifacts"].append(task["artifact"])
         action["skills"] = list(dict.fromkeys(active)) + ["volvra-defect-reporting"]
     elif stage in ("quality-review", "release-gate"):
         q.update(state["quality"]["delivery"])
+        if q.get("unverified_ui") or q.get("pending_retests"):
+            q["release_blocked"] = "仅可建议不放行。报告须列出未验证的 ui 用例或待补测的 retest 缺陷编号"
         if stage == "quality-review":
             q["dimensions"] = DIMENSIONS
         action["inputs"].extend(p for p in documents(state) if p not in action["inputs"])
@@ -250,6 +308,28 @@ def dispatch(req, action, state, git=None):
 def documents(state):
     return [t[k] for t in state["quality"].get("delivery", {}).get("tasks", {}).values()
             if t["status"] == "done" for k in ("artifact", "receipt")]
+
+
+def page_gaps(state, statuses):
+    """同页只要还有可核对的用例，就必须交实测。无记录不算已登记未验证。"""
+    by_page = {}
+    for case in state["evidence"]["plan"]["cases"]:
+        if page := case.get("page_id"):
+            by_page.setdefault(page, []).append(case["id"])
+    return {page: ids for page, ids in by_page.items()
+            if all(statuses.get(key) == "unverified" for key in ids)}
+
+
+def show_page_gaps(state, action, queue):
+    # next 用已核验的台账提示缺口，complete 再从原件判定，不能以派发结果代替交付。
+    if action.get("stage") != "verification" or "fidelity" not in action:
+        return
+    gaps = page_gaps(state, dict.fromkeys(queue["conditions"], "unverified"))
+    if gaps:
+        info = action["fidelity"]
+        info["unverified_pages"] = gaps
+        info["required_pages"] = [k for k in info["required_pages"] if k not in gaps]
+        info["inherited_pages"] = {k: v for k, v in info["inherited_pages"].items() if k not in gaps}
 
 
 def finish(state, receipt, delivery, evidence):
@@ -263,6 +343,11 @@ def finish(state, receipt, delivery, evidence):
             raise ValueError(f"{key} 须由原专项或已接管的独立会话在失败回执中确认")
     delivery["verification_executor"] = executor(receipt)
     delivery["cases"] = {c["id"]: c["status"] for c in evidence["cases"]}
+    waiting = defects.pending(bugs, "pending-retest")
+    if waiting:
+        if not all(defects.waiting_for_evidence(state, bugs[key]) for key in waiting):
+            raise ValueError("仍有待复验缺陷未交付")
+        delivery["pending_retests"] = waiting
     auditors = {r["executor"] for r in state["evidence"].get("archive_losses", [])
                 if (r["revision"], r["build"]) == (state["revision"], state["build_commit"])}
     if delivery["verification_executor"] in auditors or any(
@@ -279,8 +364,21 @@ def finish(state, receipt, delivery, evidence):
         if state["quality"].get("live"):
             live_quality.check_worker(state, delivery["tasks"], delivery["round"], key, task["executor"])
         workers.add(task["executor"])
+        if key == "api" and not task["scope"] and task["result"] != "unverified":
+            raise ValueError("缺少 api 用例时专项只能报未验证，须补充用例并重新规划、评审")
+        if key == "retest" and waiting:
+            reopened = set(task["scope"]).intersection(defects.pending(bugs, "reopened"))
+            expected = "failed" if reopened else "unverified"
+            if task["result"] != expected:
+                raise ValueError(f"仍有待补测缺陷 {waiting}，复验专项应为 {expected}")
         if key == "ui" and state["flags"].get("page_ids") and receipt["verdict"] == "pass":
-            if task["result"] != "passed" or task.get("page_checks") != receipt.get("page_checks"):
+            missing = [key for key in task["scope"] if delivery["cases"][key] == "unverified"]
+            if missing and state.get("delivery_version") == 6:
+                delivery["unverified_ui"] = missing
+                if gaps := page_gaps(state, delivery["cases"]):
+                    delivery["unverified_pages"] = gaps
+            expected = "unverified" if delivery.get("unverified_ui") else "passed"
+            if task["result"] != expected or task.get("page_checks") != receipt.get("page_checks"):
                 raise ValueError("页面核对须来自本轮独立 UI 专项，汇总者不能补写或改写实测结果")
         if key in ("acceptance", "ui", "api", "device") or "red_line" in task:
             statuses = {delivery["cases"][case] for case in task["scope"]}
@@ -301,6 +399,12 @@ def finish(state, receipt, delivery, evidence):
         delivery["degraded"] = True
     if state["flags"].get("red_line_checks"):
         red_line_review.check_tasks(state, delivery, evidence, receipt)
+    if (state.get("delivery_version") == 6 and receipt["verdict"] == "pass" and not delivery.get("degraded")
+            and delivery["tasks"]["review"]["result"] == "passed"
+            and not defects.pending(bugs, "open", "reopened", "deferred")
+            and not state.get("delivery_risk", {}).get("sensitive")
+            and not state.get("delivery_risk", {}).get("risk_modules")):
+        delivery["review_inputs"] = _review_inputs(state)
     state["quality"]["delivery"] = delivery
 
 
@@ -332,13 +436,19 @@ def review(req, state, receipt):
         raise ValueError(f"交付结论、回执与阻塞维度不符：{blocked}")
 
 
-def check_release(req, state):
+def check_release(req, state, verdict=None):
     delivery = state["quality"]["delivery"]
     gaps = [k for k, t in delivery["tasks"].items() if t.get("result") == "unverified"
             and not (k == "acceptance" and "unverified" in delivery["cases"].values())]
     if delivery.get("degraded"):
         gaps.append("隔离降级")
     text = local(req, RELEASE).read_text(encoding="utf-8-sig")
+    missing = [*delivery.get("unverified_ui", []), *delivery.get("pending_retests", [])]
+    if missing:
+        if verdict != "fail":
+            raise ValueError(f"有未验证界面或待补测缺陷 {missing}，只能建议不放行")
+        if set(missing) - set(re.findall(rf"(?<![\w-])(?:TC-[0-9]+|{defects.ID})(?![\w-])", text, re.ASCII)):
+            raise ValueError(f"准出报告须披露未验证界面和待补测缺陷编号 {missing}")
     if any(not re.search(rf"(?<![a-zA-Z0-9_]){g}(?![a-zA-Z0-9_])", text) for g in gaps):
         raise ValueError(f"准出报告须披露未验证专项或隔离降级：{gaps}")
     return bool(gaps)

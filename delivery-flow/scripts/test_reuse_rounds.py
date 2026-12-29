@@ -216,6 +216,16 @@ class ReuseRoundsTest(FlowCase):
         self.assertEqual(self.dispatch()["inherit"], {})
         self.assertEqual(qa.manifest(self.req, self.s)["cases"][-1]["status"], "unverified")
 
+    def test_retest_reasons_reflect_current_proofs_and_pending_cases(self):
+        self.second_build()
+        self.write("flow/capture.json", json.dumps({"cases": {"TC-03": {"recording_ms": 500}}}))
+        summary = self.dispatch()["verification_scope"]
+        self.assertEqual(summary["full_reasons"], [])
+        self.assertEqual(set(summary["case_reasons"]), {"TC-01", "TC-03"})
+        self.assertIn("证据失效", summary["case_reasons"]["TC-03"])
+        self.record("TC-01")
+        self.assertEqual(set(self.dispatch()["verification_scope"]["case_reasons"]), {"TC-03"})
+
     def test_preview_rechecks_inherited_capture_inputs(self):
         self.second_build()
         self.write("flow/capture.json", json.dumps({"cases": {"TC-02": {"recording_ms": 500}}}))

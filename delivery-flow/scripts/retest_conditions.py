@@ -72,12 +72,23 @@ def preflight_failure(req, state, case, item, device):
     return "resources"
 
 
-def condition(state, case, run):
-    """旧命令缺少操作起点，保守处理。仅无附件的未执行导入可按旧计划推断。"""
+def unstarted(run):
+    """只有无附件的导入、明确在操作前停止的命令，才可考虑再次派发。"""
+    ui = run.get("android_ui")
+    if ui is not None and (not isinstance(ui, dict) or ui.get("backend") != "manual"
+                           or ui.get("completed_steps") != 0):
+        return False
     if (run.get("status") != "unverified" or run.get("source") not in ("import", "command")
-            or run.get("exit_code") is not None or run.get("script_run") or run.get("device")
+            or run.get("exit_code") is not None or run.get("script_run") or run.get("device") or run.get("device_kind")
             or not isinstance(run.get("files"), list)
             or any(not isinstance(f, dict) or f.get("kind") != "result" for f in run["files"])):
+        return False
+    return run["source"] == "import" or run.get("wait_for") in (*DEVICES, "resources")
+
+
+def condition(state, case, run):
+    """旧命令缺少操作起点，保守处理。仅无附件的未执行导入可按旧计划推断。"""
+    if not unstarted(run):
         return "manual"
     if "wait_for" in run:
         return run["wait_for"] if run["wait_for"] in CHOICES else "manual"
@@ -89,11 +100,11 @@ def condition(state, case, run):
     return "manual"
 
 
-def check(req, state, case, condition, config, cache, *, package=None):
+def check(req, state, case, condition, config, cache, *, package=None, confirmed=False):
     """返回受阻原因，空串表示可派发。缓存只在一次调度内复用，不保留设备号。"""
     if flow_policy.restriction(state, case["id"]) == "defer":
         return "用户已延期，待解除后再测"
-    if condition not in CHOICES or condition == "manual":
+    if condition not in CHOICES or condition == "manual" and not confirmed:
         return "请核实现场和所缺条件，避免重复执行"
     item = config.get("cases", {}).get(case["id"], {})
     if condition == "resources" and not _declared(state, case, item):
@@ -104,7 +115,7 @@ def check(req, state, case, condition, config, cache, *, package=None):
         target = _target(state, case, condition)
     except ValueError as exc:
         return str(exc)
-    if not target and item.get("ui_plan") and not case.get("performance"):
+    if not target and (package or item.get("ui_plan")) and not case.get("performance"):
         target = "device"
     if not target:
         return ""

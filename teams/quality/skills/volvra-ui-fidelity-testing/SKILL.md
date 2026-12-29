@@ -7,6 +7,8 @@ description: UI 还原度测试。在指定构建上独立对照设计稿、交�
 
 收到 `fidelity` 时按 `docs/design/page-fidelity.md` 从应用真实入口操作，先核对原稿再记录实测值。示例库、离屏渲染、控件树和布局矩阵仅作辅助。验证通过时在独立 UI 任务回执交付 `page_checks`，截图绑定本轮用例。偏差逐项登记并打回。
 
+第 6 版流程中，逐条登记无法执行的用例后重读 `next`。仅对 `fidelity.unverified_pages` 中的页面省略核对行，全部缺证时交 `page_checks={}`。其余页面照常核对。无失败但有缺测时专项交 `unverified`，注明编号、受阻原因、负责人和恢复条件。不得填旧图、关闭原发现或建议放行。
+
 收到 `fidelity.path_checks_version=1` 时，按原意清单分别核对 `initial` 与 `steps`。用同一次执行的归档截图填写首次操作前的 `screen` 和末步后的 `after_screen`。无操作步骤时只留首图。继承用例须核对原实测构建、执行记录和截图。
 
 收到 `fidelity.visual_checks_version=1` 时，按页面约定固定实测设备、主题、字号和样本，交付 `capture`、主控件实测 `bounds` 及适用的 `profile`。从实际入口逐步核对节点或窗口标志。不得复制设计坐标或临时扩大遮罩。逐控件复查差异，另核对操作结果、动效打断与减弱模式的录屏。

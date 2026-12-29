@@ -110,6 +110,70 @@ class BatchTest(FlowCase):
         self.assertEqual(self.record("TC-01")["case_status"], "unverified")
         self.assertEqual(self.record("TC-01", "failed")["case_status"], "failed")
 
+    def test_bad_private_clip_does_not_block_the_other_24_cases(self):
+        (self.root / "clip.mp4").write_bytes(mp4(count=2, frames=2))
+        item = {"fixtures": [{"id": "video", "path": "clip.mp4", "min_ms": 1000}]}
+        flow.write_json(self.resources, {"cases": {"TC-01": item}})
+        self.assertEqual(self.schedule()[0]["ready"], ["TC-02"])
+        self.assertEqual(self.record("TC-01")["case_status"], "unverified")
+        capture, tasks = self.schedule()
+        self.assertEqual(capture["pilots"], ["TC-02"])
+        self.assertNotIn("TC-01", capture["blocked"])
+        self.assertEqual(tasks["device"]["pending_capture"], ["TC-02"])
+        self.record("TC-02")
+        self.assertEqual(len(self.schedule()[0]["ready"]), 23)
+
+    def test_ui_plans_are_independent_and_only_their_own_pilots_prove_them(self):
+        plan = {"package": "org.test", "steps": [{"back": True}]}
+        (self.root / "read.py").write_bytes(b"pass")
+        for name in ("a.json", "b.json"):
+            flow.write_json(self.root / name, plan)
+        config = {"cases": {"TC-01": {"ui_plan": "a.json"}, "TC-02": {"ui_plan": "b.json"},
+                            "TC-03": {"ui_plan": "./a.json"}}}
+        for item in config["cases"].values():
+            item["scripts"] = ["read.py"]
+        flow.write_json(self.resources, config)
+        self.assertEqual(self.schedule()[0]["pilots"], ["TC-01", "TC-02", "TC-04"])
+        self.record("TC-01")
+        capture, _ = self.schedule()
+        self.assertIn("TC-03", capture["ready"])
+        self.assertNotIn("TC-03", capture["pilots"])
+        self.assertIn("TC-02", capture["pilots"])
+        flow.write_json(self.root / "a.json", {**plan, "steps": [{"invalid": True}]})
+        self.assertEqual(self.record("TC-01")["case_status"], "unverified")
+        capture, _ = self.schedule()
+        self.assertIn("TC-03", capture["issues"])
+        self.assertIn("TC-02", capture["pilots"])
+
+    def test_script_failure_cannot_block_users_of_a_different_script_in_the_same_plan(self):
+        (self.root / "read.py").write_bytes(b"pass")
+        (self.root / "broken.py").write_bytes(b"if [")
+        flow.write_json(self.resources, {"cases": {
+            "TC-01": {"scripts": ["read.py", "broken.py"]},
+            "TC-02": {"scripts": ["read.py"]}, "TC-03": {"scripts": ["broken.py"]}}})
+        self.assertEqual(self.record("TC-01")["case_status"], "unverified")
+        capture, _ = self.schedule()
+        self.assertIn("TC-03", capture["issues"])
+        self.assertIn("TC-02", capture["pilots"])
+
+    def test_private_dependency_cannot_hide_a_shared_hazard_or_damaged_record(self):
+        (self.root / "private.py").write_bytes(b"pass")
+        (self.root / "a.txt").write_bytes(b"a")
+        (self.root / "b.txt").write_bytes(b"b")
+        flow.write_json(self.resources, {"cases": {
+            "TC-01": {"fixtures": [{"id": "one", "path": "a.txt"}], "scripts": ["private.py"]},
+            "TC-02": {"fixtures": [{"id": "two", "path": "b.txt"}]},
+            "TC-04": {"lane": "isolated"}}})
+        for reason in ("environment", "script", "fixture", "restore"):
+            result = None if reason == "restore" else dict(
+                status="unverified", recovery={"kind": reason}, source="command", device="phone",
+                wait_for="manual", files=[])
+            action = {"quality": {}, "delivery": {"test_batches": {"risk": ["TC-02", "TC-03", "TC-04"]}}}
+            capture_pool.schedule(self.req, self.state(), action, {"TC-01": result})
+            capture = action["delivery"]["capture"]
+            self.assertEqual(capture["ready"], ["TC-04"], reason)
+            self.assertEqual(capture["blocked"]["TC-01"]["cases"], ["TC-02", "TC-03"])
+
     def test_unstable_pilot_does_not_release_batch(self):
         self.record("TC-01", "failed")
         self.assertEqual(self.record("TC-01")["case_status"], "unstable")

@@ -1324,13 +1324,13 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <a href="#index"><span>6.4</span>设计决策、阶段与源码索引</a>
 </details>
 </nav>
-<div class="nav-bottom">Volvra v12.0.0<br><a href="../../VERSION">查看 VERSION</a></div>
+<div class="nav-bottom">Volvra v13.0.0<br><a href="../../VERSION">查看 VERSION</a></div>
 </aside>
 <main>
 <section id="overview" aria-labelledby="title">
 <div class="hero">
 <div class="hero-copy">
-<div class="stamp"><b>v12.0.0</b>6 篇<a href="#module-flows">16 张模块图</a><a href="#skill-flows">28 张协作图</a></div>
+<div class="stamp"><b>v13.0.0</b>6 篇<a href="#module-flows">16 张模块图</a><a href="#skill-flows">28 张协作图</a></div>
 <h1 id="title">Volvra 架构设计<br>与模块详解</h1>
 <p>从一句需求到放行建议，五个团队如何分工？沿一条需求看交接过程，或从具体问题查方案、判断依据和返工去向。</p>
 <div class="jump"><a class="read" href="#pipeline">对比交付路径 <svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a><a href="#index">查设计索引 <svg aria-hidden="true" class="icon"><use href="#i-next"/></svg></a></div>
@@ -1899,7 +1899,7 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <tr><td data-label="调查结果">已证实 <code>confirmed</code></td><td data-label="后续动作">调查回执可为 pass，表示调查完成。明确 P0 或 P1，进入技术方案。P0 至少标准级，红线须完整级。</td></tr>
 <tr><td data-label="调查结果">结论不足 <code>inconclusive</code></td><td data-label="后续动作">记录失败尝试、原因和下一次取证办法，待补证再查。需要决定时暂停，未复现不能直接当作无缺陷。</td></tr>
 <tr><td data-label="调查结果">符合预期 <code>expected-behavior</code></td><td data-label="后续动作">转产品 bug-assessment。新增需求重新分流。产品判无改动后，QA 须核实、补证或提出分歧，不能沿同一判断反复退回。</td></tr>
-<tr><td data-label="调查结果">已有修复或非产品缺陷</td><td data-label="后续动作">核实 already-fixed 或 no-product-defect 后，未决事项清空才以 no-change 结束。保留调查，不虚构关单或准出。</td></tr>
+<tr><td data-label="调查结果">已有修复或非产品缺陷</td><td data-label="后续动作">逐条核实全部原始断言。缺少证据时只补查相应条款，证据齐全、未决事项清空后才以 no-change 结束。保留调查，不虚构关单或准出。</td></tr>
 </tbody></table>
 <h4 id="bug-proof">三条用例分别保护什么</h4>
 <p>原反例查空相册是否退出，同源变体可检查另一入口触发同一导出逻辑，相邻行为确认非空相册仍能正常导出。三个样例必须能区分不同的错误。若改了原反例的条件、操作或断言，要回原版重跑并绑定新签名。</p>
@@ -6364,9 +6364,9 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <text x="526" y="96" class="white">验收汇总</text><text x="526" y="119" class="small white">按条款判定</text>
 <text x="207" y="219">其他适用专项</text><text class="small" x="207" y="240">界面、接口、真机、红线、探索等</text>
 </g></svg>
-<figcaption>含修复单的一轮验证。箭头表示等待上游交付，允许上游如实报告失败或缺口。图中合并了并列专项，验收需核对所有适用任务。</figcaption>
+<figcaption>含修复单的一轮验证。箭头表示等待上游交付，允许上游如实报告失败或缺口。图中合并了并列专项，验收需核对所有适用任务。同构建补测若沿用审查，下游任务直接核对原轮次回执。</figcaption>
 </figure>
-<p><code>quality.tasks</code> 按编号说明触发条件、输入和产物。<code>review</code> 检查实际改动，<code>formal</code> 和 <code>exploration</code> 取决于规划。界面、接口和真机任务分别看界面标志与取证标签。每条适用红线各有任务。存量项目或修复构建触发回归，存在待验单时还要安排复验。</p>
+<p><code>quality.tasks</code> 按编号说明触发条件、输入和产物。<code>review</code> 检查实际改动，<code>formal</code> 和 <code>exploration</code> 取决于规划。界面任务看界面标志，设备任务看 <code>device</code> 标签。入口改动或取证标签含 <code>api</code> 即触发接口专项。漏标时补齐可执行用例并独立复评。每条适用红线各有任务。存量项目或修复构建触发回归，存在待验单时还要安排复验。</p>
 <section class="worked-example" id="eg-d20" data-ref="d20">
 <div class="example-caption"><span>情境示例</span><a href="#d20">决策 20 · 按任务依赖派发专项</a></div>
 <h5>设备和界面专项同时写同一批数据，谁的结果可信？</h5>
@@ -6387,6 +6387,7 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 </section>
 <h4 id="pilots">为什么每组先试跑一条</h4>
 <p>一套脚本可能在所有用例上找不到同一个控件。若同时启动整组，失败记录会淹没真正的业务错误。系统按环境初态、共享通道、脚本和取证条件等分组。设备试采只验证能力，代表用例才检验真实路径。</p>
+<p>预检会区分具体素材、脚本和 UI 计划。若仅 TC-01 依赖时长不足的视频，保留它的缺口，选 TC-02 先试跑独立路径。同台设备失效、操作可能已写入或原件损坏时，仍保护受影响的现场。</p>
 <table class="stack">
 <thead><tr><th scope="col">现场</th><th scope="col">调度动作</th><th scope="col">保留限制</th></tr></thead>
 <tbody>
@@ -6399,10 +6400,13 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <p>同一用户的工程检查、TDD、试采和命令取证跨工作树共享名额。Windows 取可用物理内存与可提交内存的较小值，已知余量不足 2048 MiB 时停派新命令。在途任务可交回，恢复登记不受限。启动已有隔离模拟器前先做<a href="../design/test-evidence.md#宿主内存和并发">容量与占用预检</a>。</p>
 <h4 id="retests">缺真机时，哪些测试可以继续</h4>
 <p>假设 TC-01 要在真机上测首屏耗时，TC-02 只需核对接口返回值。缺真机时，QA 把 TC-01 记为未验证，写清原因。总控继续派发 TC-02。两条用例即使都需要数据回读，也不必共用同一台设备。</p>
-<figure><div class="pathline"><div>登记遗留项<small>保留用例与原因</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>核对条件<small>总控读取 next</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>安排补测<small>QA 按批次取证</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>重核结论<small>更新报告和准出建议</small></div></div><figcaption>需求目录下的 <code>quality/retest-ledger.json</code> 单独记录遗留项。补测沿用原用例编号，实测结果仍以取证原件为准。缺少本构建的合格性能实测时，只能建议不放行。</figcaption></figure>
+<figure><div class="pathline"><div>登记遗留项<small>保留用例与原因</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>核对条件<small>自动补测两次未开测，停派该项</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>分批处理<small>未执行才补测，已操作补原件</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>重核结论<small>更新报告和准出建议</small></div></div><figcaption>需求目录下的 <code>quality/retest-ledger.json</code> 单独记录遗留项。补测沿用原用例编号，实测结果仍以取证原件为准。缺少本构建的合格性能实测时，只能建议不放行。</figcaption></figure>
 <p>同一修订、同一构建和同一轮计划下，同一用例多次缺测只更新一项，历次执行记录仍可查。<code>pending</code> 表示尚未验证。换版或重新规划后，旧项标为 <code>superseded</code>，不参加当前派发。补测后按同一构建的记录汇总通过、失败或不稳定。<a href="#d23">已有失败不能被重试覆盖</a>。</p>
+<p>首次登记后，同一条件下最多自动补测两次。若仍未开测，停止探测该项，保留其他队列。没有新记录的同一缺口不会自动重开验收。核实设备和授权后，按 <code>confirmable</code> 中的编号恢复。涉及已执行操作的 <code>supplementable</code> 只补交原件。</p>
 <p><code>next</code> 核对修订、构建、测试计划和可用环境。<code>retests.waiting</code> 列出受阻原因，<code>retests.ready</code> 列出条件已具备的用例。验证阶段，符合条件的用例自动进入 <code>delivery.test_batches.retest</code>。QA 只按 <code>delivery.capture.ready</code> 和 <code>owners</code> 分派，仍遵守试跑、互斥和停测要求。延期未解除、授权不足或流程暂停时不启动补测。操作已经开始后中断，先<a href="#d23">核对现场</a>，不自动重放。</p>
 <p>若环境在验证结束后恢复，且 <code>retests.can_resume</code> 为真，总控可在阶段交接时执行 <code>retests &lt;需求标识&gt; --resume</code>，回到同一构建的验证阶段。补测后重新验收和评估准出。已经进入待决定状态的任务保留原结论，后续工作另建关联单。<a href="volvra-user-guide.html#retests">查看登记和查询示例</a>。</p>
+<p>同构建补测时，基线、计划、影响范围和风险未变，原独立审查已通过且报告、回执和隔离条件仍有效，才可返回 <code>review_scope.mode=reuse</code>。新增失败或不稳定会重新触发审查。跨构建按 <a href="../design/incremental-delivery.md">逐例重测原因</a>选取回归范围。作者名标签不再误判为鉴权改动，真实鉴权或未知影响仍完整验证。</p>
+<p>缺复验条件时，原单记“待补测”，保留真实失败构建。某页全部用例均已登记未验证时，体验和产品继续核对其他页面，缺证页不得填旧截图。缺口未补齐只能建议不放行。见<a href="../design/quality-gates.md">复验依据</a>和<a href="../design/page-fidelity.md">页面缺证处理</a>。</p>
 <h4 id="live">发现阻塞以后如何继续</h4>
 <p>报告发现后先核实，确认阻塞就停止相关用例，安全收尾并保留原件。其他专项可继续。授权允许时工程在独立工作树提前准备候选，QA 继续验证原构建。正式打回后再按原单、原失败和真实修复提交复验。</p>
 <p>实时活动状态的 <code>done</code> 不能代替专项回执。原执行者失联时，先确认进程停止、设备与样本可控，再按原身份登记停止和依据。新隔离会话独立核实原材料与当前构建，按轮次及全部快照摘要接管整个专项。原编号和停测范围保留，旧回执路径失效。</p>
@@ -7735,7 +7739,7 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <tr><td data-label="阶段"><span id="phase-fix" class="anchor"></span><a href="#d24">缺陷修复</a><br><code>fix</code></td><td data-label="团队与执行"><a href="#skill-volvra-dev-owner">工程</a><br>默认委派</td><td data-label="目的、方法与主要产物">局部改动可能只遮住表象，需保留原反例，验证根因与相邻行为。按派发编号复现，补回归保护，记录根因和修复证据。仅体验打回时按实际问题提交。<div class="related" id="related-fix"><a href="#skill-volvra-bug-fixing">缺陷修复</a> <a href="#skill-volvra-unit-testing">单元测试</a> <a href="#skill-volvra-code-simplification">代码简化</a> <a href="#skill-volvra-code-review">工程作者自审</a></div><code>engineering/simplification.md</code><br><code>engineering/volvra-code-review.md</code></td><td data-label="交接与失败处理">产生新提交，重走评审、提测和独立验证。已关单后再改也要证明差异。</td></tr>
 <tr><td data-label="阶段"><span id="phase-engineering-review" class="anchor"></span><a href="#d17">工程代码评审</a><br><code>engineering-review</code></td><td data-label="团队与执行"><a href="#skill-volvra-dev-owner">工程</a><br>独立上下文</td><td data-label="目的、方法与主要产物">防止自审漏掉并发、耦合和维护风险。新会话对同一提交核实代码、设计、修复影响和编号化的阻塞项。<div class="related" id="related-engineering-review"><a href="#skill-volvra-engineering-code-review">独立工程代码评审</a></div><code>engineering/engineering-review.md</code></td><td data-label="交接与失败处理">有阻塞退回本轮实现或修复，作者修改后交新提交复验。</td></tr>
 <tr><td data-label="阶段"><span id="phase-build-check" class="anchor"></span><a href="#d18">提测检查</a><br><code>build-check</code></td><td data-label="团队与执行"><a href="#skill-volvra-dev-owner">工程</a><br>默认委派</td><td data-label="目的、方法与主要产物">作者工作区通过不代表其他人拿到同一提交也能构建。逐项在独立副本执行计划中的命令，在目标环境自测，核对日志与提交。<div class="related" id="related-build-check"><a href="#skill-volvra-merge-check">合入检查</a> <a href="#skill-volvra-build-self-check">提测自检</a></div><code>engineering/build-readiness.md</code></td><td data-label="交接与失败处理">环境故障核实后可在原提交重试。若需改代码，退回作者重新评审。</td></tr>
-<tr><td data-label="阶段"><span id="phase-verification" class="anchor"></span><a href="#evidence">独立验证</a><br><code>verification</code></td><td data-label="团队与执行"><a href="#skill-volvra-qa-owner">质量</a><br>独立上下文</td><td data-label="目的、方法与主要产物">用当前构建的证据检验用户结果，识别实现偏差和用例本身的问题。隔离执行代码审查、适用专项、复验与回归，汇总用例判定和缺陷。<div class="related" id="related-verification"><a href="#skill-volvra-independent-code-review">独立代码与架构审查</a> <a href="#skill-volvra-acceptance-testing">验收测试</a> <a href="#skill-volvra-ui-fidelity-testing">UI 还原度测试</a> <a href="#skill-volvra-integration-api-testing">集成与接口测试</a> <a href="#skill-volvra-device-testing">真机测试</a> <a href="#skill-volvra-exploratory-testing">探索性测试</a> <a href="#skill-volvra-regression-testing">回归测试</a> <a href="#skill-volvra-defect-reporting">缺陷报告与分级</a> <a href="#skill-volvra-defect-retest">缺陷复验</a> <a href="#skill-volvra-formal-verification">形式化验证</a> <a href="#skill-volvra-data-integrity-testing">用户资产完整性测试</a> <a href="#skill-volvra-privacy-security-review">隐私与安全审查</a></div><code>quality/volvra-code-review.md</code><br><code>quality/acceptance-test.md</code><div class="stage-conditions"><div><b>登记新缺陷</b><code>quality/defects.md</code></div><div><b>复验修复</b><code>quality/retest.md</code> 按本轮编号核对。</div><div><b>启用测试取证</b>脚本在 <code>quality/evidence/</code> 生成 <code>manifest.json</code>、<code>results.md</code> 和 <code>index.html</code>。</div></div></td><td data-label="交接与失败处理">确认阻塞缺陷转修复。只剩用例争议时重新规划和评审，用原构建取证。缺设备先记遗留项，继续独立测试。通过后走查或直接产品验收。</td></tr>
+<tr><td data-label="阶段"><span id="phase-verification" class="anchor"></span><a href="#evidence">独立验证</a><br><code>verification</code></td><td data-label="团队与执行"><a href="#skill-volvra-qa-owner">质量</a><br>独立上下文</td><td data-label="目的、方法与主要产物">用当前构建的证据检验用户结果，识别实现偏差和用例本身的问题。隔离执行代码审查、适用专项、复验与回归，汇总用例判定和缺陷。<div class="related" id="related-verification"><a href="#skill-volvra-independent-code-review">独立代码与架构审查</a> <a href="#skill-volvra-acceptance-testing">验收测试</a> <a href="#skill-volvra-ui-fidelity-testing">UI 还原度测试</a> <a href="#skill-volvra-integration-api-testing">集成与接口测试</a> <a href="#skill-volvra-device-testing">真机测试</a> <a href="#skill-volvra-exploratory-testing">探索性测试</a> <a href="#skill-volvra-regression-testing">回归测试</a> <a href="#skill-volvra-defect-reporting">缺陷报告与分级</a> <a href="#skill-volvra-defect-retest">缺陷复验</a> <a href="#skill-volvra-formal-verification">形式化验证</a> <a href="#skill-volvra-data-integrity-testing">用户资产完整性测试</a> <a href="#skill-volvra-privacy-security-review">隐私与安全审查</a></div><code>quality/volvra-code-review.md</code><br><code>quality/acceptance-test.md</code><div class="stage-conditions"><div><b>登记新缺陷</b><code>quality/defects.md</code></div><div><b>复验修复</b><code>quality/retest.md</code> 按本轮编号核对。</div><div><b>启用测试取证</b>脚本在 <code>quality/evidence/</code> 生成 <code>manifest.json</code>、<code>results.md</code> 和 <code>index.html</code>。</div></div></td><td data-label="交接与失败处理">确认阻塞缺陷转修复。只剩用例争议时重新规划和评审，用原构建取证。缺设备先记遗留项，继续独立测试。交齐结果后走查或直接产品验收。页面缺证或缺陷待补测时只能建议不放行。</td></tr>
 <tr><td data-label="阶段"><span id="phase-ux-review" class="anchor"></span><a href="#ux-conditions">体验走查</a><br><code>ux-review</code></td><td data-label="团队与执行"><a href="#skill-volvra-ux-owner">体验</a><br>独立上下文</td><td data-label="目的、方法与主要产物">功能通过仍可能出现入口难找、控件遮挡或动效干扰。另派未看过稿件的人盲测，保存报告后再对照设计核实真实页面、路径和动效。<div class="related" id="related-ux-review"><a href="#skill-volvra-usability-walkthrough">可用性走查</a> <a href="#skill-volvra-design-fidelity-review">设计还原走查</a></div><code>experience/volvra-design-fidelity-review.md</code><br><code>experience/usability-walkthrough-report.md</code></td><td data-label="交接与失败处理">阻断发布则转修复，体验附带条件和开放 P1 逐项带到准出。</td></tr>
 <tr><td data-label="阶段"><span id="phase-product-acceptance" class="anchor"></span><a href="#d25">产品验收</a><br><code>product-acceptance</code></td><td data-label="团队与执行"><a href="#skill-volvra-product-owner">产品</a><br>主会话</td><td data-label="目的、方法与主要产物">设计和实现可能同时遗漏同一条业务承诺。产品按原话、澄清、条款及决定记录核对当前构建。<div class="related" id="related-product-acceptance"><a href="#skill-volvra-product-acceptance">产品验收</a></div><code>acceptance.md</code></td><td data-label="交接与失败处理">阻塞意见先交质量团队在原构建复核，确认实现问题再派修复。</td></tr>
 <tr><td data-label="阶段"><span id="phase-quality-review" class="anchor"></span><a href="#d25">质量交付验收</a><br><code>quality-review</code></td><td data-label="团队与执行"><a href="#skill-volvra-qa-owner">质量</a><br>独立上下文</td><td data-label="目的、方法与主要产物">避免执行者自行认可缺少原件或覆盖不全的报告。独立复核八个维度，抽查原件、隔离记录和适用的红线结论。<div class="related" id="related-quality-review"><a href="#skill-volvra-quality-review">质量交付验收</a> <a href="#skill-volvra-red-line-review">红线独立审查</a></div><code>quality/delivery-review.md</code><div class="stage-conditions"><div><b>存在适用红线</b><code>quality/red-line-review.md</code> 按编号追溯专项结论及其原件。</div></div></td><td data-label="交接与失败处理">存在阻塞退回验证。补正后重走适用走查和验收。</td></tr>
@@ -7861,7 +7865,7 @@ python -m unittest discover -s scripts</pre>
 </div>
 </article>
 </section>
-<footer class="foot"><span>Volvra 架构设计说明书　v12.0.0</span><a href="#overview">返回架构总览</a></footer>
+<footer class="foot"><span>Volvra 架构设计说明书　v13.0.0</span><a href="#overview">返回架构总览</a></footer>
 </main>
 </div>
 <dialog id="map-dialog" aria-labelledby="map-title" aria-describedby="map-summary">
@@ -8046,7 +8050,7 @@ const stages = {
     "evidence",
     "用当前构建的证据检验用户结果，识别实现偏差和用例本身的问题。",
     "隔离执行代码审查、适用专项、复验与回归，汇总用例判定和缺陷。",
-    "确认阻塞缺陷转修复。只剩用例争议时重新规划和评审，用原构建取证。缺设备先记遗留项，继续独立测试。通过后走查或直接产品验收。",
+    "确认阻塞缺陷转修复。只剩用例争议时重新规划和评审，用原构建取证。缺设备先记遗留项，继续独立测试。交齐结果后走查或直接产品验收。页面缺证或缺陷待补测时只能建议不放行。",
     "质量",
     "独立上下文",
     "volvra-qa-owner",

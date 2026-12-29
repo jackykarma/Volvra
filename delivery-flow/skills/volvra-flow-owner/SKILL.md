@@ -52,6 +52,8 @@ description: 在主会话处理一句话、问题报告、需求材料或已有�
 - 先用 `qa_evidence.py --plan <用例文件> --resources <配置文件>` 预检，再按 `delivery.capture.ready` 和 `owners` 派发。清洁安装和升级前样本分别试跑，核实定位、读屏、回读、录屏及所需帧时钟。试跑后重读 `next`。受阻组保留原件，其余组继续。汇总前核对 `evidence.report_pending`，需要时运行 `flow.py evidence-report`。
 - 按[遗留项与自动补测](../../../docs/design/test-evidence.md#遗留项与自动补测)处理 `retests`。每批取证后、环境变化时和阶段交接前重读 `next`。让 QA 登记缺口，先派其他可执行用例，不为缺设备反复派修或等待。验证中的补测已并入取证批次，只按 `delivery.capture.ready` 派一次。不得用台账代替证据。
 - 已过验证且 `retests.can_resume=true` 时，先收齐在途工作。没有待交回执时，派发下一阶段前自动执行 `flow.py retests <需求标识> --resume`，按返回的新轮次补测并重新验收、评估准出。若条件又变，重读队列，继续其他工作。已待负责人决定的原单保留历史，需继续交付时按原单关联规则办理。不得自动解除延期、暂停或放宽设备限制。
+- 按同因未启动记录累计，首次登记后最多自动补测两次。核实现场和授权后，对 `retests.confirmable` 中已恢复的编号用 `--resume --confirm-ready TC-02`。对 `supplementable` 中可能已操作的编号，只用 `--resume --supplement TC-03` 补原件，不重放。可重复指定编号合批办理。`review_scope.mode=reuse` 时保留原审查及回执，其他任务按 `quality.ready` 派发。
+- 缺少条件时按[质量交付规则](../../../docs/design/quality-delivery.md)保留页面缺口和待补测缺陷，继续验收。`quality.unverified_ui` 或 `quality.pending_retests` 非空时，只能建议不放行。
 - 任务状态变化、发现、确认和领取修复时运行 `flow.py live-qa <需求标识> --file <JSON>`，格式见[质量交接](../../../docs/design/quality-delivery.md)。每次先调度 `quality.live.repairs`，工程以隔离工作树开始修复，QA 原分支继续不受影响的用例。暂停项只归档已有证据或登记未验证，禁止在旧构建继续触发。不得自动合并或发布。
 - `quality.recovery_queue` 和 `recovery_steps` 给出异常类别和建议操作。自动核对脚本、素材、环境和原件，能安全恢复时补齐并只重排受影响的操作。重复失败须换修法或补新证据，已写入的操作先回读，不能盲目重放。仅在缺少授权、实际资源或必须由人决定时请求介入。
 - 实时专项失联时先核实原进程已停，再按 `quality.live.handoff_ready` 交给新隔离会话。暂停期的 `recovery.overdue` 只提示超时，撤销须核对原执行者和停止依据。TDD 有未登记日志时核实命令及副作用，用 `engineering_tdd.py <需求标识> recover` 补登记。旧计划附件丢失按[测试取证](../../../docs/design/test-evidence.md)重测和独立登记，准出时保留缺失说明。
@@ -158,7 +160,7 @@ python delivery-flow/scripts/flow.py start <需求标识> [--routing <单项事�
 
 按[原版复现与复验](../../../docs/design/bug-reproduction.md)交接。Bug 不打需求等级，QA 判严重度，工程按 `routing.minimum_tech_grade` 及实际风险定方案。P0 至少标准，红线须完整方案。
 
-1. `bug-reproduce` 由隔离 QA 在原版提交核实原始反例，保存报告和独立原件。`inconclusive` 补条件再复现，不能派修。`expected-behavior` 进入 `bug-assessment`，由产品复核承诺。要改变行为时按 `revision-required` 重判为需求。产品判断无需改变行为时，QA 复核偏差或给出终局结论，仍有分歧用 `needs-human`，不得再退回同一调查。以 `no-change` 结束的调查只报告版本、依据及结论。
+1. `bug-reproduce` 由隔离 QA 在原版提交核实原始反例，保存报告和独立原件。`inconclusive` 补条件再复现，不能派修。`expected-behavior` 进入 `bug-assessment`，由产品复核承诺。要改变行为时按 `revision-required` 重判为需求。产品判断无需改变行为时，QA 复核偏差或给出终局结论，仍有分歧用 `needs-human`，不得再退回同一调查。以 `no-change` 结束前，逐条核实全部原始断言的证据。缺哪条就补查哪条。结束后只报告版本、依据及结论。
 2. 只有 `confirmed` 才进入技术设计。工程查根因和同源位置。QA 规划原始反例、同源变体和相邻行为，交 `quality/defects.md`。独立用例评审通过后核对 `quality.fix_ids`，第一轮编码执行 `fix`。关单后因体验或技术问题返工，仅在派发 `reproduction.followup_base` 时交 `fixes=[]`，提交相对该基线的实际改动并重新验证。
 3. 工程按 `volvra-bug-fixing` 留存失败和修复证据。独立工程评审、提测检查和 QA 复验均须通过。复验失败重开原单，用最近真实失败构建作对照。原版失败、工程自测和当版独立验收分别留档，按 `bug.md` 验收恢复目标。
 

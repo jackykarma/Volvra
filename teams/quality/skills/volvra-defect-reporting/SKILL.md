@@ -19,6 +19,8 @@ description: 缺陷报告与分级。把测试、审查、探索或用户反馈�
 2. `bug-reproduce` 时只提交原版复现报告和回执。核对派发的基线、测试限制和隔离样本，原件保存在 `quality/reproduction/`。已证实的偏差填 `confirmed` 及 P0 或 P1。证据不足填 `inconclusive` 和 `fail`。符合原约定填 `expected-behavior`，交产品复核。原版已修复或经核实无产品缺陷才填 `already-fixed` 或 `no-product-defect`。不填新缺陷编号。
 3. `test-planning` 收到原版确认记录时，按派发的编号和原件填写 `quality/defects.md`。独立用例评审后由脚本登记，不能在 `blocking_issues` 重复建单。
 
+证实一项偏差即可交工程分析。若要用 `already-fixed` 或 `no-product-defect` 结束调查，回执的 `clause_ids` 和报告须列全 `bug.md` 的验收断言，逐条写明核实结果和原件依据。多条断言须在对应 JSON 回读的 `clause_ids` 或日志中标明完整编号。涉及 R01 或限真机时，每条都须有符合要求的回读。缺哪条补查哪条，保留原件，补证后一起提交。
+
 下文的通用建单规则适用于验证时新发现的问题。
 
 ## 输入与输出

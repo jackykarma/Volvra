@@ -169,12 +169,12 @@ def load(path):
     return config
 
 
-def _file(root, name):
+def _file(root, name, label="样本或脚本"):
     if not isinstance(name, str) or not name:
-        raise ValueError("请填写项目内的样本或脚本路径")
+        raise ValueError(f"请填写项目内的{label}路径")
     path = (root / name).resolve()
     if not path.is_relative_to(root.resolve()) or not path.is_file() or not path.stat().st_size:
-        raise ValueError("样本或脚本为空、缺失或超出项目目录")
+        raise ValueError(f"{label}为空、缺失或超出项目目录")
     return path
 
 
@@ -196,10 +196,10 @@ def preflight(root, item, command=None, *, checked=None):
         if not isinstance(key, str) or not key.strip() or key.strip() in ids:
             raise ValueError("测试素材标识缺失或重复")
         ids.add(key.strip())
-        path = _file(root, fixture.get("path"))
+        path = _file(root, fixture.get("path"), "测试素材")
         duration = fixture.get("min_ms", 0)
         if type(duration) is not int or duration < 0:
-            raise ValueError("min_ms 须为非负整数")
+            raise ValueError("测试素材 min_ms 须为非负整数")
         if duration or path.suffix.lower() in (".mp4", ".webm", ".png", ".jpg", ".jpeg"):
             try:
                 if (path, duration) not in checked:
@@ -208,7 +208,7 @@ def preflight(root, item, command=None, *, checked=None):
             except ValueError as exc:
                 raise ValueError(f"测试素材不符合要求，{exc}") from exc
     for name in item.get("scripts", []):
-        path = _file(root, name)
+        path = _file(root, name, "测试脚本")
         if path.suffix.lower() == ".py" and path not in checked:
             _compile(path.read_bytes(), path.name)
             checked.add(path)
@@ -222,8 +222,11 @@ def preflight(root, item, command=None, *, checked=None):
                 raise ValueError("测试脚本缺失")
             _compile(path.read_bytes(), path.name)
     if "ui_plan" in item:
-        path = _file(root, item["ui_plan"])
-        plan = android_ui.validate(json.loads(path.read_text(encoding="utf-8-sig")))
+        path = _file(root, item["ui_plan"], "UI 计划")
+        try:
+            plan = android_ui.validate(json.loads(path.read_text(encoding="utf-8-sig")))
+        except ValueError as exc:
+            raise ValueError(f"UI 计划无效，{exc}") from exc
         if not isinstance(plan.get("package"), str) or not re.fullmatch(
                 r"[a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)+", plan["package"]):
             raise ValueError("UI 计划的测试应用包名无效")
@@ -242,6 +245,35 @@ def inspect(root, config, cases):
     return {**budget(root, config), "devices": config.get("devices", "auto"),
             "emulator_limit": config.get("emulator_limit", 1),
             "unchecked": sorted(planned - config.get("cases", {}).keys()), "issues": errors}
+
+
+def _dependencies(root, item):
+    """按实际文件分组，素材的标识和时长要求也影响试跑能否复用。"""
+    fixtures = tuple((f["id"], (root / f["path"]).resolve(), f.get("min_ms", 0))
+                     for f in item.get("fixtures", []))
+    scripts = tuple((root / path).resolve() for path in item.get("scripts", []))
+    ui = (root / item["ui_plan"]).resolve() if "ui_plan" in item else None
+    return fixtures, scripts, ui
+
+
+def _blocker(result, paused):
+    if result is None:
+        return {"kind": "restore", "action": "先恢复原始记录并核对现场，禁止自动重放。"}
+    if result["status"] == "unverified":
+        recovery = result.get("recovery") or {}
+        if recovery.get("kind") in ("environment", "script", "fixture"):
+            return recovery
+        if not paused and result.get("source") != "interrupted":
+            return {"kind": "unverified", "action": "核对共用环境和缺失原件，确认可执行后补齐试跑证据。"}
+
+
+def _isolated(result, cause, item):
+    """只有导入预检或明确尚未发出操作的故障可按依赖隔离。"""
+    import retest_conditions
+    kind = cause["kind"]
+    declared = (kind == "fixture" and item.get("fixtures")
+                or kind == "script" and (item.get("scripts") or item.get("ui_plan")))
+    return declared and (result.get("source") == "import" or retest_conditions.unstarted(result))
 
 
 def schedule(req, state, action, results):
@@ -294,36 +326,33 @@ def schedule(req, state, action, results):
             waiting_for = conditions.get(key)
             target = ("performance", environment) if environment else (
                 waiting_for if waiting_for in ("physical", "emulator", "device") else None)
-            group = (rule, target, item.get("setup", ""), item.get("lane", ""), tuple(sorted(cases[key]["requires"])),
-                     tuple(item.get("scripts", [])), bool(item.get("ui_plan")), item.get("recording_ms", 0))
-            if key in results:
-                result = results[key]
-                if result is None:
-                    blocked.setdefault(group, {})[key] = {
-                        "kind": "restore", "action": "先恢复原始记录并核对现场，禁止自动重放。"}
-                elif result["status"] == "passed" and key not in paused:
-                    if result.get("capture_signature") == signature(root, config, key, cache):
-                        proven.add(group)
-                elif result["status"] == "unverified":
-                    # 已封存的单条中断或确认停测不能证明环境可用，也不能阻止其他独立编号试跑。
-                    recovery = result.get("recovery") or {}
-                    if recovery.get("kind") in ("environment", "script", "fixture"):
-                        blocked.setdefault(group, {})[key] = recovery
-                    elif key not in paused and result.get("source") != "interrupted":
-                        blocked.setdefault(group, {})[key] = {
-                            "kind": "unverified", "action": "核对共用环境和缺失原件，确认可执行后补齐试跑证据。"}
-            else:
+            shared = (rule, target, item.get("setup", ""), item.get("lane", "").strip())
+            if key in results and (cause := _blocker(results[key], key in paused)):
+                # 部分共用的依赖逐条预检。独立试跑不受另一组的专用脚本或素材影响。
+                scope = _dependencies(root, item) if _isolated(results[key], cause, item) else None
+                blocked.setdefault((shared, scope), {})[key] = cause
+                continue
+            group = (shared, _dependencies(root, item), tuple(sorted(cases[key]["requires"])),
+                     item.get("recording_ms", 0))
+            if key not in results:
                 groups.setdefault(group, []).append(key)
-        except (ValueError, OSError, TypeError) as exc:
+            elif (key not in paused and results[key]["status"] == "passed"
+                  and results[key].get("capture_signature") == signature(root, config, key, cache)):
+                proven.add(group)
+        except (ValueError, OSError, TypeError, KeyError, RuntimeError) as exc:
             out["issues"][key] = str(exc)
     ready = set()
     for group, members in groups.items():
-        if group in blocked:
-            blockers = blocked[group]
+        shared, dependencies, *_ = group
+        blockers = {**blocked.get((shared, None), {}), **blocked.get((shared, dependencies), {})}
+        if blockers:
             pilot = next(iter(blockers))
-            out["waiting"][pilot] = members
-            out["blocked"][pilot] = {"cases": members, "causes": blockers,
-                                     "resume_when": "核对同组阻塞原因和已执行操作，解除共因并核实试跑原件后再派发。"}
+            waiting = out["waiting"].setdefault(pilot, [])
+            waiting.extend(members)
+            report = out["blocked"].setdefault(pilot, {
+                "cases": waiting, "causes": {},
+                "resume_when": "核对同组阻塞原因和已执行操作，解除共因并核实试跑原件后再派发。"})
+            report["causes"].update(blockers)
         elif group in proven:
             ready.update(members)
         else:

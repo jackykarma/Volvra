@@ -229,6 +229,11 @@ class RetestFlowTest(FlowCase):
         action = self.action()
         self.assertFalse(action["retests"]["ready"])
         self.assertEqual(action["delivery"]["capture"]["blocked"]["TC-02"]["cases"], ["TC-01"])
+        self.flow.record_evidence(RID, "TC-02", build=C1, environment="设备未恢复",
+                                  summary="新登记仍无设备", status="unverified", wait_for="physical")
+        action = self.action()
+        self.assertFalse(action["retests"]["ready"])
+        self.assertEqual(action["delivery"]["capture"]["blocked"]["TC-02"]["cases"], ["TC-01"])
 
     def test_recheck_availability_and_respect_pause_and_defer(self):
         self.finish("verification")
@@ -257,6 +262,154 @@ class RetestFlowTest(FlowCase):
         self.finish("verification", collect=False)
         self.assertEqual(self.action()["stage"], "product-acceptance")
         self.assert_cannot_resume()
+
+    def test_repeated_pre_start_disconnects_stop_probing_and_reopening(self):
+        self.finish("verification")
+        self.connect()
+        for index in range(2):
+            self.flow.resume_retests(RID)
+            self.assertEqual(self.action()["delivery"]["capture"]["ready"], ["TC-02"])
+            with patch("project_tools.find_external", return_value="adb"), \
+                    patch("android_ui.select_device", side_effect=ValueError("设备已离线")), \
+                    patch("qa_evidence.capture") as capture:
+                row = self.flow.record_evidence(RID, "TC-02", build=C1, environment="模拟设备",
+                                                summary=f"第 {index+1} 次尝试", package="org.test",
+                                                command=["check"])
+                self.assertEqual((row["case_status"], row["wait_for"]), ("unverified", "physical"))
+                capture.assert_not_called()
+            if index == 1:
+                self.probe.reset_mock()
+                for _ in range(2):
+                    action = self.action()
+                    self.assertFalse(action["delivery"]["capture"]["ready"])
+                    self.assertFalse(action["retests"]["ready"])
+                    self.flow.evidence_report(RID, recover=True)
+                self.probe.assert_not_called()
+            self.finish("verification", collect=False)
+        self.assert_cannot_resume()
+        queue = self.flow.retests(RID)
+        self.assertEqual(queue["confirmable"], ["TC-02"])
+        self.assertIn("--confirm-ready", queue["waiting"]["TC-02"])
+        self.assertEqual(queue["unstarted"]["TC-02"], 3)
+        self.probe.assert_not_called()
+        self.assertEqual(self.state()["runs"]["verification"], 3)
+        for cases in (["TC-01"], ["TC-02", "TC-02"], ["TC-02", "TC-99"]):
+            with self.assertRaises(flow.FlowError):
+                self.flow.retests(RID, resume=True, confirmed=cases)
+        self.probe.side_effect = ValueError("尚未连接")
+        with self.assertRaisesRegex(flow.FlowError, "真机"):
+            self.flow.retests(RID, resume=True, confirmed=["TC-02"])
+        self.connect()
+        self.flow.retests(RID, resume=True, confirmed=["TC-02"])
+        self.assertEqual(self.action()["delivery"]["capture"]["ready"], ["TC-02"])
+        self.finish("verification", collect=False)
+        self.assert_cannot_resume()
+
+    def test_manual_recovery_is_explicit_and_does_not_override_policy(self):
+        self.flow.record_evidence(RID, "TC-01", build=C1, environment="外部环境",
+                                  summary="尚未操作", status="unverified", wait_for="manual")
+        self.finish("verification", collect=False)
+        self.assert_cannot_resume()
+        self.assertIn("TC-01", self.flow.retests(RID)["confirmable"])
+        self.flow.test_policy(RID, dict(actor="human", rule="defer", scope="清理", cases=["TC-01"],
+                                        reason="用户要求延期"))
+        self.connect()
+        with self.assertRaises(flow.FlowError):
+            self.flow.retests(RID, resume=True, confirmed=["TC-01"])
+        self.assertEqual(self.state()["stage"], "product-acceptance")
+        self.flow.test_policy(RID, dict(actor="human", rule="clear", scope="清理", reason="用户同意恢复"))
+        self.flow.retests(RID, resume=True, confirmed=["TC-01"])
+        self.assertCountEqual(self.action()["delivery"]["capture"]["ready"], ["TC-01", "TC-02"])
+        self.flow.record_evidence(RID, "TC-01", build=C1, environment="外部环境", summary="完成回读",
+                                  status="passed", **self.sample_evidence())
+        self.assertEqual(self.action()["delivery"]["capture"]["ready"], ["TC-02"])
+
+    def test_backoff_is_rebuilt_per_condition_and_allows_actual_results(self):
+        for i in range(3):
+            self.flow.record_evidence(RID, "TC-01", build=C1, environment="合成测试账户",
+                                      summary=f"缺少脚本 {i}", status="unverified", wait_for="resources")
+        state = self.state()
+        del state["retest_ledger"]
+        self.flow.save_state(RID, state)
+        self.assertEqual(self.flow.retests(RID)["unstarted"]["TC-01"], 3)
+        self.flow.record_evidence(RID, "TC-01", build=C1, environment="合成测试账户",
+                                  summary="需要设备", status="unverified", wait_for="device")
+        self.connect()
+        self.assertIn("TC-01", self.action()["retests"]["ready"])
+        self.flow.record_evidence(RID, "TC-01", build=C1, environment="合成测试账户",
+                                  summary="脚本仍缺失", status="unverified", wait_for="resources")
+        self.assertNotIn("TC-01", self.action()["retests"]["ready"])
+        self.assertEqual(self.flow.retests(RID)["unstarted"]["TC-01"], 4)
+        row = self.flow.record_evidence(RID, "TC-01", build=C1, environment="合成测试账户",
+                                        summary="补交实测结果", status="passed", **self.sample_evidence())
+        self.assertEqual(row["case_status"], "passed")
+        self.assertNotIn("TC-01", self.action()["retests"]["waiting"])
+
+    def test_partial_evidence_cannot_be_relabelled_and_supplement_never_replays(self):
+        args = dict(build=C1, environment="隔离环境", summary="操作后回读中断")
+        self.flow.record_evidence(RID, "TC-01", **args, status="unverified", log=self.sample_evidence()["log"])
+        self.flow.record_evidence(RID, "TC-01", **args, status="unverified", wait_for="device")
+        self.finish("verification", collect=False)
+        self.connect()
+        queue = self.flow.retests(RID)
+        self.assertNotIn("TC-01", queue["ready"])
+        self.assertIn("TC-01", queue["supplementable"])
+        with self.assertRaises(flow.FlowError):
+            self.flow.retests(RID, resume=True, confirmed=["TC-01"])
+        self.probe.side_effect = ValueError("没有真机")
+        self.flow.retests(RID, resume=True, supplement=["TC-01"])
+        self.assertEqual(self.action()["stage"], "verification")
+        self.assertFalse(self.action()["delivery"]["capture"]["ready"])
+        self.finish("verification", collect=False)
+        self.assert_cannot_resume()
+        # 另一条用例恢复时，仍不能把上一轮待补交的原件当成可重做的操作。
+        self.connect()
+        self.flow.resume_retests(RID)
+        with patch("qa_evidence.capture") as capture, self.assertRaises(flow.FlowError):
+            self.flow.record_evidence(RID, "TC-01", **args, command=["dangerous"])
+        capture.assert_not_called()
+        row = self.flow.record_evidence(RID, "TC-01", **args, status="passed", **self.sample_evidence())
+        self.assertEqual(row["case_status"], "passed")
+
+    def test_manual_confirmation_rechecks_earlier_device_and_package_after_rebuilding_ledger(self):
+        with patch("project_tools.find_external", return_value="adb"), \
+                patch("android_ui.select_device", side_effect=ValueError("设备离线")):
+            self.flow.record_evidence(RID, "TC-02", build=C1, environment="真机",
+                                      summary="等前台应用", package="org.test", command=["check"])
+        self.flow.record_evidence(RID, "TC-02", build=C1, environment="真机",
+                                  summary="另行核实", status="unverified", wait_for="manual")
+        state = self.state()
+        del state["retest_ledger"]
+        self.flow.save_state(RID, state)
+        self.finish("verification")
+        self.connect()
+        self.flow.retests(RID, resume=True, confirmed=["TC-02"])
+        self.assertEqual(self.probe.call_args.kwargs["package"], "org.test")
+        self.assertEqual(self.probe.call_args.args[2]["devices"], "physical")
+        self.assertEqual(self.action()["delivery"]["capture"]["ready"], ["TC-02"])
+
+    def test_cli_combines_confirmation_and_import_only_and_honours_pause(self):
+        self.flow.record_evidence(RID, "TC-01", build=C1, environment="外部环境",
+                                  summary="已执行", status="unverified", log=self.sample_evidence()["log"])
+        self.flow.record_evidence(RID, "TC-02", build=C1, environment="隔离设备",
+                                  summary="待核实", status="unverified", wait_for="manual")
+        self.finish("verification", collect=False)
+        self.connect()
+        parser = flow.build_parser()
+        options = ["--confirm-ready", "TC-02", "--supplement", "TC-01"]
+        with self.assertRaisesRegex(flow.FlowError, "--resume"):
+            flow.dispatch(self.flow, parser.parse_args(["retests", RID, *options]))
+        resume = parser.parse_args(["retests", RID, "--resume", *options])
+        self.flow.pause(RID, "确认环境")
+        with self.assertRaises(flow.FlowError):
+            flow.dispatch(self.flow, resume)
+        self.flow.resume(RID, "已确认")
+        with patch.object(flow, "print_json") as output:
+            self.assertEqual(flow.dispatch(self.flow, resume), 0)
+        action = output.call_args.args[0]
+        self.assertEqual(action["stage"], "verification")
+        self.assertEqual(action["retests"]["ready"], ["TC-02"])
+        self.assertEqual(action["delivery"]["capture"]["ready"], ["TC-02"])
 
     def test_pending_receipt_takes_precedence_over_reopening(self):
         self.finish("verification")

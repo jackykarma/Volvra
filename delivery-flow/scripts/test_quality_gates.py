@@ -2,6 +2,7 @@
 import json
 import re
 
+import defect_tracking as defects
 from test_flow import C1, C2, DEFECT, FIX, HAPPY, ISSUE, K1, RETEST, RID, FlowCase, flow
 
 
@@ -168,6 +169,22 @@ class DefectTest(FlowCase):
         self.assertFalse(ok)
         self.assertIn("TC-01", str(errors))
 
+    def test_unverified_retest_cannot_reopen_or_replace_failure_baseline(self):
+        self.assertTrue(self.discover()[0])
+        self.assertTrue(self.advance("fix", commit=C2, fixes=[FIX])[0])
+        self.flow.record_evidence(RID, "TC-01", build=C2, environment="离线", summary="无设备", status="unverified")
+        report = re.sub("通过，.*", "未验证，无设备", RETEST)
+        for conclusion in ("未修复，重开", "部分修复，重开", "待补测"):
+            with self.subTest(conclusion=conclusion):
+                submitted = report.replace("关单", conclusion)
+                if conclusion == "部分修复，重开":
+                    submitted = submitted.replace("变体：未验证", "变体：失败")
+                ok, errors, state = self.verify(submitted, "fail", outcomes={"retest": "unverified"})
+                self.assertFalse(ok, errors)
+                bug = state["quality"]["defects"]["BUG-01"]
+                self.assertEqual(bug["status"], "pending-retest")
+                self.assertEqual(defects.last_failure(bug)["build"], C1)
+
     def test_original_description_and_fix_evidence_cannot_be_replaced(self):
         self.assertTrue(self.discover()[0])
         self.write("quality/defects.md", "无缺陷")
@@ -248,6 +265,118 @@ class DefectTest(FlowCase):
         self.record(C2)
         ok, errors, _ = self.verify(retest)
         self.assertTrue(ok, errors)
+
+
+class RetestEvidenceTest(FlowCase):
+    def setUp(self):
+        super().setUp()
+        self.bugs = {}
+        self.s = dict(quality=dict(version=2, defects=self.bugs), delivery_version=6, revision=1,
+                      runs={"verification": 2}, stage="verification", build_commit=C2, history=[])
+        self.receipt = dict(commit=C2, attempt=2, isolation="isolated", executor="qa",
+                            artifacts=[defects.RETEST], blocking_issues=[], verdict="pass")
+
+    def prepare_bugs(self, ids):
+        self.write(defects.REPORT, "".join(DEFECT.replace("{c7}", C1[:7]).replace("BUG-01", key)
+                                           .replace("TC-01", case) for key, case in ids.items()))
+        defects.discover(self.req, self.s, dict(commit=C1, attempt=1, blocking_issues=[
+            dict(ISSUE, id=key) for key in ids]), {tc: {} for tc in ids.values()}, list, "discovered")
+        self.s["stage"] = "fix"
+        defects.fixes(self.s, dict(commit=C2, attempt=1, fixes=[dict(FIX, id=key) for key in ids]), "fixed")
+        self.s["stage"] = "verification"
+
+    def verify(self, report, statuses, **kwargs):
+        build = self.receipt["commit"]
+        self.write(defects.RETEST, report.replace("{c7}", build[:7]))
+        evidence = {"cases": [], "runs": []}
+        for case, status in statuses.items():
+            attempts = ["failed", "passed"] if status == "unstable" else [status]
+            evidence["cases"].append(dict(id=case, status=flow.qa_evidence.verdict(attempts)))
+            for index, attempt in enumerate(attempts, 1):
+                evidence["runs"].append(dict(case=case, status=attempt, build=build, revision=1,
+                                             files=[dict(path=f"{case}-{index}.json")]))
+        defects.verify(self.req, self.s, self.receipt, evidence, "checked", **kwargs)
+
+    def test_pending_retest_survives_until_same_build_is_verified(self):
+        self.prepare_bugs({"BUG-01": "TC-01"})
+        blocked = re.sub("通过，.*", "未验证，设备离线", RETEST).replace("关单", "待补测")
+        with self.assertRaisesRegex(ValueError, "失败"):
+            self.verify(blocked.replace("待补测", "未修复，重开"), {"TC-01": "unverified"})
+        for status in ("passed", "failed", "unstable"):
+            with self.subTest(status=status), self.assertRaisesRegex(ValueError, "待补测"):
+                self.verify(blocked, {"TC-01": status})
+        finding = dict(status="done", result="failed", binding={"build": C2}, executor="reviewer", defects=["BUG-01"])
+        conflict = blocked.replace("变体：未验证，设备离线", "变体：失败，清理服务仍使用拍摄日期")
+        with self.assertRaisesRegex(ValueError, "待补测"):
+            self.verify(conflict, {"TC-01": "unverified"}, delivery={"tasks": {"review": finding}})
+        self.verify(blocked, {"TC-01": "unverified"})
+        bug = self.bugs["BUG-01"]
+        self.assertEqual(bug["status"], "pending-retest")
+        self.assertEqual(bug["history"][-1]["compare_build"], C1)
+        self.assertEqual(bug["history"][-1]["regression"], FIX["regression"])
+        self.assertEqual(bug["history"][-1]["report"]["结论"], "待补测")
+        self.assertIn(defects.RETEST, defects.current_reports(self.s))
+        self.assertEqual(defects.last_failure(bug)["build"], C1)
+        self.verify(RETEST, {"TC-01": "passed"})
+        self.assertEqual(bug["status"], "closed")
+
+    def test_waiting_defect_is_not_dispatched_alongside_failed_one(self):
+        self.prepare_bugs({"BUG-01": "TC-01", "BUG-02": "TC-02", "BUG-03": "TC-03"})
+        self.receipt["verdict"] = "fail"
+        waiting = re.sub("通过，.*", "未验证，设备离线", RETEST).replace("关单", "待补测")
+        failed = RETEST.replace("BUG-01", "BUG-02").replace("TC-01", "TC-02").replace(
+            "通过，29 天的照片保留", "失败，29 天的照片消失").replace("关单", "未修复，重开")
+        passed = RETEST.replace("BUG-01", "BUG-03").replace("TC-01", "TC-03")
+        self.verify(waiting + failed + passed, {"TC-01": "unverified", "TC-02": "failed", "TC-03": "passed"})
+        self.assertEqual(defects.pending(self.bugs, "reopened", "open"), ["BUG-02"])
+        self.assertEqual(defects.pending(self.bugs, "closed"), ["BUG-03"])
+        self.s["stage"] = "fix"
+        defects.fixes(self.s, dict(commit=K1, attempt=2, fixes=[dict(FIX, id="BUG-02")]), "next fix")
+        defects.revise(self.s, "工程评审退回本批修复", "review")
+        self.assertEqual(defects.pending(self.bugs, "reopened"), ["BUG-02"])
+        defects.fixes(self.s, dict(commit=K1, attempt=3, fixes=[dict(FIX, id="BUG-02")]), "review fix")
+        self.s.update(stage="verification", build_commit=K1)
+        self.receipt.update(commit=K1, verdict="pass")
+        closed = RETEST.replace("BUG-01", "BUG-02").replace("TC-01", "TC-02").replace(C1[:7], C2[:7])
+        self.verify(RETEST + closed, {"TC-01": "passed", "TC-02": "passed"})
+        self.assertEqual(defects.pending(self.bugs, "closed"), sorted(self.bugs))
+        self.assertEqual(defects.last_failure(self.bugs["BUG-01"])["build"], C1)
+        self.assertEqual(defects.last_failure(self.bugs["BUG-02"])["build"], C2)
+
+    def test_new_variant_run_can_reopen_an_independent_bug(self):
+        self.prepare_bugs({"BUG-01": "TC-01"})
+        self.bugs["BUG-01"]["history"][0]["stage"] = "bug-reproduce"
+        self.receipt["verdict"] = "fail"
+        variant = RETEST.replace("TC-01", "TC-01、TC-02").replace("关单", "部分修复，重开").replace(
+            "通过，切换时区后仍保留", "不稳定，切换时区后首次清理误删")
+        self.verify(variant, {"TC-01": "passed", "TC-02": "unstable"})
+        self.assertEqual(defects.last_failure(self.bugs["BUG-01"])["build"], C2)
+
+    def test_reopen_without_failed_case_requires_matching_independent_evidence(self):
+        for key, case, status in (("retest", "TC-01", "passed"), ("review", "无", "passed"),
+                                  ("exploration", "TC-01", "unverified")):
+            with self.subTest(key=key):
+                self.bugs.clear()
+                self.prepare_bugs({"BUG-01": case})
+                self.receipt["verdict"] = "fail"
+                passed = RETEST.replace("TC-01", case).replace("关单", "部分修复，重开")
+                if status == "unverified":
+                    passed = passed.replace("通过，29 天的照片保留", "未验证，原设备离线")
+                variant = passed.replace("通过，切换时区后仍保留", "失败，切换时区时仍按拍摄日期清理")
+                statuses = {"TC-01": status}
+                task = dict(status="done", result="failed", binding={"build": C2}, executor="specialist",
+                            defects=["BUG-01"])
+                board = {"tasks": {key: task}}
+                for report, tasks in ((passed, board), (re.sub("证据：.*", "证据：无", variant), board),
+                                      (re.sub("证据：.*", "证据：未验证", variant), board),
+                                      (variant, {"tasks": {"acceptance": task}}),
+                                      (variant, {"tasks": {key: dict(task, executor="qa")}}),
+                                      (variant, {"tasks": {key: dict(task, defects=["BUG-02"])}}),
+                                      (variant, {"tasks": {key: dict(task, binding={"build": C1})}})):
+                    with self.assertRaisesRegex(ValueError, "失败"):
+                        self.verify(report, statuses, delivery=tasks)
+                self.verify(variant, statuses, delivery=board)
+                self.assertEqual(self.bugs["BUG-01"]["status"], "reopened")
 
 
 class WaiverTest(FlowCase):

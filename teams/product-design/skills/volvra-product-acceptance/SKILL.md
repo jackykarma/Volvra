@@ -7,6 +7,8 @@ description: 产品验收。针对一个具体的试用版本（构建号），�
 
 收到 `fidelity` 时按 `docs/design/page-fidelity.md` 从原始任务走当前构建，覆盖每个入口和数据范围。核实用户是否被迫增加步骤、丢失能力或改变结果。逐页提交 `page_checks` 并保留实际路径。任一偏差按原规则打回。
 
+`fidelity.unverified_pages` 中的页面不填 `page_checks`，在 `acceptance.md` 中逐行注明页面编号和“未验证”，列出缺口和补验条件。继续验收其余页面。只有缺测时可以交付当前结果，保留不放行限制。
+
 有 `initial` 和 `steps` 时先看页面刚打开的状态，再逐步核对操作结果。靠多做一步才能达到用户要求的初始状态，也要记录偏差。
 
 按 `delivery-flow/standards/red-lines.md` 核对禁止后果和用户控制。风险未排除时不建议放量。涉及埋点时复用 `volvra-product-analytics-design` 的口径，检查取消、重试和拒绝授权后的表现。观察期结束后才可评价产品效果，届时复核临时采集是否应停止。

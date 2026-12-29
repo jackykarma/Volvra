@@ -9,6 +9,8 @@ description: 独立代码与架构审查。与作者隔离，从 Spec 和用户�
 
 同一需求修订内，首轮检查相对需求基线的全部实现变更及其影响，一次列齐已知阻塞项。报告写明审查基线、当前构建和实际核对的代码路径。独立审查不减免用例、红线专项及缺陷复验。
 
+同构建补测返回 `review_scope.mode=reuse` 时，核对 `reused_from` 指向的原审查，不重写原报告或回执。若出现新风险，先向总控报告并重读派发。
+
 收到 `review_scope` 时，按 `mode` 和两端提交 `base`、`build` 核对范围。`full` 要求完整审查。`fix` 从上次正式审查的构建算起，复核原反例和全部修复差异，沿 `direct`、`indirect` 和 `affected_paths` 检查调用链及共享数据读写方。中途有多次工程返工时，不能只看最后一次提交。发现遗漏、敏感改动或无法确认边界时扩大到完整范围，列出仍缺依据的路径。
 
 合格标准见 `teams/quality/standards/independent-review-standard.md`（下称“标准”），判定依据见 `teams/quality/deepthinking/03-shift-left-and-independence.md`、`04-beyond-passing-tests.md` 和 `06-who-checks-quality.md`。开始前先读标准。

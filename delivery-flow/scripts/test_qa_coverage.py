@@ -4,8 +4,11 @@ import json
 import change_scope
 import defect_tracking
 import qa_evidence as qa
+import quality_tasks
+import routing
 from test_change_scope import Diff
 from test_flow import C1, C2, HAPPY, RID, FlowCase
+from test_routed_flow import facts
 
 
 STARTUP = dict(metric="startup", unit="ms", op="<=", target=500, environment="host", samples=3)
@@ -34,6 +37,54 @@ class CoverageTest(FlowCase):
 
     def check(self):
         qa.check_required_criteria(self.s, qa.manifest(self.req, self.s))
+
+    def api_route(self):
+        self.write("sources/request.md", "接口增加查询条件")
+        data = dict(facts(), changes=["api", "read"],
+                    basis=[dict(source="sources/request.md", finding="用户请求接口增加查询条件")])
+        return routing.build(self.root, data, req=self.req, git=self.git)
+
+    def specialist_tasks(self):
+        self.s.update(quality={"defects": {}}, completed=[])
+        self.s["flags"]["existing_code"] = True
+        self.s["evidence"]["plan"]["specialists"] = {
+            k: {"required": False, "reason": "仅验收查询接口"} for k in quality_tasks.CHOICES}
+        return quality_tasks.definitions(self.s)
+
+    def test_api_entry_requires_api_case_and_activates_specialist(self):
+        self.s["routing"] = self.api_route()
+        with self.assertRaisesRegex(ValueError, "api"):
+            self.plan(("4.1.1、4.1.2", None))
+        self.assertIn("api", " ".join(qa.feasibility(self.s)["actions"]))
+        self.write(qa.PLAN, HAPPY["test-planning"][qa.PLAN].replace("取证：data", "取证：api device"))
+        self.s["quality"] = {"defects": {}}
+        self.s["evidence"]["plan"] = qa.plan(self.req, self.s, self.s["entry_criteria"])
+        tasks = self.specialist_tasks()
+        for key in ("api", "device"):
+            self.assertIsNone(tasks[key]["skip_reason"])
+            self.assertEqual(tasks[key]["scope"], ["TC-01"])
+
+    def test_legacy_api_omission_cannot_skip_review_and_release(self):
+        self.plan(("4.1.1、4.1.2", None))
+        self.assertEqual(qa.reports(self.s), [])
+        self.record("TC-1", "passed")
+        self.check()
+        self.s["routing"] = self.api_route()
+        self.assertIn("quality/integration-test.md", qa.reports(self.s))
+        task = self.specialist_tasks()["api"]
+        self.assertIsNone(task["skip_reason"])
+        self.assertEqual(task["scope"], [])
+        self.assertIn("重新规划", task["acceptance"])
+        task.update(status="done", result="passed", executor="api-qa")
+        with self.assertRaisesRegex(ValueError, "api.*未验证"):
+            quality_tasks.finish(self.s, {"executor": "qa-summary", "artifacts": [task["artifact"]]},
+                                 {"tasks": {"api": task}}, qa.manifest(self.req, self.s))
+        with self.assertRaisesRegex(ValueError, "api.*重新规划"):
+            self.check()
+        self.s["stage"] = "test-case-review"
+        change_scope.validate(self.s, self.git, {"verdict": "fail"})
+        with self.assertRaisesRegex(ValueError, "api.*重新规划"):
+            change_scope.validate(self.s, self.git, {"verdict": "pass"})
 
     def test_each_performance_clause_requires_matching_case_and_all_six_fields(self):
         self.s["routing"] = {"performance": {"readiness": "blocked"}}

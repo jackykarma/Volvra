@@ -90,6 +90,24 @@ class RetestConditionsTest(FlowCase):
         self.assertTrue(self.check("device", {"devices": "auto"}))
         self.select.assert_not_called()
 
+    def test_manual_confirmation_keeps_the_known_app_and_device_restrictions(self):
+        def check(config):
+            return conditions.check(self.req, self.data, self.case, "manual", config, {},
+                                    package="org.test", confirmed=True)
+        self.assertTrue(check({"devices": "none"}))
+        self.select.assert_not_called()
+        self.assertEqual(check({"devices": "physical"}), "")
+        self.assertEqual(self.select.call_args.kwargs["package"], "org.test")
+        self.assertEqual(self.select.call_args.args[2]["devices"], "physical")
+
+    def test_actual_ui_action_prevents_automatic_replay_even_if_wait_for_is_present(self):
+        row = dict(status="unverified", source="command", files=[], wait_for="device")
+        self.assertTrue(conditions.unstarted(dict(row, android_ui={"backend": "manual", "completed_steps": 0})))
+        for changed in (dict(android_ui={"completed_steps": 1}), dict(android_ui={"backend": "artemis"}),
+                        dict(device_kind="physical")):
+            with self.subTest(changed=changed):
+                self.assertEqual(conditions.condition(self.data, self.case, {**row, **changed}), "manual")
+
     def test_cache_is_scoped_to_device_range_and_dispatch(self):
         cache = {}
         config = {"serials": ["phone"], "devices": "auto"}
