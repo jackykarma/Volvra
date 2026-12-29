@@ -86,6 +86,21 @@ class LibraryTest(FlowCase):
         self.assertIn("TC-1", actual["groups"][0]["selected"])
         self.assertNotIn("TC-4", actual["groups"][0]["selected"])
 
+    def test_current_directional_map_merges_with_archived_owners(self):
+        modules = self.state1["impact_map"]["modules"]
+        modules["favorite"].pop("data")
+        modules["favorite"]["reads"] = ["marks"]
+        self.archive()
+        self.other["impact_map"] = {"modules": {
+            "search": {"paths": ["app/search/"], "test_paths": ["tests/search.py"]},
+            "source": {"paths": ["app/source.py"], "writes": ["marks"]}}}
+        for path, expected in (("app/star.py", {"TC-1", "TC-2", "TC-5"}),
+                               ("tests/search.py", {"TC-3", "TC-5"}),
+                               ("app/source.py", {"TC-1", "TC-2", "TC-3", "TC-5"})):
+            with self.subTest(path=path):
+                self.write("context/test-planning.scope.json", json.dumps({"paths": [path]}))
+                self.assertEqual(set(self.recommendation()["groups"][0]["selected"]), expected)
+
     def test_unavailable_or_changed_archive_never_becomes_evidence(self):
         self.archive()
         group = self.recommendation()["groups"][0]

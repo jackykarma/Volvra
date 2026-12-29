@@ -77,6 +77,21 @@ class LiveCase(FlowCase):
     def update(self, action, **fields):
         self.flow.live_qa(RID, {**self.data, "action": action, **fields})
 
+    def test_budget_preserves_active_qa_but_blocks_new_claims(self):
+        state = self.state()
+        flow.flow_budget.begin(state)
+        self.flow.save_state(RID, state)
+        self.update("activity", status="running")
+        state = self.state()
+        state["dispatch_budget"]["reworks"] = 4
+        self.flow.save_state(RID, state)
+        action = self.action()
+        self.assertEqual(action["action"], "checkpoint")
+        self.assertEqual(action["progress"]["runtime"]["tasks"]["review"]["status"], "running")
+        self.update("activity", status="done")
+        with self.assertRaisesRegex(flow.FlowError, "暂停派发"):
+            self.update("activity", status="running")
+
     def test_next_reads_each_result_once_and_counts_interrupted_failures(self):
         folder = self.req / qa.ROOT / qa.run_path(0, C1, "TC-01", 1)
         folder.mkdir(parents=True)

@@ -57,6 +57,8 @@ def summary(state):
                                           "required", "omitted", "reasons", "policy_version", "red_lines",
                                           "project_red_lines", "impact_level", "existing_code", "modules", "pages")}
     result["guide"] = "docs/design/flow-routing.md"
+    if "performance" in route:
+        result["performance"] = route["performance"].copy()
     info = state["quality"].get("reproduction", {})
     if info.get("severity"):
         result["severity"] = info["severity"]
@@ -84,8 +86,9 @@ def revise(state, route, expected_revision):
     if (not set(original["red_lines"]).issubset(route["red_lines"])
             or not set(original["project_red_lines"]).issubset(route["project_red_lines"])):
         raise FlowError("已有红线不能通过重新分流删除")
-    if (original["kind"] == route["kind"]
-            and routing.LEVELS.index(route["impact_level"]) < routing.LEVELS.index(original["impact_level"])):
+    if (("performance" in original and "performance" not in route)
+            or (original["kind"] == route["kind"]
+                and routing.LEVELS.index(route["impact_level"]) < routing.LEVELS.index(original["impact_level"]))):
         review = route["facts"].get("reassessment", {})
         prior = {item["sha256"] for item in original["basis"]}
         if (review.get("revision") != expected_revision or review.get("owner") != prepare_action(state)["owner"]

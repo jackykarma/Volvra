@@ -64,7 +64,7 @@
 
 ## 3. 阶段定义
 
-[阶段配置](../../delivery-flow/stages.json)定义 18 个可派发阶段。`entry` 是启动检查，`no-change` 和 `awaiting-decision` 是两种不同的结束状态。下表按 8.0.1 新单说明，旧单沿用建单时的协议。“总是”指进入交付的任务。产出路径相对于 `workspace/<需求标识>/`。“隔离”表示脚本是否校验隔离回执，执行方式见第 8 节。
+[阶段配置](../../delivery-flow/stages.json)定义 18 个可派发阶段。`entry` 是启动检查，`no-change` 和 `awaiting-decision` 是两种不同的结束状态。下表按当前源码的新单说明，旧单沿用建单时的协议。“总是”指进入交付的任务。产出路径相对于 `workspace/<需求标识>/`。“隔离”表示脚本是否校验隔离回执，执行方式见第 8 节。
 
 | 阶段 | 执行者 | 执行的技能 | 执行条件 | 必须产出 | 通过条件 | 隔离 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -98,6 +98,8 @@
 - 任务已固定 `knowledge_commit` 且阶段声明了 `knowledge_domains` 时，执行 `next.knowledge.command` 组装 `context/<阶段>.md`。经验沉淀不另组包，有使用记录时接收 `knowledge/feedback.json`。详见[知识投递](data-layer.md#9-接入需求自动工作流)。
 
 ## 4. 状态文件
+
+新单另存 `dispatch_budget`，跨阶段累计运行时间、实际返工次数和检查点。`next` 返回 `action=checkpoint` 时停止派发新任务，先检查目标是否可测、已交付成果、进程与剩余风险。核对后重读 `next`，不会改变原阶段或替代确认。旧单维持原流程。详见[整单预算与执行中断](paused-work.md#整单预算与执行中断)。
 
 每个需求一个状态文件：`workspace/<需求标识>/flow/state.json`。只有脚本写这个文件，Agent 不直接修改。
 
@@ -189,6 +191,8 @@
 
 ### 6.2 阶段专属检查
 
+有[性能目标](routing-facts.md#性能任务的测量条件)时，入口核实原版和目标环境，规划时固定测量脚本与每次采样条件。准出按本次构建的执行原件复算，缺实测不能建议放行。用例评审先核对[测试文件归属和共享数据读写](incremental-delivery.md)。工程和命令取证共用[宿主内存与并发名额](test-evidence.md#宿主内存和并发)，容量不足先归档已有结果。
+
 | 阶段 | 检查内容 |
 | :--- | :--- |
 | `bug-reproduce`、`bug-assessment` | QA 核对原版、反例和证据。行为符合预期时产品复核，按结论重判需求或由 QA 核实无需改动。`no-change` 不产生准出建议 |
@@ -218,6 +222,8 @@
 | `flow.py preflight [需求标识] [--routing <事实文件>] [--ui] [--auto]` | 只读检查项目和适用的入口材料 |
 | `flow.py start <需求标识> [--routing <事实文件>] --ui \| --no-ui [--auto] [--existing-code]` | 跳过 prepare 首次启动须带 `--routing`。校验入口并切换到需求分支，分支不存在时创建。沿用已保存的模式。设计参数见第 1 节 |
 | `flow.py next <需求标识>` | 返回团队技能名与路径、执行方式、隔离要求、专业技能、输入、产物和回执路径。需要上下文包时带 `knowledge.command` |
+| `flow.py heartbeat <需求标识> --token <标记>` | 仅在核实原任务仍有进展后使用。不会重置预算 |
+| `flow.py checkpoint <需求标识> --file <文件>` | 在整单预算到期或失联时登记核查结果。用户指定首次预算时在 `prepare` 或直接 `start` 加 `--budget-minutes` |
 | `flow.py page-check <需求标识> <页面编号> --file <单页实测 JSON>` | 在工程实现或修复时预检一页的实测数据和截图，不推进阶段。见[页面验收](page-fidelity.md) |
 | `flow.py evidence <需求标识> <用例编号> ...` | 在验证阶段执行测试或导入证据。参数和归档要求见[测试取证](test-evidence.md) |
 | `flow.py evidence-report <需求标识>` | 核对原件并重建 `quality/evidence/` 下的清单、判定表和离线报告。准出时脚本再次核验，旧需求不追补 |
@@ -226,7 +232,7 @@
 | `flow.py repair-batch <需求标识> --file <文件>` | 仅按暂停任务登记[候选修复与独立复核](quality-gates.md)，主流程继续阻止放行 |
 | `flow.py support <需求标识> --file <文件>` | [核对旧回执、领取和交回独立检查](paused-work.md)。全自动模式每次读 `continuation` 和 `recovery` 继续调度 |
 | `flow.py test-policy <需求标识> --file <文件>` | [记录按范围生效的延期、真机限制和解除决定](paused-work.md) |
-| `flow.py pause <需求标识> --reason <原因>` | 缺少输入或执行环境不具备时暂停 |
+| `flow.py pause <需求标识> [--interrupted] --reason <原因>` | 手动暂停。已核实执行中断时加 `--interrupted`，保留原阶段和回环次数 |
 | `flow.py resume <需求标识> [--confirm <类型>] --decision <决定文件>` | 按暂停类型恢复，UTF-8 答复追加到 `flow/decisions.md` |
 | `flow.py abort <需求标识> --reason <原因>` | 终止在途任务，保留历史。已终止、已交付或已核实无需改动的任务不能再终止 |
 | `flow.py revise <需求标识> <目标> --reason <原因> [--routing <事实文件> --revision <当前修订号>]` | 纠正分流时按当前修订号提交新事实。修订需求、体验或技术方案，作废受影响的结果，保留原档案 |

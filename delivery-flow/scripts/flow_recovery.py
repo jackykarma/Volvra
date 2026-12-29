@@ -51,6 +51,7 @@ def recovery(state):
         "dependency": "依赖解除或有新的独立修复范围后，记录依据再恢复。",
         "knowledge": "由负责人核实必需知识并记录处理决定。",
         "manual": "遵循暂停指令，确认恢复范围后继续。",
+        "interrupted": "核实原进程已停、设备已释放，核对构建、回执和中断原件，只续跑未完成项。",
     }
     result = {"scope": "requirement", "owner": "human" if needs else "volvra-flow-owner",
               "needs_answer": needs, "source": source, "stage": stage, "runnable": [],

@@ -267,7 +267,7 @@ def recover(workflow, rid):
     """仅补登记本轮紧邻索引的日志，绝不执行项目命令。"""
     from engineering_quality import check_branch, checked_head, execution
 
-    with execution(workflow, rid, "tdd") as writer, capture_pool.lock(writer, wait=30):
+    with execution(workflow, rid, "tdd", recover=True) as writer, capture_pool.lock(writer, wait=30):
         state = _ready(workflow, rid)
         check_branch(rid, workflow.git)
         req = workflow.req_dir(rid)
@@ -311,6 +311,7 @@ def _head(workflow, state, phase):
 
 def capture(workflow, rid, phase, test, command):
     from engineering_quality import current_execution, execution
+    import flow_budget
 
     if phase not in PHASES or not specific(test) or not command:
         raise ValueError("TDD 请指定测试标识和实际执行命令")
@@ -318,6 +319,7 @@ def capture(workflow, rid, phase, test, command):
         req = workflow.req_dir(rid)
         with capture_pool.lock(writer, wait=30):
             state = _ready(workflow, rid)
+            flow_budget.guard(state)
             _check_index(req, state, state["engineering"]["round"] + 1)
             _check_order(state, phase, test, command)
             head = _head(workflow, state, phase)

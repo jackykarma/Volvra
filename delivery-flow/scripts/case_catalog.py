@@ -205,6 +205,13 @@ def _validation(data, assets, changes):
 def plan(root, state, receipt):
     import case_library
     assets = case_library.metadata(receipt.get("case_assets", {}), state["evidence"]["plan"])
+    tests = {}
+    for module in state.get("impact_map", {}).get("modules", {}).values():
+        for path in module.get("test_paths", []):
+            tests.setdefault(path, set()).update(module["cases"])
+    for case, asset in assets.items():
+        if any(case not in tests[path] for path in asset.get("scripts", []) if path in tests):
+            raise ValueError(f"test_paths 对应模块漏列了使用该测试文件的用例 {case}")
     changes = receipt.get("case_changes", [])
     state.pop("case_change_review", None)
     if changes != [] or any("asset_id" in v for v in assets.values()):
@@ -309,7 +316,7 @@ def recommend(req, state, git, stage, directory):
     modules = deepcopy(data["modules"])
     for key, module in state.get("impact_map", {}).get("modules", {}).items():
         merged = modules.setdefault(key, {})
-        for field in ("paths", "depends_on", "data", "risks"):
+        for field in change_scope.LINK_FIELDS:
             merged[field] = sorted(set(merged.get(field, [])) | set(module.get(field, [])))
     direct, touched, unknown = change_scope.affected(modules, paths)
     full = (not paths or unknown or any(change_scope.SYSTEM.search(p) or change_scope.SENSITIVE.search(p)

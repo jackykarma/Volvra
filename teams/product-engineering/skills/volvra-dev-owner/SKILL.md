@@ -45,6 +45,10 @@ description: 产品化工程师团队 Owner。负责存量调查、新工程架�
 
 ### 工程阶段的交接
 
+接到 `routing.performance` 时先按 `volvra-performance-optimization` 复现并测量原版。入口条件受限时记录可证明的等待关系和不能验证的指标，优先交出核心路径可用的调试包，明确其验证范围。首轮评审集中交回可复现的阻塞项。复验从原编号、提交差异和受影响的调用方展开，新发现注明与这次改动的关系，不把无关建议并入本轮。
+
+构建前查 `engineering.resources` 和[主机余量](../../../../docs/design/test-evidence.md)。手动构建先用 `emulator_pool.py capacity`，确需启动现有隔离设备时用 `preflight`。名额不足就先完成只读检查，不在其他工作树另起并行构建。
+
 收到 `engineering` 时先读 `docs/design/engineering-quality.md`。按本轮契约提交实际执行者、提交号、检查计划、度量或评审发现等对应字段。以下路径相对于任务的 `engineering/` 目录。未派发 `engineering` 的旧流程按原 `skills`、`artifacts` 和回执交付，在实现或修复中完成原有提测检查，不插入新阶段。
 
 | 阶段 | 本轮必须完成的工作 | 交付与停止点 |

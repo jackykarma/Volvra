@@ -43,6 +43,7 @@ from receipt_protocol import evaluate_conclusion
 import defect_tracking
 import document_history
 import engineering_evidence
+import flow_budget
 import flow_reporting
 import flow_intake
 import flow_policy
@@ -56,6 +57,7 @@ import change_scope
 import live_quality
 import motion_checks
 import page_fidelity
+import performance_gate
 import product_records
 import requirement_name
 import qa_evidence
@@ -284,6 +286,8 @@ class Flow:
         return state
 
     def save_state(self, rid, state):
+        if "dispatch_budget" in state:
+            flow_budget.record(state, now_text())
         write_json(self.state_path(rid), state)
         if "technical_decisions" in state:
             technical_decisions.export(self.req_dir(rid), state)
@@ -508,10 +512,11 @@ class Flow:
         return errors + blocks, warnings
 
     @serialized
-    def prepare(self, rid, auto=False, *, routing_data=None):
+    def prepare(self, rid, auto=False, *, routing_data=None, budget_minutes=None):
         """首次写入与重复请求共用同一把锁，禁止重建旧单。"""
         if self.state_path(rid).exists():
             saved = self.load_state(rid)
+            self.check_budget_option(saved, budget_minutes)
             if (routing_data is not None and saved.get("routing", {}).get("facts") == routing_data
                     and saved.get("mode") == ("auto" if auto else "semi")):
                 return
@@ -521,6 +526,7 @@ class Flow:
         if "entry_version" in self.config:
             route = entry_protocol.build(self.root, self.req_dir(rid), self.git, routing_data)
             event.update(entry_protocol.bind(state, route))
+            flow_budget.begin(state, budget_minutes)
         self.append_history(state, event)
         self.save_state(rid, state)
 
@@ -547,6 +553,18 @@ class Flow:
         }
 
     @serialized
+    def checkpoint(self, rid, data, *, heartbeat=False):
+        state = self.load_state(rid)
+        flow_budget.confirm(state, data, now_text(), heartbeat=heartbeat)
+        self.save_state(rid, state)
+        return flow_budget.inspect(state, now_text())
+
+    @staticmethod
+    def check_budget_option(state, minutes):
+        if minutes is not None and state.get("dispatch_budget", {}).get("custom_minutes") != minutes:
+            raise FlowError("已有任务不能重设整单预算，先读 next 检查原约定")
+
+    @serialized
     def switch_auto(self, rid):
         """仅经用户明确指令启用自动模式。范围、授权、阻塞和手动暂停不变。"""
         state = self.load_state(rid)
@@ -571,6 +589,8 @@ class Flow:
     @serialized
     def live_qa(self, rid, data):
         state = self.load_state(rid)
+        if isinstance(data, dict) and data.get("action") in ("claim", "handoff"):
+            flow_budget.guard(state, now_text())
         self.check_baselines(state)
         self.check_handoff(state)
         try:
@@ -607,21 +627,25 @@ class Flow:
 
     @serialized
     def start(self, rid, has_ui, existing_code, visual_source=None, *, auto=False,
-              project=None, design_input=None, style=None, routing_data=None):
+              project=None, design_input=None, style=None, routing_data=None, budget_minutes=None):
         saved = self.state_path(rid).exists()
         state = self.load_state(rid) if saved else self.initial_state(rid, auto)
         event = {"stage": "entry", "result": "pass"}
         if not saved and "entry_version" in self.config:
             route = entry_protocol.build(self.root, self.req_dir(rid), self.git, routing_data)
             event.update(entry_protocol.bind(state, route))
+            flow_budget.begin(state, budget_minutes)
         elif routing_data is not None and state.get("routing", {}).get("facts") != routing_data:
             raise FlowError("已有任务不能用 start 更换入口依据，请核对后修订")
         route = state.get("routing")
         options = [has_ui, existing_code, visual_source, auto, project, design_input, style]
+        self.check_budget_option(state, budget_minutes)
         if saved and route and state.get("start_options") == options and state["status"] != "preparing":
             return []
         if state["status"] != "preparing":
             raise FlowError(f"需求 {rid} 已经启动过")
+        if saved and "dispatch_budget" in state:
+            flow_budget.guard(state, now_text())
         if auto and state["mode"] != "auto":
             raise FlowError("不能用 --auto 修改已固定的半自动模式")
         auto = state["mode"] == "auto"
@@ -853,21 +877,23 @@ class Flow:
         return flow_reporting.progress(self.req_dir(state["requirement_id"]), state, action, head, stages,
                                        snapshot=snapshot)
 
-    def route(self, rid, state, *, preview=False):
-        action = self._route(rid, state, preview)
+    def route(self, rid, state, *, preview=False, collecting=False):
+        action = self._route(rid, state, preview, collecting)
         if change_scope.enabled(state) and not preview:
             knowledge_flow.dispatch(self.req_dir(rid), state, action, self.git)
             if "parallel_review" in action:
                 knowledge_flow.dispatch(self.req_dir(rid), state, action["parallel_review"], self.git)
         running = {t["task_id"] for t in action.get("recovery", {}).get("running", [])}
         stale = [t for t in flow_support.in_flight(state) if t["task_id"] not in running]
-        if stale and state["status"] == "paused":
+        if stale and state["status"] == "paused" and action["action"] != "checkpoint":
             action["cancel_support"] = [{k: t[k] for k in ("task_id", "step", "commit", "executor")} for t in stale]
         if state.get("mode") == "auto":
             recovery = action.get("recovery", {})
             if action.get("cancel_support") or action.get("knowledge_alert") or action["action"] in (
                     "branch-required", "revision-required"):
                 follow = "resolve"
+            elif action["action"] == "checkpoint":
+                follow = "await-decision" if action["budget"]["needs_user"] else "resolve"
             elif recovery.get("needs_answer") or action["action"] == "awaiting-decision":
                 follow = "await-decision"
             elif action["action"] in ("prepare", "run-stage") or recovery.get("runnable"):
@@ -881,7 +907,7 @@ class Flow:
             action["continuation"] = follow
         return action
 
-    def _route(self, rid, state, preview):
+    def _route(self, rid, state, preview, collecting):
         if not preview and "technical_decisions" in state:
             # 状态先于两份导出落盘。即使某次写入中断，也无需重放回执。
             technical_decisions.export(self.req_dir(rid), state)
@@ -899,6 +925,10 @@ class Flow:
                 base["bind_test_scopes"] = unbound
         if state.get("intake") or (state.get("mode") == "auto" and state["status"] == "preparing"):
             base["intake"] = flow_intake.brief(state)
+        if "dispatch_budget" in state:
+            base["budget"] = flow_budget.inspect(state, now_text())
+            if base["budget"]["reasons"] and not collecting:
+                return {**base, "action": "checkpoint", "stage": state["stage"], "pause": state["pause"]}
         pinned = state.get("knowledge_commit")
         if (pinned and state.get("status") in ("running", "paused", "awaiting-decision")
                 and (self.root / ".git").exists()
@@ -1291,6 +1321,8 @@ class Flow:
             # 在写锁内建立进行中标记，避免阶段恰好在启动测试前通过。
             with capture_pool.lock(writer, wait=30):
                 latest = current()
+                if options.get("command") or options.get("ui"):
+                    flow_budget.guard(latest, now_text())
                 live_quality.check_case(latest, case, options.get("status"),
                                         bool(options.get("command") or options.get("ui")))
                 directory.mkdir(parents=True, exist_ok=False)
@@ -1361,6 +1393,7 @@ class Flow:
                     state = self.load_state(rid)
                     if state["status"] != "running" or state["stage"] != "build-check" or "engineering" not in state:
                         raise FlowError("仅能在独立工程评审通过后的 build-check 阶段执行工程检查")
+                    flow_budget.guard(state, now_text())
                     self.check_baselines(state)
                     self.check_handoff(state)
                     engineering_quality.check_current(state, self.git)
@@ -1635,6 +1668,9 @@ class Flow:
         event = {"stage": stage, "result": verdict, "commit": receipt.get("commit"), "decisions": decisions}
         if review_return is not None:
             event["review_return"] = review_return
+        if "dispatch_budget" in state and (review_return or (
+                review_return is None and verdict == "fail" and not cfg.get("fail_continues"))):
+            state["dispatch_budget"]["reworks"] += 1
         if receipt_protocol.structured(state) and verdict != "needs-human" and receipt.get("conclusions"):
             event["conclusions"] = receipt["conclusions"]
         self.append_history(state, event)
@@ -1731,6 +1767,7 @@ class Flow:
                     test_statuses = {case["status"] for case in evidence["cases"]}
                     if gate == "release" and receipt["verdict"] == "pass":
                         flow_reconcile.check_release(state)
+                        performance_gate.check_release(req, state, evidence)
                         scopes = flow_policy.release_gaps(state, evidence)
                         if scopes:
                             raise ValueError(f"测试仍在延期或缺少本构建真机通过证据 {scopes}，不能放行")
@@ -1954,7 +1991,9 @@ class Flow:
                 raise FlowError(str(exc)) from exc
             self.save_state(rid, state)
             return state
-        action = self.route(rid, state)
+        if isinstance(data, dict) and data.get("verdict") in ("running", "retry"):
+            flow_budget.guard(state, now_text())
+        action = self.route(rid, state, collecting=True)
         recovery = action.get("recovery", {})
         if not recovery or action.get("knowledge_alert") or not flow_support.eligible(state, recovery):
             raise FlowError("当前没有可登记的独立检查或历史核对任务")
@@ -1979,7 +2018,7 @@ class Flow:
             if isinstance(data, dict) and data.get("step") == "withdraw":
                 flow_recovery.withdraw(state, data, now_text())
             else:
-                action = self.route(rid, state)
+                action = self.route(rid, state, collecting=True)
                 if action["action"] != "paused":
                     raise FlowError("候选修复要求主流程暂停且基线未变")
                 self.check_handoff(state)
@@ -1994,14 +2033,19 @@ class Flow:
         return state
 
     @serialized
-    def pause(self, rid, reason):
+    def pause(self, rid, reason, *, interrupted=False):
         state = self.load_state(rid)
         if state["status"] != "running":
             raise FlowError(f"当前状态为 {state['status']}，不能暂停")
         state["status"] = "paused"
         state["pause"] = {"reason": reason, "stage": state["stage"], "decisions": [], "since": now_text(),
                           "manual": True}
-        self.append_history(state, {"stage": state["stage"], "result": "paused", "reason": reason})
+        if interrupted:
+            if not reason.strip():
+                raise FlowError("请记录原进程已停止的依据")
+            state["pause"].update(manual=False, source="interrupted", needs_answer=False)
+        self.append_history(state, {"stage": state["stage"], "result": "paused", "reason": reason,
+                                    **({"source": "interrupted"} if interrupted else {})})
         self.save_state(rid, state)
         return state
 
@@ -2029,6 +2073,8 @@ class Flow:
             raise FlowError("候选修复尚未独立评审，请提交评审结果或按 next.withdraw_candidate 撤回")
         if flow_recovery.pause_source(state) == "loop" and not decision_text:
             raise FlowError("回环超限，请记录新证据或不同的修法后再恢复")
+        if pause.get("source") == "interrupted" and not decision_text:
+            raise FlowError("请记录原进程、设备、构建与已归档证据的核对结果和续跑范围")
         if (state["stage"] == "fix" and state.get("quality", {}).get("blocked_fixes") and not decision_text):
             raise FlowError("请记录依赖已解除的证据或新处理范围")
         if kind != confirm or ((kind or pause.get("needs_answer") or pause.get("decisions")) and not decision_text):
@@ -2045,7 +2091,7 @@ class Flow:
             }
         elif decision_text and human:
             state["decision"] = decision_text
-        if stage and pause.get("source") != "format":
+        if stage and pause.get("source") not in ("format", "interrupted"):
             state["attempts"][stage] = 0
             if review_cycle.enabled(state) and state["stage"] == "tech-design" and state["review_cycle"].get("design"):
                 # 普通暂停不能重置同一需求修订的返工次数。
@@ -2335,6 +2381,12 @@ def build_parser():
     prepare = sub.add_parser("prepare", help="核实单项分流依据，保存入口路径和模式")
     prepare.add_argument("requirement")
     prepare.add_argument("--auto", action="store_true", help="启用全自动模式，默认半自动")
+    checkpoint = sub.add_parser("checkpoint", help="核对整单预算或失联任务，保存脱敏依据和续办范围")
+    checkpoint.add_argument("requirement")
+    checkpoint.add_argument("--file", required=True, type=Path, help="含 next.budget.token 的 JSON 决定")
+    heartbeat = sub.add_parser("heartbeat", help="仅在确认当前阶段仍在工作时更新最近活动")
+    heartbeat.add_argument("requirement")
+    heartbeat.add_argument("--token", required=True, help="最近一次 next.budget.token")
 
     intake = sub.add_parser("intake", help="记录本需求的范围或授权摘要，不代替流程确认")
     intake.add_argument("requirement")
@@ -2353,6 +2405,8 @@ def build_parser():
         command.add_argument("--file", required=True, type=Path, help="UTF-8 JSON，见 docs/design/paused-work.md")
 
     start = sub.add_parser("start", help="执行入口门禁并创建流程状态")
+    for entry in (prepare, start):
+        entry.add_argument("--budget-minutes", type=int, help="按用户明确约定设置新任务的派发预算，单位为分钟")
     for entry in (workspace, prepare, preflight, start):
         entry.add_argument("--app-name", action="append", default=[], help="核对新需求名时排除的应用名，可重复指定")
     start.add_argument("requirement")
@@ -2428,6 +2482,7 @@ def build_parser():
     pause = sub.add_parser("pause", help="暂停流程")
     pause.add_argument("requirement")
     pause.add_argument("--reason", required=True)
+    pause.add_argument("--interrupted", action="store_true", help="已核实执行中断，按原阶段保留证据")
 
     resume = sub.add_parser("resume", help="人确认后恢复流程")
     resume.add_argument("requirement")
@@ -2469,6 +2524,11 @@ def dispatch(flow, args):
             raise FlowError(f"无法核对项目用例库，保留现有文件。{exc}") from exc
         return 0
     rid = args.requirement
+    if args.command in ("heartbeat", "checkpoint"):
+        heartbeat = args.command == "heartbeat"
+        data = {"token": args.token} if heartbeat else receipt_protocol.read_receipt(args.file)
+        print_json({"budget": flow.checkpoint(rid, data, heartbeat=heartbeat)})
+        return 0
     if args.command in ("switch-auto", "live-qa", "module-check"):
         if args.command == "switch-auto":
             flow.switch_auto(rid)
@@ -2503,7 +2563,7 @@ def dispatch(flow, args):
                     **(flow.project_setup(rid, args.ui, args.auto, routing_data=routing_data) if errors else {})})
         return 0 if not errors else 1
     if args.command == "prepare":
-        flow.prepare(rid, args.auto, routing_data=routing_data)
+        flow.prepare(rid, args.auto, routing_data=routing_data, budget_minutes=args.budget_minutes)
         print_json(flow.next_action(rid))
         return 0
     if args.command == "intake":
@@ -2521,7 +2581,7 @@ def dispatch(flow, args):
     if args.command == "start":
         errors = flow.start(rid, args.ui, args.existing_code, args.visual_source, auto=args.auto,
                             project=args.project, design_input=args.design_input, style=args.style,
-                            routing_data=routing_data)
+                            routing_data=routing_data, budget_minutes=args.budget_minutes)
         if errors:
             print_json({"ok": False, "errors": errors, **flow.project_setup(rid, args.ui, args.auto, routing_data=routing_data)})
             return 1
@@ -2563,7 +2623,7 @@ def dispatch(flow, args):
         print_json({"ok": ok, "errors": errors, "next": flow.next_action(rid)})
         return 0 if ok else 1
     if args.command == "pause":
-        flow.pause(rid, args.reason)
+        flow.pause(rid, args.reason, interrupted=args.interrupted)
         print_json(flow.next_action(rid))
         return 0
     if args.command == "resume":
@@ -2582,7 +2642,10 @@ def dispatch(flow, args):
         print_json(flow.next_action(rid))
         return 0
     if args.command == "status":
-        print_json(flow.load_state(rid))
+        state = flow.load_state(rid)
+        if "dispatch_budget" in state:
+            state["budget"] = flow_budget.inspect(state, now_text())
+        print_json(state)
         return 0
     if args.command == "report":
         print(flow.report(rid))

@@ -18,6 +18,7 @@ import capture_pool
 import flow_policy
 import change_scope
 import motion_checks
+import performance_gate
 import quality_gates
 import red_lines
 
@@ -71,7 +72,8 @@ def required_files(tags):
     return {"log"}.union(*(TAGS[t] for t in tags))
 
 
-def read_cases(path, *, strict=False, guarded=False, signatures=None, motion_ids=None, pages=None):
+def read_cases(path, *, strict=False, guarded=False, signatures=None, motion_ids=None, pages=None,
+               performance=False):
     """草稿预检与正式规划共用取证标签解析。正式规划另核对 PRD 和界面范围。"""
     text = path.read_text(encoding="utf-8-sig")
     sections = re.split(r"^###\s+(?=TC-)", text, flags=re.M)[1:]
@@ -95,6 +97,7 @@ def read_cases(path, *, strict=False, guarded=False, signatures=None, motion_ids
             raise ValueError(f"{case} 追溯须引用 PRD 第 9 节的有效条款")
         if not tags or tags - TAGS.keys():
             raise ValueError(f"{case} 取证类型应选用 {', '.join(TAGS)}")
+        files = required_files(tags)
         extra = {}
         if strict:
             priority = quality_gates.check_case(case, body)
@@ -105,6 +108,8 @@ def read_cases(path, *, strict=False, guarded=False, signatures=None, motion_ids
                 signatures[case] = hashlib.sha256(text.encode("utf-8")).hexdigest()
             if guarded:
                 extra = red_lines.case_fields(case, body, tags, priority)
+        if performance and (spec := performance_gate.criterion(case, body, files)):
+            extra["performance"] = spec
         if motion_ids is not None:
             keys = motion_checks.case_ids(case, body, tags, has_design=bool(motion_ids))
             if keys:
@@ -117,7 +122,7 @@ def read_cases(path, *, strict=False, guarded=False, signatures=None, motion_ids
                     raise ValueError(f"{case} 须绑定单个页面、对应 PRD 条款和 ui 取证")
                 extra["page_id"] = key
         cases.append({"id": case, "title": match[2], "clauses": ids, "tags": sorted(tags),
-                      "requires": sorted(required_files(tags)), **extra})
+                      "requires": sorted(files), **extra})
     if not cases:
         raise ValueError("测试用例未覆盖验收条款，请按 ### TC-编号 标记用例")
     if motion_ids is not None:
@@ -128,8 +133,10 @@ def read_cases(path, *, strict=False, guarded=False, signatures=None, motion_ids
     return cases
 
 
-def parse_cases(path, clauses, ui, *, strict=False, guarded=False, signatures=None, motion_ids=None, pages=None):
-    cases = read_cases(path, strict=strict, guarded=guarded, signatures=signatures, motion_ids=motion_ids, pages=pages)
+def parse_cases(path, clauses, ui, *, strict=False, guarded=False, signatures=None, motion_ids=None, pages=None,
+                performance=False):
+    cases = read_cases(path, strict=strict, guarded=guarded, signatures=signatures, motion_ids=motion_ids,
+                       pages=pages, performance=performance)
     valid = set(clauses)
     for case in cases:
         if set(case["clauses"]) - valid:
@@ -165,6 +172,14 @@ def feasibility(state):
     actions = []
     if not cases:
         actions.append("起草后运行 qa_evidence.py --plan <用例文件>，按断言核对取证标签。")
+    if "performance" in state.get("routing", {}):
+        actions.append("按 docs/design/routing-facts.md 在性能用例标注目标和测量条件。功能包不代表性能通过。")
+        metrics = [c["id"] for c in cases if "performance" in c]
+        if cases and not metrics:
+            actions.append("计划尚未绑定性能指标，只能验证功能。建议放行前须补齐计划并实测。")
+        missing = [k for k in metrics if not state.get("case_assets", {}).get(k, {}).get("scripts")]
+        if missing:
+            actions.append(f"性能用例 {'、'.join(missing)} 缺少测量脚本。请在规划回执 case_assets 中登记，无法测量时保留缺口。")
     if requires["readback"]:
         checks["readback"] = "verify-source"
         actions.append("核对隔离样本和独立回读来源，先跑不依赖画面的用例。")
@@ -194,7 +209,8 @@ def plan(req, state, clauses):
     signatures = {}
     motion_ids = state["flags"].get("motion_ids", []) if "motion_version" in state else None
     cases = parse_cases(path, clauses, state["flags"]["has_ui"], strict=strict, guarded=guarded,
-                        signatures=signatures, motion_ids=motion_ids, pages=state["flags"].get("page_ids"))
+                        signatures=signatures, motion_ids=motion_ids, pages=state["flags"].get("page_ids"),
+                        performance="performance" in state.get("routing", {}))
     if guarded:
         red_lines.check_plan(state, cases)
     result = {"sha256": digest(path), "cases": cases}
@@ -292,6 +308,8 @@ def recover(req, state):
             if re.fullmatch(r"readback(?:-\d+)?\.json", path.name):
                 try:
                     failed |= not check_file(path, "readback")
+                    if spec := cases[case].get("performance"):
+                        failed |= not performance_gate.compare(state, spec, path)
                 except ValueError:
                     pass  # 中断可能只留下半份 JSON，保留原件，不推断通过。
             kind = next((k for k, ext in EXTENSIONS.items() if path.suffix.lower() in ext), "result")
@@ -340,6 +358,19 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
     elif status not in ("passed", "failed", "unverified") or android or record:
         raise ValueError("导入记录须指定 --status，执行用例须指定 --exec 或 Android 的 --ui-plan")
     flow_policy.check_capture(state, case, status, device)
+    spec = cases[case].get("performance")
+    if spec and status == "passed":
+        raise ValueError(f"{case} 性能达标须用 --exec 实测，不能手工导入通过")
+    script = None
+    worker_config = resources or {}
+    if command or ui:
+        import case_resources
+        scripts = state.get("case_assets", {}).get(case, {}).get("scripts", [])
+        script = case_resources.script_entry(req.parents[1], scripts, command) if scripts else None
+        if spec:
+            if not script:
+                raise ValueError(f"{case} 请用 --exec 直接执行 case_assets 中登记的性能测量脚本")
+            worker_config = performance_gate.resources_for(spec, device, worker_config)
     root = local(req, ROOT)
     revision = state["revision"]
     index = state["evidence"]["runs"]
@@ -362,24 +393,23 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
     resources = resources or {}
     config = resources.get("cases", {}).get(case, {})
     if command or ui:
-        import case_resources
-        scripts = state.get("case_assets", {}).get(case, {}).get("scripts", [])
-        script = case_resources.script_entry(req.parents[1], scripts, command) if scripts else None
         timed_out = False
         try:
             options = dict(android=android, record=record, timeout=timeout, ui=ui, device=device)
             if legacy_device and not device:
-                with capture_pool.select(req.parents[1], req, resources, serial=android, touch=True):
+                with capture_pool.host_worker(capture_pool.capacity()), \
+                        capture_pool.select(req.parents[1], req, resources, serial=android, touch=True):
                     code = capture(directory, command, **options)
             elif allocate or legacy_device:
                 project = req.parents[1]
                 capture_pool.preflight(project, config, command)
-                with capture_pool.workers(project, req, resources, case, options):
+                with capture_pool.workers(project, req, worker_config, case, options):
                     if before_execute:
                         before_execute()
                     code = capture(directory, command, **options)
             else:
-                code = capture(directory, command, **options)
+                with capture_pool.host_worker(capture_pool.capacity()):
+                    code = capture(directory, command, **options)
             result["exit_code"] = code
             status = "passed" if code == 0 else "failed"
         except capture_pool.Busy:
@@ -435,6 +465,10 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
             if not check_file(path, kind):
                 status = "failed"
             result["files"].append({"kind": kind, "path": f"{rel}/{name}", "sha256": digest(path)})
+            if kind == "readback" and spec and status == "passed":
+                if not performance_gate.measured(state, spec, result, path):
+                    status = "failed"
+                    result["summary"] += "（性能实测未达标）"
             if kind == "recording" and state.get("delivery_version") == 6:
                 try:
                     check_media(path, min_frames=2, min_ms=config.get("recording_ms", 0))

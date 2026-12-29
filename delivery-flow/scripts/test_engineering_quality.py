@@ -101,6 +101,20 @@ class EngineeringTest(FlowCase):
         self.assertEqual(eng["results"], results)
         self.assertEqual(len(eng["runs"]), 2)
 
+    def test_low_memory_or_shared_host_slot_prevents_reservation(self):
+        self.ready_for_checks()
+        command = ENGINEERING_PLAN["commands"]["build"]
+        with patch("capture_pool._memory_mib") as memory, patch.object(flow.engineering_evidence, "reserve") as reserve:
+            memory.return_value = (2047, 8192)
+            with self.assertRaisesRegex(flow.FlowError, "2047 MiB"):
+                self.flow.engineering_check(RID, "build", "PC", command)
+            memory.return_value = (8192, 2048)
+            with flow.capture_pool.workers(self.root, self.req, {}, "TC-01", {}), \
+                    self.assertRaisesRegex(flow.FlowError, "当前上限"):
+                self.flow.engineering_check(RID, "build", "PC", command)
+            reserve.assert_not_called()
+        self.assertFalse(self.state()["engineering"]["results"])
+
     def test_abort_during_checkout_prevents_project_command_start(self):
         self.ready_for_checks()
         git = flow.engineering_evidence._git

@@ -8,6 +8,8 @@ import flow_policy
 
 GUIDE = "docs/design/incremental-delivery.md"
 AUTHORS = ("implementation", "fix")
+LINK_FIELDS = ("paths", "test_paths", "depends_on", "data", "reads", "writes", "risks")
+TEST_FILE = re.compile(r"^(?:tests?|__tests__)/|(?:^|/)src/(?:test|androidTest)/|/__tests__/")
 SYSTEM = re.compile(r"(^|/)(?:themes?|navigation|global|common|shared|core|design.system|"
                     r"build\.gradle|package(?:-lock)?\.json|.*\.lock|AndroidManifest\.xml)(?:[./_-]|$)", re.I)
 SENSITIVE = re.compile(r"permission|privacy|auth(?:orization)?|credential|migration|schema|database|"
@@ -48,15 +50,19 @@ def plan(state, receipt):
         raise ValueError("impact_map.smoke 至少保留一条必测用例")
     for name, module in modules.items():
         if (not name.strip() or not isinstance(module, dict)
-                or module.keys() - (valid.keys() | {"paths", "risks", "data"})):
+                or module.keys() - (valid.keys() | set(LINK_FIELDS))):
             raise ValueError(f"impact_map 模块无效 {name}")
-        for key in (*valid, "risks", "data"):
+        for key in (*valid, "risks", "data", "reads", "writes"):
             values(module, key, valid.get(key))
         paths = values(module, "paths")
+        tests = values(module, "test_paths")
         if not paths or any(not PurePosixPath(p).parts or p.startswith("/") or ".." in PurePosixPath(p).parts
                             or any(c in p for c in "\\*?[]:") or str(PurePosixPath(p)) != p.removesuffix("/")
-                            for p in paths):
+                            for p in paths + tests):
             raise ValueError(f"{name} 的 paths 必须是相对文件路径或以 / 结尾的目录")
+        if tests and (not module.get("cases") or any(
+                p.endswith("/") or not TEST_FILE.search(p) for p in tests)):
+            raise ValueError(f"{name} 的 test_paths 须逐一列出测试目录内的文件，并关联用例")
     for key in reset:
         state.pop(key, None)
     state["impact_map"] = mapping
@@ -69,21 +75,24 @@ def changed(git, base, head):
 
 
 def affected(modules, paths, *, roots=()):
-    """传播到调用方、共享数据读写方。重命名必须同时检查旧路径与新路径。"""
-    direct, unknown = set(), []
+    """从生产改动沿调用方和写入影响传播。独立测试文件只触发其所有归属模块的复核。"""
+    direct, tests, unknown = set(), set(), []
     for path in paths:
         matches = {name for name, mod in modules.items() if any(
             path == p or (p.endswith("/") and path.startswith(p)) for p in mod["paths"])}
-        if not matches:
+        owners = {name for name, mod in modules.items() if path in mod.get("test_paths", [])}
+        if not matches and not owners:
             unknown.append(path)
         direct.update(matches)
+        tests.update(owners)
     touched = direct.union(roots)
     while True:
-        data = {item for name in touched for item in modules[name].get("data", [])}
+        # 旧 data 未区分读写，保留双向传播。写入也会影响竞争写入方。
+        writes = {item for name in touched for key in ("data", "writes") for item in modules[name].get(key, [])}
         more = {name for name, mod in modules.items() if touched.intersection(mod.get("depends_on", []))
-                or data.intersection(mod.get("data", []))}
+                or any(writes.intersection(mod.get(key, [])) for key in ("data", "writes", "reads"))}
         if more <= touched:
-            return direct, touched, unknown
+            return direct | tests, touched | tests, unknown
         touched.update(more)
 
 
@@ -189,7 +198,7 @@ def _unaffected(state, touched, reasons, *, candidates=None):
         if bug["status"] != "closed":
             safe_cases.difference_update(bug.get("cases", []))
     for c in cases:
-        if (c.get("priority") == "P0" or c.get("red_lines") or c.get("decisions")
+        if (c.get("priority") == "P0" or c.get("red_lines") or c.get("decisions") or "performance" in c
                 or flow_policy.restriction(state, c["id"])):
             safe_cases.discard(c["id"])
     # 同一入口或动效的任一关联用例变化，整组重新核对。
@@ -448,9 +457,12 @@ def validate(state, git, receipt):
     elif stage in AUTHORS:
         head = receipt["commit"]
         work = prepare_author(state, git, head)
+        test_paths = {p for mod in state.get("impact_map", {}).get("modules", {}).values()
+                      for p in mod.get("test_paths", [])}
         if ((stage == "implementation" or state["flags"].get("bug")) and state.get("path_checks_version") == 1
                 and not state.get("build_commit") and hasattr(git, "changed_files")
-                and not any(not path.startswith(("workspace/", ".volvra/")) for path in work["changed"] or [])):
+                and not any(path not in test_paths and not path.startswith(("workspace/", ".volvra/"))
+                            for path in work["changed"] or [])):
             raise ValueError("首版相对需求基线没有实现差异或无法验证提交关系，请核对实现提交")
         if any(r["executor"] == executor for r in state.get("module_checks", [])):
             raise ValueError("分片检查人不能代改实现")
@@ -459,6 +471,31 @@ def validate(state, git, receipt):
     elif stage == "engineering-review" and any(
             r["executor"] == executor for r in state.get("module_checks", [])):
         raise ValueError("整版工程复验须独立于分片检查")
+
+
+def mapping_review(state, req):
+    """在评审前暴露可能导致整版复验的映射，预测路径不能替代提交差异。"""
+    import case_library
+    modules = state["impact_map"]["modules"]
+    pages = set(state["flags"].get("page_ids", {}))
+    safe_cases, safe_pages, safe_motion = _unaffected(state, set(), [])
+    preview = {
+        "reuse_ceiling": {"cases": len(safe_cases), "pages": len(safe_pages), "motion": len(safe_motion)},
+        "all_pages": sorted(name for name, mod in modules.items()
+                            if len(pages) > 1 and pages <= set(mod.get("pages", []))),
+        "undirected_data": sorted({key for mod in modules.values() for key in mod.get("data", [])}),
+    }
+    try:
+        paths = case_library._change_paths(req, state, None, "test-planning") if req else []
+    except (ValueError, OSError, AttributeError):
+        paths = []
+    if not paths:
+        preview["scope_missing"] = True
+    scripts = {p for asset in state.get("case_assets", {}).values()
+               if not asset.get("restricted") for p in asset.get("scripts", [])}
+    _, _, missing = affected(modules, sorted(set(paths) | scripts))
+    preview["unmapped"] = missing
+    return preview
 
 
 def dispatch(state, action, git, req=None):
@@ -475,7 +512,8 @@ def dispatch(state, action, git, req=None):
     if stage == "test-planning":
         info["mapping_field"] = "impact_map"
     if stage == "test-case-review" and state.get("impact_map"):
-        info.update(impact_sha256=digest(state["impact_map"]), impact_map=state["impact_map"])
+        info.update(impact_sha256=digest(state["impact_map"]), impact_map=state["impact_map"],
+                    mapping_review=mapping_review(state, req))
     if stage == "test-case-review" and state.get("case_change_review"):
         info["asset_review"] = state["case_change_review"]
     if stage in AUTHORS and plan_data:

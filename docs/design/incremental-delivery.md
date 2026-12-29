@@ -25,7 +25,7 @@ python delivery-flow/scripts/flow.py next $rid
 
 ## 2. 复用历史测试设计
 
-在 `context/test-planning.scope.json` 的 `paths` 中填写预计改动的项目相对文件名，再读 `next`。派发测试规划和验证任务时，总控自动从历史需求和本机 Git 公共目录的 `volvra/cases-v6/` 兼容缓存增量导入已评审的用例。只有质量团队在这两个阶段收到 `case_library`，独立评审者先自行列出风险。
+在 `context/test-planning.scope.json` 的 `paths` 中填写预计改动的项目相对文件名，包括准备新建的测试文件，再读 `next`。派发测试规划和验证任务时，总控自动从历史需求和本机 Git 公共目录的 `volvra/cases-v6/` 兼容缓存增量导入已评审的用例。只有质量团队在这两个阶段收到 `case_library`，独立评审者先自行列出风险。
 
 按 `case_library.groups` 中的 `asset_ids` 到 `.volvra/testing/cases/active.json` 查当前定义。根据 `selected` 列出的原因，逐项核对冒烟、直接改动、间接调用、共享数据、红线和既往缺陷。对 `same_steps` 里的用例，先比对入口、环境和预期，再合并相同断言。遇到 `needs-review` 先核实需求、设计、代码、脚本和样本是否仍适用。
 
@@ -38,9 +38,9 @@ python delivery-flow/scripts/flow.py next $rid
   "impact_map": {
     "smoke": ["TC-01"],
     "modules": {
-      "marks": {"paths": ["app/marks/"], "data": ["favorites"], "cases": ["TC-01"]},
-      "gallery": {"paths": ["app/gallery/"], "depends_on": ["marks"], "pages": ["P01"], "cases": ["TC-02"]},
-      "editor": {"paths": ["app/editor/"], "pages": ["P02"], "motion": ["M01"], "cases": ["TC-03"]},
+      "marks": {"paths": ["app/marks/"], "writes": ["favorites"], "cases": ["TC-01"]},
+      "gallery": {"paths": ["app/gallery/"], "test_paths": ["tests/gallery.py"], "depends_on": ["marks"], "reads": ["favorites"], "pages": ["P01"], "cases": ["TC-02"]},
+      "editor": {"paths": ["app/editor/"], "reads": ["favorites"], "pages": ["P02"], "motion": ["M01"], "cases": ["TC-03"]},
       "save": {"paths": ["app/storage/Writer.kt"], "risks": ["write"], "cases": ["TC-04"]}
     }
   },
@@ -50,9 +50,21 @@ python delivery-flow/scripts/flow.py next $rid
 }
 ```
 
-`paths` 只接受精确文件名或以斜杠结尾的目录。`depends_on` 指向被调用方。数据的读写者共用相同 `data` 名称。`risks` 标明模块风险，影响全局时填 `global`。一个页面、动效或用例涉及多个模块时要在各模块列出。缺省映射时完整验证，未映射项不能继承。
+`paths` 只接受精确文件名或以斜杠结尾的目录。`depends_on` 指向被调用方。`risks` 标明模块风险，影响全局时填 `global`。一个页面、动效或用例涉及多个模块时要在各模块列出。缺省映射时完整验证，未映射项不能继承。
+
+**按实际读写关系复验。** `reads` 列出读取的数据，`writes` 列出可写入的数据。改动写入方，要复核同一数据的全部读写方。改动只读方，要复核它和调用它的模块。沿途遇到其他写入，继续查找受影响的读写方。旧字段 `data` 仍按既读又写处理。无法区分时保留 `data`。上例中，只改图库展示不会仅因编辑器也读取收藏就要求重测编辑器。修改收藏写入逻辑则两处都要查。
+
+**核对测试文件的归属。** `test_paths` 可选，逐一列出只用于测试本模块的文件。支持仓库根目录的 `test/`、`tests/`，各层的 `__tests__/`、`src/test/` 和 `src/androidTest/`。例如 `app/src/androidTest/java/gallery/GalleryChecks.java`。每个归属模块必须列出用例。若多个模块共用同一文件，分别登记，并覆盖 `case_assets` 中使用该脚本的所有用例。仅改这些测试时，复核归属模块，不沿其生产依赖扩大范围。若文件同时命中 `paths`，仍按生产依赖传播。共享测试框架、会被产品打包的代码和其他目录的脚本按常规 `paths` 登记。未登记的文件即使位于测试目录也会触发完整复验。
 
 用例评审先完成独立风险清单，再接收 `delivery.impact_map` 和 `delivery.impact_sha256`，核对路径归属、反向依赖和冒烟集。接受后将摘要原样写入评审回执的 `impact_sha256`。绑定已有项目编号、合并或退役用例时，按 `delivery.asset_review` 独立核对受影响的版本和变更，接受后回填 `asset_sha256`。
+
+用例评审时查看 `delivery.mapping_review`。在开发前发现下列问题，可先修订规划并重新评审。不要为了提高复用率删去真实依赖、降低用例优先级或修改已冻结的依赖表。
+
+| 字段 | 如何核对 |
+|---|---|
+| `unmapped`、`scope_missing` | 检查预计变更和可共享脚本有无遗漏。缺少可读的预计路径时，脚本标记 `scope_missing`。 |
+| `undirected_data`、`all_pages` | 核对未区分读写的数据名和关联全部页面的模块。确有全局影响时保留原范围。 |
+| `reuse_ceiling` | 假设没有新增受影响模块，先扣除必测项及关联项，得出用例、页面和动效理论上最多能沿用多少。实际范围还要按 Git 差异和证据确定。 |
 
 评审通过后，可共享的定义写入项目用例库 `.volvra/testing/`。项目方可通过 Git 提交并共享，流程不会自动提交或上传。用 `flow.py cases status` 查看现状，`flow.py cases sync --dry-run` 预览历史导入，`flow.py cases sync` 写入本地变更。指定目标项目和恢复用例库的方法见[项目测试资产](test-assets.md)。
 
@@ -94,7 +106,7 @@ python delivery-flow/scripts/flow.py next $rid
 
 脚本逐轮核对改动，再从各用例的实测构建到当前提交核对 Git 祖先关系和累计差异。重命名同时检查新旧路径，影响范围包括调用方和共享数据的读写方。某轮改动影响了用例，即使后来撤回改动，也不能直接恢复旧结论。无法核实差异、文件未归属、敏感路径或全局组件变更时，完整复查。
 
-冒烟、P0、红线、技术决策、高风险模块、未关闭缺陷及[防回归用例](test-assets.md)须在当前构建实测。关联页面或动效受影响时，一并复查相关用例。用户指定的测试限制继续生效，无法执行时登记未验证。脚本按 `flow/capture.json` 核对设备范围、用例配置及所列脚本、操作计划和素材的内容。取证条件改变或无法核实时，相关用例不能沿用。
+冒烟、P0、红线、技术决策、带性能指标的用例、高风险模块、未关闭缺陷及[防回归用例](test-assets.md)须在当前构建实测。关联页面或动效受影响时，一并复查相关用例。用户指定的测试限制继续生效，无法执行时登记未验证。脚本按 `flow/capture.json` 核对设备范围、用例配置及所列脚本、操作计划和素材的内容。取证条件改变或无法核实时，相关用例不能沿用。
 
 - `fidelity.required_pages` 列出本次必须核对的页面。`page_checks` 可只填写这些页面。其余页面须有同一责任阶段的有效记录，保留实测构建、截图路径和摘要。上轮整体验证未通过时，个别页面用例仍可能符合继承条件。若页面记录缺失或指向更早的执行，独立 UI 人员须核对原件，按实际来源补交页面记录。
 - 按[页面验收约定](page-fidelity.md)，`fidelity.path_checks_version=1` 且页面有操作步骤时，进入目标页后、首次操作前留 `screen`，最后一步完成后留 `after_screen`。QA 的两张图须来自该用例在实测构建上的最后一次执行，不能跨轮拼接。没有操作步骤时只需 `screen`。旧需求沿用原格式。

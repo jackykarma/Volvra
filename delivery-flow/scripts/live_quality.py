@@ -1,5 +1,6 @@
 """验证期间按构建登记发现，提前修复只交候选，不改变正式构建或关单。"""
 import re
+import flow_budget
 from pathlib import Path
 
 from engineering_metrics import specific
@@ -191,6 +192,11 @@ def _qa_update(req, state, data, action, key, row, executor, cycle, now):
     check_worker(state, tasks, cycle, task, executor)
     live = state["quality"].setdefault("live", {})
     if action == "activity":
+        if data.get("status") in ("running", "waiting"):
+            previous = live.get("activity", {}).get(cycle, {}).get(task, [])
+            if (not previous or previous[-1]["status"] not in ("running", "waiting")
+                    or previous[-1]["executor"] != executor):
+                flow_budget.guard(state, now)
         _activity(live, data, cycle, executor, now)
         return
     activity = live.get("activity", {}).get(cycle, {}).get(task)

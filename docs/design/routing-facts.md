@@ -116,11 +116,62 @@ python $flow revise $rid requirements --routing revised.json --revision 0 --reas
 | `migration`、`protocol`、`consistency`、`irreversible` | 迁移、已被依赖的协议、关键一致性风险、不可逆操作 |
 | `fix` | 恢复原承诺，仅用于 Bug。修复涉及的其他变化也要列出 |
 
+## 性能任务的测量条件
+
+首页首次可用原先约定 1.5 秒，用户反映要白屏几秒，又要求缩短到 500 毫秒。先查目标版本和计时起止。恢复原承诺用 `deviation`，将上限改为 500 毫秒用 `change`。同一请求有两项目标时用 `items` 预览，把后续目标记入 `related`。没有改动界面行为时沿用 `ui_scope=reuse`。新增等待状态或改变点击规则时，单独核对设计范围。
+
+两项的 `changes` 都包含 `performance`。总控先核对样本、设备、用户已有决定和计时工具，可在事实文件中增加以下字段。只写脱敏结论。
+
+```json
+{
+  "performance": {
+    "readiness": "blocked",
+    "reason": "验收限真机，当前只有隔离模拟器"
+  }
+}
+```
+
+`ready` 表示可以开始测量，`blocked` 说明已确认的障碍，未核实时用 `unknown`。不填时按 `unknown` 提醒。总控在 `triage` 和 `next` 的 `routing.performance.advice` 看到入口提示。入口记录不授予操作权限，也不裁定是否达标。验证阶段按当前设备、[测试限制](flow-intake.md)和实际记录判断，障碍解除后可在本轮补测。
+
+**在用例评审前固定验收条件。** QA 在 `quality/test-cases.md` 的对应 `### TC-...` 下补一行，继续使用原有追溯和取证字段。不同指标、环境或要单独判定的样本组分开编号。示例中的次数只适用于本例。
+
+```markdown
+- 性能：{"metric":"首屏全部可点","unit":"ms","op":"<=","target":500,"environment":"physical","samples":3}
+```
+
+| 字段 | 验收要求 |
+|---|---|
+| `metric`、`unit` | 指标名称和单位。用例写清起止事件、构建类型、冷热状态、样本和计算方法。若约定 P95，每个读数为按事前方法计算的一组 P95，保留原始样本 |
+| `op`、`target` | 比较符取 `<=`、`<`、`>=` 或 `>`，目标为有限数值。评审者对照原承诺和已确认修改核实目标 |
+| `environment` | `physical` 为 Android 测试真机，`emulator` 为允许用于验收的 Android 模拟器，`host` 为主机命令。设备类型不符或超出授权范围时不得替代 |
+| `samples` | 事先确定的正整数，基准和候选各按此次数测量。同一用例逐个读数验收 |
+
+**测量与回读。** 取证标签中至少有一项要求回读，如 `data`、`api`、`device`。在规划回执的 [`case_assets`](test-assets.md) 中将测量脚本列入对应用例的 `scripts`。用[取证命令](test-evidence.md)的 `--exec` 直接执行项目脚本，如 `--exec python tests/measure.py`。设备用例同时指定 `--package` 或 `--ui-plan`，按项目授权选机。脚本在 `VOLVRA_EVIDENCE_DIR` 写入 `readback.json`，例如以下结构。正式运行由脚本采集实际值和完整提交号。
+
+```json
+{
+  "expected": true,
+  "actual": true,
+  "performance": {
+    "metric": "首屏全部可点",
+    "unit": "ms",
+    "baseline_build": "入口基准提交",
+    "build": "当前提测提交",
+    "baseline": [1020, 1030, 1200],
+    "candidate": [475, 500, 490]
+  }
+}
+```
+
+`expected` 和 `actual` 沿用原回读断言。本例表示目标画面可点击且打开正确内容。脚本需核对两版使用相同的测试环境、计时方法和样本，在日志中保留逐次观测依据。新项目没有旧版时可省去 `baseline_build` 和 `baseline`。独立评审检查计时代码、样本和日志，脚本校验只覆盖执行记录、构建、设备类型和数值，不判断业务起止事件是否选对。
+
+**无法计时或不达标时。** 有一项候选值超限即记失败，重试不能抹掉失败。不能测量、数据缺项或条件不符时保留缺口，无法执行的用例登记 `unverified`，继续无关功能检查。尚未确定量化目标时也可准备功能验证。规划中没有性能用例、沿用旧版结果、手工导入通过或没有当前构建合格实测时，均不能给出放行或有条件放行建议。可以交付明确标注“性能未验证”的功能调试包，按实际证据提交不放行结论。总控不为缺设备反复派修。旧任务未保存 `routing.performance` 时不追补这套格式。
+
 ## 修订与复核
 
 事实变化后，先重读 `next`，在原工作树运行 `flow.py revise <rid> requirements --routing <事实文件> --revision <当前修订号> --reason "<新依据>"`。重新提交完整单项事实。原有关联事项须保留，已另建任务的 `pending` 可以改为 `linked` 并填写编号。
 
-缩小检查范围时，原负责团队要另交排除依据。例如产品独立复核发现资源没有共享调用方，将新记录保存到 `sources/recheck.md`，在 `basis` 增加该来源和结论，并附 `"reassessment": {"revision": 0, "owner": "volvra-product-owner", "source": "sources/recheck.md"}`。修订号须对应本轮。未确认的 Bug 由 `volvra-qa-owner` 复核。尚有打回项或正式缺陷不能靠缩小范围减免，已登记红线不得删除。
+缩小检查范围或取消原有性能目标时，原负责团队要另交排除依据。例如产品独立复核发现资源没有共享调用方，将新记录保存到 `sources/recheck.md`，在 `basis` 增加该来源和结论，并附 `"reassessment": {"revision": 0, "owner": "volvra-product-owner", "source": "sources/recheck.md"}`。修订号须对应本轮。未确认的 Bug 由 `volvra-qa-owner` 复核。尚有打回项或正式缺陷不能靠缩小范围减免，已登记红线不得删除。
 
 改为 `ui_scope=none` 后不再派发体验走查。若旧版仍有体验条件，即使分级不变也要先复核。用 `reassessment` 指向新增的复核依据，在对应的 `basis[].finding` 中逐项写明编号和不再适用的原因。脚本把旧条件和复核依据一起保存在本次修订历史的 `excluded_ux` 中。
 

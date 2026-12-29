@@ -5,7 +5,11 @@ description: 测试用例设计。从 Spec 条款和用户结果出发设计用�
 
 # 测试用例设计
 
+收到 `routing.performance` 时，按 `docs/design/routing-facts.md` 在对应测试用例填写“性能”行，在 `case_assets` 登记测量脚本。对照规格核实起止事件、环境、样本、目标和每次判断方法，覆盖刚好达标和超出阈值的反例。不能计时时单列未验证项，保留已有测试限制，继续设计可独立验证的功能用例。
+
 收到项目库候选时先读 `docs/design/test-assets.md`。本轮 `TC-` 编号按需求分配。新场景补用例，已有行为在 `case_assets` 绑定原 `asset_id` 并更新步骤、预期、脚本及素材。仅操作相似时先核对数据、风险和副作用，不直接合并。按 `impact_map` 维护涉及的模块、路径、调用关系和共享数据。删除或合并须在 `case_changes` 说明依据。禁止手改生成的项目清单。
+
+按 `docs/design/incremental-delivery.md` 核对预计修改和新增的生产、测试文件。在 `impact_map.modules` 逐模块列出 `paths` 和独立测试文件 `test_paths`，标明实际调用方、受影响的用例和页面。核对写入、回滚和后台任务后，用 `reads`、`writes` 区分共享数据的读写方。读写不明时保留双向的 `data`。独立用例评审者先列风险，再看 `delivery.mapping_review`，核实未归属文件、关联全部页面的模块和复用上限。仅在有事实依据时调整范围，保留所有必测项。
 
 收到 `routing` 时用 `entry_clauses` 核对本轮条款。变更单、简版规格和缺陷报告读“验收要点”，完整 PRD 读第 9 节。独立 Bug 按 `docs/design/bug-reproduction.md` 规划三个不同的用例，依次覆盖原始反例、同源变体和相邻行为。原反例覆盖全部复现断言。
 

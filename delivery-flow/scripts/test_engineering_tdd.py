@@ -11,6 +11,7 @@ from unittest.mock import patch
 import engineering_quality as quality
 import engineering_tdd as tdd
 import flow
+from test_flow import isolate_host
 
 HEAD = "1" * 40
 TEST = "test_keeping_recently_deleted"
@@ -35,6 +36,7 @@ class TddTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.req = Path(tmp.name).resolve()
+        isolate_host(self, self.req)
         self.state = {"revision": 0, "stage": "implementation", "engineering": quality.initial(),
                       "requirement_id": "REQ-20261225-retention-001", "status": "running"}
         self.eng = self.state["engineering"]
@@ -101,6 +103,14 @@ class TddTests(unittest.TestCase):
         runs = workflow.load_state(rid)["engineering"]["tdd_runs"]
         self.assertEqual([(r["number"], r["exit_code"]) for r in runs], [(1, 1)])
         self.assertIn("AssertionError", tdd._read(workflow.req_dir(rid), runs[0]))
+
+    def test_low_memory_does_not_start_tdd_or_block_log_recovery(self):
+        workflow, rid = self.workflow()
+        with patch("capture_pool._memory_mib", return_value=(8192, 0)), patch.object(tdd, "_execute") as run:
+            with self.assertRaisesRegex(ValueError, "内存"):
+                tdd.capture(workflow, rid, "baseline", TEST, ["runner"])
+            run.assert_not_called()
+            self.assertIsNone(tdd.recover(workflow, rid)["recovered"])
 
     def test_abort_during_tdd_cannot_be_overwritten_by_late_result(self):
         workflow, rid = self.workflow()

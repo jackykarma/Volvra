@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 import case_resources as resources
 import qa_evidence
+from test_flow import isolate_host
 
 
 class ResourceTest(unittest.TestCase):
@@ -76,6 +77,7 @@ class ScriptTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         root = Path(folder.name).resolve()
         self.req = root / "workspace/REQ-1"
+        isolate_host(self, self.req)
         plan = self.req / qa_evidence.PLAN
         plan.parent.mkdir(parents=True)
         plan.write_text("### TC-1 回读\n- 追溯：1.1.1\n- 取证：data\n", encoding="utf-8")

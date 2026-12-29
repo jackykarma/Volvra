@@ -2,6 +2,7 @@
 from copy import deepcopy
 import json
 
+import case_catalog
 import change_scope as scope
 import motion_checks
 import page_fidelity as fidelity
@@ -45,6 +46,84 @@ class ScopeTest(FlowCase):
         self.assertEqual(result["pages"], ["P01"])
         self.assertEqual(result["motion"], ["M01"])
 
+    def test_gallery_readers_do_not_propagate_unrelated_writes_or_test_edits(self):
+        test = "app/src/androidTest/java/gallery/GalleryChecks.java"
+        modules = {
+            "timeline": {"paths": ["Timeline.java"], "reads": ["scope"], "cases": ["TC-01"]},
+            "home": {"paths": ["DeviceGallery.java"], "depends_on": ["timeline"],
+                     "reads": ["scope"], "test_paths": [test], "cases": ["TC-02"]},
+            "search": {"paths": ["SearchPage.java"], "reads": ["scope"], "cases": ["TC-03"]},
+            "index": {"paths": ["Index.java"], "writes": ["scope"], "cases": ["TC-04"]},
+        }
+        scope.plan(self.s, {"impact_map": {"smoke": ["TC-01"], "modules": modules}})
+        self.s["flags"]["red_line_checks"] = True
+        diff = Diff("Timeline.java", "DeviceGallery.java", test)
+        work = scope.prepare_author(self.s, diff, C2)
+        self.assertEqual(work["checks"], ["home", "timeline"])
+        self.assertEqual(self.s["delta"]["cases"], ["TC-03", "TC-04"])
+        self.assertEqual(self.s["delta"]["full_reasons"], [])
+        self.assertEqual(scope.module_work(self.s, Diff("Index.java"), C2)["checks"], sorted(modules))
+        for path in ("app/src/androidTest/java/gallery/OtherChecks.java", "NewPage.java"):
+            mixed = Diff(test, path)
+            self.assertIn("@unmapped", scope.module_work(self.s, mixed, C2)["checks"])
+            self.assertEqual(scope.calculate(self.s, mixed, C1, C2)["cases"], [])
+        # 改测试不会污染其他模块的检查，但同时改生产逻辑时仍按依赖传播。
+        modules["index"]["test_paths"] = [test]
+        self.assertEqual(scope.affected(modules, [test])[1], {"home", "index"})
+        self.assertTrue(scope._still_valid(modules, "search", [test]))
+        self.assertFalse(scope._still_valid(modules, "search", [test, "Index.java"]))
+        modules["timeline"]["paths"].append("app/src/")
+        self.assertIn("timeline", scope.affected(modules, [test])[1])
+
+    def test_writes_reach_transitive_readers_competing_writers_and_legacy_data(self):
+        modules = {
+            "save": {"paths": ["save"], "writes": ["rows"]},
+            "merge": {"paths": ["merge"], "writes": ["rows"]},
+            "index": {"paths": ["index"], "reads": ["rows"], "writes": ["days"]},
+            "legacy": {"paths": ["legacy"], "data": ["days"]},
+            "ui": {"paths": ["ui"], "reads": ["days"]},
+            "viewer": {"paths": ["viewer"], "depends_on": ["ui"]},
+        }
+        self.assertEqual(scope.affected(modules, ["save"])[1], set(modules))
+        self.assertEqual(scope.affected(modules, ["ui"])[1], {"ui", "viewer"})
+        self.assertEqual(scope.affected(modules, [], roots=["legacy"])[1], {"legacy", "index", "ui", "viewer"})
+
+    def test_test_path_guard_and_review_preview(self):
+        test = "tests/gallery.py"
+        mapping = deepcopy(MAP)
+        for field, invalid in (("test_paths", ["src/main/java/Foo.java"]), ("test_paths", ["tests/"]),
+                               ("test_paths", ["tests/../app.py"]), ("reads", ["scope", "scope"]),
+                               ("writes", "marks")):
+            with self.subTest(field=field, value=invalid), self.assertRaises(ValueError):
+                scope.plan(self.s, {"impact_map": {"smoke": ["TC-01"], "modules": {
+                    "home": {"paths": ["home"], "cases": ["TC-01"], field: invalid}}}})
+        mapping["modules"]["gallery"]["test_paths"] = [test]
+        scope.plan(self.s, {"impact_map": mapping})
+        with self.assertRaisesRegex(ValueError, "TC-03"):
+            case_catalog.plan(self.root, self.s, {"case_assets": {"TC-03": {"scripts": [test]}}})
+        self.s.update(stage="test-case-review", case_assets={"TC-02": {"scripts": [test, "tests/new.py"]}})
+        self.write("context/test-planning.scope.json", json.dumps({"paths": ["src/star/view", "New.java"]}))
+        action = {}
+        scope.dispatch(self.s, action, self.git, self.req)
+        review = action["delivery"]["mapping_review"]
+        self.assertEqual(review["unmapped"], ["New.java", "tests/new.py"])
+        self.assertEqual(review["undirected_data"], ["favorites"])
+        self.assertEqual(review["reuse_ceiling"], {"cases": 3, "pages": 1, "motion": 1})
+        self.assertEqual(action["delivery"]["impact_sha256"], scope.digest(mapping))
+        self.s.update(stage="implementation", path_checks_version=1, build_commit=None)
+        with self.assertRaisesRegex(ValueError, "没有实现差异"):
+            scope.validate(self.s, Diff(test), {"verdict": "pass", "commit": C2})
+
+    def test_mapping_review_reports_unavoidable_full_retest_before_implementation(self):
+        self.s["flags"]["page_ids"]["P02"] = "4.1.2"
+        self.s["impact_map"]["modules"]["editor"].update(pages=["P01", "P02"], risks=["privacy"])
+        for c in self.cases:
+            c["priority"] = "P0"
+        preview = scope.mapping_review(self.s, self.req)
+        self.assertTrue(preview["scope_missing"])
+        self.assertEqual(preview["all_pages"], ["editor"])
+        self.assertEqual(preview["reuse_ceiling"], {"cases": 0, "pages": 0, "motion": 0})
+
     def test_local_fix_on_58_pages_vs_global_theme(self):
         pages = {f"P{i:02}": f"4.1.{i}" for i in range(1, 59)}
         cases = [{"id": f"TC-{i:02}", "page_id": f"P{i:02}", "priority": "P1"} for i in range(1, 59)]
@@ -85,7 +164,8 @@ class ScopeTest(FlowCase):
         scope.validate(self.s, self.git, {"verdict": "pass", "impact_sha256": scope.digest(MAP)})
 
     def test_no_reuse_for_risk_smoke_current_findings_or_defects(self):
-        for extra in ({"priority": "P0"}, {"red_lines": ["R01"]}, {"decisions": ["TD-01"]}):
+        for extra in ({"priority": "P0"}, {"red_lines": ["R01"]}, {"decisions": ["TD-01"]},
+                      {"performance": "first-content"}):
             self.cases[-1].update(extra)
             self.assertFalse(scope.calculate(self.s, Diff("src/star/Icon.kt"), C1, C2)["cases"])
             for key in extra:

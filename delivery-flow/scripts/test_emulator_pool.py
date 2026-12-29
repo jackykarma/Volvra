@@ -1,5 +1,6 @@
 """只在临时目录用 ADB 替身验证，不接触宿主机的设备或快照。"""
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
+import unittest
 from io import StringIO
 from unittest.mock import patch
 
@@ -12,6 +13,21 @@ from test_flow import FlowCase, flow
 A, B = "emulator-5554", "emulator-5556"
 
 
+class HostMemoryTest(unittest.TestCase):
+    def test_windows_memory_fields_distinguish_physical_and_commit_headroom(self):
+        def sample(ptr):
+            data = ptr._obj
+            self.assertEqual(data[0], 64)
+            data[2], data[4] = 2561 << 20, 3 << 20
+            return 1
+
+        with patch("ctypes.windll", create=True) as windows, patch.object(pool.sys, "platform", "win32"):
+            windows.kernel32.GlobalMemoryStatusEx.side_effect = sample
+            self.assertEqual(pool._memory_mib(), (2561, 3))
+            windows.kernel32.GlobalMemoryStatusEx.side_effect = OSError()
+            self.assertEqual(pool._memory_mib(), (None, None))
+
+
 class EmulatorPoolTest(FlowCase):
     def setUp(self):
         super().setUp()
@@ -21,7 +37,7 @@ class EmulatorPoolTest(FlowCase):
         self.names = {A: "Dedicated", B: "Other"}
         self.ops = []
         for mock in (patch.object(pool.tempfile, "gettempdir", return_value=str(self.root)),
-                     patch.object(pool, "budget", return_value={"workers": 4}),
+                     patch.object(pool, "budget", return_value={"workers": 4, "host_workers": 4}),
                      patch.object(emu, "REGISTRY", self.root / "registry.json"),
                      patch("project_tools.find_external", return_value="fake"),
                      patch.object(android_ui, "_adb", self.adb)):
@@ -50,6 +66,34 @@ class EmulatorPoolTest(FlowCase):
 
     def change(self, action, **options):
         return emu.update(self.file, action, A, "Dedicated", **options)
+
+    def test_preflight_reads_no_device_and_reserves_no_avd(self):
+        args = ["preflight", "--resources", str(self.file), "--android", A, "--avd", "Dedicated"]
+        with patch.object(android_ui, "_adb") as adb, patch.object(pool, "_memory_mib") as memory:
+            memory.return_value = (8192, 5119)
+            with redirect_stderr(StringIO()) as error:
+                self.assertEqual(emu.main(args), 1)
+            self.assertIn("5119 MiB", error.getvalue())
+            with redirect_stdout(StringIO()) as result:
+                self.assertEqual(emu.main(args + ["--memory-mib", "3072"]), 0)
+            self.assertIn('"required_mib": 4096', result.getvalue())
+            memory.return_value = (None, None)
+            with self.assertRaisesRegex(ValueError, "无法读取"):
+                emu.preflight(self.file, A, "Dedicated", 4096)
+            self.assertFalse(emu.REGISTRY.exists())
+            adb.assert_not_called()
+
+    def test_preflight_obeys_scope_limit_and_hold(self):
+        self.change("bind", purpose="重启前登记")
+        with patch.object(pool, "_memory_mib", return_value=(5120, None)):
+            self.assertTrue(emu.preflight(self.file, A, "Dedicated", 4096)["registered"])
+            with self.assertRaisesRegex(ValueError, "白名单"):
+                emu.preflight(self.file, "emulator-5558", "Third", 4096)
+            with self.assertRaisesRegex(ValueError, "名额"):
+                emu.preflight(self.file, B, "Other", 4096)
+            self.change("hold", reason="保留旧库")
+            with self.assertRaisesRegex(ValueError, "现场"):
+                emu.preflight(self.file, A, "Dedicated", 4096)
 
     def test_second_device_needs_isolation_and_whitelist(self):
         with self.worker(A):

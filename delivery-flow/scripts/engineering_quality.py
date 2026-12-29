@@ -1,6 +1,6 @@
 """工程阶段的派发、评审、返工与提测准入。只更新通过所有门禁后才保存的候选状态。"""
 import re
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 
 import capture_pool
 import engineering_evidence as evidence
@@ -38,6 +38,8 @@ def dispatch(action, state, cfg):
     eng = state["engineering"]
     info = {"guide": GUIDE, "round": eng["round"]}
     action["engineering"] = info
+    if stage in (*AUTHORS, "build-check"):
+        info["resources"] = capture_pool.capacity()
     if stage == "tech-design":
         action["skills"].extend(cfg["engineering_skills"])
         info.update(require_executor=True, required_checks=evidence.REQUIRED, optional_checks=evidence.OPTIONAL)
@@ -233,17 +235,18 @@ def check_current(state, git):
 
 
 @contextmanager
-def execution(workflow, rid, task):
+def execution(workflow, rid, task, *, recover=False):
     """同一工作区的 TDD 串行。独立副本按检查项互斥，写锁仅用于预留和合并。"""
     workflow.check_id(rid)
     req = workflow.req_dir(rid)
     lease = local(req, f"flow/leases/engineering-{task}.lock")
     writer = local(req, "flow/.writer.lock")
     try:
-        with capture_pool.lock(lease):
+        admission = nullcontext() if recover else capture_pool.host_worker(capture_pool.capacity())
+        with capture_pool.lock(lease), admission:
             yield writer
     except capture_pool.Busy as exc:
-        raise ValueError(f"工程任务 {task} 执行中或状态正在更新，请先核对本轮记录") from exc
+        raise ValueError(f"工程任务 {task} 暂不可用，请先核对执行中的任务和本轮记录。{exc}") from exc
 
 
 def current_execution(workflow, rid, state):

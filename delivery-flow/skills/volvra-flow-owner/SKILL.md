@@ -29,7 +29,20 @@ description: 在主会话处理一句话、问题报告、需求材料或已有�
 
 有界面先读[页面验收](../../../docs/design/page-fidelity.md)。`ui_scope=design` 补原型和 UX/UI。`reuse` 需有可核对的旧版依据，由总控协调产品补 `product-intent.json`、体验补 `experience/page-contracts.json` 与参考图，Bug 同样适用。保留当版实测、盲测和还原走查。`none` 不做界面工作。新交互、布局或关键状态变化走设计。修复中出现新产品决定时单列需求。体验盲测结束后才给对照材料。调试包注明缺口，不能据此报整体验收通过。
 
+### 性能问题先核对测量条件
+
+性能目标在 `changes` 中列 `performance`，按[分流事实](../../../docs/design/routing-facts.md)核对 `routing.performance`，在安排原型和工程之前告知能测什么。区分恢复原有时限和提高目标值。界面行为不变且有依据时用 `reuse`。交工程先测基线，让 QA 固定指标、样本、设备和完成条件。目标环境不可用时尽早交付可核验的功能结果和确切缺口，不能用主机计数、占位画面或其他设备代替实测。保留原放行门禁。
+
+### 派发预算与中断
+
+每次派发前读 `next`。新单默认累计 90 分钟或返工 4 次先检查进度。用户另有明确时间预算时，首次 `prepare` 或直接 `start` 用 `--budget-minutes`。发现 `action=checkpoint` 时停止派发，包括并行修复。先向用户交代已用时间、已交付版本、目标实测、返工原因与剩余风险。按[检查点规则](../../../docs/design/paused-work.md)记录核实依据和下一步。`budget.needs_user` 为真时只能依据用户的新决定续办。重读状态、心跳和切换模式不能追加预算。
+
+长任务连续 15 分钟没有回执时，先查进程和新产物，确认有进展才用 `heartbeat`。禁止定时空报。30 分钟无更新时先核实原执行者，不能仅凭超时重派。已确认运行中断就用 `pause --interrupted` 记录，收齐在途结果，核对构建、设备和原件后再 `resume --decision`。保留已完成项，避免重放有副作用的操作。
+
 ## 增量交付与调度
+
+- 规划时列出预计改动的生产代码和测试文件。明确只读和写入的共享数据分别写入 `reads`、`writes`，独立测试文件写入 `test_paths`。用例评审检查 `delivery.mapping_review`，对未归属文件、整页覆盖和复用上限为零逐一核对依据。保留真实的高风险关联。
+- 先读 `engineering.resources` 或 `delivery.capture`。本机余量不足时先交回已有结果，禁止增加设备和并行构建。启动已有隔离模拟器前按[测试取证](../../../docs/design/test-evidence.md)运行 `emulator_pool.py preflight`。未经过脚本分配的重任务先查 `capacity`，不要绕开名额另开工作树执行。
 
 收到 `delivery_version=6` 时先读 [增量交付](../../../docs/design/incremental-delivery.md)。按 `delivery.level`、实际模块和保护决策安排工作。产品只列本次受影响的页面和下游路径。工程逐片运行测试，第一次可运行就走核心路径。提交每片后重读 `next`，有 `delivery.pending_checks` 时立即派隔离工程评审者提交 `module-check`，作者接着做无关模块。正式交接前复核最新派发。
 

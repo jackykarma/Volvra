@@ -6,6 +6,8 @@
 
 ## 开发前登记用例
 
+性能用例先按[性能取证](routing-facts.md#性能任务的测量条件)登记目标和测量脚本，实测须直接运行这些脚本。
+
 收到 `design_guards` 时按[技术方案与红线门禁](design-guards.md)补充适用的红线和验证决策。准出时，P0 用例与必验决定需要当前构建的通过证据。归档中断时，恢复命令会检查已写完的回读文件，发现不一致时保留失败判定。
 
 质量团队在 `test-planning` 阶段编写 `quality/test-cases.md`。编号在需求内唯一。启用[入口分流](entry-materials.md)时按 `next.entry_clauses` 追溯。完整 PRD 取第 9 节，简版 PRD、`change.md` 和 `bug.md` 取“验收要点”。未启用分流的旧需求仍取 PRD 第 9 节。用例与条款可多对多关联。不同设备或环境要分别判定时分配不同编号。下例只展示一条保护用户原件的用例，假设 `TD-001` 是对应的保护决策。收到 `quality` 时还要在文件中写错误实现对照表，按[用例评审与缺陷追踪](quality-gates.md)完成独立评审、登记问题和复验。
@@ -85,7 +87,7 @@ python delivery-flow/scripts/qa_evidence.py --package org.example.demo --record 
 ```
 
 - `devices` 默认 `auto`，从空闲设备中优先选可用真机。还可指定 `emulator`、`physical` 或 `none`。非标准序列号的模拟器应列入白名单。仅限真机的用例不能退回模拟器。自动选机和试采都使用上述限制，正式取证由 `flow.py evidence` 自动读取配置。
-- `resources.workers` 给出本次可同时执行的任务上限。脚本按 CPU、可用内存和磁盘余量估算，未知内存时只排一项。配置中的 `workers` 只限制上限。总控按空闲设备和独立数据环境分批派发，先复用已有环境，避免重复初始化。只有一台设备时，将相同样本、安装方式和系统设置的任务排在一起。
+- `resources.workers` 给出本次可同时执行的取证任务上限。脚本按 CPU、内存和磁盘余量估算，配置中的 `workers` 只会收紧上限。总控按空闲设备和独立数据环境分批派发，先复用已有环境。只有一台设备时，将相同样本、安装方式和系统设置的任务排在一起。
 - `resources.issues` 按用例列出缺件、素材编号冲突、视频时长不足、Python 语法错误或无效 UI 步骤。`unchecked` 是未登记依赖的用例。脚本不执行项目命令，非 Python 脚本只查文件。批量运行前修正问题，复核控件树和素材内容。命令取证时会再查一次已登记的依赖。
 - 同一用例、设备或非空 `lane` 内的命令互斥。多个设备共用账号或数据库时，填写相同的 `lane`。本地命令未声明隔离时串行。设备或数据环境占用时仅重排尚未开始的任务。采集期间其他执行者可登记发现。脚本在建立执行目录和合并归档时锁定需求，重新核对构建、轮次、计划及授权，保留并发写入的其他结果。
 - 失败或未验证时查看 `recovery.kind` 和 `action`。先处理脚本、样本、环境或证据缺口，再复核该用例。非零退出码不直接归因为产品缺陷。原件和失败历史须保留，发生过写入的操作不能盲目重复。只在确认操作中断后使用 `evidence-report --recover`，在办用例不会被当成中断。
@@ -98,6 +100,14 @@ python delivery-flow/scripts/qa_evidence.py --package org.example.demo --record 
 2. 重读 `next`。试跑通过且取证条件仍一致时，同组其他用例才可一起派发。若单条用例已停测或中断后封存为未验证，先看 `pilots` 是否改派了同组其他编号，不自动重放原操作。若有共用环境、脚本、样本或原件问题，按 `blocked` 的原因和解除条件处理，先做其他组。保留断言失败，按[实时缺陷流程](quality-delivery.md)暂停受影响的路径。试跑结果只代表该用例。
 3. 同一用例由设备、UI、接口专项中首个适用的执行者采集，其他专项按 `shared_capture` 独立核对这次原件。无匹配专项时由 QA 安排执行者。各专项保留完整验收范围，不为同一用例重复触发写入。
 
+### 宿主内存和并发
+
+用 `python delivery-flow/scripts/emulator_pool.py capacity` 查询当前余量。Windows 取可用物理内存 `available_mib` 和可提交内存 `commit_available_mib` 中的较小值。其他系统按可用物理内存估算。工程检查、TDD、命令取证和试采共用同一用户的 `host_workers` 名额，跨需求和工作树生效。系统预留 1024 MiB，剩余每 1024 MiB 可派一项，最多 32 项。读不到余量时只派一项。
+
+已知余量低于 2048 MiB 时，`host_workers` 为 0。看 `next` 返回的 `engineering.resources.resource_issue` 或 `delivery.capture.issues.host`。此时不启动新命令，不增加失败次数，也不终止已在执行的任务。仍可核对现场、补登记 TDD 日志或归档原件。待余量恢复后重查 `next`，只重排尚未开始的工作。
+
+名额约束的是 Volvra 派发的任务数，不能限制一条命令内部的并发或用户自行运行的脚本。计划构建前先查实际内存需求，必要时在原计划中约定单工作进程参数。不要绕开调度器另开并行构建。
+
 ### 专用模拟器和现场保留
 
 工程、QA 和各工作树共用已经授权的隔离设备。同一用户的模拟器取证默认最多占用一台。设备在用就排队，先做不依赖设备的检查。确需同时保留两套互斥状态时，在 `serials` 列出两台模拟器，设置 `emulator_limit` 为 2，用 `parallel_reason` 说明隔离原因。并发预算和用户授权仍生效。增大 `workers` 不会增加模拟器名额。同一用户下相同的显式 `lane` 跨工作树互斥。
@@ -108,6 +118,15 @@ python delivery-flow/scripts/qa_evidence.py --package org.example.demo --record 
 $pool = "delivery-flow/scripts/emulator_pool.py"
 $target = @("--resources", $resources, "--android", "emulator-5554", "--avd", "GalleryTest")
 python $pool list
+python $pool preflight @target --memory-mib 4096
+if ($LASTEXITCODE -ne 0) { throw "启动条件未满足" }
+```
+
+只在没有可复用设备、需要启动已有隔离 AVD 时执行 `preflight`。按实际预计新增的宿主内存填写 `--memory-mib`，默认 4096 MiB。预检还要留出 1024 MiB 系统余量，并核对白名单、归属、现场保留和本需求的名额。余量未知或不足时先复用现有环境，或核实资源后再安排。预检只读本机数据，不连接 ADB、不占用设备，也不启动模拟器。结果只反映当时条件。由一名执行者核实授权、实际占用和 AVD 名称后启动，避免多个工作树同时启动。
+
+系统就绪后按原授权选机，尚未登记时再绑定。
+
+```powershell
 python $pool bind @target --purpose "验证首次授权和旧版升级"
 ```
 
@@ -125,7 +144,7 @@ python $pool release @target --idle
 
 ### 自动选机和试采
 
-安装前运行 `python delivery-flow/scripts/android_ui.py --select --resources $resources`。无资源文件时省略 `--resources`。选机只反映当时的空闲情况，执行时还要重新获取设备。命令只检查本机 ADB 已连接、已授权且启动完成的设备，优先返回真机，其次返回模拟器。输出的 `serial` 只用于本机指定设备，`kind` 为 `physical` 或 `emulator`。未找到设备时先启动已有的隔离测试模拟器，等系统就绪后再选机。仍无可用设备时先做其他检查，记录受影响的用例。
+安装前运行 `python delivery-flow/scripts/android_ui.py --select --resources $resources`。无资源文件时省略 `--resources`。选机只反映当时的空闲情况，执行时还要重新获取设备。命令只检查本机 ADB 已连接、已授权且启动完成的设备，优先返回真机，其次返回模拟器。输出的 `serial` 只用于本机指定设备，`kind` 为 `physical` 或 `emulator`。未找到设备时按上节预检已有的隔离模拟器，确认可以启动后再安排。仍无可用设备时先做其他检查，记录受影响的用例。
 
 由执行者核实设备属于本次测试范围。已有指定设备、多个候选中只有部分符合要求，或已在某台设备准备样本时，使用 `--android <序列号>` 固定目标。脚本不会替指定设备改选其他设备。测试开始后即使失败、断开或前台应用变化，也不换机重跑。模拟器证据标记为降级，涉及真机专属行为的结论留待补测。
 

@@ -191,7 +191,8 @@ def review_scope(state, git):
                 and not state["flags"].get("red_line_checks") and not state.get("engineering", {}).get("concurrency")):
             return {"mode": "fix", "base": previous, "build": build, "changed": paths,
                     "direct": sorted(direct), "indirect": sorted(touched - direct),
-                    "affected_paths": sorted({path for name in touched for path in modules[name]["paths"]})}
+                    "affected_paths": sorted({path for name in touched for key in ("paths", "test_paths")
+                                              for path in modules[name].get(key, [])})}
         reason = "存在高风险或全局影响，或无法核实全部修复路径"
     base = state.get("delivery_base")
     return {"mode": "full", "base": base, "build": build, "changed": paths_since(base), "reason": reason}

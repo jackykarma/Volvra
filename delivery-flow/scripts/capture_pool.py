@@ -58,32 +58,81 @@ def device_lock(serial):
 
 
 def _memory_mib():
+    """返回可用物理内存和 Windows 可提交余量，未知值与耗尽的 0 分开。"""
     try:
         if sys.platform == "win32":
             import ctypes
+            # MEMORYSTATUSEX 首两个 DWORD 共占 8 字节，后续为七个 DWORDLONG。
             data = (ctypes.c_ulonglong * 8)()
             data[0] = ctypes.sizeof(data)
             if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(data)):
-                return data[2] >> 20
+                return data[2] >> 20, data[4] >> 20
         elif Path("/proc/meminfo").is_file():
             for line in Path("/proc/meminfo").read_text().splitlines():
                 if line.startswith("MemAvailable:"):
-                    return int(line.split()[1]) >> 10
+                    return int(line.split()[1]) >> 10, None
         else:
-            return os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") >> 20
-    except (AttributeError, OSError, ValueError):
+            pages, size = os.sysconf("SC_AVPHYS_PAGES"), os.sysconf("SC_PAGE_SIZE")
+            if pages >= 0 and size > 0:
+                return pages * size >> 20, None
+    except (AttributeError, IndexError, OSError, ValueError):
         pass
-    return None
+    return None, None
+
+
+RESERVE_MIB = 1024
+
+
+def capacity():
+    available, commit = _memory_mib()
+    free = min((m for m in (available, commit) if m is not None), default=None)
+    # 物理内存尚有余量时，Windows 也可能已无法为 JVM 或模拟器提交内存。
+    slots = 1 if free is None else min(32, max(0, (free - RESERVE_MIB) // 1024))
+    out = {"available_mib": available, "commit_available_mib": commit,
+           "headroom_mib": free, "host_workers": slots}
+    if not slots:
+        out["resource_issue"] = f"宿主可用内存余量 {free} MiB，低于 2048 MiB。暂停新任务，待资源恢复后重试"
+    return out
+
+
+@contextmanager
+def host_worker(limits):
+    """同一用户的工程与取证共用名额。只锁定分配过程，进程退出时名额自动释放。"""
+    import emulator_pool
+    slots = limits["host_workers"]
+    if not slots:
+        raise Busy(limits["resource_issue"])
+    folder = emulator_pool.REGISTRY.parent / "locks"
+    with ExitStack() as worker:
+        with lock(folder / "admission.lock", wait=5):
+            # 余量缩小时仍需计入原来占用高编号的任务。
+            active = 0
+            for path in folder.glob("host-*.lock"):
+                try:
+                    with lock(path):
+                        pass
+                except Busy:
+                    active += 1
+            if active >= slots:
+                raise Busy(f"本机已有 {active} 项工程或取证任务，当前上限 {slots}，请等待空闲名额后重试")
+            for n in range(slots):
+                try:
+                    worker.enter_context(lock(folder / f"host-{n}.lock"))
+                    break
+                except Busy:
+                    continue
+            else:
+                raise Busy("宿主任务名额已满，请稍后重试")
+        yield
 
 
 def budget(root, config):
     cpus = os.cpu_count() or 1
-    memory = _memory_mib()
+    limits = capacity()
     disk = shutil.disk_usage(root).free >> 20
-    # 已运行的测试环境，不负责新建或清理模拟器。未知内存时仅派发一项。
     workers = min(config.get("workers", 4), max(cpus // 2, 1),
-                  max(1, (memory or 0) // 1024), max(1, disk // 3072))
-    return {"cpu": cpus, "available_mib": memory, "disk_mib": disk, "workers": workers}
+                  limits["host_workers"], max(1, disk // 3072))
+    return {**limits, "cpu": cpus, "disk_mib": disk, "workers": workers}
 
 
 def load(path):
@@ -220,6 +269,9 @@ def schedule(req, state, action, results):
         return
     root = req.parents[1]
     out.update(budget(root, config), emulator_limit=config.get("emulator_limit", 1))
+    if not out["workers"]:
+        out["issues"]["host"] = out["resource_issue"]
+        return
     cases = {c["id"]: c for c in state["evidence"]["plan"]["cases"]}
     items = config.get("cases", {})
     paused = set(action["quality"].get("live", {}).get("paused_cases", []))
@@ -347,7 +399,7 @@ def probe(root, resources, config, device):
         with workers(root, resources.parent.parent, config, "", {"device": device}):
             yield
     else:
-        with ExitStack() as stack:
+        with host_worker(capacity()), ExitStack() as stack:
             _reserve_device(stack, root, None, device, config)
             yield
 
@@ -357,8 +409,9 @@ def workers(root, req, config, case, options):
     """同一设备、同一个数据环境串行。没有明确隔离的本地命令共用一个环境。"""
     locks = req / "flow" / "leases"
     item = config.get("cases", {}).get(case, {})
-    with ExitStack() as stack:
-        for n in range(budget(root, config)["workers"]):
+    limits = budget(root, config)
+    with host_worker(limits), ExitStack() as stack:
+        for n in range(limits["workers"]):
             try:
                 stack.enter_context(lock(locks / f"worker-{n}.lock"))
                 break

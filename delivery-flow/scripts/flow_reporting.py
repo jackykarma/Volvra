@@ -225,6 +225,10 @@ def _next(state, action, recovery, runnable, running):
         return owner, False, "归档调查结论，无需交付改动"
     if kind == "aborted":
         return owner, False, "需求已终止，停止执行"
+    if kind == "checkpoint":
+        if action["budget"]["needs_user"]:
+            return "human", True, "决定是否追加预算，或保留当前结果并停止派发"
+        return owner, False, "核实在途进程、已完成证据和剩余风险，记录检查点后再派发"
     if action.get("knowledge_alert"):
         return owner, human, "核对知识变更对本次交付的影响"
     if action.get("cancel_support"):
@@ -244,7 +248,8 @@ def _next(state, action, recovery, runnable, running):
     if running:
         return owner, False, "等专项结果提交后复核缺口"
     if kind == "paused":
-        return owner, False, {"loop": "核对返工原因和新证据，满足恢复条件后再继续",
+        return owner, False, {"interrupted": "核对设备和已归档原件，按原阶段续跑未完成项",
+                              "loop": "核对返工原因和新证据，满足恢复条件后再继续",
                               "gate": "补正最近一次门禁错误后恢复",
                               "format": "核对回执格式和枚举后恢复",
                               "dependency": "核对受阻依赖，确认可以独立修复的范围"}.get(
@@ -311,6 +316,9 @@ def _runtime(state, action, coverage, now):
     tasks = qa.get("tasks", {}) if state["stage"] == "verification" else {}
     live = state.get("quality", {}).get("live", {})
     activities = live.get("activity", {}).get(qa.get("round"), {})
+    if action.get("action") == "checkpoint" and state["stage"] == "verification":
+        activities = live.get("activity", {}).get(live_quality.round_id(state), {})
+        tasks = {name: {"status": events[-1]["status"]} for name, events in activities.items() if events}
     entries, recover = {}, []
     for key, task in tasks.items():
         if task["status"] == "skipped":
@@ -346,10 +354,12 @@ def _runtime(state, action, coverage, now):
             if key not in state["quality"]["defects"] or row["status"] in ("working", "candidate")]
     counts = Counter(item["status"] for item in rows if item["status"] not in ("dismissed", "integrated", "replaced"))
     eta = None
+    measured = coverage["cases"] - coverage.get("unverified", 0)
     if (state["stage"] == "verification" and state["status"] == "running" and coverage["current"]
-            and coverage["missing"] is not None and coverage["cases"] and not coverage["unreadable"]
+            and action.get("action") != "checkpoint"
+            and coverage["missing"] is not None and measured and not coverage["unreadable"]
             and start["stage"] in ("build-check", "implementation", "fix") and elapsed > 0):
-        eta = round(elapsed * coverage["missing"] / coverage["cases"])
+        eta = round(elapsed * coverage["missing"] / measured)
     return {"elapsed_seconds": seconds(history[0]["at"]), "stage_seconds": elapsed,
             "remaining_capture_seconds": eta, "tasks": entries, "rework": dict(retries),
             "live_findings": dict(counts), "unreported": len(qa.get("live", {}).get("missing", [])),
@@ -396,6 +406,8 @@ def progress(req, state, action, head, stages, *, snapshot=None):
             owner, step = "volvra-flow-owner", "先派发隔离修复，质量团队继续未受影响的验证"
     return {
         **({"runtime": runtime} if runtime else {}),
+        **({"budget": {k: v for k, v in action["budget"].items() if k != "token"}}
+           if "budget" in action else {}),
         "requirement_id": state["requirement_id"], "revision": state.get("revision", 0),
         "requirement_title": requirement_name.prd_title(req, entry_spec.path(state)),
         **({"routing": action["routing"], "original_commit": state["routing"].get("baseline_commit"),
@@ -424,13 +436,23 @@ def progress_markdown(progress):
     stage = STAGES.get(p["stage"], p["stage"])
     status = {"preparing": "准备中", "running": "执行中", "paused": "已暂停", "awaiting-decision": "待负责人决定",
               "aborted": "已终止", "no-change": "调查结束"}.get(p["status"], p["status"])
+    budget = p.get("budget", {})
+    if budget.get("reasons"):
+        status = "活动待核实，停止新派发" if "inactive" in budget["reasons"] else "预算已到，停止新派发"
     lines = [
         f"# 交付进度 · {p['requirement_id']}", "",
         *([f"需求标题　{p['requirement_title']}", ""] if p.get("requirement_title") else []),
         f"R{p['revision']} · {stage} · {status}。{'需要用户答复' if p['needs_user'] else '当前无需用户答复'}。",
         f"下一步由{owner}{p['next_step']}。" if p["status"] != "aborted" else "需求已终止，停止执行。",
     ]
+    if budget:
+        lines.append(f"- 已用派发预算 {format_duration(budget['active_seconds'])}，"
+                     f"当前上限 {format_duration(budget['limit_seconds'])}。"
+                     f"累计返工 {budget['reworks']} 次，上限 {budget['limit_reworks']} 次。"
+                     f"最近活动 {budget['last_activity']}。")
     if route := p.get("routing"):
+        if route.get("performance"):
+            lines.append("- " + route["performance"]["advice"])
         level = {"small": "微小", "local": "局部", "cross-module": "跨模块", "high-risk": "高风险", "system": "系统级"}
         label = "独立 Bug" if route["kind"] == "bug" else level[route["level"]] + "需求"
         ui = {"none": "无界面", "reuse": "复用原界面并实测", "design": "补充设计"}[route["ui_scope"]]
@@ -495,7 +517,7 @@ def progress_markdown(progress):
                   f"- 需求累计 {format_duration(runtime['elapsed_seconds'])}，"
                   f"本阶段 {format_duration(runtime['stage_seconds'])}，已打回 {sum(runtime['rework'].values())} 次。"]
         if runtime["remaining_capture_seconds"] is not None:
-            lines.append("- 按本轮去重取证速度，剩余首次取证约需 "
+            lines.append("- 按本轮去重实测速度（未验证不计入实测），剩余首次取证约需 "
                          + format_duration(runtime["remaining_capture_seconds"]) + "。不含补测、修复和后续验收。")
         labels = {"ready": "待领取", "running": "执行中", "waiting": "等待", "stopped": "已停止",
                   "done": "已交回", "pending-receipt": "待交回执", "invalid": "回执有误"}

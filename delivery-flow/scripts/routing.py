@@ -29,6 +29,7 @@ BUG_FIELDS = {"observed", "expected_basis", "reported_version", "repro_steps"}
 FIELDS = BUG_FIELDS | {
     "kind", "goal", "expected", "basis", "existing_code", "ui_scope", "modules", "pages",
     "changes", "shared", "reversible", "risk_review", "unknowns", "related", "relation", "reassessment",
+    "performance",
 }
 RID = re.compile(json.loads((Path(__file__).resolve().parents[1] / "stages.json").read_text(
     encoding="utf-8"))["id_pattern"])
@@ -113,6 +114,22 @@ def _validate(data):
     return kind
 
 
+def _performance(data):
+    """这里只记录入口时核实的测量条件，不能据此授权、跳过测试或判为达标。"""
+    check = data.get("performance", {"readiness": "unknown", "reason": "尚未核对目标环境和样本"})
+    if (not isinstance(check, dict) or set(check) != {"readiness", "reason"}
+            or check["readiness"] not in ("ready", "blocked", "unknown")):
+        raise ValueError("performance 仅填 readiness（ready、blocked 或 unknown）和 reason")
+    reason = _text(check["reason"], "performance.reason")
+    advice = {
+        "ready": "先测基线，固定样本、环境和目标，再改代码。",
+        "blocked": "先说明不能实测的原因。可继续独立功能检查，调试包须标注性能未验证。",
+        "unknown": "先核对指标、样本、目标环境和已有测试限制。条件不足时单列性能缺口。",
+    }
+    return {**check, "skill": "volvra-performance-optimization",
+            "advice": f"{reason.rstrip('。')}。{advice[check['readiness']]}"}
+
+
 def _route(data):
     kind = _validate(data)
     risk = data["risk_review"]
@@ -136,6 +153,10 @@ def _route(data):
              "existing_code": data["existing_code"], "ui_scope": data["ui_scope"],
              "red_lines": sorted(risk["applicable"]), "project_red_lines": sorted(risk.get("project", [])),
              "related": _related(data.get("related", [])), "reasons": []}
+    if "performance" in changes:
+        route["performance"] = _performance(data)
+    elif "performance" in data:
+        raise ValueError("登记性能测量条件时，changes 必须包含 performance")
     return _apply(route, level, reason)
 
 

@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+## [9.0.0] - 2026-12-29
+
+- **升级说明。** 自定义调度器须处理 `flow.py next` 新增的 `action=checkpoint`，暂停派发并核对进展。新建性能任务的放行条件有两项变化。测试计划须写明[性能指标和测量条件](docs/design/routing-facts.md#性能任务的测量条件)，已登记的测量脚本须生成当前构建的 `readback.json`。在途任务沿用原协议。
+- 性能任务先核对基线和测量条件，准出时按样本复算实测结果。缺测时可交付注明限制的调试包，不能建议放行。
+- [增量复验](docs/design/incremental-delivery.md)区分共享数据读写与独立测试文件。用例评审提前显示未归属路径和证据复用上限。未验证用例不再计入取证速度。
+- 新单按[整单预算](docs/design/paused-work.md#整单预算与执行中断)控制派发。支持失联核查、记录执行中断和原阶段续办。工程、TDD 和命令取证共享[宿主并发名额](docs/design/test-evidence.md#宿主内存和并发)，启动模拟器前可预检可用内存。
+
 ## [8.0.1] - 2026-12-29
 
 - 按 8.0.0 的阶段配置和校验规则修订[用户指南](docs/html/volvra-user-guide.html)、[交付流程](docs/design/requirement-flow.md)、[架构索引](docs/html/volvra-architecture.html#stage-index)和[知识库说明](docs/html/data-knowledge-lifecycle.html)。补齐独立 Bug 的调查结论、复用界面的验收要求、条件产物、证据复核和知识换版限制。

@@ -301,6 +301,14 @@ class FakeGit:
         self.branches.append(name)
 
 
+def isolate_host(test, folder):
+    """每个临时项目独占模拟资源，避免并行测试读取用户登记表或占用实际任务名额。"""
+    for patcher in (mock.patch("emulator_pool.REGISTRY", folder / "registry.json"),
+                    mock.patch("capture_pool._memory_mib", return_value=(8192, None))):
+        patcher.start()
+        test.addCleanup(patcher.stop)
+
+
 class FlowCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -312,6 +320,7 @@ class FlowCase(unittest.TestCase):
         self.flow = flow.Flow(self.root, config, self.git)
         self.req = self.root / "workspace" / RID
         self.req.mkdir(parents=True)
+        isolate_host(self, self.req)
         self.write("prd.md", PRD)
         self.write("volvra-prd-review.md", REVIEW_OK)
         self.write_profile(profile_text())

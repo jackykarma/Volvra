@@ -15,6 +15,8 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 
 ## 入口调查与用例交接
 
+收到 `routing.performance` 时，先核实性能指标、原版和目标环境。按[分流事实](../../../../docs/design/routing-facts.md)固定用例条件和测量脚本。未测、测出超限和功能检查通过分别报告。规划评审核对 `delivery.mapping_review` 的目录归属和复用上限。确需启动现有隔离模拟器时先按[测试取证](../../../../docs/design/test-evidence.md)执行 `emulator_pool.py preflight`。主机余量不足时先归档、核对现场，禁止并行补开设备。
+
 收到 `routing` 时按 `docs/design/entry-materials.md` 核对 `entry_profile` 和本轮有效条款 `entry_clauses`。测试规划、独立评审、验证及准出共用这些条款。没有 `routing` 的在途任务沿用原约定。
 
 - `defect` 的 `prepare` 由 QA 核对报告来源、目标版本、现象和原承诺，写 `bug.md`。旧界面由总控协调产品和体验团队补齐依据。进入 `bug-reproduce` 后在独立上下文按 `docs/design/bug-reproduction.md` 核验原版，提交 `quality/reproduction.md` 和 `reproduction`。此时不填 `blocking_issues`，不登记修复构建。

@@ -45,7 +45,7 @@ class CapturePoolTest(FlowCase):
             (folder / "readback.json").write_bytes(b'{"expected":42,"actual":42}')
             return 0
 
-        with patch.object(qa, "capture", capture), patch.object(pool, "budget", return_value={"workers": 2}):
+        with patch.object(qa, "capture", capture), patch.object(pool, "budget", return_value={"workers": 2, "host_workers": 4}):
             with ThreadPoolExecutor(max_workers=2) as executor:
                 rows = list(executor.map(self.execute, ("TC-01", "TC-02")))
         self.assertEqual([row["case_status"] for row in rows], ["passed", "passed"])
@@ -64,7 +64,7 @@ class CapturePoolTest(FlowCase):
             (folder / "execution.log").write_bytes(b"fail")
             return 1
 
-        with patch.object(qa, "capture", capture), patch.object(pool, "budget", return_value={"workers": 2}):
+        with patch.object(qa, "capture", capture), patch.object(pool, "budget", return_value={"workers": 2, "host_workers": 4}):
             self.assertEqual(self.execute()["status"], "failed")
         self.assertEqual(self.state()["progress"], "keep")
         self.assertFalse(qa.interrupted(self.req / qa.ROOT, self.state()["evidence"]["runs"]))
@@ -78,8 +78,34 @@ class CapturePoolTest(FlowCase):
         self.assertEqual(self.state()["build_commit"], C2)
         self.assertFalse(self.state()["evidence"]["runs"])
 
+    def test_low_commit_stops_new_capture_without_an_attempt(self):
+        action = {"quality": {"tasks": {"api": {"scope": ["TC-01"]}}},
+                  "delivery": {"test_batches": {"risk": ["TC-01"]}}}
+        with patch.object(pool, "_memory_mib", return_value=(2561, 3)), patch.object(qa, "capture") as execute:
+            pool.schedule(self.req, self.state(), action, {})
+            report = action["delivery"]["capture"]
+            self.assertEqual((report["workers"], report["ready"]), (0, []))
+            self.assertIn("3 MiB", report["issues"]["host"])
+            with self.assertRaisesRegex(flow.FlowError, "内存"):
+                self.execute()
+            execute.assert_not_called()
+        self.assertFalse(qa.interrupted(self.req / qa.ROOT, self.state()["evidence"]["runs"]))
+        self.assertEqual(self.state()["evidence"]["runs"], {})
+
+    def test_host_limit_drops_even_if_a_high_slot_is_active(self):
+        active = ExitStack()
+        with active:
+            with pool.host_worker(pool.capacity()):
+                active.enter_context(pool.host_worker(pool.capacity()))
+            with patch.object(pool, "_memory_mib", return_value=(None, None)):
+                self.assertEqual(pool.budget(self.root, {})["workers"], 1)
+                with self.assertRaisesRegex(pool.Busy, "当前上限"), pool.workers(self.root, self.req, {}, "TC-01", {}):
+                    self.fail("名额减少后仍要计入高编号任务")
+        with pool.host_worker({"host_workers": 1}):
+            pass
+
     def test_machine_limits_and_device_scope(self):
-        with patch.object(pool.os, "cpu_count", return_value=8), patch.object(pool, "_memory_mib", return_value=3200), \
+        with patch.object(pool.os, "cpu_count", return_value=8), patch.object(pool, "_memory_mib", return_value=(3200, None)), \
                 patch.object(pool.shutil, "disk_usage", return_value=Mock(free=6400 << 20)):
             self.assertEqual(pool.budget(self.root, {})["workers"], 2)
             self.assertEqual(pool.budget(self.root, {"workers": 1})["workers"], 1)
@@ -103,7 +129,7 @@ class CapturePoolTest(FlowCase):
             return b"0"
         with patch.object(android_ui, "_adb", fake), patch("project_tools.find_external", return_value="fake"), \
                 patch.object(pool.tempfile, "gettempdir", return_value=str(self.root)), \
-                patch.object(pool, "budget", return_value={"workers": 3}):
+                patch.object(pool, "budget", return_value={"workers": 3, "host_workers": 4}):
             a, b, c = ({"device": android_ui.Device(self.root, "auto", "org.test")} for _ in range(3))
             with pool.workers(self.root, self.req, {}, "TC-01", a):
                 self.assertEqual(a["android"], "phone-1")

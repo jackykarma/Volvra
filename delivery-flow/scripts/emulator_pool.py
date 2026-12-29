@@ -74,24 +74,55 @@ def _idle(req, idle):
             raise ValueError("存在在途或中断取证，请先核对原件")
 
 
-def update(resources, action, serial, avd, *, purpose="", reason="", idle=False, snapshot=None):
+def _target(resources, serial, avd):
     req = resources.resolve().parent.parent
     policy = capture_pool.load(resources)
     if (not re.fullmatch("emulator-[0-9]+", serial or "") or not avd or not avd.strip()
             or policy.get("devices", "auto") not in ("auto", "emulator")
             or serial not in policy.get("serials", [])):
         raise ValueError("须指定白名单内的专用模拟器序列号和 AVD 名称")
+    return req, policy
+
+
+def _check_new(rows, req, policy, serial, avd):
+    active = [r for r in rows.values() if r.get("owner")]
+    if rows.get(serial, {}).get("owner") or any(r["avd"] == avd for r in active):
+        raise ValueError("模拟器已登记，先核对归属")
+    if sum(r["owner"] == str(req) for r in active) >= policy.get("emulator_limit", 1):
+        raise ValueError("本需求的模拟器名额已用完，请复用已有环境")
+
+
+def preflight(resources, serial, avd, memory_mib):
+    """只核对启动前的本地条件。既不启动 ADB，也不创建、占用或启动 AVD。"""
+    req, policy = _target(resources, serial, avd)
+    if memory_mib <= 0:
+        raise ValueError("--memory-mib 须为正整数")
+    rows = _read()
+    row = rows.get(serial, {})
+    if row.get("hold"):
+        raise ValueError("模拟器正在保留现场，不能重启")
+    if row.get("owner") != str(req) or row.get("avd") != avd:
+        _check_new(rows, req, policy, serial, avd)
+    limits = capture_pool.capacity()
+    free = limits["headroom_mib"]
+    need = memory_mib + capture_pool.RESERVE_MIB
+    if free is None:
+        raise ValueError("无法读取宿主内存，先复用已启动的隔离设备，或核实可用余量后再启动")
+    if free < need:
+        raise ValueError(f"宿主可用内存余量 {free} MiB，启动并保留系统余量需要 {need} MiB。"
+                         "请复用现有设备或等资源恢复后重新预检")
+    return {**limits, "required_mib": need, "avd": avd, "serial": serial, "registered": bool(row.get("owner"))}
+
+
+def update(resources, action, serial, avd, *, purpose="", reason="", idle=False, snapshot=None):
+    req, policy = _target(resources, serial, avd)
     with capture_pool.device_lock(serial), capture_pool.lock(REGISTRY.with_suffix(".lock"), wait=5):
         rows = _read()
         row = rows.get(serial, {})
         if action == "bind":
             if not purpose.strip():
                 raise ValueError("请登记用途")
-            active = [r for r in rows.values() if r.get("owner")]
-            if row.get("owner") or any(r["avd"] == avd for r in active):
-                raise ValueError("模拟器已登记，先核对归属")
-            if sum(r["owner"] == str(req) for r in active) >= policy.get("emulator_limit", 1):
-                raise ValueError("本需求的模拟器名额已用完，请复用已有环境")
+            _check_new(rows, req, policy, serial, avd)
         elif row.get("owner") != str(req) or row.get("avd") != avd:
             raise ValueError("只能管理本需求登记的专用模拟器")
         if row.get("hold") and action != "resume":
@@ -144,10 +175,12 @@ def update(resources, action, serial, avd, *, purpose="", reason="", idle=False,
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("action", choices=("list", "bind", "hold", "resume", "save", "restore", "release"))
+    parser.add_argument("action", choices=("list", "capacity", "preflight", "bind", "hold", "resume",
+                                           "save", "restore", "release"))
     parser.add_argument("--resources", type=Path, help="本需求的 flow/capture.json")
     parser.add_argument("--android")
     parser.add_argument("--avd")
+    parser.add_argument("--memory-mib", type=int, default=4096, help="预检预计新增的宿主内存，默认 4096 MiB")
     parser.add_argument("--purpose", default="")
     parser.add_argument("--reason", default="")
     parser.add_argument("--snapshot", choices=SNAPSHOTS)
@@ -156,9 +189,13 @@ def main(argv=None):
     try:
         if args.action == "list":
             data = _read()
+        elif args.action == "capacity":
+            data = capture_pool.capacity()
         elif not args.resources or not args.resources.is_file() or args.resources.name != "capture.json" \
                 or args.resources.parent.name != "flow":
             parser.error("请用 --resources 指定本需求的 flow/capture.json")
+        elif args.action == "preflight":
+            data = preflight(args.resources, args.android, args.avd, args.memory_mib)
         else:
             data = update(args.resources, args.action, args.android, args.avd, purpose=args.purpose,
                           reason=args.reason, idle=args.idle, snapshot=args.snapshot)

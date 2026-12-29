@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import engineering_evidence as evidence
+from test_flow import isolate_host
 
 
 CHECKS = ("build", "static", "unit", "regression")
@@ -39,6 +40,7 @@ class EngineeringEvidenceTest(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.req = Path(directory.name)
+        isolate_host(self, self.req)
         self.plan = {"round": 1, "checks": list(CHECKS), "commands": dict.fromkeys(CHECKS, COMMAND)}
         self.state = {"revision": 0, "build_commit": self.head, "engineering": self.plan}
 

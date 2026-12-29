@@ -20,7 +20,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Volvra 8.0.1 使用指南</title>
+<title>Volvra 9.0.0 使用指南</title>
 <style>
   :root {
     --bg: #F5F6F8;
@@ -481,7 +481,7 @@
         <i style="background:var(--product)"></i><i style="background:var(--ux)"></i><i style="background:var(--eng)"></i><i style="background:var(--qa)"></i>
       </span>
       Volvra
-      <span class="brand-ver">8.0.1 使用指南</span>
+      <span class="brand-ver">9.0.0 使用指南</span>
     </div>
     <nav class="topnav" aria-label="主要章节">
       <a href="#install">安装</a>
@@ -506,6 +506,7 @@
         把需求、规格或故障现象交给 <code>volvra-flow-owner</code>。总控先查在办任务和原有承诺，再安排产品、体验、工程、质量和知识团队协作。你也可以<a href="#roles">单独委托一个团队</a>调查或设计。
       </p>
       <p>首次使用时，先<a href="#install">安装插件</a>，再<a href="#setup">接入项目</a>。已接入的项目可以直接做<a href="#preflight">启动前检查</a>。</p>
+      <p>从旧版升级时，请先看<a href="../../CHANGELOG.md">9.0.0 升级说明</a>。整单预算和性能实测要求适用于新建任务，在途任务沿用原协议。</p>
       <ul class="hero-facts">
         <li><b>5 + 1</b>团队 Owner 与总控</li>
         <li><b>72</b>项团队专业技能</li>
@@ -993,6 +994,8 @@ python $flow --root $project preflight</code></pre>
           </ul>
 
           <h3 id="resume">4. 处理暂停与返工</h3>
+          <p>新任务默认在累计运行 90 分钟或返工 4 次时检查进度，先到哪一项就先检查。等待你确认的时间不计入。总控会列出可用版本、实测结果和剩余风险。若有具体的新方案，可自主续办一次，至少保留 30 分钟和 2 次返工。再次达到上限，或你已指定预算并达到上限时，总控先等你决定。</p>
+          <p>你可以直接说“先用 45 分钟排查首页白屏，到时给我可测的结果”。总控按约定设置派发预算。检查点会停止新派发，已启动的命令可能稍后才结束。若连续 30 分钟没有活动，先核实进程、设备和已有记录，避免重复操作。</p>
           <div class="note warn">
             <div class="note-title">恢复前先查看原单的下一步</div>
             <p>请总控在原工作树读取 <code>next</code>。有 <code>pause.kind</code> 时确认具体版本或提供偏好。想修改就说明改动，不要先确认旧版。手动暂停、授权不足、关键冲突和重试超限各有解除条件。新单采用完整级技术方案本身不会触发人工暂停。</p>
@@ -1019,14 +1022,16 @@ python $flow --root $project preflight</code></pre>
               <tbody>
                 <tr><td><code>triage --file 事实.json [--requirement ID]</code></td><td>只读预览。继续原单用 <code>continue</code>，待查为 <code>investigate</code>，拆分为 <code>split</code>。只有 <code>new</code> 且已补齐 <code>missing_sources</code> 才建新单。<a href="../design/routing-facts.md">查看事实文件示例</a></td></tr>
                 <tr><td><code>workspace ID [--base 本地分支] [--worktree]</code></td><td>仅在指定基准或独立工作树时，先于材料写入和建单运行。后续把 <code>--root</code> 改为返回的 <code>root</code></td></tr>
-                <tr><td><code>prepare ID --routing 事实.json [--auto]</code></td><td>首次保存单项事实与模式。传单项 JSON 对象，不能传整个预览结果。已建单用 <code>next</code></td></tr>
+                <tr><td><code>prepare ID --routing 事实.json [--auto] [--budget-minutes 分钟]</code></td><td>首次保存单项事实与模式。传单项 JSON 对象，不能传整个预览结果。按明确约定设置预算，直接新建时 <code>start</code> 也支持该参数。已建单用 <code>next</code></td></tr>
                 <tr><td><code>preflight [ID] [--ui] [--routing 事实.json] [--auto]</code></td><td>只读检查<a href="#preflight">项目条件</a>。带编号再查本单入口材料。按事实预检须带编号。已建单默认沿用登记的界面范围与模式</td></tr>
                 <tr><td><code>start ID --ui|--no-ui [--existing-code] [--routing 事实.json] [--auto]</code></td><td>改存量工程加 <code>--existing-code</code>。跳过 <code>prepare</code> 直接新建时必须传 <code>--routing</code>，全自动另加 <code>--auto</code>。复用界面仍传 <code>--ui</code>，省略设计参数</td></tr>
                 <tr><td><code>next ID</code></td><td>读取当前动作、材料、授权限制、回执路径或恢复条件。阶段任务如有 <code>knowledge.command</code>，原样执行组装上下文</td></tr>
                 <tr><td><code>switch-auto ID</code></td><td>按用户明确指令，把准备中、运行中或暂停的半自动任务切换为全自动</td></tr>
                 <tr><td><code>complete ID 阶段 [--revision 修订号 --attempt 轮次]</code></td><td>校验回执和产物。安全重试时同时传入派发的修订号和轮次。退出码为 0 表示已接受回执，仍可能是打回，继续查返回的 <code>next</code></td></tr>
                 <tr><td><code>status ID</code></td><td>查看阶段、状态和历史。查进度可读需求目录下的 <code>flow/progress.md</code></td></tr>
-                <tr><td><code>pause ID --reason 原因</code></td><td>主动暂停运行中的流程。已启动的外部任务可能仍在执行，先核对实际进程与副作用</td></tr>
+                <tr><td><code>heartbeat ID --token 标记</code></td><td>核实长任务仍有进展后，使用最近一次 <code>next.budget.token</code> 报告活动，不延长预算</td></tr>
+                <tr><td><code>checkpoint ID --file 核对.json</code></td><td>返回 <code>action=checkpoint</code> 时按<a href="../design/paused-work.md#整单预算与执行中断">核对示例</a>登记依据与续办范围，再读 <code>next</code></td></tr>
+                <tr><td><code>pause ID [--interrupted] --reason 原因</code></td><td>主动暂停运行中的流程。确认原执行者已停止才加 <code>--interrupted</code>，核对原件后用 <code>resume --decision</code> 续跑</td></tr>
                 <tr><td><code>resume ID [--confirm 类型] [--decision 文件]</code></td><td>按 <code>pause.kind</code> 传 <code>requirements</code>、<code>style</code> 或 <code>ux</code>，并提供本轮非空 UTF-8 答复文件。其他暂停不传 <code>--confirm</code>，按原因提供决定或解除证据</td></tr>
                 <tr><td><code>revise ID requirements|ux|tech --reason 原因</code></td><td>按受影响的最早环节修订。重新分流用 <code>requirements</code>，另加 <code>--routing 新事实.json --revision 当前修订号</code>。负责人决定更新知识版本时，仅需求修订可加 <code>--refresh-knowledge</code></td></tr>
                 <tr><td><code>history ID [--path 文件]</code><br><code>restore ID 记录号 --output 新目录</code></td><td>查询历史，再将指定记录导出到需求目录外尚不存在的目录。不会覆盖工作稿</td></tr>
@@ -1062,6 +1067,14 @@ python $flow --root $project preflight</code></pre>
 
         <section id="faq">
           <h2>常见问题</h2>
+          <details>
+            <summary>优化首屏速度，多久能看到实测结果</summary>
+            <div><p>总控先核实原版承诺、可用设备和能否计时。界面不变且有旧版依据时复用原设计。QA 在相同环境对比原版和本次构建。要求每次不超过 500 毫秒时，任何一次超过 500 毫秒都算失败。若指定真机尚不可用，可以先拿到注明未测范围的调试包。<a href="../design/routing-facts.md#性能任务的测量条件">查看测量条件</a>。</p></div>
+          </details>
+          <details>
+            <summary>为什么暂停启动模拟器或并行构建</summary>
+            <div><p>构建和命令取证共用主机名额。已知可用余量不足 2048 MiB 时，先归档现有结果，等资源恢复再安排新命令。总控用 <code>emulator_pool.py capacity</code> 查余量，启动已有隔离模拟器前先做<a href="../design/test-evidence.md#宿主内存和并发">设备预检</a>。不会自动关闭你的程序。</p></div>
+          </details>
           <details>
             <summary>安装后，在会话中找不到 Owner</summary>
             <div><p>先检查安装脚本是否成功，以及宿主是否启用了 Volvra 插件。重载 Cursor 窗口或重启 Codex 后新建会话，分别输入 <code>/volvra-</code> 或 <code>$volvra</code> 查看候选。</p></div>

@@ -7,6 +7,7 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
+import capture_pool
 from qa_evidence import digest, local
 
 ROOT = "engineering/evidence"
@@ -171,10 +172,11 @@ def reserve(root, req, state, kind, environment, command):
 
 
 def run(root: Path, req: Path, state: dict, kind: str, environment: str, command: list[str]) -> dict:
-    entry, env = reserve(root, req, state, kind, environment, command)
-    result, checksum = execute(root, req, entry, env)
-    state["engineering"].setdefault("runs", {})[result] = checksum
-    return entry
+    with capture_pool.host_worker(capture_pool.capacity()):
+        entry, env = reserve(root, req, state, kind, environment, command)
+        result, checksum = execute(root, req, entry, env)
+        state["engineering"].setdefault("runs", {})[result] = checksum
+        return entry
 
 
 def execute(root, req, entry, env, before_execute=None):

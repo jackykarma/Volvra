@@ -149,6 +149,17 @@ class RoutedTest(FlowCase):
         self.write("change.md", CHANGE + "额外承诺")
         self.assertEqual(self.action()["action"], "revision-required")
 
+    def test_performance_check_precedes_design_and_cannot_be_silently_removed(self):
+        request = dict(facts(), changes=["performance"], performance={"readiness": "blocked",
+                       "reason": "目标设备暂缺"})
+        self.flow.prepare(RID, routing_data=request)
+        self.assertIn("目标设备暂缺", self.action()["routing"]["performance"]["advice"])
+        self.assertIn("目标设备暂缺", self.flow.report(RID))
+        with self.assertRaisesRegex(flow.FlowError, "缩小检查范围"):
+            self.flow.revise(RID, "requirements", "仍是局部等级",
+                             routing_data=dict(facts(), changes=["rule"]), expected_revision=0)
+        self.assertEqual("blocked", self.action()["routing"]["performance"]["readiness"])
+
     def test_revise_and_stale_update(self):
         self.flow.prepare(RID, routing_data=facts())
         self.flow.revise(RID, "requirements", "实际为缺陷", routing_data=facts("bug"), expected_revision=0)
