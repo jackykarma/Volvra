@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<!--
+/*********************************************************************************
+ ** Copyright (C), 2019-2029, limao
+ ** All rights reserved.
+ **
+ ** File: - volvra-flow-audit-7.0.0.html
+ ** Description: Volvra 交付流程、失败恢复、调度开销与界面验收检查
+ ** Version: 1.0
+ ** Date: 2026/12/29
+ ** Author: Codex
+ *********************************************************************************/
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Volvra 7.0.0 交付流程检查</title>
+<style>
+:root{--paper:#f5f9fb;--ink:#142f46;--dim:#476177;--line:#ccdce3;--green:#00695d;--red:#a73620}
+*{box-sizing:border-box}
+body{background:white;color:var(--ink);margin:0;font:16px/1.78 "Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+main,header,footer{width:min(1136px,91%);margin:auto}
+a{color:var(--green);text-underline-offset:4px}a:hover{color:var(--red)}
+nav,header,.bar,.choices,.stamp,.links{display:flex;gap:12px 24px;align-items:center;flex-wrap:wrap}
+header{padding:25px 0;border-bottom:1px solid var(--line);justify-content:space-between}
+.stamp{gap:12px;font-weight:700;font-size:19px}
+.stamp svg{display:block}nav{font-size:15px}
+nav a{text-decoration:none;color:var(--dim)}
+h1,h2,h3,p{margin:0}h1,h2,h3{line-height:1.35}
+h1{font-size:clamp(33px,4.15vw,54px);letter-spacing:-.035em;margin:30px 0 12px;font-weight:750}
+h2{font-size:clamp(25px,2.5vw,34px);letter-spacing:-.02em}
+h3{font-size:20px}
+p{max-width:44em}
+.lead{font-size:clamp(17px,1.65vw,21px);max-width:42em;margin-bottom:26px}
+small,.note{font-size:14px;color:var(--dim);font-weight:400}
+code,pre{font-family:"Cascadia Mono",Consolas,monospace;font-size:.92em}
+code{background:#edf3f6;padding:1px 4px;border-radius:4px}
+button,select{font:inherit;color:inherit;cursor:pointer}
+button{border:0;background:none}
+:focus-visible{outline:3px solid #127ac6;outline-offset:3px}
+section{margin:58px 0 0;scroll-margin-top:18px}
+section>p{margin:14px 0 20px}
+#map{background:var(--paper);margin-top:0;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.bar{padding:18px 24px;justify-content:space-between;border-bottom:1px solid var(--line)}
+.choices{gap:4px}
+.choices button{padding:7px 15px;min-height:42px;font-size:15px;font-weight:600;border-radius:7px}
+.choices button[aria-pressed=true]{color:white;background:var(--ink)}
+.choices button[aria-pressed=false]:hover{background:#e1edf2}
+label{font-size:15px;color:var(--dim);display:flex;align-items:center;gap:12px}
+select{background:white;color:var(--ink);padding:8px 12px;border:1px solid #adbfcb;border-radius:6px;min-height:42px}
+#routeNote{margin:16px 24px 0;max-width:none}
+#rail{display:grid;grid-template-columns:repeat(9,1fr);padding:18px 18px 20px}
+.stop{position:relative;display:grid;justify-items:center;gap:5px;padding:8px 0;border-radius:6px}
+.stop::before{content:"";position:absolute;inset:19px 0 auto;height:2px;background:currentColor}
+.stop:first-child::before{left:50%}.stop:last-child::before{right:50%}
+.stop .dot{width:24px;height:24px;line-height:19px;border:2px solid currentColor;border-radius:50%;z-index:1;background:var(--paper);font-weight:bold;font-size:15px;box-shadow:0 0 0 4px var(--paper)}
+.stop .title{font-size:16px;font-weight:650}.stop .what{font-size:13px}
+.kept{color:var(--green)}.redo{color:var(--red)}.late,.skip{color:var(--dim)}
+.kept .dot{background:var(--green);border-color:var(--green);color:white}
+.redo .dot{background:var(--red);color:white;border-color:var(--red)}
+.skip .dot{border-style:dashed}.late::before,.skip::before{background:var(--line)}
+.stop:hover,.stop[aria-pressed=true]{box-shadow:inset 0 0 0 1px currentColor}
+#answer{background:white;border-top:1px solid var(--line);padding:20px 26px;display:grid;grid-template-columns:1fr 2.2fr;gap:8px 28px}
+#answer h3{color:var(--red)}
+#info{padding:12px 26px;border-top:1px solid var(--line);font-size:15px;max-width:none}
+#info b{margin-right:12px}
+.caption{margin-top:10px;max-width:none}
+#map #info{margin:0}
+.run{margin-top:32px;display:grid;grid-template-columns:1fr 2.2fr;gap:10px 28px;align-items:start}
+.run h3{padding-left:16px;border-left:5px solid var(--green)}
+details{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font-size:17px;font-weight:600;padding:16px 0;line-height:1.6}
+summary::marker{color:var(--green)}
+details>div{padding:0 4px 20px 22px}
+details>div p+p{margin-top:9px}
+details small{display:block;margin-top:6px}
+.list{border-top:2px solid var(--ink);margin-top:20px}
+.entry{display:grid;grid-template-columns:170px 1fr;gap:20px;padding:19px 0;border-bottom:1px solid var(--line)}
+.entry>strong{font-size:17px}
+.entry p+p{margin-top:6px}.entry small{display:block;margin-top:6px}
+.em{color:var(--red)}
+.columns{display:grid;grid-template-columns:1fr 1fr;gap:36px;margin-top:22px}
+.columns h3{margin-bottom:12px}
+ul,ol{padding-left:1.3em;margin:12px 0 0}
+li{margin:9px 0}li::marker{color:var(--green);font-weight:700}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:15px}
+td,th{vertical-align:top;border-bottom:1px solid var(--line);padding:10px 14px}
+th{background:var(--paper);font-weight:600}
+td:first-child{font-weight:600} .matrix td:first-child{width:25%}.matrix td:nth-child(2){width:30%}
+td code{font-size:14px}
+figure{margin:16px 0}
+.bench{display:grid;grid-template-columns:104px 1fr 110px 100px;align-items:center;padding:6px 0;gap:8px;font-size:15px}
+.bench>span:nth-child(n+3){text-align:right}.bench i{height:16px;background:var(--green);display:block;border-radius:0 3px 3px 0}
+.bench:first-child{font-size:13px;color:var(--dim)}
+figcaption{margin-top:12px;line-height:1.7}
+pre{background:var(--ink);color:white;padding:18px 24px;overflow:auto;border-radius:8px;white-space:pre-wrap}
+.links{gap:6px 16px;font-size:15px}
+footer{margin:48px auto 28px;border-top:1px solid var(--line);padding-top:16px}
+@media(max-width:920px){
+ .bar{gap:12px;padding:16px}.stop .title{font-size:14px}.stop .what{font-size:12px}
+ .columns{grid-template-columns:1fr;gap:22px}.entry{grid-template-columns:145px 1fr;gap:14px}
+ #rail{padding-inline:6px}
+}
+@media(max-width:720px){
+ header{gap:12px;padding:17px 0}nav{gap:8px 17px;font-size:14px}
+ h1{margin:22px 0 10px;font-size:clamp(25px,7.9vw,36px)}.lead{margin-bottom:18px}
+ .bar,.choices{width:100%}.choices{justify-content:space-between}.choices button{padding:6px 9px;font-size:14px}
+ label,select{flex:1;min-width:0}.bar label{width:100%;flex-basis:100%}
+ #routeNote{margin:12px 16px 0;font-size:14px}
+ #rail{grid-template-columns:repeat(3,1fr);gap:6px 0;padding:8px}
+ .stop{grid-template-columns:22px 1fr;grid-template-rows:auto auto;gap:1px 4px;text-align:left;justify-items:start;padding:6px}
+ .stop::before{display:none}.stop .dot{grid-row:1/3;align-self:center;width:21px;height:21px;line-height:16px;text-align:center;box-shadow:none;font-size:14px}
+ .stop .title{font-size:14px}.stop .what{line-height:1.4}
+ #answer,.run,.entry{grid-template-columns:1fr;gap:8px}#answer{padding:16px}#info{padding:12px 16px;font-size:14px}
+ #answer h3{font-size:18px}.run h3{padding-left:10px}
+ .run{margin-top:24px}section{margin-top:40px}
+ .entry{padding:17px 0}.entry>strong{color:var(--green)}.entry>strong.em{color:var(--red)}
+ .matrix thead{display:none}.matrix tr,.matrix td{display:block}.matrix tr{padding:12px 0;border-bottom:1px solid var(--line)}
+ .matrix td,.matrix td:first-child,.matrix td:nth-child(2){width:100%;padding:1px 0;border:0}
+ .matrix td:nth-child(2){color:var(--red)}.bench{grid-template-columns:58px 1fr 82px 66px;font-size:13px;gap:5px}
+ details>div{padding-left:8px}summary{font-size:16px}pre{font-size:13px;padding:12px}
+}
+@media(max-width:360px){
+ nav{width:100%;justify-content:space-between;font-size:12px;gap:4px}
+ .stop{grid-template-columns:20px 1fr;gap:1px 3px;padding:7px 3px}
+ .stop .title{font-size:13px}.stop .what{font-size:12px}
+ .bar{padding:12px}.choices button{padding:6px;font-size:13px}
+ .stamp{gap:8px}.stamp small{font-size:12px}
+ .bench{grid-template-columns:45px 1fr 74px 59px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media print{
+ @page{size:A4;margin:14mm}body{font-size:11pt}main,header,footer{width:100%}nav,.bar,.links,.caption{display:none}
+ .entry,.run,tr,figure,h2,h3,summary{break-inside:avoid}h2,h3,summary{break-after:avoid}section{margin-top:22px}
+ #map{break-inside:avoid}#rail{grid-template-columns:repeat(9,1fr)}.stop .title{font-size:12px}
+ details::details-content{display:block!important;content-visibility:visible!important}
+ pre{color:var(--ink);background:white;border:1px solid var(--line)}*{print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<header>
+<div class="stamp"><svg width="38" height="30" viewBox="0 0 38 30" aria-hidden="true"><path d="M3 4l14 22L31 4M17 26l7-11h11" fill="none" stroke="#00695d" stroke-linejoin="round" stroke-width="4"/><circle cx="31" cy="4" r="4" fill="#142f46"/></svg>Volvra <small>7.0.0　2026 年 12 月 29 日</small></div>
+<nav aria-label="报告章节"><a href="#journey">运行细节</a><a href="#returns">失败去向</a><a href="#issues">已复现问题</a><a href="#speed">性能</a><a href="#actions">修复顺序</a></nav>
+</header>
+<main>
+<h1>一次失败，要重做多少？</h1>
+<p class="lead">普通打回保留上游成果。一条用例出现环境争议，可能让整份测试计划重跑。首条用例停测或执行会话丢失，也可能让流程停在原地。</p>
+<section id="map" aria-label="失败后的返工范围">
+<div class="bar">
+<div class="choices" role="group" aria-label="任务示例"><button type="button" data-route="ui" aria-pressed="true">新界面需求</button><button type="button" data-route="small" aria-pressed="false">小改动</button><button type="button" data-route="bug" aria-pressed="false">独立 Bug</button></div>
+<label>遇到的情况<select id="event" aria-label="遇到的情况"></select></label>
+</div>
+<p id="routeNote" class="note"></p><div id="rail" aria-label="选择阶段查看工作内容"></div>
+<div id="answer" aria-live="polite"><h3>从修复继续</h3><p>QA 发现代码缺陷后，按缺陷编号修复，重新评审、提测和验证。</p></div>
+<p id="info" aria-live="polite"></p>
+</section>
+<p class="note caption">按职责合并展示。点选阶段可读操作细节。图中假定未超重试上限，当前没有其他阻塞。正式派发以该单的 <code>next</code> 为准。</p>
+<div class="run"><h3>实测一单，两次打回</h3><p>在临时 Git 工程中，空列表导出先被工程评审打回，第二版又在 QA 验收中暴露相邻问题。两次都回到 <code>fix</code>。同一编号下修复 3 次、提测 2 次，原版复现、技术方案和用例规划各 1 次。最后 3 条用例通过，修订号仍为 0，进入待放行。</p></div>
+<details><summary>查看这单的 20 次阶段提交</summary><div><table><thead><tr><th>序号</th><th>交回的阶段</th><th>结论</th><th>下一步</th></tr></thead><tbody id="trace"></tbody></table><small>临时项目实际执行导出函数。阶段报告、TDD 记录和部分工程命令使用仓库测试样例。只验证调度行为。</small></div></details>
+
+<section id="journey">
+<h2>从用户原话到放行决定</h2>
+<p>主会话中的总控负责派工。<code>flow.py</code> 每次读取状态、校验结果并给出下一步。<code>--auto</code> 省去常规产品确认，仍需有会话持续调度。宿主退出后，磁盘记录可以续用，脚本本身不会在后台接管。</p>
+<div class="list">
+<div class="entry"><strong>入口分流</strong><p>先查原单和已有承诺。<code>triage</code> 只预览，继续原单就读 <code>next</code>。新单用 <code>prepare</code> 固定分流与运行模式，<code>preflight</code> 检查材料、项目画像、环境和基线，<code>start</code> 进入需求分支，固定知识版本和文档快照。仅咨询无需建单。</p></div>
+<div class="entry"><strong>准备材料</strong><div><p>独立小改动用变更单，局部单模块变化用简版 PRD，跨模块、高风险、系统级用完整规格。五档依次为 <code>small</code>、<code>local</code>、<code>cross-module</code>、<code>high-risk</code>、<code>system</code>。技术方案下限依次是轻量、标准、标准、完整、完整。</p><p>独立 Bug 由 QA 写 <code>bug.md</code>，隔离会话复现原版。确认偏差才修复。符合现有承诺时交产品复核，新增行为改按需求分流。已修复或核实无产品缺陷时可结束调查，不生成准出建议。</p></div></div>
+<div class="entry"><strong>体验与方案</strong><div><p>新设计交可操作原型、页面约定、视觉与适用动效。复用旧界面可跳过重新设计，仍核对原意、参考图和当版实测。无界面则跳过体验阶段。半自动先确认需求，必要时收集风格偏好，再确认设计。独立 Bug 无常规产品确认。</p><p>工程按风险定级。轻量方案可省两项方案评审。标准和完整方案由独立工程评审者与 QA 同时审，按顺序收回两份结论，集中返工一次。范围未变可仅让有阻塞项的一方复验。</p></div></div>
+<div class="entry"><strong>用例与实现</strong><div><p>QA 编制策略和用例，登记模块、调用方、共享数据和冒烟项。独立评审先列风险，再核对原意和用例。历史用例可辅助设计，跨需求不能沿用执行结果。</p><p>工程逐片提交，按本轮约定记录 TDD 测试、简化和自审。高风险模块可提前独立检查。实现或修复通过后，对同一提交做独立工程评审，再核对构建、静态检查、单元测试和回归等原件。</p></div></div>
+<div class="entry"><strong>独立验证</strong><div><p>QA 按依赖派发代码审查、适用的界面、接口、设备、红线、探索、形式化验证和缺陷复验。回归等审查和适用的复验，验收汇总等全部适用专项。上游报告或回执变化会使依赖它的回执失效。</p><p>先试跑各组代表用例，再按设备、内存和磁盘预算派发。默认最多 4 个取证任务，模拟器默认 1 台。确认实时缺陷后暂停对应路径，工程在隔离工作树提前修复，QA 在原构建继续其他用例。候选修复仍须正式评审和复验。</p></div></div>
+<div class="entry"><strong>验收到准出</strong><p>有界面先盲测，再对照设计。产品按原始承诺验收，独立 QA 复核交付材料。通过准出门禁只说明建议已被接收。即使建议不放行，也要记录经验候选。最终 <code>awaiting-decision</code> 由负责人决定，流程不自动合入、发布或启用知识。</p></div>
+</div>
+<details><summary>每一轮如何落盘，断线后如何找到进度</summary><div>
+<p>在原工作树的 <code>workspace/&lt;编号&gt;/flow/</code> 下，<code>state.json</code> 保存阶段、修订、历史和构建。<code>next</code> 更新 <code>progress.md</code> 并返回任务、输入、执行方式、回执位置、轮次及门禁。工程和 QA 默认委派。要求隔离的评审需使用独立上下文。</p>
+<p>执行者按派发生成知识包、产物和 <code>receipts/&lt;阶段&gt;-&lt;轮次&gt;.json</code>。总控调用 <code>complete</code> 后读取新的 <code>next</code>。有效的业务打回也可能返回 <code>ok=true</code>。判断结果要看 <code>verdict</code>、新阶段和阻塞项。</p>
+<p>同单写入用进程锁互斥，状态文件先写临时文件再替换。进程退出会释放锁。产物、日志和状态分开落盘，异常退出时可能只写完其中一部分。<code>history</code> 与 <code>restore</code> 可核对和导出已归档文档，不负责一键回滚整个工作区。</p>
+<small>依据为 delivery-flow/stages.json、flow.py 225–335、607–764、828–1001、1353–1579，以及 quality_tasks.py 38–79。</small>
+</div></details>
+</section>
+<section id="returns">
+<h2>哪些情况会重跑</h2>
+<p>先分清回执没被接收、团队给出失败结论、上游材料改变。三者的计数和返工边界不同。</p>
+<table class="matrix"><thead><tr><th>触发条件</th><th>下一步</th><th>保留范围与限制</th></tr></thead><tbody>
+<tr><td>JSON 损坏、缺少必填字段</td><td>同阶段补新一轮回执</td><td>只增加 <code>runs</code>。复用原证据，不扣业务返工或普通门禁额度。</td></tr>
+<tr><td>缺整份回执、普通校验失败</td><td>同阶段纠错，第 3 次暂停</td><td><code>max_gate_retries=2</code>，首次失败后允许重试 2 次。分支不对时先恢复分支，相关阶段可沿用原轮次。</td></tr>
+<tr><td>方案评审或用例评审打回</td><td>退回技术方案或测试规划</td><td>保留需求、已确认体验。按阻塞编号修订并复验。两方方案意见合并计一次。</td></tr>
+<tr><td>工程评审、提测检查打回</td><td>回到本轮实现或修复</td><td>修改后重走独立评审和提测。单个检查命令失败可先排查并补跑该检查。</td></tr>
+<tr><td>QA 发现实现缺陷、体验阻断</td><td>修复、独立评审、提测、验证</td><td>通常不回需求。修复须新提交，相关缺陷必须复验。剩余缺陷均有依赖时可暂停。</td></tr>
+<tr><td>只剩用例或环境争议</td><td>重做规划和用例评审，回原构建验证</td><td>保留实现，整份旧计划执行记录不计入新一轮。实测 3 条全部重排。</td></tr>
+<tr><td>产品验收或质量交付验收打回</td><td>先回 QA 验证</td><td>需重新汇总和走下游验收。相同构建可保留有效原件，确认实现缺陷后再转修复。</td></tr>
+<tr><td>显式修订或实际影响升档</td><td>从技术、体验或需求重新开始</td><td><code>revise tech</code> 保留原版调查及体验，<code>ux</code> 保留需求确认，<code>requirements</code> 回入口准备。均递增修订号，撤销当前构建、原计划和复用依据，保留历史。升档需先修订，不会自行清空工作区。</td></tr>
+</tbody></table>
+<p class="note">有效业务失败另记 <code>loops</code>。多数阶段超过 2 次暂停，验证和体验走查超过 3 次暂停，经验沉淀超过 1 次暂停。并非所有计数都在一次通过后清零。恢复会按暂停阶段处理计数。依据为 flow.py 1403–1438、1492–1533、1941–1999、2076–2136 和 review_cycle.py 220 起。</p>
+</section>
+
+<section id="issues">
+<h2>会卡住、空转或误判的地方</h2>
+<p>以下是可重复触发的条件。会话丢失、队列等待和文件冲突的处理方式各不相同，单看 <code>running</code> 或 <code>continue</code> 无法判断还在推进。</p>
+<div class="list">
+<div class="entry"><strong class="em">TDD 中断后反复执行</strong><div><p>测试日志写完，状态文件替换失败。恢复写入权限后重试两次，每次都先执行测试，再撞上同一个 <code>1.log</code>。累计执行 3 次，登记 0 次。另一组实验已有 3 条完整记录，新增失败日志未登记，工程作者校验仍接受旧结果。</p><p>现有命令没有对应的 TDD 孤立日志恢复入口。建议执行前预留编号，接收回执前检查未登记记录。发现中断时先核对命令、提交、日志和副作用，未裁定前不沿用旧通过。</p><small>engineering_tdd.py 27–43、124–161、176–205。首次写入失败用临时目录模拟，反向误判验证到工程作者校验。</small></div></div>
+<div class="entry"><strong class="em">专项会话失联</strong><div><p>QA 已确认实时缺陷但还没交专项回执，原会话丢失。即使原任务已登记停止，暂停再恢复，新会话仍不能接手。正式汇总要求原会话确认，修订又被在办发现挡住。30 分钟没有更新只产生核对提示。</p><p>能恢复原会话时，先让原会话补交。否则当前协议缺少可审计的交接命令。建议保留原始快照、执行者和缺陷编号，由新隔离会话复核后接手，拒收迟到的旧结果。</p><small>live_quality.py 25–29、120–147，quality_tasks.py 194–202，flow.py 2007–2008，flow_reporting.py 318–319。</small></div></div>
+<div class="entry"><strong class="em">同组用例一直等待</strong><div><p>首条 TC-01 因已确认缺陷停测，按要求登记未验证。同组 TC-02、TC-03 仍待执行，但可派发和试跑列表全空，恢复队列也没有动作。首条中断后只恢复为未验证时结果相同。其他组仍可推进。</p><p>建议区分单条受阻和环境共因。前者改选可安全执行的代表用例，后者明确报告环境阻塞和解除条件。不得重触发已停测路径。</p><small>capture_pool.py 197–262，change_scope.py 437–451、467–502。测试用同一环境配置的三个独立编号。</small></div></div>
+<div class="entry"><strong class="em">UX 条件在准出时丢失</strong><div><p>体验报告注明“修复 P1 后建议发布”，列出未关闭的 UX-32，标为不阻断发布。准出报告没提该编号，直接建议放行，脚本仍进入经验沉淀。流程规范要求把 P1 写入准出报告。最终仍需人工放行。</p><p>建议把条件、编号、适用构建、复验和处置依据带到准出。未处置时强制逐条披露，禁止无条件建议。现有 QA 延期 P1 与未验证动效已有专门限制。</p><small>docs/design/requirement-flow.md 第 81 行，receipt_protocol.py 87–99，flow.py 1471–1476、1700–1716、1795–1806。</small></div></div>
+<div class="entry"><strong>单条争议引起整批重测</strong><div><p>7.0 小改动样例有 2 条通过、1 条失败。仅 TC-03 归为环境争议，无待修实现缺陷。重评后构建和计划摘要完全相同，<code>replan_after=3</code> 却使 3 条旧执行全部失效，连同已通过的普通 TC-02 一起重排。历史仍在。</p><p>建议按用例定义、环境、依赖和失败原因确定失效范围。明确受影响项、冒烟和必测项仍重测。无法排除共同原因时保留整组或完整验证。</p><small>defect_tracking.py 150–203，change_scope.py 21–29、454–464，qa_evidence.py 542–545。真实 Git 小需求与独立函数样例均已复现。</small></div></div>
+<div class="entry"><strong>中断前的失败从进度消失</strong><div><p>中断前已有回读不符。恢复记录为 <code>failed</code>，进度却显示 0 次执行。相同构建重跑通过后，进度显示通过，正式报告仍判不稳定，验收门禁正确拒绝。进度统计只匹配 <code>result.json</code>，漏掉了 <code>interrupted.json</code>。</p><p>建议让进度、取证队列和正式报告共用同一批记录及状态合并规则。门禁继续核验完整附件。</p><small>flow_reporting.py 93–133，qa_evidence.py 239–301、510–559。</small></div></div>
+</div>
+<details open><summary>另外四个等待或重试边界</summary><div><ul>
+<li><b>Bug 复核能循环。</b> QA 提交 <code>expected-behavior</code>，产品给 <code>no-change</code>，再交 QA。相同依据往返 5 轮，双方回执均为通过，<code>loops</code> 仍为空。补交核实后的 <code>no-product-defect</code> 能结束。建议复核后要求新事实或终局结论，分歧未解时显式暂停。见 entry_protocol.py 167–184。</li>
+<li><b>回执重试没有统一上限。</b> 连续 4 份损坏的 JSON 仍返回继续，随后缺回执连续调用 3 次就暂停。调用方丢失返回值时，应先查最新阶段和轮次。建议按修订、阶段、轮次及回执摘要去重，给重复格式错误单独设置上限。见 flow.py 1354–1438。</li>
+<li><b>暂停期的专项领取不会自行过期。</b> 临时样例将 3 个领取时间改为 2001 年，连续查询仍要等结果。确认原任务停止、按编号提交 <code>support</code> 的 <code>cancelled</code> 后可恢复。这和已确认实时缺陷的会话绑定不同。见 flow_support.py 110–162。</li>
+<li><b>旧附件缺失可能持续阻塞。</b> 新一轮 3 条全过，已作废轮次丢 1 份原始日志，正式核验仍失败。<code>--recover</code> 处理未登记目录，无法补回已登记附件。先从可信备份恢复原件。确实不可恢复时需要明确的缺失登记和独立重验机制，保留缺口。见 qa_evidence.py 239–259、510–545。</li>
+</ul></div></details>
+</section>
+<section id="speed">
+<h2>调度开销与复验范围</h2>
+<div class="columns">
+<div><h3>同一份 300 条计划，逐步增加已登记结果</h3>
+<figure><div class="bench"><span>已登记</span><span>单次 next 耗时</span><span>中位数</span><span>打开次数</span></div>
+<div class="bench"><span>0 条</span><span><i style="width:1.6%"></i></span><span>7.06 ms</span><span>0</span></div>
+<div class="bench"><span>30 条</span><span><i style="width:11.5%"></i></span><span>51.19 ms</span><span>90</span></div>
+<div class="bench"><span>100 条</span><span><i style="width:38.6%"></i></span><span>172.19 ms</span><span>300</span></div>
+<div class="bench"><span>300 条</span><span><i style="width:100%"></i></span><span>445.83 ms</span><span>900</span></div>
+<figcaption class="note">Windows，Python 3.14.2。每档预热后测 5 次，另计打开 result.json 的次数。使用模拟 Git 和本地临时文件，进程内调用 Flow.next_action，不含模型、编译、真机和 CLI 启动。测量期间后台也在跑测试，耗时仅作量级参考。</figcaption></figure>
+</div>
+<div><h3>先消除每次派发的重复读取</h3>
+<p>进度读取一次摘要，恢复队列又打开文件校验摘要、读取 JSON。300 份结果共打开 900 次。建议每次调度只读一遍字节，校验后在本次调用内共享解析结果。正式门禁重新校验原件。</p>
+<p style="margin-top:12px">工程检查每项都会在临时副本检出提交，检查与 TDD 执行期间持有同单写锁。此时暂停或终止可能立即返回忙。建议先预留任务，执行时释放写锁，交回时核对提交及取消状态。单条工程命令的超时为 3600 秒。</p>
+</div></div>
+<p class="note">依据为 flow_reporting.py 44–59、93–110，change_scope.py 481–490，flow.py 225–245、1337–1351，engineering_evidence.py 15、103–118，engineering_tdd.py 225。</p>
+
+<h3>同一轮 3 条用例，修复后有几条需要再跑</h3>
+<table class="matrix" style="margin-top:12px"><thead><tr><th>模拟改动</th><th>待测数量</th><th>判定依据</th></tr></thead><tbody>
+<tr><td>已映射的局部图标</td><td>1 / 3</td><td>重测 TC-01。TC-02 与 TC-03 保留原实测构建和证据。</td></tr>
+<tr><td>未归属的源码文件</td><td>3 / 3</td><td>缺少影响范围，无法证明另外两条未受影响。</td></tr>
+<tr><td>全局主题颜色文件</td><td>3 / 3</td><td>共享主题可能影响其他页面，按完整范围复查。</td></tr>
+</tbody></table>
+<p>上表单独测试增量算法。新入口还会先核对实际影响是否超出分级，必要时要求修订。只有同一需求、修订和计划内，经过评审的依赖表和累计 Git 差异能证明未受影响，原件、测试条件仍有效，才可沿用通过结果。冒烟、P0、红线、技术决策、高风险、未关闭缺陷关联和防回归用例等不直接继承。</p>
+<p class="note">依据为 entry_protocol.py 123–154、change_scope.py 142–272。上表以模拟差异测试复用逻辑，不代表所有项目的复验比例。</p>
+</section>
+<section id="fidelity">
+<h2>高保真能保证到哪一步</h2>
+<div class="columns">
+<div><h3>脚本能核对什么</h3><p>产品原意和页面约定绑定编号、入口、初始状态、操作顺序、控件、展示事实及参考图。实现或修复、工程评审、QA、体验和产品各有记录。QA 截图须绑定对应实测构建的最新执行，操作前后状态不同不能交相同图片，准出再验摘要。</p><p style="margin-top:10px">动效编号贯穿设计、自查、测试及走查。脚本会查提交里的文件和行号或符号。未通过须返工，未验证的动效要在准出建议中逐项披露。</p></div>
+<div><h3>还要看真实画面和操作</h3><p>本次界面链路用了仓库测试样例。前后截图是两张 160 × 96 的纯色图，只差一个颜色通道值，配上合规的文字记录后通过结构校验。这说明脚本能核对记录关系，无法据此确认按钮、间距、布局和实际转场符合设计。</p><p style="margin-top:10px">建议把关键入口的真实窗口截图、控件位置和交互结果一并提交。固定设备尺寸、主题、字体与样本，遮掉动态内容再比较关键区域。动效逐项检查触发、打断、减弱与首尾状态。异常交独立人员核实，避免单凭图像相似度放行。</p></div>
+</div>
+<p class="note">见 test_page_samples.py 19–28、page_fidelity.py 332–397、450–525、motion_checks.py 121–144、180–225。此处验证流程校验能力，未评价实际产品的还原度。</p>
+</section>
+<section id="actions">
+<h2>建议的修复顺序</h2>
+<div class="list">
+<div class="entry"><strong>第一步　防止误判</strong><p>让 TDD 未登记的失败挡住旧通过。让准出报告逐条承接 UX 条件。进度和正式验收共用中断记录判定。验收时分别模拟状态写失败、漏写 P1，以及中断失败后重跑通过。</p></div>
+<div class="entry"><strong>第二步　恢复派工</strong><p>为失联的专项增加有据可查的交接。首条用例受阻时，改派独立试跑或说明共同阻塞。对相同回执去重，识别没有新证据的循环。验收时验证重复提交不增加误计数，旧会话迟到不能改写新结果。</p></div>
+<div class="entry"><strong>第三步　减少重跑</strong><p>按争议影响范围决定哪些用例要重测。合并同次调度的重复读取，缩短写锁占用。用同一批样例比较待重测条数、每次派发读文件次数和耗时分布。保留敏感路径全验、独立评审和准出原件校验。</p></div>
+</div>
+<details open><summary>当前版本遇到停滞时怎么查</summary><div>
+<p>在原工作树和原编号下先读状态。下面的 <code>$flow</code> 指向本机安装的脚本，<code>$rid</code> 换成实际编号。任务来自其他插件版本时使用对应版本。</p>
+<pre>$flow = "$HOME/.volvra/marketplace/volvra-local/plugins/volvra/delivery-flow/scripts/flow.py"
+$rid = "&lt;原需求编号&gt;"
+python $flow status $rid
+python $flow next $rid
+python $flow report $rid</pre>
+<ul>
+<li>查询 <code>status</code> 的阶段、轮次、最近历史和暂停原因。<code>next</code> 会更新进度等派生文件。若 <code>complete</code> 返回中断，先核对状态是否已推进，再判断是否补交。不要盲目重放操作。</li>
+<li><code>branch-required</code> 先核对分支与提交。<code>revision-required</code> 先看改动文件和影响阶段，误改用历史导出核对，确认变更才修订。</li>
+<li><code>paused</code> 先看 <code>pause.kind</code>、<code>recovery</code>、<code>continuation</code>。人工确认等真实答复，技术暂停仅做已派出的独立工作。已领取的专项先核实进程，确认停止后再撤销。</li>
+<li>取证确已中断且仍在验证阶段，核对原件与副作用后才运行 <code>python $flow evidence-report $rid --recover</code>。该动作会写入恢复记录，不能当成“重新执行并通过”。不手改状态，不删失败原件。</li>
+</ul></div></details>
+</section>
+<section id="evidence">
+<h2>检查范围与复现材料</h2>
+<p>Volvra 7.0.0，提交 <code>5b4a622</code>。本机 Codex 本地插件目录与仓库中的 50 份非测试流程脚本及 <code>stages.json</code> 逐份比对一致。流程 674 项、知识库 91 项、插件 27 项，共 792 项测试通过。版本一致性检查通过。以下链接指向同机的本次检查文件。</p>
+<div class="links" id="artifacts"></div>
+<p class="note">使用临时 Git 工程、模拟 Git、仓库测试夹具和合成证据。未启动真实设备、未执行模型对照评测、未修改插件实现或在途任务。复现实验用于确认触发条件，不估算生产发生率。测试日志中有故意构造的错误样例，结果以 unittest 汇总为准。</p>
+</section>
+</main>
+<footer class="note">本地检查报告　源代码位置均相对 delivery-flow/scripts/，另有说明的除外。报告主体可离线查看，复现脚本和日志保存在 eval/workspace/flow-resilience-20261229/。</footer>
+
+<script>
+const $=s=>document.querySelector(s);
+const trace=[["bug-reproduce","pass","tech-design"],["tech-design","pass","tech-review"],["tech-review","pass","design-challenge"],["design-challenge","pass","test-planning"],["test-planning","pass","test-case-review"],["test-case-review","pass","fix"],["fix","pass","engineering-review"],["engineering-review","fail","fix"],["fix","pass","engineering-review"],["engineering-review","pass","build-check"],["build-check","pass","verification"],["verification","fail","fix"],["fix","pass","engineering-review"],["engineering-review","pass","build-check"],["build-check","pass","verification"],["verification","pass","product-acceptance"],["product-acceptance","pass","quality-review"],["quality-review","pass","release-gate"],["release-gate","pass","knowledge-capture"],["knowledge-capture","pass","awaiting-decision"]];
+const stageNames={'bug-reproduce':'原版复现','tech-design':'技术方案','tech-review':'工程方案评审','design-challenge':'QA 方案挑战','test-planning':'测试规划','test-case-review':'用例评审','fix':'修复','engineering-review':'工程评审','build-check':'提测检查','verification':'QA 验证','product-acceptance':'产品验收','quality-review':'质量复核','release-gate':'准出建议','knowledge-capture':'经验候选','awaiting-decision':'等待负责人决定'};
+$('#trace').innerHTML=trace.map(([s,v,n],i)=>'<tr><td>'+(i+1)+'</td><td>'+stageNames[s]+'</td><td class="'+(v==='fail'?'em':'')+'">'+(v==='fail'?'打回':'通过')+'</td><td>'+stageNames[n]+'</td></tr>').join('');
+const routes={
+ ui:'新设计示例。完整规格、原型和体验设计，采用标准或完整方案。验证后还要盲测和走查。',
+ small:'无界面小改动示例。使用变更单和轻量方案，跳过设计和两项方案评审，保留独立用例评审、工程评审和 QA。',
+ bug:'无界面且已确认的 P0 缺陷示例。先复现原版，再按标准或完整方案修复。原始反例、同源变体和相邻行为都要验证。'
+};
+const scenarios={
+ defect:['QA 发现代码缺陷','从修复继续','保留入口、技术方案和用例规划。修复要有新提交，重走工程评审和提测。QA 必验原缺陷和受影响范围，其他用例满足条件才可继承。',[4,5,6],6],
+ dispute:['仅一条环境争议','从用例规划继续','复核争议后回原构建验证。现有脚本将整份旧计划的执行记录划到上一轮，原代码和提测构建仍保留。',[3,6],6],
+ format:['QA 回执格式错误','只补交本轮材料','保留有效的专项结果、实测原件和业务结论。核对派发字段，按新的回执路径补交，避免原样重试。',[6],6],
+ review:['工程评审打回','回到本轮代码作者','回到实现或修复，按评审编号处理后提交新版本，再做工程评审。尚未开始的提测与验收按正常顺序继续。',[4,5],5],
+ design:['方案评审打回','从技术方案继续','收齐工程与 QA 的独立意见，一轮只计一次返工。未改变关键边界时可以仅复验原阻塞项。',[2],2],
+ product:['产品验收打回','先回 QA 验证','保留已测构建，核实产品意见并重交验证结果。涉及实现缺陷时再转修复。适用的体验走查和产品验收重新执行。',[6,7],7],
+ tech:['提测后修订技术方案','从技术方案重新走','保留已完成的原版调查或体验设计。技术方案及下游要按新修订重新核对，原测试计划和提测构建失效。',[2,3,4,5,6],6],
+ ux:['提测后修订体验','保留需求确认','从体验设计开始重新交付。技术方案、测试、工程和验收随新修订重走。半自动模式重新确认设计。',[1,2,3,4,5,6],6],
+ req:['提测后修订需求','从入口重新准备','保留原编号和历史，重新准备材料和确认范围，重新启动适用阶段。旧记录不再充当当前修订的通过依据。',[0,1,2,3,4,5,6],6]
+};
+let route='ui', focus=4;
+const selector=$('#event');
+function choose(r){
+ const prev=selector.value;
+ route=r;
+ document.querySelectorAll('[data-route]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.route===r));
+ selector.replaceChildren();
+ for(const [key,[name]] of Object.entries(scenarios)){
+ if((key==='ux'&&r!=='ui')||(key==='req'&&r==='bug')||(key==='design'&&r==='small'))continue;
+ selector.add(new Option(name,key));
+ }
+ if([...selector.options].some(o=>o.value===prev))selector.value=prev;
+ paint();
+}
+function paint(){
+ const [label,heading,text,redo,last]=scenarios[selector.value];
+ const bug=route==='bug', small=route==='small', ui=route==='ui';
+ const groups=[
+ [bug?'原版复现':'需求入口',bug?'QA 对照维护基线，核验原始偏差和证据，独立 Bug 确认后才进入工程。':small?'产品写 change.md，独立用例评审同时检查变更是否符合原话。':'产品提交规格、原型及独立评审。半自动模式先确认需求。'],
+ ['体验设计',ui?'体验团队提交交互、视觉、文案、无障碍、页面约定和适用动效。':'这个示例没有界面，跳过体验设计和走查。'],
+ ['技术方案',small?'轻量方案仍需工程设计、风险判断、测试和度量计划。':'工程交方案和关键决策，独立工程评审与 QA 挑战可以并行。'],
+ ['测试规划','QA 准备策略和用例，独立复核风险、断言、影响范围及适用专项。'],
+ [bug||selector.value==='defect'?'工程修复':'工程实现',bug||selector.value==='defect'?'按原缺陷编号修复。核对失败反例、修复后结果、回归保护和新提交。':'作者分片开发，记录测试、简化与自审，再交回代码提交。'],
+ ['评审提测','独立工程评审和提测检查绑定同一提交。改码需复核新版本。'],
+ ['独立验证','QA 汇总适用专项和原始证据，核对本次实测、可继承项目、未验证项与未关闭的缺陷。'],
+ ['交付验收',(ui?'体验先盲测再对照设计。':'')+'产品验收后，独立 QA 复核交付质量。'],
+ ['准出建议','QA 提出建议，知识团队记录候选，负责人决定是否放行。']
+ ];
+ $('#routeNote').textContent=routes[route];
+ $('#answer h3').textContent=heading;
+ $('#answer p').textContent=text;
+ const rail=$('#rail');
+ rail.replaceChildren();
+ function show(i){
+ focus=i;
+ Array.from(rail.children).forEach((b,j)=>b.setAttribute('aria-pressed',j===focus));
+ $('#info').innerHTML='<b>'+groups[i][0]+'</b>'+groups[i][1];
+ }
+ groups.forEach(([name],i)=>{
+ const state=(!ui&&i===1)?'skip':redo.includes(i)?'redo':i>last?'late':'kept';
+ const word=state==='skip'?'跳过':state==='kept'?'保留':state==='late'?'后续':selector.value==='format'?'补交':i===redo[0]?'从此继续':'重新核对';
+ const sym=state==='skip'?'–':state==='kept'?'✓':state==='late'?'·':'↶';
+ const b=document.createElement('button');
+ b.className='stop '+state;
+ b.innerHTML='<span class="dot" aria-hidden="true">'+sym+'</span><span class="title">'+name+'</span><span class="what">'+word+'</span>';
+ b.onclick=()=>show(i);
+ rail.append(b);
+ });
+ show(redo[0]);
+}
+selector.onchange=paint;
+document.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>choose(b.dataset.route));
+choose('ui');
+const base='../../eval/workspace/flow-resilience-20261229/';
+for(const [f,label] of Object.entries({dispatch:'调度与增量复验',replan:'同构建重排',recovery:'中断与重试',qa:'QA 派工',fidelity:'体验与证据'})){
+ const line=document.createElement('span');
+ line.innerHTML='<a href="'+base+f+'_probe.json">'+label+'</a>（<a href="'+base+f+'_probe.py">脚本</a>）';
+ $('#artifacts').append(line);
+}
+for(const [f,label] of Object.entries({flow:'流程测试',knowledge:'知识库测试',plugin:'插件测试'})){
+ const a=document.createElement('a');a.href=base+f+'.tests.log';a.textContent=label;$('#artifacts').append(a);
+}
+let opened=[];
+window.addEventListener('beforeprint',()=>{opened=[...document.querySelectorAll('details:not([open])')];opened.forEach(el=>el.open=true)});
+window.addEventListener('afterprint',()=>opened.forEach(el=>el.open=false));
+</script>
+</body>
+</html>

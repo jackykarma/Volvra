@@ -395,6 +395,10 @@ class FlowCase(unittest.TestCase):
                 screens = test_page_samples.qa_screens(self.req)
         return dict(log=self.req / "output.log", readback=self.req / "query.json", screenshot=screens)
 
+    def report_table(self):
+        table = (self.req / "quality/evidence/results.md").read_text(encoding="utf-8")
+        return table.replace("](./", "](evidence/")
+
     def write_stage_files(self, stage, action, files, commit):
         files = dict(files)
         extra = test_page_samples.stage_files(self.req, stage, action, files) if action.get("fidelity") else []
@@ -432,8 +436,7 @@ class FlowCase(unittest.TestCase):
             files = {p: text.replace("{round}", action["quality"]["round"]) for p, text in files.items()}
         for path, text in files.items():
             if "{results}" in text:
-                table = (self.req / "quality/evidence/results.md").read_text(encoding="utf-8")
-                text = text.replace("{results}", table)
+                text = text.replace("{results}", self.report_table())
             self.write(path, text.replace("{c7}", commit[:7]).replace("{commit}", commit))
         return list(files) + extra
 

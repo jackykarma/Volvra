@@ -719,7 +719,7 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
 
           <h3 id="platforms">接入你的宿主</h3>
           <p>在 Volvra 仓库根目录执行 <code>python scripts/install_plugin.py</code>，同时安装到 Cursor 和 Codex。只安装一个宿主时，用下方对应的命令。安装器按 Git 跟踪清单收集文件，先检查总控、团队 Owner 和初始化资源，再把技能汇总到各自的插件目录。</p>
-          <p>对照评测和历史样例保存在源码仓库根目录的 <code>eval/</code> 和 <code>workspace/</code>，不随插件安装。查看当前需求的交付记录，请打开目标项目的 <code>workspace/</code>。</p>
+          <p>源码仓库的 <code>eval/</code> 用于对照评测，<code>workspace/</code> 用于交付流程测试，两者均不随插件安装。按<a href="../../workspace/README.md">流程测试指南</a>创建的 Web 项目副本保存在 <code>workspace/runs/</code>。查看某项需求的交付记录，请打开目标项目内的 <code>workspace/</code>。</p>
           <p>如果安装命令提示总控依赖缺失或未纳入 Git 跟踪，旧版插件仍可用。请按提示核对文件路径，包括 <code>flow.py</code> 间接引用的脚本。补齐同一版本的源码并确认 Git 已跟踪这些文件后，再重新安装。</p>
 
           <div class="tabs">
@@ -1019,6 +1019,9 @@ python $flow --root $project preflight</code></pre>
           <p>项目条件有缺口时，总控根据 <code>project_setup</code> 调用<a href="#setup">项目接入向导</a>，保留原编号和模式。启动时记录知识库最近一次提交 <code>knowledge_commit</code>。每阶段按派发的命令组装依据，另核对当次工程提交。遇到必需知识错误，先核实受影响的阶段，再由负责人决定是否换版。</p>
           <p>半自动在启动检查通过后确认本轮需求范围、验收条件和适用的产品原型。新设计完成后再确认体验稿。仅当新项目需要视觉设计且既无正式稿又无偏好时，中途会收集风格偏好。即使复用标为“已确认”的 PRD，半自动仍按本轮确认记录推进。</p>
           <p>全自动按授权处理可逆选择，把假设和依据写进材料，跳过常规确认。只有你明确要求时，总控才用 <code>switch-auto</code> 把原单切换为全自动。模式切换保留现有授权、手动暂停和测试限制。两种模式都保留独立评审及工程、质量门禁。</p>
+          <h4 id="artifact-storage">需求目录太大，哪些文件要留？</h4>
+          <p>请总控“只读盘点这条需求的产物，核对原件和 Git 暂存区”。<code>flow.py artifacts &lt;需求标识&gt;</code> 区分交付件、历史、证据、补充材料和临时文件。它单列硬链接和独立副本，提示被忽略的证据、已暂存的缓存和换行差异。不要整批删除专项材料，其他需求可能还在引用。</p>
+          <p>项目允许时，在首次暂存前加 <code>--protect</code>，只为本单设置忽略和换行规则。已暂存的内容仍需单独核对。用 <code>--archive</code> 可在项目外生成本机去重归档，<code>--restore</code> 和 <code>--output</code> 可还原到新目录。归档含受限原件，未加密。<a href="../design/artifact-storage.md">查看示例和保管范围</a>。</p>
           <h4 id="slice-plan">怎样检查垂直切片有没有漏需求？</h4>
           <p>可以直接问总控“每片负责哪些验收条款？哪些操作需要连起来测？还有哪些结果没验证？”新单的切片计划在需求目录的 <code>engineering/slice-plan.json</code>。每条验收要求都有一个主责切片。简单需求可以只用一片。</p>
           <p>例如，拖动进度和切换视频分开开发，单测都通过了，还要试着拖动视频 A 后立即切到 B。等 A 的跳转操作完成，检查 B 是否仍停在首帧。工程在编码前登记这类联测，QA 还要从原始需求独立设计用例，验证完整路径。若发现计划漏了操作，先修订方案再继续。<a href="../design/slice-plan.md">查看切片和联测示例</a>。</p>

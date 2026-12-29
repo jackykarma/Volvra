@@ -256,6 +256,9 @@
 | `flow.py status <需求标识>` | 输出当前状态和历史 |
 | `flow.py report <需求标识>` | 汇总当前提交、验收覆盖、未完成阶段、受阻项和下一步，附交付文件、指标、阶段历史与人工决定。`next` 同时更新 `flow/progress.md` |
 | `flow.py history <需求标识> [--path <相对路径>]` | 查询文档记录编号、修订号、交付阶段、轮次、结论和文件摘要 |
+| `flow.py artifacts <需求标识>` | [只读盘点需求目录](artifact-storage.md)，核查基线、原件、重复副本和 Git 索引。按需用 `--protect` 在本单创建 Git 规则 |
+| `flow.py artifacts <需求标识> --archive <新归档>` | 在项目外按内容去重，保留补充材料和历史，排除缓存与锁。受限原件只在本机保管 |
+| `flow.py artifacts <需求标识> --restore <归档> --output <新目录>` | 核验归档并还原到项目外。不会写回原单，也不改动流程状态 |
 | `flow.py restore <需求标识> <记录编号> --output <新目录> [--path <相对路径>]` | 校验并导出指定记录，保留当前文件与流程状态 |
 | `flow.py metrics <需求标识>` | 输出 JSON 格式的需求指标：总耗时、人工等待、各阶段耗时、门禁不通过与打回次数、暂停次数、人工决定数、一次通过率 |
 | `flow.py quality-feedback <需求标识> --file <反馈.json>` | 登记已核实的上线反馈。`metrics` 与 `report` 展示最新累计快照，保留历史和原准出建议 |
@@ -320,7 +323,7 @@ Cursor 源清单列出公共、总控和团队技能目录。安装命令从 `fl
 
 安装脚本核对总控及各阶段的 Owner 后，将技能汇总到两个宿主各自的 `skills/`。安装副本的清单只声明这个目录，`flow.py next` 仍从 `teams/` 查找各团队的源文件。
 
-安装器跳过仓库根目录的 `eval/` 和 `workspace/`，避免把对照评测题目、校准脚本和历史取证记录带入目标项目。团队目录下的评测材料和知识库模板仍随插件安装。技能中提到的 `workspace/` 和 `.volvra/` 都在目标项目中。
+安装器跳过源码仓库根目录的 `eval/` 和 `workspace/`。前者用于[对照评测](../../eval/README.md)，后者保存[流程测试](../../workspace/README.md)的项目基线、场景和本机运行副本。团队目录下的评测材料和知识库模板仍随插件安装。技能中提到的 `workspace/` 和 `.volvra/` 都在目标项目中。
 
 在 Volvra 根目录运行 `python scripts/install_plugin.py` 后，重载 Cursor 窗口或重启 Codex。在新会话中，Cursor 输入 `/volvra-project-init` 接入项目，输入 `/volvra-flow-owner` 交付需求。Codex 输入 `$volvra` 后选择 `volvra:volvra-project-init` 或 `volvra:volvra-flow-owner`。调用单个团队时选择对应的 Owner 技能。安装脚本将带本插件安装标记的旧入口移至 `~/.volvra/legacy-agents/<宿主>/`，保留用户自建文件。
 
@@ -364,7 +367,7 @@ Cursor 源清单列出公共、总控和团队技能目录。安装命令从 `fl
 | 阶段回执 | [回执校验脚本](../../delivery-flow/scripts/receipt_protocol.py)按产物路径核对新需求的 JSON 结论。旧协议的在途需求和入口 PRD 评审仍读取报告结论行。[回执测试](../../delivery-flow/scripts/test_receipt_protocol.py)覆盖格式错误和报告与回执不一致的情形 |
 | 知识投递和经验沉淀 | [命令行集成测试](../../delivery-flow/scripts/test_flow_cli.py)在临时 Git 仓库中调用 `flow.py` 和 `kb.py`，用样例产物验证自动流程能否走到 `awaiting-decision`。投递规则见[项目知识库设计](data-layer.md) |
 
-在仓库根目录运行 `python -m unittest discover -s delivery-flow/scripts` 可复查流程门禁。源码仓库的 `workspace/REQ-20261226-flow-modes-001/engineering/build-readiness.md` 记录了当时的双模式命令行试跑，团队产物由样例模拟。第 13 节单列真实宿主试跑的条件和结果。
+在仓库根目录运行 `python -m unittest discover -s delivery-flow/scripts` 可复查流程门禁。要在实际 Web 项目中验证交付，请按[流程测试指南](../../workspace/README.md)创建独立副本。交付记录位于 `workspace/runs/<运行名>/project/workspace/<需求标识>/`。第 13 节单列真实宿主试跑的条件和结果。
 
 入口能检查 PRD 第 8 节已列事项的“当前假设”，并拒绝澄清记录中明确标为阻塞开工的挂起项。独立评审者仍需核实是否漏列阻塞问题，以及决定是否出自有权确认的人。
 

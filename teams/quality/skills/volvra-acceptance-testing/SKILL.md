@@ -64,7 +64,7 @@ R01 必须实际回读原件。不能以缩略图、文件路径、索引存在�
 
 ### 4. 执行并回读
 
-收到 `evidence.gate=verify` 时按 `docs/design/test-evidence.md` 用 `flow.py evidence` 登记每次执行。未执行的用例也要登记原因。第一节用脚本生成的 `quality/evidence/results.md` 表格，另附回读方式和副作用检查。脚本返回的 `status` 是本次结果，`case_status` 包括同一构建的历史失败。
+收到 `evidence.gate=verify` 时按 `docs/design/test-evidence.md` 用 `flow.py evidence` 登记每次执行。未执行的用例也要登记原因。第一节完整引用 `quality/evidence/results.md`，只把表内执行链接的前缀从 `./` 改为 `evidence/`。旧表已用 `evidence/`，可直接复制。另附回读方式和副作用检查。脚本返回的 `status` 是本次结果，`case_status` 包括同一构建的历史失败。
 
 收到 `requirement-coverage.json` 时，按条款号查 `criteria`，逐项核对操作前提、预期结果、禁止发生的结果、边界和异常。对 `blocking: true` 的条款，逐一注明关联用例在当前修订和构建上的结果。原构建重新规划时，只能沿用经独立复核且流程保留的记录。
 

@@ -44,12 +44,14 @@ python $kb --root $project check
 1. 在 `knowledge_commit` 读取画像和条目，只保留已生效、仍有效且获准投递的内容。当前来源撤权优先于旧快照。只有质量团队负责的阶段可在 `pack` 中使用 `--include-restricted`。
 2. 合并可选的 `prd.md`、本阶段的 `context/<阶段>.scope.json` 和命令行查询词。L1、`required: true`、查询中出现的知识编号以及 `--require` 指定的编号都是必需依据。其余条目先按阶段领域筛选。没有查询词和图谱线索时，必需依据排在前面，同组按领域和编号排序。
 3. 对可见内容建立内存索引。按编号、模块、符号、路径、别名、图谱关系和中文双字词匹配。全文检索有 SQLite FTS5 时采用 BM25，否则按匹配词计分。层级偏好只影响已命中的条目。`related_entries` 只扩展一跳，`requires` 与 `conflicts_with` 则沿关系继续补齐。依赖和冲突双方都要能投递。
-4. 按默认 60000 字符的预算整条装入。普通条目装不下时写入清单的 `omitted`。必需依据缺失或装不下时，命令返回失败，正文改为缺口说明，`delivered` 为空。先按 `missing_required` 补核依据或预算，再重新组包。当前包和清单在 `context/`，历史副本在 `context/history/<阶段>/<摘要>/`。
+4. 按默认 60000 字符的预算整条装入。普通条目装不下时写入清单的 `omitted`。必需依据缺失或装不下时，命令返回失败，正文改为缺口说明，`delivered` 为空。先按 `missing_required` 补核依据或预算，再重新组包。
 5. 调查发现新模块时，更新当前阶段的范围文件并重跑原命令。`paths` 只参与匹配。脚本不会自动读取 `change.md` 和 `bug.md` 做知识检索。假设缺陷修复必须核对 `KB-code-0001`，可在 `context/fix.scope.json` 中这样写。
 
 ```json
 {"query":"KB-code-0001 恢复照片时同时清理","modules":["feature-trash"],"symbols":["TrashCleanupWorker"],"paths":["app/Trash.kt"]}
 ```
+
+当前包和同名清单在 `context/`，历史副本和 `manifest.json` 在 `context/history/<阶段>/<摘要>/`。`pack` 按两份正文各自的位置换算画像和条目中的相对链接，两份正文都须符合字符上限。核对 `chars` 和 `sha256` 时使用正文旁的清单。重跑不会修订旧归档中的链接。
 
 ## 核对工程与画像
 

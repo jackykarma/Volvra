@@ -2,6 +2,9 @@
 **/eval/workspace/
 teams/*/skills/*-workspace/
 
+# 交付流程测试的独立项目副本和取证记录
+/workspace/runs/
+
 # Python 缓存
 __pycache__/
 *.py[co]

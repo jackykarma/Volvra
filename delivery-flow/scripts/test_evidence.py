@@ -1,4 +1,5 @@
 """既有需求的取证、归档及准出门禁。只用临时项目和本机测试命令。"""
+import re
 import sys
 from unittest.mock import patch
 
@@ -26,8 +27,7 @@ class EvidenceTest(FlowCase):
         return self.flow.record_evidence(RID, "TC-01", **args)
 
     def verify(self, result=None, verdict="pass"):
-        report = self.req / "quality/evidence/results.md"
-        table = report.read_text(encoding="utf-8") if result is None else result
+        table = self.report_table() if result is None else result
         files = dict(HAPPY["verification"])
         files["quality/acceptance-test.md"] = "结论：可交出\n构建 {c7}\n" + table
         if verdict == "fail":
@@ -36,6 +36,69 @@ class EvidenceTest(FlowCase):
             files["quality/retest.md"] = RETEST
         return self.advance("verification", verdict, files=files, collect=False, commit=self.state()["build_commit"],
                             blocking_issues=[ISSUE] if verdict == "fail" else [])
+
+    def test_results_links_resolve_in_the_archive_and_in_reports(self):
+        self.ready()
+        self.record(**self.sample_evidence())
+        root = self.req / "quality/evidence"
+        standalone = (root / "results.md").read_text(encoding="utf-8")
+        embedded = self.report_table()
+        result, = root.rglob("result.json")
+        for folder, text in ((root, standalone), (root.parent, embedded)):
+            links = re.findall(r"\]\(([^)]+)\)", text)
+            self.assertEqual([folder / link for link in links], [result, result])
+        self.assertEqual(embedded, flow.qa_evidence.table(flow.load_json(root / "manifest.json")))
+        for table in (standalone, embedded + standalone):
+            with self.subTest(table=table):
+                ok, errors, _ = self.verify(table)
+                self.assertFalse(ok)
+                self.assertIn("evidence/", str(errors))
+        self.assertTrue(self.verify()[0])
+
+    def test_legacy_archive_is_valid_but_mixed_or_changed_results_are_rejected(self):
+        self.ready()
+        self.record(**self.sample_evidence())
+        path = self.req / "quality/evidence/results.md"
+        original = path.read_text(encoding="utf-8")
+        legacy = self.report_table()
+        for changed in (original.replace("](./", "](evidence/", 1),
+                        original.replace("result.json", "other.json"),
+                        legacy.replace("通过", "未验证")):
+            with self.subTest(changed=changed), self.assertRaisesRegex(ValueError, "判定表"):
+                path.write_text(changed, encoding="utf-8")
+                flow.qa_evidence.validate(self.req, self.state(), "verification")
+        path.write_text(legacy, encoding="utf-8")
+        self.flow.evidence_report(RID)
+        self.assertEqual(path.read_text(encoding="utf-8"), original)
+        self.assertTrue(self.verify(legacy)[0])
+        flow.qa_evidence.validate(self.req, self.state(), "quality-review")
+
+    def test_rebuilding_a_handed_off_legacy_table_preserves_its_digest(self):
+        self.ready()
+        self.record(**self.sample_evidence())
+        path = self.req / "quality/evidence/results.md"
+        path.write_text(self.report_table(), encoding="utf-8")
+        old = path.read_bytes()
+        self.assertTrue(self.verify()[0])
+        path.unlink()
+        self.flow.evidence_report(RID)
+        self.assertEqual(path.read_bytes(), old)
+        self.assertEqual(self.action()["stage"], "product-acceptance")
+
+    def test_rebuild_keeps_non_native_line_endings_for_all_handed_off_files(self):
+        self.ready()
+        self.record(**self.sample_evidence())
+        root = self.req / "quality/evidence"
+        paths = [root / name for name in flow.qa_evidence.OUTPUTS]
+        eol = "\n" if sys.platform == "win32" else "\r\n"
+        for path in paths:
+            text = self.report_table() if path.name == "results.md" else path.read_text(encoding="utf-8")
+            path.write_bytes(text.replace("\n", eol).encode())
+        fixed = [path.read_bytes() for path in paths]
+        self.assertTrue(self.verify()[0])
+        self.flow.evidence_report(RID)
+        self.assertEqual([path.read_bytes() for path in paths], fixed)
+        self.assertEqual(self.action()["stage"], "product-acceptance")
 
     def test_plan_requires_all_clauses(self):
         ok, errors, _ = self.setup_plan(HAPPY["test-planning"]["quality/test-cases.md"].replace("、4.1.2", ""))
@@ -78,7 +141,7 @@ class EvidenceTest(FlowCase):
     def test_gap_must_be_reported_and_prevents_unconditional_release(self):
         self.ready()
         self.record(status="unverified", summary="数据库不可访问")
-        table = (self.req / "quality/evidence/results.md").read_text(encoding="utf-8")
+        table = self.report_table()
         self.assertFalse(self.verify(table.replace("未验证", "通过"))[0])
         self.assertTrue(self.verify()[0])
         self.advance("product-acceptance")
@@ -132,7 +195,7 @@ class EvidenceTest(FlowCase):
         self.ready()
         self.record(**self.sample_evidence())
         root = self.req / "quality/evidence"
-        table = (root / "results.md").read_text(encoding="utf-8")
+        table = self.report_table()
         ok, errors, _ = self.verify(table + "\n[截图](evidence/never.png)")
         self.assertFalse(ok)
         self.assertIn("never.png", str(errors))
@@ -159,7 +222,7 @@ class EvidenceTest(FlowCase):
     def test_extra_clause_and_case_verdicts_cannot_contradict_table(self):
         self.ready()
         self.record(**self.sample_evidence())
-        table = (self.req / "quality/evidence/results.md").read_text(encoding="utf-8")
+        table = self.report_table()
         for extra in ("4.1.1 未通过", "TC-01 失败"):
             ok, errors, _ = self.verify(table + extra)
             self.assertFalse(ok)

@@ -1,4 +1,0 @@
-[
-  {"id":"001","status":"paid","customer":"林嘉","total_cents":1290,"note":"仅内部可见"},
-  {"id":"002","status":"open","customer":"李宁","total_cents":80,"note":"配送中"}
-]

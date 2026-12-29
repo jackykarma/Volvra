@@ -6205,6 +6205,8 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <p>需求目录 <code>workspace/&lt;需求标识&gt;/</code> 按入口保留现行的 <code>change.md</code>、<code>prd.md</code> 或 <code>bug.md</code>。下游按 <code>inputs</code> 读取本轮指定文件，不根据文件名后缀或修改时间猜测版本。澄清问答和 PRD 评审按轮追加，普通阶段报告在指定路径更新。脚本在入口和有效交付时记录文件摘要，确认记录指向对应版本。</p>
 <figure><div class="pathline"><div>当前文件<small>按路径交接</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>内容摘要<small>核对字节</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>历史记录<small>关联阶段和轮次</small></div><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg><div>导出副本<small>对照旧稿</small></div></div><figcaption>已交付的报告和原始测试附件分别留存。导出一份报告不会自动带走证据目录。</figcaption></figure>
 <p>只依赖 Git 会漏掉用户确认时还没提交的稿件。若当前提交里有逐字节相同的文件，文档历史直接引用 Git 对象。其余文件按内容去重，压缩保存在 <code>flow/.history/objects/</code>。换行符不同也会保留实际版本。备份时要同时保存需求目录和相关 Git 历史。</p>
+<p><a href="../design/artifact-storage.md">整单盘点与归档</a>沿用这些摘要。<code>artifacts</code> 同时检查工程和质量取证，按文件标识区分硬链接，再按内容统计副本，单列暂存、忽略和换行问题。按需用 <code>--protect</code> 在本单设置 Git 规则。盘点不改变交付状态。</p>
+<p>本机归档通过清单把每条相对路径指向一份内容，临时配置和锁不进入归档。登记原件缺失或摘要不符时停止导出。还原只写项目外的新目录，已交付版本和跨需求引用留在原位。归档不能替代产品代码、知识库和历史 Git 对象。</p>
 <section class="worked-example" id="eg-d07" data-ref="d07">
 <div class="example-caption"><span>情境示例</span><a href="#d07">决策 07 · 固定工作路径，按内容保存历史</a></div>
 <h5>负责人确认的那句话已经被工作稿改掉。</h5>
@@ -6855,6 +6857,7 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <tr><td>换成新的修复提交</td><td>在新构建重测失败和受影响的用例。无关通过项按<a href="#inherit">增量规则</a>核验来源。</td></tr>
 </tbody></table>
 <p><code>quality/evidence/</code> 下的 <code>manifest.json</code> 索引执行记录，<code>results.md</code> 生成统一判定表，<code>index.html</code> 用于离线查阅。独立验证、质量交付验收和准出评估都要核对原件、清单和各份报告中的判定。单独复制查阅页会丢失媒体附件。</p>
+<p>判定表单独查看时从 <code>./</code> 链接执行记录，引用到上一级报告时从 <code>evidence/</code> 链接。已交接的旧表保留原摘要，可从查阅页打开执行记录。知识库投递也按当前包和历史副本各自的目录换算相对链接，清单核对相邻正文。</p>
 <p>采集中断留下未登记目录时，验证阶段可用 <code>evidence-report --recover</code> 保留现场并登记中断。能判明的失败仍算失败，其余记未验证。已登记但损坏的原件需要从可信备份恢复。媒体结构检查和文件摘要只能发现部分损坏与变化，评审者仍要核对画面、样本和断言。</p>
 <section class="worked-example" id="eg-d23" data-ref="d23">
 <div class="example-caption"><span>情境示例</span><a href="#d23">决策 23 · 保留失败现场，按构建汇总判定</a></div>
@@ -7008,7 +7011,7 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <p>安装器从 <code>flow.py</code> 开始，沿顶层导入逐一核对同目录脚本。发现语法错误、文件缺失或脚本未纳入 Git 跟踪时，安装器报错并保留旧安装。</p>
 <p>总控与命令入口共用日志、任务看板和设备租约等模块。<a class="source" href="../design/structure-check.md">结构检查</a>覆盖整个脚本目录，包括测试、条件分支和函数内的静态导入。出现循环依赖时，<a class="source" href="../../delivery-flow/scripts/test_structure_check.py">流程测试</a>会列出涉及的模块并报错。</p>
 <p>安装器按 Cursor 源清单中的 <code>skills</code> 路径检查总控及各阶段 Owner，重名会报错。它为 Cursor、Codex 分别汇总 <code>skills/</code> 并保留源目录结构。宿主从汇总目录发现技能，流程脚本仍能从团队目录定位 Owner。</p>
-<p>安装器跳过仓库根目录的 <code>eval/</code> 和 <code>workspace/</code>，防止归档样题和历史证据混入安装副本。团队目录下的评测材料和知识库模板仍随插件安装。交付时，技能从目标项目读取 <code>workspace/</code> 和 <code>.volvra/</code>。</p>
+<p>安装器跳过源码仓库根目录的 <code>eval/</code> 和 <code>workspace/</code>。前者用于对照评测，后者保存<a class="source" href="../../workspace/README.md">交付流程测试</a>的项目基线、场景和本机运行副本。团队目录下的评测材料和知识库模板仍随插件安装。交付时，技能从目标项目读取 <code>workspace/</code> 和 <code>.volvra/</code>。</p>
 
 <p>Codex 另注册本地 <code>volvra-local</code> marketplace。安装器迁移带旧安装标记的 Owner 代理，保留用户自建文件。新增技能目录时须同步 Cursor 清单，否则源码里的新文件可能无法被宿主发现。</p>
 <section class="worked-example" id="eg-d31" data-ref="d31">

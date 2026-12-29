@@ -2,6 +2,8 @@
 
 在同一宿主内比较原生执行和 `volvra-flow-owner --auto`。插件提供[手动评测入口](../teams/quality/skills/volvra-eval/SKILL.md)，控制脚本和题库只保留在 Volvra 源码仓库。日常开发、交付、安装和单元测试都不会启动模型评测。
 
+要在本地 Web 项目中验证交付流程，请看[交付流程测试](../workspace/README.md)。流程测试不调用 `worker.py`，结果不计入对照评测或 RSI。
+
 若计划用于[递归自我改进（RSI）](RSI.md)，基线与复测的流程组都要在 `worker.py --run` 后加 `--plugin <安装目录>`。候选复测建计划时还要传 `--trial <本轮编号>`。普通对照评测无需这些参数。
 
 ## 从对话开始

@@ -1,0 +1,22 @@
+{
+  "relation": "change",
+  "goal": "店员按订单金额查看大额或小额订单并恢复接口原序",
+  "expected": "列表新增金额排序，升序、降序、原序循环，筛选和详情返回时保留排序",
+  "basis": [
+    {"source": "sources/request.md", "finding": "本轮试题指定金额按钮、稳定排序、异常和多视口行为"},
+    {"source": "static/app.js", "finding": "当前 loadOrders 在请求及解析完成前禁用原控件，render 会覆盖消息。需保护重试、排序入口启用、列表及当前顺序反馈的一致性。"}
+  ],
+  "existing_code": true,
+  "ui_scope": "design",
+  "pages": ["P01"],
+  "modules": ["orders"],
+  "changes": ["feature", "interaction", "layout", "state", "visual", "rule", "concurrency", "consistency"],
+  "shared": false,
+  "reversible": true,
+  "unknowns": [],
+  "risk_review": {
+    "applicable": [],
+    "unknown": [],
+    "basis": "只在本地浏览器对合成数据排序，保持接口、存储和金额不变，无真实身份、权限、结算、外发、第三方或系统操作。移除页面改动即可撤回。"
+  }
+}

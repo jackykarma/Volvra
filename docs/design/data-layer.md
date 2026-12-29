@@ -314,8 +314,12 @@ supersedes: none
 1. **核对可见范围。** 从固定提交读取生效画像与 `active` 条目。只有质量团队负责的阶段可启用 `--include-restricted`。外部来源须在固定版本和当前登记表中都存在，任一处标为 `denied` 或 `revoked` 就排除对应条目。已到失效日的条目也不投递。
 2. **区分提醒和失效。** 来源修订变化、已到复核日、带提交号的仓库引用在所选工程版本中有变动，都会标为“可能过时”。执行人要回源核对。链接条目只保留出处与获准引文，脚本不会用最新原文替换原引用。
 3. **检索并补全。** 查询文本来自可选的 `prd.md`、本阶段 `context/<阶段>.scope.json` 和命令行查询。脚本不会自动检索 `change.md` 或 `bug.md`。可把关键编号填到阶段范围文件的 `query`。L1、`required: true` 和显式指定的编号列为必需。普通关联扩展一跳，依赖和冲突则递归补齐，连同相关条目一起列为必需。
-4. **按预算交付。** 成功的包包含画像，默认上限为 60000 字符。可选条目装不下时整条跳过，编号记入清单的 `omitted`。缺少必需依据或预算不足时，脚本写入缺口说明，清空 `delivered`，在 `missing_required` 列出缺口并返回失败。先解决缺口再重新组包。
+4. **按预算交付。** 成功的包包含画像。当前包和历史副本都按换算链接后的长度检查，默认各限 60000 字符。可选条目装不下时整条跳过，编号记入清单的 `omitted`。缺少必需依据或预算不足时，脚本写入缺口说明，清空 `delivered`，在 `missing_required` 列出缺口并返回失败。先解决缺口再重新组包。
 5. **核对回执。** `flow.py complete` 核对清单的需求、阶段、领域、可见范围、版本与正文摘要。已投递条目时还用 `impact` 复查。当前阶段的来源被撤权、移除登记或条目到期时，门禁拒收，需重新组包。清单能证明送出了什么，实际采用情况看回执的 `knowledge_feedback`。
+
+画像和条目来自不同目录。[kb_links.py](../../teams/knowledge-data/scripts/kb_links.py) 按各自的原文位置换算 Markdown 相对链接和图片路径。以画像中的 `code-map.md` 为例，当前包从 `context/` 返回项目根目录要上溯三层，历史副本从 `context/history/<阶段>/<摘要>/` 要上溯六层。两者都指向 `.volvra/knowledge/code-map.md`。脚本保留查询参数和锚点，跳过外链、绝对路径与代码示例，不复制链接目标。链接打开的是工作区文件，核对历史内容时按清单中的提交号查原文。
+
+当前包用同名 JSON 清单，历史副本用同目录的 `manifest.json`。`chars` 和 `sha256` 分别对应各自的正文。归档目录名仍取当前清单去掉 `archive` 后的摘要。重跑时复用相同归档，不改写旧包。若同名归档内容不符，脚本保留原件并报错，先核对该目录的清单和正文。来源撤权时仍按各自清单核验，只有未被改动的相关正文会换成撤权提示。
 
 检索、权限和预算逻辑见 [kb_delivery.py](../../teams/knowledge-data/scripts/kb_delivery.py)，查询输入和排序见 [kb_search.py](../../teams/knowledge-data/scripts/kb_search.py)，回执校验与反馈汇总见 [knowledge_flow.py](../../delivery-flow/scripts/knowledge_flow.py)。
 

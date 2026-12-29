@@ -34,6 +34,8 @@ from functools import wraps
 from pathlib import Path
 
 import routing
+import artifact_store
+import artifact_archive
 import entry_spec
 from entry_spec import product_sources
 import bug_reproduction
@@ -1489,7 +1491,8 @@ class Flow:
                         retest_ledger.record(state, run, run["files"][-1]["path"], verdicts[run["case"]])
             if state["evidence"].pop("report_pending", None) or recover or archive_loss is not None:
                 self.save_state(rid, state)
-            qa_evidence.export(req, data)
+            versions = self.stage_versions(state) if "documents" in state else {}
+            qa_evidence.export(req, data, versions=versions)
         except (ValueError, OSError) as exc:
             raise FlowError(str(exc)) from exc
         return data["cases"]
@@ -2593,6 +2596,13 @@ def build_parser():
     history = sub.add_parser("history", help="查看文档历史及记录编号")
     history.add_argument("requirement")
     history.add_argument("--path", help="按需求内的文件路径筛选")
+    artifacts = sub.add_parser("artifacts", help="只读盘点需求产物，按需保护 Git 原始字节或导出本机去重存档")
+    artifacts.add_argument("requirement")
+    action = artifacts.add_mutually_exclusive_group()
+    action.add_argument("--protect", action="store_true", help="仅在本需求目录创建 Git 规则，不改索引")
+    action.add_argument("--archive", type=Path, help="另存为项目目录外的新归档文件")
+    action.add_argument("--restore", type=Path, help="从本机归档校验并还原原始文件")
+    artifacts.add_argument("--output", type=Path, help="还原到项目目录外的新目录")
     restore = sub.add_parser("restore", help="校验并导出历史文件到需求目录外的新目录")
     restore.add_argument("requirement")
     restore.add_argument("record", type=int, help="history 中的记录编号")
@@ -2793,6 +2803,18 @@ def dispatch(flow, args):
         return 0 if result["status"] == "passed" else 1
     if args.command == "history":
         print_json(flow.document_history(rid, args.path))
+        return 0
+    if args.command == "artifacts":
+        if not flow.id_pattern.fullmatch(rid):
+            raise FlowError("需求标识格式无效")
+        if args.restore is not None:
+            print_json(artifact_archive.restore(flow.root, rid, args.restore, args.output))
+        else:
+            if args.output is not None:
+                raise FlowError("--output 仅与 --restore 一起使用")
+            req = artifact_store.requirement_directory(flow.root, rid)
+            print_json(artifact_store.audit(req, flow.load_state(rid), flow.git,
+                                            protect=args.protect, archive=args.archive))
         return 0
     if args.command == "restore":
         print_json(flow.restore(rid, args.record, args.output, args.path))

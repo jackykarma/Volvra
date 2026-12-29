@@ -48,7 +48,7 @@ description: 准出评估。汇总测试、审查、探索、复验的结论，�
 
 ### 2. 逐条列出承诺的验证状态
 
-收到 `evidence.gate=release` 时按 `docs/design/test-evidence.md` 复核原件。报告第一节原样引用当前构建的 `quality/evidence/results.md`，注明缺口、适用条件和原因。任何未验证项都排除无条件放行，全部未验证时建议不放行。
+收到 `evidence.gate=release` 时按 `docs/design/test-evidence.md` 复核原件。报告第一节完整引用当前构建的 `quality/evidence/results.md`。只把表内执行链接的前缀从 `./` 改为 `evidence/`。旧表已用 `evidence/`，可直接复制。另写缺口、适用条件和原因。任何未验证项都排除无条件放行，全部未验证时建议不放行。
 
 判定表有“联测”列时，逐项核对该编号下的全部用例及继承来源。任一联测用例缺证、未通过、未验证或不稳定，只能建议不放行。涉及必验条款还须有本构建实测通过记录。
 

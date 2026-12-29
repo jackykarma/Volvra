@@ -296,7 +296,8 @@ python delivery-flow/scripts/flow.py retests $rid --resume --confirm-ready TC-02
 - 6.0 要求提供录屏的用例至少有一段包含两帧及以上的视频。配置了 `recording_ms` 时，还要能从同段视频的时间戳或样本表核实时长。片段不够时，原件仍保留在记录中，`short_clips` 列明原因。审核者须确认画面覆盖了操作及预期状态，尤其是动作开始、中断和结束的位置。分片 MP4 无法核实时长时，保留原件并补充能核实时长的记录。
 - 非零测试退出码、回读值不符或明确报告失败，都判未通过。取证失败或缺少必要附件时，原本的通过降为未验证，已有失败保留。同一计划和构建下先失败后通过记为不稳定，仍按未通过处理。
 - 命令输出中的 `status` 对应本次执行，`case_status` 对应当前构建的汇总判定。退出码 0 表示该用例通过，1 表示记录已归档但用例未通过或未验证，2 表示命令或流程出错。发生错误先查归档状态，避免重复触发操作。
-- 将 `quality/evidence/results.md` 的表格原样放入 `quality/acceptance-test.md`、派发的 `evidence.reports` 各专项报告和 `quality/volvra-release-gate.md`。表内链接相对于 `quality/` 下的报告。各报告仍需标明构建，保留实际观察、风险、缺陷和未验证原因。界面、真机、接口分别对应 `ui-fidelity-test.md`、`device-test.md`、`integration-test.md`。
+- 在 `quality/acceptance-test.md`、`evidence.reports` 指定的各专项报告和 `quality/volvra-release-gate.md` 中各引用一次完整判定表。界面、真机、接口报告分别为 `ui-fidelity-test.md`、`device-test.md`、`integration-test.md`。各报告须标明构建，写清实际观察、风险、缺陷和未验证原因。
+- 单独打开 `quality/evidence/results.md` 时，执行记录链接从当前目录 `./` 起算。复制到上一级 `quality/` 的报告时，只将表中链接开头的 `](./` 换成 `](evidence/`，其余内容保持原样。旧表已用 `](evidence/`，可直接复制。门禁按原件重算整表，混用两种前缀、改动路径或判定都会被拒绝。
 - 用例判定以结构化执行记录和据此生成的固定表格为准。正文若另列结论，用“TC-01 未通过”“条款 4.1.2 未验证”或“通过用例：TC-02、TC-03”等明确写法。脚本逐项核对，汇总数字和重试经过不改变判定。表外证据链接可指向当前修订和构建下的有效执行原件，或生成的清单、判定表和查阅页。沿用旧构建结果时只链接该用例的 `latest` 执行摘要，不能直接链接旧版截图或录屏。
 - 矩阵中 `blocking=true` 的条款必须有用例。每条关联用例都要有本修订、本构建的有效通过记录，不能沿用其他构建的结果。即使同一条款已有一个用例通过，另一个关联用例未验证时，也只能建议不放行。同一构建重新规划时，符合[原构建复验条件](incremental-delivery.md#4-本需求内的复验)的保留记录仍有效。
 - 在 `verification`、`quality-review`（如启用）和 `release-gate` 阶段，脚本都从原件重算，核对执行记录、附件摘要、清单、判定表、查阅页、验收报告和专项报告。准出时再核对准出报告。测试失败或不稳定时验证回执填 `fail`，按[用例评审与缺陷追踪](quality-gates.md)区分产品缺陷和其他失败原因。缺少原件、判定矛盾或条款漏报时先补正材料。未验证项不能用于无条件放行，全部未验证时只能建议不放行。最终决定仍由负责人作出。
@@ -305,7 +306,9 @@ python delivery-flow/scripts/flow.py retests $rid --resume --confirm-ready TC-02
 python delivery-flow/scripts/flow.py evidence-report $rid
 ```
 
-此命令核验原件，重建 `manifest.json`、`results.md` 和 `index.html`。若采集进程中断，磁盘上留有未登记的执行目录，核对原件后在验证阶段运行 `python delivery-flow/scripts/flow.py evidence-report $rid --recover`。脚本保留现场，另写 `interrupted.json`。已知失败继续记为失败，其他中断记为未验证。恢复记录显示的是恢复时间。已登记但损坏的原件应从备份恢复。
+此命令核验原件，重建 `manifest.json`、`results.md` 和 `index.html`。三份文件分别按交接摘要核对 LF 和 CRLF 换行，匹配时沿用原字节。尚未交接的旧表会改用 `./`。已交接且重算结果与交接摘要一致的旧表保留原格式。单独查看这类旧表时，链接会多一层 `evidence/`，请从同目录的 `index.html` 或上一级的验收报告打开执行记录。
+
+若采集进程中断，磁盘上留有未登记的执行目录，核对原件后在验证阶段运行 `python delivery-flow/scripts/flow.py evidence-report $rid --recover`。脚本保留现场，另写 `interrupted.json`。已知失败继续记为失败，其他中断记为未验证。恢复记录显示的是恢复时间。已登记但损坏的原件应从备份恢复。
 
 进度、取证队列和正式验收都读取中断记录。同一计划、同一构建先失败再通过时，判为不稳定。每次派发只读取一次本轮执行摘要，正式验收和准出仍重新核对原件。
 

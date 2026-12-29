@@ -2,13 +2,16 @@
 
 import hashlib
 import json
+import posixpath
 import re
+import tempfile
 from pathlib import Path
 
 import kb_facts
 import kb_graph
 import kb_intake
 import kb_lifecycle as lifecycle
+import kb_links
 import kb_search
 from kb_git import is_qa_asset
 
@@ -67,7 +70,7 @@ def catalog(kb, commit, include_restricted):
         warnings = lifecycle.source_warnings(kb, meta, current)
         if lifecycle.due(meta):
             warnings.append("已到复核日")
-        entries[eid] = {"id": eid, "path": path, "meta": meta, "body": body.strip(), "required": must,
+        entries[eid] = {"id": eid, "path": path, "meta": meta, "body": body.lstrip("\n").rstrip(), "required": must,
                         "possibly_stale": warnings}
     return profile.strip(), entries, blocked, invalid
 
@@ -105,6 +108,15 @@ def select(entries, domains, context, related, explicit):
     return sorted(selected.values(), key=lambda x: not x["required"]), mandatory - selected.keys(), engine
 
 
+def _history_text(text):
+    # history/<阶段>/<摘要>/ 比当前包深三层。临时目录和机器路径不参与换算。
+    return kb_links.rebase(text, "../../..")
+
+
+def _body_info(text):
+    return {"chars": len(text), "sha256": hashlib.sha256(text.encode()).hexdigest()}
+
+
 def assemble(kb, rid, stage, commit, domains, include_restricted, max_chars, query, required, code_commit,
              current_facts=False):
     if not isinstance(max_chars, int) or max_chars <= 0:
@@ -119,12 +131,16 @@ def assemble(kb, rid, stage, commit, domains, include_restricted, max_chars, que
     profile, entries, missing, invalid = catalog(kb, commit, include_restricted)
     if current_facts:
         facts = kb_facts.snapshot(kb, profile, code_commit)
+    folder = f"workspace/{rid}/context"
+    profile = kb_links.rebase(profile, posixpath.relpath(BASE, folder))
+    if current_facts:
         profile = kb_facts.annotate(profile, facts)
     graph = kb_graph.ensure(kb.root, seeds=context["seeds"], commit=code_commit)
     candidates, gaps, engine = select(entries, domains, context, graph.get("related", []), explicit)
     missing.update(gaps)
     blocks, delivered, omitted = [], [], []
-    used = len(kb.render_pack(rid, stage, commit, domains, profile, [""], []))
+    # 归档相对路径更长，按归档后的长度选取条目，保证两份正文都能装下。
+    used = len(_history_text(kb.render_pack(rid, stage, commit, domains, profile, [""], [])))
     diffs = {}
     for item in candidates:
         meta = item["meta"]
@@ -135,20 +151,24 @@ def assemble(kb, rid, stage, commit, domains, include_restricted, max_chars, que
                 diffs[rev] = kb.git.changed_files(rev, code_commit) if re.fullmatch("[a-f0-9]{7,40}", rev) else None
             if diffs[rev] is None or target in diffs[rev]:
                 item["possibly_stale"].append(target)
-        block = kb.render_entry(item)
-        if used + len(block) > max_chars:
+        prefix = posixpath.relpath(posixpath.dirname(item["path"]), folder)
+        block = kb_links.rebase(kb.render_entry(item), prefix)
+        size = len(_history_text(block))
+        if used + size > max_chars:
             omitted.append(item["id"])
             if item["required"]:
                 missing.add(item["id"])
             continue
         blocks.append(block)
-        used += len(block)
+        used += size
         delivered.append({**{k: item[k] for k in ("id", "path", "possibly_stale", "required", "score", "reasons")},
                           "level": kb_search.level(meta), "sources": meta["sources"]})
     text = kb.render_pack(rid, stage, commit, domains, profile, blocks, omitted)
-    if len(text) > max_chars and omitted:
+    size = len(_history_text(text))
+    if size > max_chars and omitted:
         text = kb.render_pack(rid, stage, commit, domains, profile, blocks, [])
-    if len(text) > max_chars:
+        size = len(_history_text(text))
+    if size > max_chars:
         missing.add("profile/context")
     if missing:
         text = "# 缺少必要依据，暂缓派发\n\n" + "\n".join(sorted(missing)) + "\n"
@@ -160,7 +180,7 @@ def assemble(kb, rid, stage, commit, domains, include_restricted, max_chars, que
         "graph": {k: v for k, v in graph.items() if k != "related"}, "engine": engine,
         "max_chars": max_chars, "profile": profile is not None, "delivered": delivered, "omitted": omitted,
         "excluded": len(entries) - len(candidates), "missing_required": sorted(missing),
-        "unparsed_count": invalid, "chars": len(text), "sha256": hashlib.sha256(text.encode()).hexdigest(),
+        "unparsed_count": invalid, **_body_info(text),
         "query_sha256": hashlib.sha256(context["query"].encode()).hexdigest(),
     }
     if current_facts:
@@ -205,12 +225,25 @@ def write_pack(kb, rid, stage, text, manifest, atomic_write, write_json):
     if folder.resolve() != kb.root.resolve() / "workspace" / rid / "context":
         raise ValueError("上下文目录不能重定向")
     # 补查和重跑不能覆盖历史清单。相同上下文按内容归档。
-    key = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
+    delivered = {k: v for k, v in manifest.items() if k != "archive"}
+    key = hashlib.sha256(json.dumps(delivered, sort_keys=True).encode()).hexdigest()
     archive = folder / "history" / stage / key
     if archive.resolve() != folder.resolve() / "history" / stage / key:
         raise ValueError("上下文历史目录不能重定向")
     manifest["archive"] = archive.relative_to(folder.parent).as_posix()
-    atomic_write(archive / "context.md", text.encode())
-    write_json(archive / "manifest.json", manifest)
+    history = _history_text(text)
+    historical = {**manifest, **_body_info(history)}
+    if archive.exists():
+        # 不能用重跑结果覆盖已撤权的提示或改过的历史记录。
+        body, record = archive / "context.md", archive / "manifest.json"
+        if (any(path.is_symlink() or not path.is_file() for path in (body, record))
+                or body.read_bytes() != history.encode() or json.loads(record.read_text(encoding="utf-8")) != historical):
+            raise ValueError("已有上下文归档与待写入的内容不符，已保留原件，请核对归档")
+    else:
+        archive.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=folder) as tmp:
+            atomic_write(Path(tmp) / "context.md", history.encode())
+            write_json(Path(tmp) / "manifest.json", historical)
+            Path(tmp).rename(archive)
     atomic_write(folder / f"{stage}.md", text.encode())
     write_json(folder / f"{stage}.json", manifest)

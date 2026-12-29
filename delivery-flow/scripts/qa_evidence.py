@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -676,8 +677,9 @@ def manifest(req, state, *, verify=True, check_inputs=False):
     return data
 
 
-def table(data):
-    """验收和准出共用逐条判定表，避免复制几份互相矛盾的结果。"""
+def table(data, *, standalone=False):
+    """报告放在 quality/，独立判定表放在 quality/evidence/。两者只差链接前缀。"""
+    prefix = "./" if standalone else "evidence/"
     lines = ["| 条款 | 用例 | 判定 | 执行记录 |", "| --- | --- | --- | --- |"]
     motion = any(case.get("motion_ids") for case in data["cases"])
     if motion:
@@ -705,14 +707,23 @@ def table(data):
         if integrations:
             column += f" {case.get('integration', '—')} |"
         for ref in case["clauses"]:
-            lines.append(f"| {ref} | {case['id']} |{column} {status} | [{source}](evidence/{case['latest']}) |")
+            lines.append(f"| {ref} | {case['id']} |{column} {status} | [{source}]({prefix}{case['latest']}) |")
     if data.get("archive_gaps"):
         lines.extend(["", "旧计划附件缺失，已独立核对重测记录，涉及 " + "、".join(data["archive_gaps"])])
     return "\n".join(lines) + "\n"
 
 
-def export(req, data):
-    _publish(req, (json.dumps(data, ensure_ascii=False, indent=2) + "\n", render(data), table(data)))
+def export(req, data, *, versions=None):
+    contents = [json.dumps(data, ensure_ascii=False, indent=2) + "\n", render(data), table(data, standalone=True)]
+    for i, name in enumerate(OUTPUTS):
+        prior = (versions or {}).get(f"{ROOT}/{name}")
+        if not prior:
+            continue
+        # 仅当重算内容匹配交接摘要时复用旧格式和原换行，兼容从另一系统迁移的记录。
+        candidates = [contents[i], table(data)] if name == "results.md" else [contents[i]]
+        variants = (text.replace("\n", end).encode() for text in candidates for end in ("\n", "\r\n"))
+        contents[i] = next((raw for raw in variants if hashlib.sha256(raw).hexdigest() == prior[0]), contents[i])
+    _publish(req, contents)
 
 
 def _publish(req, outputs):
@@ -720,8 +731,8 @@ def _publish(req, outputs):
     root.mkdir(parents=True, exist_ok=True)
     for name, content in zip(OUTPUTS, outputs):
         dest = local(root, name)
-        with NamedTemporaryFile("w", encoding="utf-8", dir=root, delete=False) as temp:
-            temp.write(content)
+        with NamedTemporaryFile("wb", dir=root, delete=False) as temp:
+            temp.write(content if isinstance(content, bytes) else content.replace("\n", os.linesep).encode())
         Path(temp.name).replace(dest)
 
 
@@ -758,8 +769,10 @@ def check_report(req, name, data):
     if data["build"][:7] not in text:
         raise ValueError(f"{name} 未绑定当前构建 {data['build'][:7]}")
     expected = table(data).strip()
-    if text.count(expected) != 1:
-        raise ValueError(f"{name} 判定与原始记录不符，请原样引用 quality/evidence/results.md 中的表格")
+    standalone = table(data, standalone=True).strip()
+    if text.count(expected) != 1 or (standalone != expected and standalone in text):
+        raise ValueError(f"{name} 判定与原始记录不符。请将 quality/evidence/results.md 表内的执行链接前缀 "
+                         "从 ./ 改为 evidence/，其余内容原样引用一次")
     # 允许在表外解释具体用例，但不能另报相反的结论。
     verdicts = {c["id"]: LABELS[c["status"]] for c in data["cases"]}
     for case in data["cases"]:
@@ -787,8 +800,9 @@ def validate(req, state, stage):
     if missing:
         raise ValueError(f"缺少当前构建的执行记录 {', '.join(missing)}，无法执行时须登记未验证及原因")
     root = local(req, ROOT)
+    results = local(root, "results.md").read_text(encoding="utf-8-sig")
     if (json.loads(local(root, "manifest.json").read_text(encoding="utf-8-sig")) != data
-            or local(root, "results.md").read_text(encoding="utf-8-sig") != table(data)
+            or results not in (table(data, standalone=True), table(data))
             or local(root, "index.html").read_text(encoding="utf-8-sig") != render(data)):
         raise ValueError("证据清单、判定表或查阅页与原件不一致，请用 evidence-report 重建")
     check_report(req, ACCEPTANCE, data)
