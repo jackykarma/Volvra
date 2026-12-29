@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "dataflow",
   "meta": {
-    "title": "Volvra Data 层知识流转",
+    "title": "Volvra 项目知识的核实与投递",
     "locale": "zh-CN",
     "output": "docs/diagrams/data-layer/data-layer.html",
     "quality_profile": "showcase"
@@ -16,35 +16,35 @@
   ],
   "nodes": [
     { "id": "code", "type": "external", "label": "目标项目代码", "sublabel": "指定提交", "stage": 0, "detail": "存量项目从负责人指定的提交读取源码、构建脚本、测试和提交历史。新项目从工程骨架和技术选型决定起步。" },
-    { "id": "biz", "type": "external", "label": "业务与设计资料", "sublabel": "链接 聚合 共建", "stage": 0, "detail": "产品、UX、UI、业务规则按领域登记接入模式。已有版本化知识库的走链接，只存定位和引文；多源并存的走聚合；没有成文的走共建，从代码、页面、PRD 和访谈中起草。" },
+    { "id": "biz", "type": "external", "label": "业务与设计资料", "sublabel": "链接 聚合 共建", "stage": 0, "detail": "产品、UX、UI、业务规则按领域登记接入模式。链接模式保留原文定位和引文。多源资料按主题聚合。缺少成文规则时，从代码、页面、PRD 和访谈中起草，交业务方核实。" },
     { "id": "artifacts", "type": "external", "label": "需求产物", "sublabel": "workspace/<需求>", "stage": 0, "detail": "技术方案、缺陷单、方案挑战、验收和准出报告中的根因、取舍与反例。" },
-    { "id": "onboard", "type": "backend", "label": "接入与初始化", "sublabel": "画像 + 代码地图", "stage": 1, "detail": "存量项目走 volvra-project-onboarding，新项目走 volvra-project-bootstrap。装了 code-review-graph 时用它查调用方和依赖，结果只算候选。" },
-    { "id": "intake", "type": "backend", "label": "知识起草", "sublabel": "引文与推断分列", "stage": 1, "detail": "volvra-knowledge-intake 处理聚合和共建两种模式，覆盖产品、UX、UI、业务规则四个领域。" },
-    { "id": "capture", "type": "backend", "label": "经验沉淀", "sublabel": "需求结束后", "stage": 1 },
-    { "id": "refresh", "type": "backend", "label": "合入后复核", "sublabel": "kb.py stale", "stage": 1, "detail": "按 git diff 找出引用了改动文件或符号的条目，标为待核。待核条目不再投递，直到重新核实。" },
+    { "id": "onboard", "type": "backend", "label": "接入与初始化", "sublabel": "画像 + 代码地图", "stage": 1, "detail": "存量项目走 volvra-project-onboarding，新项目走 volvra-project-bootstrap。项目获准启用图谱且版本匹配时，可辅助查找调用方和依赖，结论仍须回查源码。" },
+    { "id": "intake", "type": "backend", "label": "知识起草", "sublabel": "引文与推断分列", "stage": 1, "detail": "按领域登记资料来源、访问范围和版本。把可核对的原文、当前行为和推断分开，分别交有权人确认。" },
+    { "id": "capture", "type": "backend", "label": "经验沉淀", "sublabel": "准出评估后", "stage": 1, "detail": "即使建议不放行，也要提交经验候选或说明没有候选的原因。获准导入后，kb.py intake --candidates 只接收本项目的架构、代码、质量和经验候选。" },
+    { "id": "refresh", "type": "backend", "label": "合入后复核", "sublabel": "kb.py stale", "stage": 1, "detail": "kb.py stale --since 默认只预览。核实后加 --mark 才会将直接受影响的条目标为待核。对已启动的需求另按固定版本和本轮变更核对。" },
     { "id": "check", "type": "security", "label": "格式与引用校验", "sublabel": "kb.py check", "stage": 2, "detail": "检查必填字段、引用的文件路径和提交号是否存在、状态取值是否合法。" },
     { "id": "review", "type": "security", "label": "人工确认", "sublabel": "候选转为生效", "stage": 2, "detail": "项目知识由项目负责人确认，业务规则由业务方确认。AI 只能产出候选。" },
     { "id": "kb", "type": "database", "label": ".volvra/knowledge", "sublabel": "随提交版本化", "stage": 3, "detail": "放在目标项目仓库内，版本就是 git 提交号。按 LLM Wiki 结构分为原始资料、整理层和依据层。只有依据层中状态为生效的条目会被投递。" },
-    { "id": "pack", "type": "backend", "label": "上下文组装", "sublabel": "kb.py pack", "stage": 4, "detail": "按阶段和领域筛选生效条目，写入 workspace/<需求>/context/<阶段>.md，并记录投递了哪些条目。" },
+    { "id": "pack", "type": "backend", "label": "上下文组装", "sublabel": "kb.py pack", "stage": 4, "detail": "按固定提交、必需依据、阶段领域和可见范围组包，写入 workspace/<需求>/context/<阶段>.md 并保存投递记录。经验沉淀阶段读取已有反馈，不另组包。" },
     { "id": "teams", "type": "frontend", "label": "四个团队阶段", "sublabel": "产品 体验 工程 质量", "stage": 4 }
   ],
   "flows": [
     { "id": "f-code-onboard", "from": "code", "to": "onboard", "label": "源码与构建脚本", "variant": "emphasis" },
     { "id": "f-biz-intake", "from": "biz", "to": "intake", "label": "原文定位" },
     { "id": "f-art-capture", "from": "artifacts", "to": "capture", "label": "根因与取舍" },
-    { "id": "f-code-refresh", "from": "code", "to": "refresh", "label": "合入后 diff", "variant": "dashed" },
+    { "id": "f-code-refresh", "from": "code", "to": "refresh", "label": "合入差异", "variant": "dashed" },
     { "id": "f-onboard-check", "from": "onboard", "to": "check", "label": "画像候选", "variant": "emphasis" },
     { "id": "f-intake-check", "from": "intake", "to": "check", "label": "知识候选" },
-    { "id": "f-capture-check", "from": "capture", "to": "check", "label": "经验候选" },
+    { "id": "f-capture-check", "from": "capture", "to": "check", "label": "获准导入" },
     { "id": "f-check-review", "from": "check", "to": "review", "label": "校验通过", "variant": "emphasis" },
     { "id": "f-review-kb", "from": "review", "to": "kb", "label": "确认后生效", "variant": "security" },
-    { "id": "f-refresh-kb", "from": "refresh", "to": "kb", "label": "标记待核", "variant": "dashed" },
+    { "id": "f-refresh-kb", "from": "refresh", "to": "kb", "label": "确认后标待核", "variant": "dashed" },
     { "id": "f-kb-pack", "from": "kb", "to": "pack", "label": "生效条目", "variant": "emphasis" },
     { "id": "f-pack-teams", "from": "pack", "to": "teams", "label": "阶段上下文包", "variant": "emphasis" }
   ],
   "cards": [
     { "dot": "rose", "title": "AI 只产候选", "items": ["依据层条目必须经人确认才生效", "整理层页面可由 AI 维护，但不作为依据", "冲突的条目并列交人，不按新旧或投票裁决"] },
-    { "dot": "amber", "title": "版本固定", "items": ["需求启动时记录知识库提交号", "整个需求只用这一版知识"] },
+    { "dot": "amber", "title": "版本固定", "items": ["需求启动时记录知识库提交号", "普通修订沿用原版，经授权修订需求才可换版"] },
     { "dot": "violet", "title": "隔离", "items": ["独立阶段的上下文包不含作者推理", "质量团队的受保护用例不进知识库"] }
   ]
 }

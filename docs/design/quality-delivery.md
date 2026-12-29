@@ -31,7 +31,7 @@
 | `regression` | 存量项目或修复构建，等审查和适用的复验交付 | 受影响范围、相邻行为及实际回归结果 |
 | `acceptance` | 等所有适用任务交付，包括有失败和缺口的任务 | 条款判定、缺陷、剩余风险与交付清单 |
 
-每次读 `next`，`quality.round` 标识修订、构建和验证轮次。`quality.tasks` 按编号列出技能、触发条件、范围、输入、依赖、接收方、产物、隔离要求和验收标准。`quality.ready` 列出可执行和需纠正的编号。`waiting` 等上游，`skipped` 附跳过依据，`invalid` 看 `error`，`done` 仅表示已交付。`result` 才说明验证结果。
+每次读 `next`，`quality.round` 标识修订、构建和验证轮次。`quality.tasks` 按编号列出技能、触发条件、范围、输入、依赖、接收方、产物、隔离要求和验收标准。`quality.ready` 列出可派发和需纠正的编号。启用实时交接时，在办或等待接管的任务会从这份列表中排除，先查 `quality.live.in_flight` 和 `quality.live.handoff_ready`，避免重复派发。`waiting` 等上游，`skipped` 附跳过依据，`invalid` 看 `error`，`done` 仅表示已交付。`result` 才说明验证结果。
 
 代码审查者先从规格独立列出风险，再核对 `quality.tasks.review.review_scope`。报告注明 `base`、`build` 和实际检查过的路径。
 
@@ -131,11 +131,15 @@
 
 补正沿用当前构建并开启新的验证轮次。质量团队根据退回意见复核原件、补测或补证，重新完成适用的体验走查、产品验收和交付验收。若发现实现问题，先登记缺陷再交工程。连续退回超过两次暂停，交负责人处理。
 
-准出报告只写一行“准出建议”，兼容旧模板行首的“建议”或“结论”。未验证专项逐项注明任务编号、影响及补测安排。本轮验证汇总或体验走查未完全隔离时，`quality.degraded` 为真，准出报告须注明“隔离降级”。存在此类缺口时不能直接建议放行。重新验证和走查后按新一轮结果评估。
+`release-gate` 收到 `receipt_version=2` 时，在回执 `conclusions` 中以 `quality/volvra-release-gate.md` 为键，填 `pass`、`conditional` 或 `fail`。报告可只写依据。如保留“准出建议”“建议”或“结论”字段，只写一行，与派发的中文选项完全一致。`conditional` 表示建议有条件放行，阶段 `verdict` 填 `pass`。合法的“建议不放行”交 `fail`，总控仍派发知识沉淀，完成后等负责人决定。
+
+- 对未验证专项逐项注明任务编号、影响及补测安排。验证汇总或体验走查未完全隔离时，`quality.degraded` 为真，报告须写明“隔离降级”。存在这些缺口时不能建议无条件放行。适用红线的版本只能建议不放行。
+- 若有[未解除的体验条件](page-fidelity.md)，按 `ux_conditions.items` 每项单列编号和处置，例如 `- 体验条件：UX-DESIGN 在指定屏幕复核横屏布局`。已获准延期的 P1 也要逐单写明编号和处置。这两种情况都排除无条件放行。
+- [用户明确延期的测试](test-evidence.md)尚未解除，或限真机的用例缺少当前构建的真机通过记录时，只能建议不放行。未决用例争议、待核实发现、未决红线和仍在处理或待复验的阻塞缺陷须先消解，再提交准出回执。
 
 ## 上线反馈
 
-`awaiting-decision` 仅表示已交付建议。负责人确认实际上线版本后，按本需求和构建汇集已核实的事实，手动导入累计快照。导入不会发布版本、改变门禁结论或改写原有缺陷单。
+`awaiting-decision` 表示准出建议和知识候选已交付，仍需负责人决定是否发布。负责人确认实际上线版本后，按本需求和构建汇集已核实的事实，手动导入累计快照。导入不会发布版本、改变门禁结论或改写原有缺陷单。
 
 ```powershell
 python delivery-flow/scripts/flow.py quality-feedback <需求标识> --file feedback.json
@@ -143,7 +147,7 @@ python delivery-flow/scripts/flow.py metrics <需求标识>
 python delivery-flow/scripts/flow.py report <需求标识>
 ```
 
-以下示例假定准出前没有缺陷单。`build` 替换为 `next` 原样返回的提交号。`skill` 用专业技能目录名去掉 `volvra-` 前缀。每条记录使用唯一编号，附 P0、P1 或 P2 级别与可核查的脱敏证据位置。
+以下示例假定准出前没有缺陷单。用 `flow.py status <需求标识>` 查 `build_commit`，将完整值原样填入 `build`。`skill` 填质量团队专业技能目录名去掉 `volvra-` 前缀后的部分，不能填 `qa-owner`。每条记录使用唯一编号，附 P0、P1 或 P2 级别与可核查的脱敏证据位置。
 
 ```json
 {

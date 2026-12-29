@@ -20,14 +20,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Volvra 使用指南</title>
+<title>Volvra 8.0.1 使用指南</title>
 <style>
   :root {
     --bg: #F5F6F8;
     --surface: #FFFFFF;
     --ink: #17202B;
     --ink-2: #47525F;
-    --ink-3: #77818D;
+    --ink-3: #616D7C;
     --line: #E1E5EA;
     --line-2: #C9D0D8;
     --code-bg: #18212C;
@@ -105,9 +105,12 @@
   .topnav { display: flex; gap: 24px; font-size: 14px; }
   .topnav a { color: var(--ink-2); }
   .topnav a:hover { color: var(--ink); text-decoration: none; }
+  .jump { display: none; }
 
   /* 首屏 */
   .hero { padding: 72px 0 48px; }
+  .hero > p { text-wrap: pretty; }
+  .hero-lead code { white-space: nowrap; }
   .hero h1 {
     margin: 0;
     font-size: clamp(34px, 4.6vw, 54px);
@@ -168,7 +171,7 @@
   .legend span { display: inline-flex; align-items: center; gap: 6px; }
   .legend i { width: 18px; height: 10px; border-radius: 2px; display: inline-block; }
   .track-body { overflow-x: auto; padding: 8px 8px 4px; }
-  .track-body svg { display: block; width: 100%; min-width: 900px; height: auto; }
+  .track-body svg { display: block; width: 100%; min-width: 1040px; height: auto; }
   .track-note {
     padding: 12px 24px 16px;
     font-size: 13px;
@@ -184,7 +187,7 @@
     padding: 64px 0 120px;
   }
   .content { max-width: 740px; }
-  .toc { position: sticky; top: 88px; align-self: start; font-size: 14px; }
+  .toc { position: sticky; top: 88px; align-self: start; max-height: calc(100vh - 108px); overflow-y: auto; font-size: 14px; }
   .toc-title { color: var(--ink-3); font-size: 13px; margin-bottom: 10px; }
   .toc ol { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); }
   .toc a {
@@ -200,7 +203,7 @@
   .toc .sub { padding-left: 28px; font-size: 13px; }
   .toc li { margin: 0; }
 
-  section, h3[id] { scroll-margin-top: 80px; }
+  section, h3[id], .track { scroll-margin-top: 80px; }
   section + section { margin-top: 72px; }
 
   h2 {
@@ -257,12 +260,13 @@
     margin: 0;
     padding: 14px 16px 16px;
     overflow-x: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     font: 13.5px/1.7 var(--mono);
     color: var(--code-ink);
   }
   .code pre code { background: none; padding: 0; font-size: inherit; }
   .code .c { color: #7F8C9B; }
-  #setup .code pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
   /* 安装步骤：真实的顺序，使用编号 */
   .steps { list-style: none; padding: 0; margin: 24px 0 8px; counter-reset: s; }
@@ -327,9 +331,6 @@
   .panel[hidden] { display: none; }
   .kv { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-bottom: 12px; font-size: 14px; color: var(--ink-2); }
   .kv b { color: var(--ink); font-weight: 600; margin-right: 6px; }
-  .pill { display: inline-block; font-size: 12px; line-height: 20px; padding: 0 8px; border-radius: 10px; font-weight: 600; }
-  .pill.ok { background: var(--eng-tint); color: var(--eng); }
-  .pill.tbd { background: var(--qa-tint); color: var(--qa); }
 
   /* 团队角色 */
   .roles { margin: 24px 0 8px; border-top: 1px solid var(--line); }
@@ -372,7 +373,7 @@
     border-radius: 0 var(--r-md) var(--r-md) 0;
   }
   .prompt-who { font-size: 12.5px; color: var(--c, var(--ink-3)); font-weight: 600; margin-bottom: 2px; }
-  .prompt-text { font-size: 15.5px; }
+  .prompt-text { font-size: 15.5px; overflow-wrap: anywhere; }
 
   /* 表格 */
   .table { margin: 16px 0 24px; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
@@ -382,6 +383,7 @@
   tr:last-child td { border-bottom: 0; }
   td:first-child { white-space: nowrap; }
   td code { background: none; padding: 0; font-size: 13.5px; }
+  #commands td:first-child { width: 43%; white-space: normal; overflow-wrap: anywhere; }
 
   /* 常见问题 */
   details { border-bottom: 1px solid var(--line); }
@@ -410,12 +412,47 @@
   @media (max-width: 960px) {
     .wrap { padding: 0 20px; }
     .topnav { display: none; }
+    .jump:not([hidden]) {
+      display: block;
+      width: 68px;
+      min-height: 36px;
+      padding: 0 5px;
+      border: 1px solid var(--line-2);
+      border-radius: 6px;
+      font: 500 14px var(--sans);
+      color: var(--ink);
+      background: var(--surface);
+    }
     .hero { padding: 44px 0 32px; }
     .hero-lead { font-size: 16.5px; }
     .body-grid { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 48px; }
     .toc { display: none; }
     .role { grid-template-columns: 1fr; gap: 10px; }
     h2 { font-size: 24px; }
+  }
+
+  @media screen and (max-width: 1137px) {
+    .track-head::after { content: "左右滑动查看完整流程"; color: var(--ink-3); font-size: 13px; }
+  }
+
+  @media (max-width: 540px) {
+    .hero h1 { font-size: clamp(24px, 8vw, 34px); }
+    .hero-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 13px; }
+    .track-head, .track-note { padding-inline: 16px; }
+    #commands table, #commands tbody, #commands tr, #commands td, #flow table, #flow tbody { display: block; }
+    #commands thead, #flow thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    #commands td:first-child { width: 100%; padding-bottom: 4px; font-weight: 600; border-bottom: none; }
+    #commands td + td { padding-top: 2px; }
+    #flow tbody tr { display: grid; grid-template-columns: 1fr auto; align-items: baseline; padding: 14px 16px; gap: 4px; }
+    #flow tbody tr + tr { border-top: 1px solid var(--line); }
+    #flow td { padding: 0; border: none; }
+    #flow td:first-child { font-weight: 600; }
+    #flow td:first-child br { display: none; }
+    #flow td:first-child code { margin-left: 6px; color: var(--ink-3); font-size: 12px; }
+    #flow td:nth-child(2) { grid-area: 2 / 1 / 3 / -1; }
+    #flow td:last-child { color: var(--ink-2); font-size: 13px; }
+    #flow td:last-child::before { content: "方案下限 "; }
+    .tab { padding-inline: 10px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -444,7 +481,7 @@
         <i style="background:var(--product)"></i><i style="background:var(--ux)"></i><i style="background:var(--eng)"></i><i style="background:var(--qa)"></i>
       </span>
       Volvra
-      <span class="brand-ver">使用指南</span>
+      <span class="brand-ver">8.0.1 使用指南</span>
     </div>
     <nav class="topnav" aria-label="主要章节">
       <a href="#install">安装</a>
@@ -454,27 +491,31 @@
       <a href="#commands">命令</a>
       <a href="#faq">常见问题</a>
     </nav>
+    <select class="jump" aria-label="跳转到本页章节" hidden>
+      <option value="">目录</option>
+      <option value="#track">交付流程图</option>
+    </select>
   </div>
 </header>
 
 <main>
   <div class="wrap">
     <div class="hero">
-      <h1>让一份确认过的 PRD，<br><span class="keep">自己走完设计、开发、测试和验收</span></h1>
+      <h1>用 Volvra 交付需求<br><span class="keep">从项目接入到验收与准出</span></h1>
       <p class="hero-lead">
-        Volvra 提供产品、体验、工程、质量、知识五个团队的 Owner 技能。你可以单独调用其中一个，也可以在主会话启动总控，按阶段推进到准出建议与经验沉淀。脚本根据产物和回执检查每一步，遇到需要你决定的事会暂停。
+        把需求、规格或故障现象交给 <code>volvra-flow-owner</code>。总控先查在办任务和原有承诺，再安排产品、体验、工程、质量和知识团队协作。你也可以<a href="#roles">单独委托一个团队</a>调查或设计。
       </p>
       <p>首次使用时，先<a href="#install">安装插件</a>，再<a href="#setup">接入项目</a>。已接入的项目可以直接做<a href="#preflight">启动前检查</a>。</p>
       <ul class="hero-facts">
         <li><b>5 + 1</b>团队 Owner 与总控</li>
         <li><b>72</b>项团队专业技能</li>
-        <li><b>16</b>个流程阶段定义</li>
-        <li><b>4</b>个支持的宿主</li>
+        <li><b>18</b>个阶段定义，按需执行</li>
+        <li><b>2</b>个插件安装目标</li>
       </ul>
 
       <figure class="track" id="track" aria-labelledby="track-title">
         <div class="track-head">
-          <strong id="track-title">一个需求在各团队之间的流转</strong>
+          <strong id="track-title">新需求从启动到准出</strong>
           <div class="legend">
             <span><i style="background:var(--gate-tint);border:1.5px solid var(--gate)"></i>脚本与人</span>
             <span><i style="background:var(--product-tint);border:1.5px solid var(--product)"></i>产品</span>
@@ -485,8 +526,8 @@
             <span><i style="background:#FFFFFF;border:1.5px dashed var(--ink-3)"></i>按条件执行</span>
           </div>
         </div>
-        <div class="track-body">
-          <svg viewBox="0 0 1192 374" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="需求自动工作流泳道图：入口门禁、体验设计、技术方案、方案挑战、测试规划、实现与提测、独立验证、缺陷修复、体验走查、产品验收、准出评估、经验沉淀、人工放行" font-family="HarmonyOS Sans SC, PingFang SC, Microsoft YaHei UI, Microsoft YaHei, sans-serif">
+        <div class="track-body" tabindex="0" role="region" aria-label="交付泳道图，可横向滚动">
+          <svg viewBox="0 0 1192 374" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="入口检查后按需设计，技术方案经适用的工程评审和质量挑战，再规划测试与评审用例。实现或修复均须评审和提测。验证与走查发现实现问题退回修复，产品或质量交付验收打回先由质量团队复核。准出评估和经验沉淀后交人决定。" font-family="HarmonyOS Sans SC, PingFang SC, Microsoft YaHei UI, Microsoft YaHei, sans-serif">
             <defs>
               <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                 <path d="M0 1 L10 5 L0 9 z" fill="#77818D"/>
@@ -525,6 +566,8 @@
               <path d="M176 38 H182 V150 H186"/>
               <path d="M268 150 H274 V206 H278"/>
               <path d="M360 206 H366 V262 H370"/>
+              <path d="M360 206 H370"/>
+              <path d="M452 206 H458 V262 H462"/>
               <path d="M452 262 H462"/>
               <path d="M544 262 H550 V206 H554"/>
               <path d="M636 206 H642 V262 H646"/>
@@ -537,17 +580,21 @@
 
             <!-- 打回路径 -->
             <g fill="none" stroke="#C0392B" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#ah-back)">
-              <path d="M402 244 V214 H362"/>
+              <path d="M402 188 V181 H320 V186"/>
+              <path d="M402 244 V235 H320 V226"/>
               <path d="M676 244 V226"/>
               <path d="M780 168 V180 H700 V186"/>
+              <path d="M872 112 V230 H746 V274 H730"/>
+              <path d="M964 244 V230 H872"/>
             </g>
             <g fill="none" stroke="#77818D" stroke-width="1.3" marker-end="url(#ah)">
               <path d="M700 224 V242"/>
             </g>
             <g font-size="11" fill="#C0392B">
-              <text x="408" y="234">不通过</text>
-              <text x="706" y="238">有缺陷</text>
+              <text x="415" y="238">返工</text>
+              <text x="706" y="238">缺陷</text>
               <text x="786" y="190">走查不通过</text>
+              <text x="798" y="222">验收退回复核</text>
             </g>
 
             <!-- 阶段盒子 -->
@@ -561,18 +608,24 @@
               <!-- tech-design -->
               <rect x="280" y="188" width="80" height="36" rx="6" fill="#E7F4EE" stroke="#23785A" stroke-width="1.4"/>
               <text x="320" y="211" fill="#18573F">技术方案</text>
+              <!-- tech-review -->
+              <rect x="372" y="188" width="80" height="36" rx="6" fill="#FFFFFF" stroke="#23785A" stroke-width="1.4" stroke-dasharray="4 3"/>
+              <text x="412" y="211" fill="#18573F">方案评审</text>
               <!-- design-challenge -->
               <rect x="372" y="244" width="80" height="36" rx="6" fill="#FFFFFF" stroke="#B05F17" stroke-width="1.4" stroke-dasharray="4 3"/>
               <text x="412" y="267" fill="#86460F">方案挑战</text>
               <!-- test-planning -->
               <rect x="464" y="244" width="80" height="36" rx="6" fill="#FBF0E4" stroke="#B05F17" stroke-width="1.4"/>
-              <text x="504" y="267" fill="#86460F">测试规划</text>
+              <text x="504" y="259" fill="#86460F">测试规划</text>
+              <text x="504" y="274" fill="#86460F">用例评审</text>
               <!-- implementation -->
               <rect x="556" y="188" width="80" height="36" rx="6" fill="#E7F4EE" stroke="#23785A" stroke-width="1.4"/>
-              <text x="596" y="211" fill="#18573F">实现提测</text>
+              <text x="596" y="203" fill="#18573F">实现与评审</text>
+              <text x="596" y="218" fill="#18573F">提测检查</text>
               <!-- fix -->
               <rect x="648" y="188" width="80" height="36" rx="6" fill="#FFFFFF" stroke="#23785A" stroke-width="1.4" stroke-dasharray="4 3"/>
-              <text x="688" y="211" fill="#18573F">缺陷修复</text>
+              <text x="688" y="203" fill="#18573F">修复与复审</text>
+              <text x="688" y="218" fill="#18573F">提测检查</text>
               <!-- verification -->
               <rect x="648" y="244" width="80" height="36" rx="6" fill="#FBF0E4" stroke="#B05F17" stroke-width="1.4"/>
               <text x="688" y="267" fill="#86460F">独立验证</text>
@@ -584,34 +637,35 @@
               <text x="872" y="99" fill="#26437F">产品验收</text>
               <!-- release-gate -->
               <rect x="924" y="244" width="80" height="36" rx="6" fill="#FBF0E4" stroke="#B05F17" stroke-width="1.4"/>
-              <text x="964" y="267" fill="#86460F">准出评估</text>
+              <text x="964" y="259" fill="#86460F">交付验收</text>
+              <text x="964" y="274" fill="#86460F">准出评估</text>
               <!-- knowledge-capture -->
               <rect x="1016" y="300" width="80" height="36" rx="6" fill="#E6F3F8" stroke="#1E6F8C" stroke-width="1.4"/>
               <text x="1056" y="323" fill="#154E63">经验沉淀</text>
               <!-- done -->
               <rect x="1108" y="20" width="76" height="36" rx="6" fill="#17202B"/>
-              <text x="1146" y="43" fill="#FFFFFF">人工放行</text>
+              <text x="1146" y="43" fill="#FFFFFF">交人决定</text>
             </g>
 
-            <!-- 底部阶段 ID -->
-            <g font-family="Cascadia Mono, Consolas, monospace" font-size="9.5" fill="#97A0AA" text-anchor="middle">
+            <!-- 分组索引 -->
+            <g font-family="Cascadia Mono, Consolas, monospace" font-size="11" fill="#5B6673" text-anchor="middle">
               <text x="136"  y="364">entry</text>
               <text x="228"  y="364">ux-design</text>
               <text x="320"  y="364">tech-design</text>
-              <text x="412"  y="364">design-chall.</text>
+              <text x="412"  y="364">review</text>
               <text x="504"  y="364">test-planning</text>
-              <text x="596"  y="364">implement.</text>
+              <text x="596"  y="364">build-check</text>
               <text x="688"  y="364">verify / fix</text>
               <text x="780"  y="364">ux-review</text>
-              <text x="872"  y="364">product-acc.</text>
+              <text x="872"  y="364">acceptance</text>
               <text x="964"  y="364">release-gate</text>
               <text x="1056" y="364">knowledge</text>
-              <text x="1146" y="364">done</text>
+              <text x="1146" y="364">decision</text>
             </g>
           </svg>
         </div>
         <figcaption class="track-note">
-          虚线框表示按条件执行的阶段。体验设计和体验走查只适用于有界面的需求。标准级和完整级方案由工程和质量各自独立评审一次，收齐意见后集中修改。修复后只验证原问题及改动影响。红色虚线表示退回修改，方案最多返工 2 次，验证与修复最多循环 3 次，超过上限时暂停并请负责人处理。
+          图中合并了相邻步骤。虚线框按条件执行，复用界面跳过新设计，仍须走查。标准级和完整级方案由工程与质量独立评审同一版，收齐意见后集中修改。红色虚线标出主要退回路径。产品验收或质量交付验收打回时，先由 QA 在同一构建复核。<a href="#bug">独立 Bug 从原版复现开始</a>。
         </figcaption>
       </figure>
     </div>
@@ -623,9 +677,9 @@
 
         <section id="install">
           <h2>安装</h2>
-          <p>需要准备两样东西：</p>
+          <p>先在运行插件的电脑上检查 Python 和 Git。</p>
           <ul>
-            <li><strong>Python 3.10 或更高版本</strong>：用来运行工作流门禁脚本和版本校验脚本。脚本只用标准库，不需要 <code>pip install</code>。</li>
+            <li><strong>Python 3.10 或更高版本</strong>用于安装、版本校验和流程检查。基础命令只需标准库。核对界面画面时推荐非交错的 8 位 RGB 或 RGBA PNG，处理 JPEG 等格式需 Pillow。</li>
             <li><strong>Git</strong> 用于克隆仓库。安装脚本按 Git 跟踪的文件列表收集技能。</li>
           </ul>
 
@@ -648,7 +702,7 @@ cd Volvra</code></pre>
               </div>
             </li>
             <li>
-              <div class="step-title">运行脚本测试</div>
+              <div class="step-title">按需运行脚本测试</div>
               <p>确认本机 Python 能正常运行工作流门禁脚本和知识库脚本。</p>
               <div class="code">
                 <div class="code-bar"><span>终端</span><button class="copy" type="button">复制</button></div>
@@ -661,27 +715,26 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
           <p>退出码均为 0 表示 Volvra 自身的脚本测试通过。业务项目的<a href="#test-environment">测试环境</a>需要在该项目中单独验证。</p>
 
           <h3 id="platforms">接入你的宿主</h3>
-          <p>在 Volvra 仓库根目录执行 <code>python scripts/install_plugin.py</code>，同时安装到 Cursor 和 Codex。只安装一个宿主时，用下方对应的命令。</p>
+          <p>在 Volvra 仓库根目录执行 <code>python scripts/install_plugin.py</code>，同时安装到 Cursor 和 Codex。只安装一个宿主时，用下方对应的命令。安装器按 Git 跟踪清单收集文件，先检查总控、团队 Owner 和初始化资源，再把技能汇总到各自的插件目录。</p>
 
           <div class="tabs">
-            <div class="tablist" role="tablist" aria-label="宿主">
+            <div class="tablist" role="tablist" aria-label="安装与升级">
               <button class="tab" role="tab" id="t-cursor" aria-controls="p-cursor" aria-selected="true">Cursor</button>
               <button class="tab" role="tab" id="t-codex" aria-controls="p-codex" aria-selected="false" tabindex="-1">Codex</button>
-              <button class="tab" role="tab" id="t-wb" aria-controls="p-wb" aria-selected="false" tabindex="-1">WorkBuddy</button>
+              <button class="tab" role="tab" id="t-upgrade" aria-controls="p-upgrade" aria-selected="false" tabindex="-1">升级与迁移</button>
             </div>
             <div class="panel" role="tabpanel" id="p-cursor" aria-labelledby="t-cursor">
-              <div class="kv"><span><b>插件清单</b><code>.cursor-plugin/plugin.json</code></span><span><b>子 Agent</b><span class="pill ok">支持</span></span></div>
+              <div class="kv"><span><b>插件清单</b><code>.cursor-plugin/plugin.json</code></span><span><b>安装位置</b><code>~/.cursor/plugins/local/volvra/</code></span></div>
               <p>运行 <code>python scripts/install_plugin.py --target cursor</code>，在 Cursor 执行 <code>Developer: Reload Window</code>。打开目标项目，在新会话输入 <code>/volvra-project-init</code> 接入项目，输入 <code>/volvra-flow-owner</code> 启动需求。</p>
             </div>
             <div class="panel" role="tabpanel" id="p-codex" aria-labelledby="t-codex" hidden>
-              <div class="kv"><span><b>插件清单</b><code>.codex-plugin/plugin.json</code></span><span><b>Owner 入口</b><span class="pill ok">6 个技能</span></span></div>
+              <div class="kv"><span><b>插件清单</b><code>.codex-plugin/plugin.json</code></span><span><b>本地市场</b><code>volvra-local</code></span></div>
               <p>运行 <code>python scripts/install_plugin.py --target codex</code> 后重启 Codex。打开目标项目，在新会话输入 <code>$volvra</code>。首次接入选 <code>volvra:volvra-project-init</code>，启动需求选 <code>volvra:volvra-flow-owner</code>。</p>
               <p>只调用一个团队时，按下方的技能名选择对应 Owner。候选中的 <code>volvra:</code> 是插件前缀。</p>
-              <p>升级时，安装脚本会把带本插件安装标记的旧版 Owner 代理备份到 <code>~/.volvra/legacy-agents/</code>。原先通过代理类型调用的任务请改用同名技能。</p>
             </div>
-            <div class="panel" role="tabpanel" id="p-wb" aria-labelledby="t-wb" hidden>
-              <div class="kv"><span><b>入口目录</b><code>.workbuddy/skills/</code></span><span><b>子 Agent</b><span class="pill tbd">待验证</span></span></div>
-              <p>WorkBuddy 通过此目录读取公共技能。六个 Owner 不再通过该链接提供。使用此链接时，克隆仓库需开启 Git 符号链接支持。</p>
+            <div class="panel" role="tabpanel" id="p-upgrade" aria-labelledby="t-upgrade" hidden>
+              <p>把插件源码更新到目标版本，核对 <code>VERSION</code>，重新运行清单校验和对应的安装命令。安装器会重建安装副本，Codex 还会更新本地市场和该插件的版本缓存。请将自定义修改保存在源码中。</p>
+              <p>带旧安装器标记的 Owner 代理会迁至 <code>~/.volvra/legacy-agents/&lt;宿主&gt;/</code>。自建代理保留。重载 Cursor 窗口或重启 Codex 后，用同名技能代替旧代理入口。已有需求回原工作目录继续，按保存的协议交付，不补录新分流或新版截图字段。</p>
             </div>
           </div>
         </section>
@@ -696,7 +749,8 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
             <div class="prompt-who">新项目 · 还没有代码</div>
             <div class="prompt-text">请 volvra-project-init 用推荐模式初始化一个新的 Android 工程。</div>
           </div>
-          <p>确认 Android 后，向导逐题核对知识来源、知识库形式、代码图谱和测试环境。此时无需选择 Kotlin、Compose、XML、模块划分或测试框架。项目画像先保存为候选，工程骨架留到首个需求。需求材料通过评审后，工程团队依据需求选型并验证骨架，数据团队实测后再请你确认画像。</p>
+          <p>新项目分两步接入。单独调用向导只完成配置（<code>configuration</code>），登记平台、来源、工具、可用测试环境和协作约定。没有工程提交时，画像保留 <code>candidate</code>，<code>base_commit</code> 填 <code>none</code>。此时可以准备需求。</p>
+          <p>首个需求的入口材料齐备后，只有带编号的预检或启动返回 <code>project_setup.new_phase=baseline</code>，才进入工程基线阶段。工程团队按需求选型，完成适用的独立评审，实测空骨架的构建、启动和基础检查，按授权单独提交。数据团队在该提交上复测，再请负责人确认具体画像。业务功能留到正式开发阶段。</p>
           <div class="prompt" style="--c:var(--data)">
             <div class="prompt-who">存量项目 · 已有代码或可运行的骨架</div>
             <div class="prompt-text">请 volvra-project-init 把这个项目接入 Volvra。以当前 HEAD 为基线，先覆盖回收站和它直接依赖的模块。请核对代码入口、资料来源和测试环境，实跑项目检查，把画像和接入报告交给我确认。</div>
@@ -711,11 +765,11 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
             <li><strong>知识库放在哪里？</strong> 可用仓库内 Markdown、独立 Git 仓库、外部平台、文档站或混合方式。选择文档站后再选 VitePress、Docusaurus、MkDocs 或现有框架。接下来单独确认初始内容，可先建模板、整理资料、起草候选，或随需求积累。</li>
             <li><strong>知识库是否启用代码图谱？</strong> 数据团队先检查 code-review-graph，帮助查找调用方和评估变更影响。新项目等骨架提交后建图，已有工程按基线核对。不启用时用源码和 Git 调查。</li>
             <li><strong>已有工程有哪些限制？</strong> 接入已有工程时才核对技术栈、架构和测试框架。新项目只记录已有规范或你主动指定的约束。</li>
-            <li><strong>在哪里测试？</strong> Android 核对 SDK、模拟器或测试机，并单独询问是否配置 Artemis。iOS 核对 Xcode 和可用设备，Web 核对运行时和隔离浏览器。新项目的分支策略和基准在摘要中展示，本地提交单独授权。</li>
+            <li><strong>测试环境和 Git 怎么安排？</strong> 纯移动端优先用获准的测试真机，没有就用模拟器。Android 核对 SDK，单独询问是否配置 Artemis。iOS 核对 Xcode，Web 核对运行时和隔离浏览器。存量项目核对开发隔离方式和基准分支。新项目在摘要中展示默认设置，本地提交单独授权。</li>
             <li><strong>本次执行到哪一步？</strong> 核对写入目录和计划执行的操作，选择执行、局部修改、仅建知识库或暂停。只建库可以跳过工程和环境问题。进度保存在 <code>workspace/project-init/wizard.json</code>。</li>
           </ol>
           <p>两项工具均可选择安装并配置、复用已有工具、仅查看指南、暂不启用或稍后配置。安装前会列出来源、版本和写入目录。图谱按仓库授权，设备操作另行确认。已接入项目可以说“请 volvra-project-init 只配置代码图谱”。<a href="../../delivery-flow/skills/volvra-project-init/references/tools.md">查看工具配置与验证步骤</a></p>
-          <p>Android 测试优先使用已有用例。无需为基础 UI 测试另配模型密钥。使用 <code>--ui-plan</code> 时，若可选的 Artemis 不可用，向导会在操作前改选 UI Automator。读取不到控件树时，只有预先核准坐标并能独立核实结果的用例才会改用 ADB。无法覆盖的部分标记为未验证。<a href="../design/test-evidence.md">查看 Android UI 测试与取证步骤</a></p>
+          <p>Android 测试优先使用已有用例。基础 UI 测试无需另配模型密钥。使用 <code>--ui-plan</code> 时，取证脚本在操作前选工具。可选的 Artemis 不可用时优先用 UI Automator。读取不到控件树时，只有预先核准坐标并能独立核实结果的用例才会改用 ADB。操作已发生后先回读结果，避免切换工具重复写入。无法覆盖的部分记为未验证。<a href="../design/test-evidence.md">查看 Android UI 测试与取证步骤</a></p>
           <p><a href="../../delivery-flow/skills/volvra-project-init/references/questions.md">查看完整问题和选项</a></p>
 
           <h3>给已有项目补齐产品和界面知识</h3>
@@ -805,7 +859,7 @@ git -C $project status --short -- .volvra/knowledge/</code></pre>
 python $flow --root $project preflight</code></pre>
           </div>
           <ul>
-            <li><code>"ok": true</code> 表示项目预检通过，可以<a href="#flow">启动需求</a>。已有需求材料时用 <code>preflight &lt;需求标识&gt;</code> 一并检查，有界面再加 <code>--ui</code>。</li>
+            <li>不带编号时，<code>"ok": true</code> 只说明项目条件已满足。<a href="#flow">准备需求</a>后，用 <code>preflight &lt;需求标识&gt;</code> 检查本单入口材料。已登记的单据沿用原模式和界面范围。未建单但材料齐备时，另传 <code>--routing &lt;单项事实文件&gt;</code> 和适用的 <code>--auto</code>。</li>
             <li><code>errors</code> 中的任何一项都会阻止启动。按提示补齐画像、提交变更或重测环境，再运行预检。第八节至少要有一行，每行都应标为“已验证”或“不适用”。</li>
             <li><code>warnings</code> 不阻止启动。第二节缺少实测记录时会有提示，提测前仍需补齐相应检查。</li>
           </ul>
@@ -819,14 +873,14 @@ python $flow --root $project preflight</code></pre>
             <div class="role" style="--c:var(--product);--t:var(--product-tint)">
               <div class="role-name">产品设计<span class="role-id">volvra-product-owner</span></div>
               <div>
-                <p>把想法整理成可交付的 PRD：分析和澄清需求、发散方案、评估价值、出 H5 原型，上线前做产品验收。需要拍板的产品决定，整理成决策简报交给你。</p>
+                <p>核实目标和影响范围，按分流结果准备变更单、简版或完整规格。需要设计时同步交付产品原型。提测后，产品团队会按本版承诺和用户实际任务验收。</p>
                 <div class="skills"><span>需求分析</span><span>需求澄清</span><span>方案发散</span><span>价值评估</span><span>影响分析</span><span>H5 原型</span><span>PRD 编写</span><span>PRD 评审</span><span>变更评估</span><span>决策简报</span><span>产品验收</span><span>产品现状还原</span><span>另 3 项</span></div>
               </div>
             </div>
             <div class="role" style="--c:var(--ux);--t:var(--ux-tint)">
               <div class="role-name">体验精修<span class="role-id">volvra-ux-owner</span></div>
               <div>
-                <p>补齐交互状态、视觉规格和界面文案，处理无障碍与多端适配；新项目出视觉稿前先向你确认视觉来源；开发完成后走查设计还原度和可用性。不改产品范围，也不改工程架构。</p>
+                <p>补齐交互状态、文案、视觉和适配规则。复用界面先核对旧版依据和本次允许的差异。构建就绪后，走查者先独立盲测，保存报告后再读设计稿，核对还原度。</p>
                 <div class="skills"><span>存量交互还原</span><span>设计系统提取</span><span>交互设计</span><span>视觉设计</span><span>设计系统</span><span>动效</span><span>界面文案</span><span>无障碍适配</span><span>还原走查</span><span>可用性走查</span></div>
               </div>
             </div>
@@ -840,14 +894,14 @@ python $flow --root $project preflight</code></pre>
             <div class="role" style="--c:var(--qa);--t:var(--qa-tint)">
               <div class="role-name">质量<span class="role-id">volvra-qa-owner</span></div>
               <div>
-                <p>独立于实现者：挑战技术方案、制定测试策略、审查代码、按 PRD 条款做验收测试与真机测试（Android 真机支持 Artemis），必要时对高风险不变量做形式化验证，最后给出准出建议。不修改被测代码。</p>
+                <p>独立复现 Bug，按风险挑战技术方案、规划测试和审查代码。按有效条款验证提交，核对用例、专项证据和缺陷复验结果，再把准出建议交给负责人。质量团队不修改被测代码。</p>
                 <div class="skills"><span>存量应用探索</span><span>方案挑战</span><span>测试策略</span><span>用例设计</span><span>独立代码审查</span><span>验收测试</span><span>集成测试</span><span>回归测试</span><span>UI 还原测试</span><span>探索测试</span><span>真机测试</span><span>形式化验证</span><span>缺陷报告</span><span>缺陷复验</span><span>准出评估</span><span>另 5 项</span></div>
               </div>
             </div>
             <div class="role" style="--c:var(--data);--t:var(--data-tint)">
               <div class="role-name">知识工程师<span class="role-id">volvra-data-owner</span></div>
               <div>
-                <p>维护目标项目的 <code>.volvra/knowledge/</code> 知识库：新项目初始化和存量项目接入时同步登记测试工具与环境，起草产品/业务/UX/UI 知识，需求结束后沉淀经验，合入后复核知识。AI 只起草候选，条目生效与冲突裁定交给你决定。</p>
+                <p>维护项目的 <code>.volvra/knowledge/</code>，登记实测环境，整理产品、业务和体验依据。准出评估后起草经验候选，合入后按变更复核已有知识。条目生效与冲突裁定交相应负责人。</p>
                 <div class="skills"><span>新项目知识初始化</span><span>存量项目接入</span><span>知识起草</span><span>经验沉淀</span><span>合入后复核</span></div>
               </div>
             </div>
@@ -860,7 +914,7 @@ python $flow --root $project preflight</code></pre>
           </div>
 
           <h3>单独找某个团队</h3>
-          <p>需求还在早期，或者只想完成其中一步时，直接在对话里点名对应的 Owner：</p>
+          <p>只想完成其中一步时，在会话里点名对应的 Owner。若事项属于正在交付的需求，总控会先核对原编号、工作目录和阶段。</p>
           <div class="prompt" style="--c:var(--data)">
             <div class="prompt-who">知识工程师</div>
             <div class="prompt-text">请 volvra-data-owner 核对当前项目画像，列出尚未验证的测试工具与环境。</div>
@@ -881,72 +935,108 @@ python $flow --root $project preflight</code></pre>
 
         <section id="flow">
           <h2>自动工作流</h2>
-          <p>你可以直接把已确认的工作区、现成 PRD（文件路径或正文）或一句话需求描述交给 <code>volvra-flow-owner</code>，由它按<a href="#track">页首的流转图</a>自动推进。所有产物都写在 <code>workspace/&lt;需求标识&gt;/</code> 下，代码提交在 <code>artifact/&lt;需求标识&gt;</code> 分支上，不会自动合入主干。</p>
+          <p>向 <code>volvra-flow-owner</code> 描述目标、故障现象，或给出已有单号和材料路径。如果只想查原因、看方案或查进度，说明范围即可，总控不会因此建单或切换分支。要交付时，总控先核对当前项目、工作树、目标版本和在办任务。</p>
 
-          <h3>1. 入口方式与门禁材料</h3>
-          <p>不需要手动建目录。<code>volvra-flow-owner</code> 支持三种方式开启流程：</p>
+          <h3 id="entry">1. 判断入口与材料</h3>
+          <p>属于原单就从 <code>next</code> 继续。单独恢复已有承诺走<a href="#bug">独立 Bug</a>。新增或改变行为走需求分级。比如“导出闪退，顺便加水印”，如果原版从未承诺水印，总控会先处理闪退，把水印另记为关联需求。你无需挑选等级。</p>
+          <div class="table">
+            <table>
+              <thead><tr><th>需求等级</th><th>已核实的影响与入口材料</th><th>方案下限</th></tr></thead>
+              <tbody>
+                <tr><td>微小<br><code>small</code></td><td>单一存量入口的独立文案或资源，可撤回，排除共享、规则及风险变化。产品写 <code>change.md</code>，独立用例评审兼核原意</td><td>轻量</td></tr>
+                <tr><td>局部<br><code>local</code></td><td>已界定的其他单模块变化。写简版 <code>prd.md</code>，独立评审增量、异常和直接依赖</td><td>标准</td></tr>
+                <tr><td>跨模块<br><code>cross-module</code></td><td>多个模块或共享行为受影响。写完整规格，独立评审覆盖关联入口和数据读写方</td><td>标准</td></tr>
+                <tr><td>高风险<br><code>high-risk</code></td><td>涉及红线、不可逆操作、协议迁移或关键一致性。写完整规格与独立评审，明确禁止发生的后果</td><td>完整</td></tr>
+                <tr><td>系统级<br><code>system</code></td><td>新建工程、全局变化或调查后仍无法界定影响。写完整规格与独立评审，按完整范围复核</td><td>完整</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>以 <code>next</code> 返回的 <code>routing.required</code> 为准。简版和完整版都交 <code>prd-review.md</code>，本轮独立评审须为“可交付”或“修改后交付”。短格式在“验收要点”列出编号和可观察结果。完整规格在第 9 节引用条款，第 8 节待决项交代当前假设。发现共享调用方或漏判风险时，先复核分流，再继续。</p>
+          <p>原件保存在需求目录的 <code>sources/</code>，正式稿和风格参考分别放 <code>sources/design/</code>、<code>sources/reference/</code>。后续只改工作副本。界面范围另按 <code>ui_scope</code> 判断。</p>
           <ul>
-            <li><strong>工作区已就绪</strong>。已有 <code>workspace/&lt;需求标识&gt;/prd.md</code> 和独立评审记录时，提供需求标识，交给总控检查入口材料。</li>
-            <li><strong>提供现成 PRD（文件路径或正文）</strong>。总控按需生成 <code>REQ-&lt;yyyyMMdd&gt;-&lt;英文名&gt;-&lt;需求ID&gt;</code>、创建目录并原样保存 <code>prd.md</code>，随后安排独立评审。</li>
-            <li><strong>提供一句话需求</strong>。主会话加载 <code>volvra-product-owner</code>，逐项澄清并撰写 PRD。独立评审通过且你确认后，启动交付。</li>
+            <li><strong>无界面 <code>none</code></strong> 不交原型和页面材料，也不走体验设计或走查。验收从实际调用方核对结果。</li>
+            <li><strong>复用 <code>reuse</code></strong> 启动前核对 <code>product-intent.json</code>、<code>experience/page-contracts.json</code>、旧版对照图和适用的动效清单。写清允许的差异，省去新原型和设计确认，本版仍实测功能、交互、布局和视觉。</li>
+            <li><strong>新设计 <code>design</code></strong> 启动前交 <code>product-intent.json</code>、<code>prototype/index.html</code> 和 <code>prototype/prototype-brief.md</code>。体验团队再补交互、文案、适配与页面契约。仅跳过视觉稿时，交互及适用的动效仍须验证。</li>
           </ul>
-          <p>进入 <code>flow.py start</code> 门禁前，需求目录里需要具备两个文件：</p>
+          <p>例如“打开视频时暂停”，要核对尚未操作时是否停在首帧。事后点击暂停无法证明满足要求。8.0 新单的页面编号关联入口、数据、状态和条款。有操作时，实测首尾图要来自同一次执行，另记每步结果。<a href="../design/page-fidelity.md">查看页面验收示例</a>和<a href="../design/motion.md">动效取证规则</a>。</p>
+
+          <h3 id="start">2. 启动或继续</h3>
+          <div class="prompt">
+            <div class="prompt-who">默认半自动 · 微小变更</div>
+            <div class="prompt-text">请 volvra-flow-owner 把设置页的“帮助”改成“使用帮助”，保留入口位置和点击目标。先核对其他页面有没有共用这条文案。</div>
+          </div>
+          <div class="prompt">
+            <div class="prompt-who">全自动 · 已有需求材料</div>
+            <div class="prompt-text">volvra-flow-owner --auto 请按 docs/trash-cleanup-prd.md 交付回收站清理功能。测试只用隔离环境和合成照片。</div>
+          </div>
+          <div class="prompt">
+            <div class="prompt-who">继续原单</div>
+            <div class="prompt-text">请 volvra-flow-owner 继续 REQ-20261225-trash-auto-cleanup-1024，先核对原工作树、当前阶段和未完成事项。</div>
+          </div>
+          <p>材料位于目标项目的 <code>workspace/&lt;需求标识&gt;/</code>，正式交付代码使用 <code>artifact/&lt;需求标识&gt;</code> 分支。默认在当前目录以 HEAD 为基准，<code>start</code> 检查通过后创建或切换分支。指定基准或独立工作树时，先运行 <code>workspace</code>，再在返回的 <code>root</code> 下准备材料和执行后续命令。</p>
+          <p>项目条件有缺口时，总控根据 <code>project_setup</code> 调用<a href="#setup">项目接入向导</a>，保留原编号和模式。启动时记录知识库最近一次提交 <code>knowledge_commit</code>。每阶段按派发的命令组装依据，另核对当次工程提交。遇到必需知识错误，先核实受影响的阶段，再由负责人决定是否换版。</p>
+          <p>半自动在启动检查通过后确认本轮需求范围、验收条件和适用的产品原型。新设计完成后再确认体验稿。仅当新项目需要视觉设计且既无正式稿又无偏好时，中途会收集风格偏好。即使复用标为“已确认”的 PRD，半自动仍按本轮确认记录推进。</p>
+          <p>全自动按授权处理可逆选择，把假设和依据写进材料，跳过常规确认。只有你明确要求时，总控才用 <code>switch-auto</code> 把原单切换为全自动。模式切换保留现有授权、手动暂停和测试限制。两种模式都保留独立评审及工程、质量门禁。</p>
+          <p><a href="#track">图中的实现和修复</a>都要经过作者自审、独立工程评审和提测检查。工程在同一提交上逐项验证构建、静态检查、全量单测和回归或冒烟，再交 QA 独立验证。用 <code>report</code> 查看指标、技术债和日志位置。<a href="../design/engineering-quality.md">查看工程质量门禁</a>。</p>
+
+          <h3 id="bug">3. 报告独立 Bug</h3>
+          <div class="prompt">
+            <div class="prompt-who">恢复已有行为</div>
+            <div class="prompt-text">请 volvra-flow-owner 检查测试包 A。打开空相册点导出时应用退出，旧版会显示空状态并允许返回。请只恢复原有行为。</div>
+          </div>
+          <p>QA 用 <code>bug.md</code> 记录目标版本、现象、期望依据和恢复边界。独立 Bug 不排需求等级，也不设常规产品确认点，仍按影响评估技术方案。QA 在原版复现并留证后，按结果分流。</p>
           <ul>
-            <li><code>prd.md</code> 的头部状态可用“已确认”。默认半自动模式也接受“待确认”，全自动模式也接受“AI 已确认”。第 9 节“验收要点”至少引用一条条款编号，第 8 节每条待决事项都要填“当前假设”。</li>
-            <li><code>prd-review.md</code> 的独立评审结论为“可交付”或“修改后交付”。已有 <code>volvra-prd-review.md</code> 时沿用旧文件，两份不能并存。</li>
+            <li><strong>证实偏差</strong>才进入技术设计。QA 规划原始反例、同源变体和相邻行为，用例独立评审通过后，工程从 <code>fix</code> 开始。新提交通过工程评审与提测检查后，独立 QA 对照原失败版本逐项复验。仍失败或不稳定就重开原编号。</li>
+            <li><strong>条件不足</strong>先补齐设备、样本或版本证据。偶发问题一次未复现，不能据此结案。</li>
+            <li><strong>现有行为符合约定但用户期望不同</strong>时，产品团队复核。需要新增行为就重新按需求分流，维持原约定则交 QA 再核实，仍有分歧交人裁定。</li>
+            <li><strong>目标版本已修复或已排除产品缺陷</strong>且无未决项时，以 <code>no-change</code> 结束调查，保留依据，不生成修复提交或准出建议。<a href="../design/bug-reproduction.md">查看复现和复验规则</a>。</li>
           </ul>
-          <p>有界面的需求还需产品原型 <code>prototype/index.html</code> 和 <code>prototype/prototype-brief.md</code>。遇到 <code>project_setup</code> 时，总控会调用 <a href="#setup"><code>volvra-project-init</code></a> 补齐项目条件，<a href="#preflight">预检</a>通过后沿用原需求标识和模式继续。启动时，流程把知识库最近一次提交记为 <code>knowledge_commit</code>，后续各阶段使用这个版本。</p>
 
-          <h3>2. 启动</h3>
-          <p>按你的起点，在会话里直接告诉总控即可（例如传一句话需求、现成 PRD 路径，或已就绪的需求标识）：</p>
-          <div class="prompt">
-            <div class="prompt-who">流程总控 · 一句话需求</div>
-            <div class="prompt-text">请 volvra-flow-owner 启动需求流程：给回收站增加 30 天自动清理功能。</div>
-          </div>
-          <div class="prompt">
-            <div class="prompt-who">流程总控 · 现成 PRD</div>
-            <div class="prompt-text">请 volvra-flow-owner 基于 docs/trash-cleanup-prd.md 启动自动工作流。</div>
-          </div>
-          <div class="prompt">
-            <div class="prompt-who">流程总控 · 工作区已就绪</div>
-            <div class="prompt-text">请 volvra-flow-owner 启动 REQ-20261225-trash-auto-cleanup-1024 的自动工作流。这个需求有界面，会改动已有代码。</div>
-          </div>
-          <p>总控运行 <code>flow.py start</code> 启动需求并创建分支。已有流程从 <code>flow.py next</code> 继续。工程和质量阶段默认委派给通用子代理，每个阶段都用 <code>flow.py complete</code> 检查回执和产物。</p>
-          <p>图中的“实现提测”包含代码实现、独立工程代码评审和提测检查。修复代码后也要重走评审与检查。用 <code>flow.py engineering-check</code> 在同一提交上逐项执行构建、静态检查、全量单测和回归。用 <code>flow.py report</code> 查看工程指标变化、技术债和检查日志位置。详见<a href="../design/engineering-quality.md">工程质量门禁</a>。</p>
-
-          <h3>3. 处理暂停</h3>
+          <h3 id="resume">4. 处理暂停与返工</h3>
           <div class="note warn">
-            <div class="note-title">以下情况流程会暂停，等你决定</div>
-            <p>新项目出视觉稿前需要确认视觉来源；技术方案定级为完整级；出现单向门决定、新增第三方依赖、修改已确认的规格；体验或工程团队发现 PRD 有规则缺口；严重度有争议；重试次数超过上限。</p>
+            <div class="note-title">恢复前先查看原单的下一步</div>
+            <p>请总控在原工作树读取 <code>next</code>。有 <code>pause.kind</code> 时确认具体版本或提供偏好。想修改就说明改动，不要先确认旧版。手动暂停、授权不足、关键冲突和重试超限各有解除条件。新单采用完整级技术方案本身不会触发人工暂停。</p>
           </div>
-          <p>总控会告诉你暂停原因和决策简报的位置。你在对话里给出决定后，它运行 <code>flow.py resume</code> 继续。</p>
+          <ul>
+            <li>只调整本轮新设计且范围不变时，<code>revise ID ux</code> 保留需求确认。改变承诺、复用界面的基线或分流事实时，<code>revise ID requirements</code> 回到入口。改技术决定或检查计划时，<code>revise ID tech</code> 重新设计并规划测试。三者都要写明修订原因。</li>
+            <li>回执格式错误先更正格式，保留原判定。方案评审和挑战共用 2 次返工额度，验证与体验走查各可打回 3 次。超限后先查 <code>recovery</code>，有新证据或不同修法再恢复。</li>
+            <li>全自动暂停期间，只继续 <code>recovery.runnable</code> 明列且已有授权的任务。收齐或按原因撤回在办专项后再恢复。候选修复仍须正式评审与复验。<a href="../design/paused-work.md">查看暂停期间允许的工作</a>。</li>
+          </ul>
 
-          <h3>4. 放行与经验沉淀</h3>
-          <p>准出评估完成后，流程会自动执行 <code>knowledge-capture</code>，由 <code>volvra-data-owner</code> 起草本次需求的经验与知识候选，随后状态变为 <code>awaiting-decision</code>。准出建议在 <code>quality/volvra-release-gate.md</code>，结论是“建议放行”“建议有条件放行”“建议不放行”之一；产品验收结论在 <code>acceptance.md</code>。是否放行、是否合入主干以及是否采纳知识候选，都由你决定。</p>
+          <h3>5. 查看准出建议与经验候选</h3>
+          <p>在需求目录查看产品验收 <code>acceptance.md</code>、测试记录 <code>quality/evidence/index.html</code> 和准出报告 <code>quality/volvra-release-gate.md</code>。准出结论有“建议放行”“建议有条件放行”“建议不放行”三种。受限测试原件只供授权人员查阅。</p>
+          <p>即使建议不放行，准出回执通过校验后仍进入 <code>knowledge-capture</code>。数据团队交付 <code>knowledge/candidates.md</code>，没有候选也写明原因。沉淀通过后，状态变为 <code>awaiting-decision</code>。是否发布、合入主干和采纳知识候选分别由相应负责人决定。</p>
         </section>
 
         <section id="commands">
           <h2>命令速查</h2>
           <h3>工作流门禁（flow.py）</h3>
-          <p>在 Volvra 仓库根目录运行 <code>python delivery-flow/scripts/flow.py --root &lt;目标项目目录&gt; &lt;命令&gt;</code>。省略 <code>--root</code> 时，脚本使用当前工作目录。</p>
+          <p>一般由总控执行。手动核对时，在 Volvra 仓库根目录运行 <code>python delivery-flow/scripts/flow.py --root &lt;目标项目目录&gt; &lt;命令&gt;</code>。省略 <code>--root</code> 会使用当前目录。事实文件和答复文件建议给绝对路径，避免混用插件与业务目录。</p>
+          <p>下表的 <code>ID</code> 代表完整任务标识，例如 <code>REQ-20261229-settings-help-1</code>。中间的英文名用小写字母、数字和短横线，至少两个不同的英文词，概括改动对象和动作。末段编号只用英文字母和数字。方括号表示可选参数，竖线表示择一。</p>
           <div class="table">
             <table>
-              <thead><tr><th>命令</th><th>作用</th></tr></thead>
+              <thead><tr><th>命令</th><th>作用与使用条件</th></tr></thead>
               <tbody>
-                <tr><td><code>preflight [ID] [--ui]</code></td><td>只读检查<a href="#preflight">项目启动条件</a>。带需求标识时同时检查 PRD 和评审，加 <code>--ui</code> 再查产品原型</td></tr>
-                <tr><td><code>workspace ID [--base 本地分支] [--worktree]</code></td><td>新需求可在 prepare 前指定基准创建分支。加 --worktree 时，在仓库旁新建工作树，后续都在返回的 root 目录执行。默认由 start 从当前提交创建需求分支</td></tr>
-                <tr><td><code>start &lt;ID&gt; --ui|--no-ui [--existing-code]</code></td><td>检查入口材料、知识库与测试环境，固定知识库版本，创建状态文件和需求分支</td></tr>
-                <tr><td><code>next &lt;ID&gt;</code></td><td>输出团队技能路径、执行方式、隔离要求、专业技能、输入、上下文包、产物和回执路径</td></tr>
-                <tr><td><code>complete &lt;ID&gt; &lt;阶段&gt;</code></td><td>检查回执和产物，推进、打回或暂停；不通过时返回非零退出码</td></tr>
-                <tr><td><code>status &lt;ID&gt;</code></td><td>查看当前阶段、状态和历史</td></tr>
-                <tr><td><code>pause &lt;ID&gt; --reason &lt;原因&gt;</code></td><td>主动暂停</td></tr>
-                <tr><td><code>resume &lt;ID&gt; --decision &lt;文件&gt;</code></td><td>记录你的决定，恢复流程</td></tr>
-                <tr><td><code>abort &lt;ID&gt; --reason &lt;原因&gt;</code></td><td>终止流程</td></tr>
-                <tr><td><code>report &lt;ID&gt;</code></td><td>汇总指标、阶段历史、跳过的技能和人工决定</td></tr>
-                <tr><td><code>metrics &lt;ID&gt;</code></td><td>输出耗时、打回次数、一次通过率等指标</td></tr>
+                <tr><td><code>triage --file 事实.json [--requirement ID]</code></td><td>只读预览。继续原单用 <code>continue</code>，待查为 <code>investigate</code>，拆分为 <code>split</code>。只有 <code>new</code> 且已补齐 <code>missing_sources</code> 才建新单。<a href="../design/routing-facts.md">查看事实文件示例</a></td></tr>
+                <tr><td><code>workspace ID [--base 本地分支] [--worktree]</code></td><td>仅在指定基准或独立工作树时，先于材料写入和建单运行。后续把 <code>--root</code> 改为返回的 <code>root</code></td></tr>
+                <tr><td><code>prepare ID --routing 事实.json [--auto]</code></td><td>首次保存单项事实与模式。传单项 JSON 对象，不能传整个预览结果。已建单用 <code>next</code></td></tr>
+                <tr><td><code>preflight [ID] [--ui] [--routing 事实.json] [--auto]</code></td><td>只读检查<a href="#preflight">项目条件</a>。带编号再查本单入口材料。按事实预检须带编号。已建单默认沿用登记的界面范围与模式</td></tr>
+                <tr><td><code>start ID --ui|--no-ui [--existing-code] [--routing 事实.json] [--auto]</code></td><td>改存量工程加 <code>--existing-code</code>。跳过 <code>prepare</code> 直接新建时必须传 <code>--routing</code>，全自动另加 <code>--auto</code>。复用界面仍传 <code>--ui</code>，省略设计参数</td></tr>
+                <tr><td><code>next ID</code></td><td>读取当前动作、材料、授权限制、回执路径或恢复条件。阶段任务如有 <code>knowledge.command</code>，原样执行组装上下文</td></tr>
+                <tr><td><code>switch-auto ID</code></td><td>按用户明确指令，把准备中、运行中或暂停的半自动任务切换为全自动</td></tr>
+                <tr><td><code>complete ID 阶段 [--revision 修订号 --attempt 轮次]</code></td><td>校验回执和产物。安全重试时同时传入派发的修订号和轮次。退出码为 0 表示已接受回执，仍可能是打回，继续查返回的 <code>next</code></td></tr>
+                <tr><td><code>status ID</code></td><td>查看阶段、状态和历史。查进度可读需求目录下的 <code>flow/progress.md</code></td></tr>
+                <tr><td><code>pause ID --reason 原因</code></td><td>主动暂停运行中的流程。已启动的外部任务可能仍在执行，先核对实际进程与副作用</td></tr>
+                <tr><td><code>resume ID [--confirm 类型] [--decision 文件]</code></td><td>按 <code>pause.kind</code> 传 <code>requirements</code>、<code>style</code> 或 <code>ux</code>，并提供本轮非空 UTF-8 答复文件。其他暂停不传 <code>--confirm</code>，按原因提供决定或解除证据</td></tr>
+                <tr><td><code>revise ID requirements|ux|tech --reason 原因</code></td><td>按受影响的最早环节修订。重新分流用 <code>requirements</code>，另加 <code>--routing 新事实.json --revision 当前修订号</code>。负责人决定更新知识版本时，仅需求修订可加 <code>--refresh-knowledge</code></td></tr>
+                <tr><td><code>history ID [--path 文件]</code><br><code>restore ID 记录号 --output 新目录</code></td><td>查询历史，再将指定记录导出到需求目录外尚不存在的目录。不会覆盖工作稿</td></tr>
+                <tr><td><code>abort ID --reason 原因</code></td><td>明确终止任务，保留历史，不自动回滚代码</td></tr>
+                <tr><td><code>report ID</code><br><code>metrics ID</code></td><td>前者汇总阶段、决定和证据位置，后者给出可统计的 JSON 指标</td></tr>
               </tbody>
             </table>
           </div>
+          <p>仅 <code>ui_scope=design</code> 时，按需给 <code>start</code> 增加设计参数。<code>--project new|existing</code> 选择设计依据。<code>--design-input both|visual|interaction|partial</code> 标注正式稿覆盖范围。<code>--style</code> 填已有偏好。<code>--visual-source h5|external|skip</code> 选择交付方式。只有完整视觉稿可选 <code>external</code>，仅在无正式稿且无风格偏好时才可明确跳过视觉稿。</p>
+          <p>工程和质量取证还要绑定构建与环境。按本轮派发查看<a href="../design/engineering-quality.md">工程检查</a>、<a href="../design/test-evidence.md">测试取证与中断恢复</a>和<a href="../design/test-assets.md">用例库维护</a>。跨需求可复用测试设计，不能直接沿用其他需求的通过结论。</p>
 
           <h3>项目知识库（kb.py）</h3>
           <p>在 Volvra 仓库根目录运行 <code>python teams/knowledge-data/scripts/kb.py --root &lt;项目路径&gt; &lt;命令&gt;</code>。参见<a href="#knowledge">首次建库示例</a>和<a href="data-knowledge-lifecycle.html">分层与维护</a>。</p>
@@ -958,11 +1048,13 @@ python $flow --root $project preflight</code></pre>
                 <tr><td><code>check</code></td><td>校验格式、必填字段与引用，通过后生成 <code>index.json</code></td></tr>
                 <tr><td><code>check-profile</code></td><td>只读检查画像生效条件和基线提交。测试环境与知识库提交由 <code>flow.py preflight</code> 检查</td></tr>
                 <tr><td><code>status</code></td><td>查看画像、接入模式、条目状态和待复核清单</td></tr>
-                <tr><td><code>stale --since &lt;提交&gt; [--mark]</code></td><td>检查代码变更后可能过期的知识条目</td></tr>
-                <tr><td><code>source-sync / source-read / intake</code></td><td>登记和试读来源，生成引用、共建或经验候选</td></tr>
-                <tr><td><code>pack &lt;需求标识&gt; &lt;阶段&gt; --commit &lt;知识提交&gt; --domains &lt;领域列表&gt;</code></td><td>按需求和代码关系组装上下文。正式流程使用 next 返回的命令</td></tr>
-                <tr><td><code>review / impact</code></td><td>记录生效、复核、作废或驳回决定，检查对在途需求的影响</td></tr>
-                <tr><td><code>graph / evaluate</code></td><td>管理可选的本机代码图谱，对比检索评测结果</td></tr>
+                <tr><td><code>stale --since 提交 [--mark]</code></td><td>先预览变动可能影响的条目，核实范围后加 <code>--mark</code> 才标为待复核</td></tr>
+                <tr><td><code>source-sync --input 来源.json</code><br><code>source-read 来源编号 --anchor 定位</code></td><td>登记来源和接入模式，按定位试读获准的版本</td></tr>
+                <tr><td><code>intake --input 候选.json</code><br><code>intake --candidates 候选文件</code></td><td>从结构化材料起草候选，或导入需求的 <code>knowledge/candidates.md</code>，等待负责人确认</td></tr>
+                <tr><td><code>pack ID 阶段 --commit 知识提交 --domains 领域列表</code></td><td>按指定版本和逗号分隔的领域组装上下文。正式流程原样执行 <code>next</code> 返回的命令，包括本次代码提交和访问限制</td></tr>
+                <tr><td><code>review 编号 决定 --by 确认人 --reason 依据</code></td><td>记录负责人已作出的决定。可选 <code>activate</code> 生效、<code>refresh</code> 复核、<code>retire</code> 作废或 <code>reject</code> 驳回</td></tr>
+                <tr><td><code>impact [--requirement ID]</code><br><code>facts --commit 知识提交 [--code-commit 工程提交]</code></td><td>前者查已投递依据对在办任务的影响，后者比较确认画像和工程提交</td></tr>
+                <tr><td><code>graph status</code><br><code>evaluate --commit 知识提交 --domains 领域列表 --samples 样本.json</code></td><td>查看本机图谱状态，或用已标注样本对比检索结果。<a href="../design/knowledge-lifecycle.md">查看检索与复核示例</a></td></tr>
               </tbody>
             </table>
           </div>
@@ -976,15 +1068,15 @@ python $flow --root $project preflight</code></pre>
           </details>
           <details>
             <summary>启动时入口门禁报错</summary>
-            <div><p>先<a href="#knowledge">运行不带需求标识的预检</a>。出现 <code>project_setup</code> 时先处理画像、知识库提交和测试环境。项目预检通过后，带上需求标识复查<a href="#flow">入口材料</a>，有界面的需求加 <code>--ui</code>。</p></div>
+            <div><p>先看 <code>errors</code>。新项目只完成配置时，先按 <code>next</code> 准备本单材料，再带编号预检，等 <code>new_phase=baseline</code> 后验证骨架。已有项目先核对画像与测试环境。复查<a href="#entry">入口材料</a>时沿用原分流，新单直接启动须传单项事实。复用界面要加 <code>--ui</code>，不要另传视觉稿来源。</p></div>
           </details>
           <details>
             <summary>没有真机，真机测试会卡住流程吗</summary>
-            <div><p>如果项目要求真机，<a href="#test-environment">画像第八节</a>里该项未验证会阻止启动。缺设备时请负责人协调设备后重测，不能填“不适用”。若启动后才发现某些机型无法覆盖，质量团队要列明未验证的场景和风险，供负责人决定是否放行。</p></div>
+            <div><p>通常优先使用获准的测试真机，没有时使用模拟器。若项目要求真机，<a href="#test-environment">画像第八节</a>中该项未验证会阻止启动。用户指定仅限真机或延期时，总控保留限制，不会擅自改用模拟器或删除用例。缺少 P0 或必验决策的通过证据时，只能建议不放行。</p></div>
           </details>
           <details>
             <summary>想新增或修改技能，该改哪里</summary>
-            <div><p>公共技能改 <code>.agents/skills/</code>，团队 Owner 和专业技能改 <code>teams/&lt;团队&gt;/skills/</code>，流程总控改 <code>delivery-flow/skills/volvra-flow-owner/SKILL.md</code>。只编辑源文件，不在入口目录另存副本。提交前运行 <code>python scripts/plugin_version.py check</code>。</p></div>
+            <div><p>公共技能在 <code>.agents/skills/</code>，团队技能在 <code>teams/&lt;团队&gt;/skills/</code>，总控和项目初始化等流程技能在 <code>delivery-flow/skills/</code>。只编辑源码。新增技能目录的来源路径时同步更新 Cursor 清单。提交前校验版本，更新插件版本并提交后重新安装。<a href="volvra-architecture.html">查看架构与模块设计</a>。</p></div>
           </details>
         </section>
       </article>
@@ -1000,6 +1092,10 @@ python $flow --root $project preflight</code></pre>
           <li><a class="sub" href="#preflight">启动前检查</a></li>
           <li><a href="#roles">团队角色</a></li>
           <li><a href="#flow">自动工作流</a></li>
+          <li><a class="sub" href="#entry">入口与材料</a></li>
+          <li><a class="sub" href="#start">启动或继续</a></li>
+          <li><a class="sub" href="#bug">独立 Bug</a></li>
+          <li><a class="sub" href="#resume">暂停与返工</a></li>
           <li><a href="#commands">命令速查</a></li>
           <li><a href="#faq">常见问题</a></li>
         </ol>
@@ -1019,12 +1115,19 @@ python $flow --root $project preflight</code></pre>
       var btn = block.querySelector('.copy');
       var code = block.querySelector('pre');
       if (!btn || !code) return;
-      btn.addEventListener('click', function () {
-        if (!navigator.clipboard) return;
-        navigator.clipboard.writeText(code.innerText).then(function () {
+      btn.addEventListener('click', async function () {
+        try {
+          await navigator.clipboard.writeText(code.textContent);
           btn.textContent = '已复制';
-          setTimeout(function () { btn.textContent = '复制'; }, 1500);
-        });
+        } catch (err) {
+          var range = document.createRange();
+          range.selectNodeContents(code);
+          var selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+          btn.textContent = '请手动复制';
+        }
+        setTimeout(function () { btn.textContent = '复制'; }, 1800);
       });
     });
 
@@ -1049,14 +1152,26 @@ python $flow --root $project preflight</code></pre>
       });
     });
 
-    // 目录高亮
+    // 手机和桌面共用同一份目录
     var links = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
+    var jump = document.querySelector('.jump');
+    links.forEach(function (link) {
+      jump.add(new Option(link.textContent, link.getAttribute('href')));
+    });
+    jump.hidden = false;
+    jump.addEventListener('change', function () {
+      if (jump.value) location.hash = jump.value;
+      jump.selectedIndex = 0;
+    });
+
+    // 目录高亮
     var targets = links.map(function (a) { return document.querySelector(a.getAttribute('href')); });
     function onScroll() {
       var current = 0;
       targets.forEach(function (el, i) {
         if (el && el.getBoundingClientRect().top < 140) current = i;
       });
+      if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) current = links.length - 1;
       links.forEach(function (a, i) { a.classList.toggle('active', i === current); });
     }
     window.addEventListener('scroll', onScroll, { passive: true });

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg data-layout-choice="%7B%22strategy%22%3A%22aligned-handoffs%22%2C%22candidates%22%3A%5B%7B%22strategy%22%3A%22ranked-lanes%22%2C%22reversals%22%3A0%2C%22startLag%22%3A0%2C%22laneErrors%22%3A0%2C%22handoffs%22%3A0%2C%22labels%22%3A11%2C%22strips%22%3A0%2C%22maxLines%22%3A1%2C%22minRatio%22%3A3.457142857142857%2C%22narrowCards%22%3A0%2C%22score%22%3A43.26%2C%22crossings%22%3A0%2C%22bends%22%3A12%2C%22length%22%3A3244.2%2C%22stretch%22%3A1.07%7D%2C%7B%22strategy%22%3A%22aligned-handoffs%22%2C%22reversals%22%3A0%2C%22startLag%22%3A0%2C%22laneErrors%22%3A0%2C%22handoffs%22%3A0%2C%22labels%22%3A11%2C%22strips%22%3A0%2C%22maxLines%22%3A1%2C%22minRatio%22%3A3.457142857142857%2C%22narrowCards%22%3A0%2C%22score%22%3A41.1%2C%22crossings%22%3A0%2C%22bends%22%3A12%2C%22length%22%3A3117.6%2C%22stretch%22%3A1.48%7D%2C%7B%22strategy%22%3A%22stepped-ranks-48%22%2C%22reversals%22%3A0%2C%22startLag%22%3A0%2C%22laneErrors%22%3A0%2C%22handoffs%22%3A0%2C%22labels%22%3A11%2C%22strips%22%3A0%2C%22maxLines%22%3A1%2C%22minRatio%22%3A3.457142857142857%2C%22narrowCards%22%3A0%2C%22score%22%3A42.11%2C%22crossings%22%3A0%2C%22bends%22%3A12%2C%22length%22%3A3244.2%2C%22stretch%22%3A1.07%7D%2C%7B%22strategy%22%3A%22stepped-ranks-24%22%2C%22reversals%22%3A0%2C%22startLag%22%3A0%2C%22laneErrors%22%3A0%2C%22handoffs%22%3A0%2C%22labels%22%3A11%2C%22strips%22%3A0%2C%22maxLines%22%3A1%2C%22minRatio%22%3A3.457142857142857%2C%22narrowCards%22%3A0%2C%22score%22%3A42.11%2C%22crossings%22%3A0%2C%22bends%22%3A12%2C%22length%22%3A3244.2%2C%22stretch%22%3A1.07%7D%2C%7B%22strategy%22%3A%22lanes-3%22%2C%22rejected%22%3A%22composition%2Fambiguous-corridor%22%7D%2C%7B%22strategy%22%3A%22lanes-4%22%2C%22rejected%22%3A%22composition%2Fambiguous-corridor%22%7D%2C%7B%22strategy%22%3A%22lane-bands%22%2C%22rejected%22%3A%22workflow%2Fsublabel-readability%22%7D%2C%7B%22strategy%22%3A%22lane-columns%22%2C%22rejected%22%3A%22composition%2Fproper-crossing%22%7D%2C%7B%22strategy%22%3A%22lane-serpentine%22%2C%22rejected%22%3A%22composition%2Fproper-crossing%22%7D%2C%7B%22strategy%22%3A%22lane-balanced%22%2C%22reversals%22%3A1%2C%22startLag%22%3A0.1%2C%22laneErrors%22%3A0%2C%22handoffs%22%3A0%2C%22labels%22%3A11%2C%22strips%22%3A0%2C%22maxLines%22%3A1%2C%22minRatio%22%3A4.071428571428571%2C%22narrowCards%22%3A0%2C%22score%22%3A93.03%2C%22crossings%22%3A0%2C%22bends%22%3A22%2C%22length%22%3A6238%2C%22stretch%22%3A1.4%2C%22rejected%22%3A%22composition%2Freading-order%22%7D%2C%7B%22strategy%22%3A%22lane-directions%22%2C%22reversals%22%3A1%2C%22startLag%22%3A0%2C%22laneErrors%22%3A0%2C%22handoffs%22%3A0%2C%22labels%22%3A11%2C%22strips%22%3A0%2C%22maxLines%22%3A1%2C%22minRatio%22%3A4.071428571428571%2C%22narrowCards%22%3A0%2C%22score%22%3A81.2%2C%22crossings%22%3A0%2C%22bends%22%3A22%2C%22length%22%3A6294%2C%22stretch%22%3A1.4%2C%22rejected%22%3A%22composition%2Freading-order%22%7D%2C%7B%22strategy%22%3A%22lane-staggered%22%2C%22reversals%22%3A0%2C%22startLag%22%3A0%2C%22laneErrors%22%3A0%2C%22handoffs%22%3A0%2C%22labels%22%3A11%2C%22strips%22%3A0%2C%22maxLines%22%3A1%2C%22minRatio%22%3A4.071428571428571%2C%22narrowCards%22%3A0%2C%22score%22%3A153.88%2C%22crossings%22%3A0%2C%22bends%22%3A22%2C%22length%22%3A7194%2C%22stretch%22%3A1.3%7D%2C%7B%22strategy%22%3A%22lane-compact%22%2C%22reversals%22%3A2%2C%22startLag%22%3A0.1%2C%22laneErrors%22%3A0%2C%22handoffs%22%3A0%2C%22labels%22%3A11%2C%22strips%22%3A0%2C%22maxLines%22%3A1%2C%22minRatio%22%3A4.071428571428571%2C%22narrowCards%22%3A0%2C%22score%22%3A96.63%2C%22crossings%22%3A0%2C%22bends%22%3A22%2C%22length%22%3A6258%2C%22stretch%22%3A1.4%2C%22rejected%22%3A%22composition%2Freading-order%22%7D%2C%7B%22strategy%22%3A%22single-column-rescue%22%2C%22reversals%22%3A0%2C%22startLag%22%3A0%2C%22laneErrors%22%3A0%2C%22handoffs%22%3A0%2C%22labels%22%3A11%2C%22strips%22%3A0%2C%22maxLines%22%3A1%2C%22minRatio%22%3A4.071428571428571%2C%22narrowCards%22%3A0%2C%22score%22%3A148.52%2C%22crossings%22%3A0%2C%22bends%22%3A22%2C%22length%22%3A7310%2C%22stretch%22%3A1.71%7D%2C%7B%22strategy%22%3A%22stepped-rail%22%2C%22reversals%22%3A0%2C%22startLag%22%3A0%2C%22laneErrors%22%3A0%2C%22handoffs%22%3A0%2C%22labels%22%3A11%2C%22strips%22%3A0%2C%22maxLines%22%3A1%2C%22minRatio%22%3A4.071428571428571%2C%22narrowCards%22%3A0%2C%22score%22%3A169.23%2C%22crossings%22%3A0%2C%22bends%22%3A22%2C%22length%22%3A10262%2C%22stretch%22%3A2.08%7D%2C%7B%22strategy%22%3A%22split-lanes%22%2C%22rejected%22%3A%22composition%2Fproper-crossing%22%7D%5D%7D" viewBox="0 0 818 636" data-reader-fit="intrinsic-height" data-reader-min-text="8.5" data-reader-primary-text="12" data-layout-contract="readable-v2" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" style="--flow-cycle: 10.764s; width: 818px; height: 636px; min-width: 0px;" width="818" height="636" xmlns="http://www.w3.org/2000/svg" data-theme="light"><style>
+<svg data-layout-choice="%7B%22strategy%22%3A%22lane-compact%22%2C%22candidates%22%3A%5B%7B%22strategy%22%3A%22ranked-lanes%22%2C%22rejected%22%3A%22workflow%2Fsolver-budget-exhausted%22%7D%2C%7B%22strategy%22%3A%22aligned-handoffs%22%2C%22rejected%22%3A%22workflow%2Fsolver-budget-exhausted%22%7D%2C%7B%22strategy%22%3A%22stepped-ranks-48%22%2C%22rejected%22%3A%22workflow%2Fsolver-budget-exhausted%22%7D%2C%7B%22strategy%22%3A%22stepped-ranks-24%22%2C%22rejected%22%3A%22workflow%2Fsolver-budget-exhausted%22%7D%2C%7B%22strategy%22%3A%22lanes-3%22%2C%22rejected%22%3A%22composition%2Fproper-crossing%22%7D%2C%7B%22strategy%22%3A%22lanes-4%22%2C%22rejected%22%3A%22composition%2Fambiguous-corridor%22%7D%2C%7B%22strategy%22%3A%22lane-bands%22%2C%22rejected%22%3A%22composition%2Fproper-crossing%22%7D%2C%7B%22strategy%22%3A%22lane-columns%22%2C%22rejected%22%3A%22composition%2Fambiguous-corridor%22%7D%2C%7B%22strategy%22%3A%22lane-serpentine%22%2C%22rejected%22%3A%22composition%2Fproper-crossing%22%7D%2C%7B%22strategy%22%3A%22lane-balanced%22%2C%22rejected%22%3A%22composition%2Fproper-crossing%22%7D%2C%7B%22strategy%22%3A%22lane-directions%22%2C%22rejected%22%3A%22composition%2Fproper-crossing%22%7D%2C%7B%22strategy%22%3A%22lane-staggered%22%2C%22rejected%22%3A%22composition%2Fproper-crossing%22%7D%2C%7B%22strategy%22%3A%22lane-compact%22%2C%22reversals%22%3A0%2C%22startLag%22%3A0%2C%22laneErrors%22%3A0%2C%22handoffs%22%3A0%2C%22labels%22%3A16%2C%22strips%22%3A0%2C%22maxLines%22%3A2%2C%22minRatio%22%3A3.84%2C%22narrowCards%22%3A0%2C%22score%22%3A116.11%2C%22crossings%22%3A0%2C%22bends%22%3A32%2C%22length%22%3A10915.5%2C%22stretch%22%3A1.36%7D%2C%7B%22strategy%22%3A%22single-column-rescue%22%2C%22reversals%22%3A0%2C%22startLag%22%3A0%2C%22laneErrors%22%3A0%2C%22handoffs%22%3A0%2C%22labels%22%3A16%2C%22strips%22%3A0%2C%22maxLines%22%3A1%2C%22minRatio%22%3A4.071428571428571%2C%22narrowCards%22%3A0%2C%22score%22%3A130.26%2C%22crossings%22%3A0%2C%22bends%22%3A32%2C%22length%22%3A13788%2C%22stretch%22%3A1.67%7D%2C%7B%22strategy%22%3A%22stepped-rail%22%2C%22reversals%22%3A0%2C%22startLag%22%3A0%2C%22laneErrors%22%3A0%2C%22handoffs%22%3A0%2C%22labels%22%3A16%2C%22strips%22%3A0%2C%22maxLines%22%3A1%2C%22minRatio%22%3A4.071428571428571%2C%22narrowCards%22%3A0%2C%22score%22%3A159%2C%22crossings%22%3A0%2C%22bends%22%3A32%2C%22length%22%3A18612%2C%22stretch%22%3A2.09%7D%2C%7B%22strategy%22%3A%22split-lanes%22%2C%22rejected%22%3A%22composition%2Fproper-crossing%22%7D%5D%7D" viewBox="0 0 1114 1614" data-reader-fit="width-first" data-layout-contract="readable-v2" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" style="--flow-cycle: 14.542s; width: 1114px; height: 1614px; min-width: 0px;" width="1114" height="1614" xmlns="http://www.w3.org/2000/svg" data-theme="light"><style>
 /*
 JetBrains Mono variable WOFF2 subsets from Google Fonts service revision v24.
 These fixed bytes are shared by the viewer and its SVG/raster exports.
@@ -561,188 +561,255 @@ svg[data-preset="editorial"] { --flow-halo-peak: 0.07; --flow-glow-peak: 0.28; -
 }
 @keyframes archify-relay-ripple {
   0% { r: 2px; opacity: var(--flow-peak, 0.6); }
-  12.669%, 100% { r: 20px; opacity: 0; }
+  9.377%, 100% { r: 20px; opacity: 0; }
 }
 @keyframes archify-relay-comet-0 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.419% { opacity: var(--flow-peak, 0.9); }
-  7.095% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  9.797%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.5% { opacity: var(--flow-peak, 0.9); }
+  18.754% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  20.755%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-0 {
-  0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  7.095% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  22.297%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  0%, 5.626% { opacity: 0; }
+  18.754% { opacity: var(--flow-peak, 0.3); }
+  30.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-1 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.419% { opacity: var(--flow-peak, 0.9); }
-  7.095% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  9.797%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.5% { opacity: var(--flow-peak, 0.9); }
+  18.754% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  20.755%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-1 {
-  0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  7.095% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  22.297%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  0%, 5.626% { opacity: 0; }
+  18.754% { opacity: var(--flow-peak, 0.3); }
+  30.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-2 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.419% { opacity: var(--flow-peak, 0.9); }
-  7.095% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  9.797%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.5% { opacity: var(--flow-peak, 0.9); }
+  16.654% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  18.654%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-2 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  7.095% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  22.297%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  16.654% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  27.906%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-3 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  2.027% { opacity: var(--flow-peak, 0.9); }
-  25.338% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  28.041%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.5% { opacity: var(--flow-peak, 0.9); }
+  18.754% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  20.755%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-3 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  25.338% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  40.541%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  18.754% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  30.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-4 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.419% { opacity: var(--flow-peak, 0.9); }
-  7.095% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  9.797%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.5% { opacity: var(--flow-peak, 0.9); }
+  11.341% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  13.341%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-4 {
-  0%, 2.128% { opacity: 0; }
-  7.095% { opacity: var(--flow-peak, 0.3); }
-  22.297%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
+  11.341% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  22.593%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-5 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.419% { opacity: var(--flow-peak, 0.9); }
-  7.095% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  9.797%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.5% { opacity: var(--flow-peak, 0.9); }
+  18.754% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  20.755%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-5 {
-  0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  7.095% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  22.297%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  0%, 5.626% { opacity: 0; }
+  18.754% { opacity: var(--flow-peak, 0.3); }
+  30.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-6 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.419% { opacity: var(--flow-peak, 0.9); }
-  7.095% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  9.797%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.5% { opacity: var(--flow-peak, 0.9); }
+  16.118% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  18.118%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-6 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  7.095% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  22.297%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  16.118% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  27.371%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-7 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.419% { opacity: var(--flow-peak, 0.9); }
-  7.095% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  9.797%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.5% { opacity: var(--flow-peak, 0.9); }
+  18.754% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  20.755%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-7 {
-  0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  7.095% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  22.297%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  0%, 5.626% { opacity: 0; }
+  18.754% { opacity: var(--flow-peak, 0.3); }
+  30.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-8 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  2.027% { opacity: var(--flow-peak, 0.9); }
-  25.338% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  28.041%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.5% { opacity: var(--flow-peak, 0.9); }
+  11.229% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  13.23%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-8 {
-  0%, 7.601% { opacity: 0; }
-  25.338% { opacity: var(--flow-peak, 0.3); }
-  40.541%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
+  11.229% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  22.482%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-9 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  2.027% { opacity: var(--flow-peak, 0.9); }
-  19.568% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  22.271%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.5% { opacity: var(--flow-peak, 0.9); }
+  11.257% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  13.258%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-9 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  19.568% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  34.771%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  11.257% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  22.51%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-10 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  2.027% { opacity: var(--flow-peak, 0.9); }
-  25.338% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  28.041%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.5% { opacity: var(--flow-peak, 0.9); }
+  16.654% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  18.654%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-10 {
-  0%, 7.601% { opacity: 0; }
-  25.338% { opacity: var(--flow-peak, 0.3); }
-  40.541%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
+  16.654% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  27.906%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+}
+@keyframes archify-relay-comet-11 {
+  0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
+  1.5% { opacity: var(--flow-peak, 0.9); }
+  18.754% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  20.755%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+}
+@keyframes archify-relay-wake-11 {
+  0%, 5.626% { opacity: 0; }
+  18.754% { opacity: var(--flow-peak, 0.3); }
+  30.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+}
+@keyframes archify-relay-comet-12 {
+  0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
+  1.5% { opacity: var(--flow-peak, 0.9); }
+  18.754% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  20.755%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+}
+@keyframes archify-relay-wake-12 {
+  0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
+  18.754% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  30.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+}
+@keyframes archify-relay-comet-13 {
+  0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
+  1.5% { opacity: var(--flow-peak, 0.9); }
+  18.754% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  20.755%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+}
+@keyframes archify-relay-wake-13 {
+  0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
+  18.754% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  30.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+}
+@keyframes archify-relay-comet-14 {
+  0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
+  1.5% { opacity: var(--flow-peak, 0.9); }
+  18.754% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  20.755%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+}
+@keyframes archify-relay-wake-14 {
+  0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
+  18.754% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  30.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+}
+@keyframes archify-relay-comet-15 {
+  0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
+  1.5% { opacity: var(--flow-peak, 0.9); }
+  18.754% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  20.755%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+}
+@keyframes archify-relay-wake-15 {
+  0%, 5.626% { opacity: 0; }
+  18.754% { opacity: var(--flow-peak, 0.3); }
+  30.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-node-0 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
   0% { filter: var(--ambient-node-base-filter, none); }
-  2.027%, 7.095% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  20.27% { filter: var(--ambient-node-base-filter, none); }
+  1.5%, 5.251% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  15.003% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-1 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  25.338% { filter: var(--ambient-node-base-filter, none); }
-  27.365%, 32.432% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  45.608% { filter: var(--ambient-node-base-filter, none); }
+  16.118% { filter: var(--ambient-node-base-filter, none); }
+  17.618%, 21.369% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  31.121% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-2 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  7.095% { filter: var(--ambient-node-base-filter, none); }
-  9.122%, 14.189% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  27.365% { filter: var(--ambient-node-base-filter, none); }
+  11.229% { filter: var(--ambient-node-base-filter, none); }
+  12.73%, 16.481% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  26.233% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-3 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  15.878% { filter: var(--ambient-node-base-filter, none); }
-  17.905%, 22.973% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  36.149% { filter: var(--ambient-node-base-filter, none); }
+  31.234% { filter: var(--ambient-node-base-filter, none); }
+  32.734%, 36.485% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  46.237% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-4 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  28.352% { filter: var(--ambient-node-base-filter, none); }
-  30.379%, 35.446% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  48.622% { filter: var(--ambient-node-base-filter, none); }
+  31.234% { filter: var(--ambient-node-base-filter, none); }
+  32.734%, 36.485% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  46.237% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-5 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  34.122% { filter: var(--ambient-node-base-filter, none); }
-  36.149%, 41.216% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  54.392% { filter: var(--ambient-node-base-filter, none); }
+  31.234% { filter: var(--ambient-node-base-filter, none); }
+  32.734%, 36.485% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  46.237% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-6 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  24.662% { filter: var(--ambient-node-base-filter, none); }
-  26.689%, 31.757% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  44.932% { filter: var(--ambient-node-base-filter, none); }
+  43.741% { filter: var(--ambient-node-base-filter, none); }
+  45.242%, 48.993% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  58.745% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-7 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  33.446% { filter: var(--ambient-node-base-filter, none); }
-  35.473%, 40.541% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  53.716% { filter: var(--ambient-node-base-filter, none); }
+  43.825% { filter: var(--ambient-node-base-filter, none); }
+  45.325%, 49.076% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  58.828% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-8 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  37.135% { filter: var(--ambient-node-base-filter, none); }
-  39.162%, 44.23% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  57.406% { filter: var(--ambient-node-base-filter, none); }
+  51.239% { filter: var(--ambient-node-base-filter, none); }
+  52.739%, 56.49% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  66.242% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-9 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  45.919% { filter: var(--ambient-node-base-filter, none); }
-  47.946%, 53.014% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  66.189% { filter: var(--ambient-node-base-filter, none); }
+  51.239% { filter: var(--ambient-node-base-filter, none); }
+  52.739%, 56.49% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  66.242% { filter: var(--ambient-node-base-filter, none); }
+}
+@keyframes archify-relay-node-10 {
+  0%, 100% { filter: var(--ambient-node-base-filter, none); }
+  61.646% { filter: var(--ambient-node-base-filter, none); }
+  63.146%, 66.897% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  76.649% { filter: var(--ambient-node-base-filter, none); }
+}
+@keyframes archify-relay-node-11 {
+  0%, 100% { filter: var(--ambient-node-base-filter, none); }
+  61.729% { filter: var(--ambient-node-base-filter, none); }
+  63.229%, 66.98% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  76.733% { filter: var(--ambient-node-base-filter, none); }
 }
 svg[data-node-ui] [data-node-id] &gt; rect:not(.c-mask) { stroke-width: 1.25px; }
 :is([data-theme="dark"] svg[data-node-ui], svg[data-node-ui][data-theme="dark"]) [data-node-id] &gt; rect:not(.c-mask).c-frontend { fill: color-mix(in srgb, var(--frontend-stroke) 13%, var(--mask)); stroke: color-mix(in srgb, var(--frontend-stroke) 72%, var(--mask)); }
@@ -764,7 +831,7 @@ svg[data-node-ui] g[data-edge-from] &gt; rect.c-mask:not(.c-pill) { rx: 7px; str
 svg[data-node-ui][data-preset="blueprint"] :is([data-graph-role="structural-frame-label-mask"], g[data-edge-from] &gt; rect.c-mask:not(.c-pill), .phase-chip) { rx: 2px; }
 svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-frame-label-mask"], g[data-edge-from] &gt; rect.c-mask:not(.c-pill), .phase-chip) { rx: 3px; }
 :root, svg { --bg: #f4f5f7; --grid: #e9edf2; --canvas-dot: #e2e7ec; --text: #111827; --text-muted: #5b6474; --text-dim: #9aa3b2; --text-faint: #6b7280; --text-heading: color-mix(in srgb, #5b6474 70%, #111827); --panel: #ffffff; --panel-border: #e5e7eb; --lane-fill: rgba(248, 250, 252, 0.65); --lane-stroke: #cbd5e1; --arrow: #64748b; --arrow-emphasis: #059669; --arrow-security: #b43b57; --arrow-dashed: #6d4fc2; --edge-label: #5b6474; --mask: #ffffff; --sigil-fill-mix: 11%; --sigil-stroke-mix: 88%; --frontend-fill: rgba(34, 211, 238, 0.15); --frontend-stroke: #0891b2; --backend-fill: rgba(52, 211, 153, 0.18); --backend-stroke: #059669; --database-fill: rgba(167, 139, 250, 0.2); --database-stroke: #7c3aed; --cloud-fill: rgba(251, 191, 36, 0.18); --cloud-stroke: #d97706; --security-fill: rgba(251, 113, 133, 0.15); --security-stroke: #e11d48; --messagebus-fill: rgba(251, 146, 60, 0.15); --messagebus-stroke: #ea580c; --external-fill: rgba(148, 163, 184, 0.18); --external-stroke: #64748b; --frontend-card-fill: color-mix(in srgb, #0891b2 6%, #ffffff); --backend-card-fill: color-mix(in srgb, #059669 6%, #ffffff); --database-card-fill: color-mix(in srgb, #7c3aed 5%, #ffffff); --cloud-card-fill: color-mix(in srgb, #d97706 5%, #ffffff); --security-card-fill: color-mix(in srgb, #e11d48 5%, #ffffff); --messagebus-card-fill: color-mix(in srgb, #ea580c 6%, #ffffff); --external-card-fill: color-mix(in srgb, #64748b 6%, #ffffff); --toolbar-bg: rgba(255, 255, 255, 0.92); --toolbar-border: #cbd5e1; --toolbar-text: #334155; --toolbar-hover: #ffffff; --toolbar-menu-bg: #ffffff; --reader-accent: #077f9c; --sketch-region-fill: ; --sketch-region-stroke: ; --sketch-sg-fill: ; --sketch-sg-stroke: ; --sketch-hachure-opacity: ; --sketch-hachure-fill-opacity: ; --sketch-hachure-extra-display: ; --sketch-hachure-extra-fill-opacity: ; --sketch-edge-width: ; --sketch-soft-shadow-color: ; --sketch-soft-shadow-opacity: ; --sketch-shadow: ; --sketch-ink: ; --archify-active-label-clip: ; --archify-read-pill: ; --flow-cycle: ; --flow-halo-peak: ; --flow-glow-peak: ; --flow-tail-peak: ; --flow-head-peak: ; --flow-wake-peak: ; --flow-ripple-peak: ; --flow-peak: ; }
-</style><rect x="0" y="0" width="818" height="636" fill="#f4f5f7"/><metadata id="archify-software-notices">NOTICE
+</style><rect x="0" y="0" width="1114" height="1614" fill="#f4f5f7"/><metadata id="archify-software-notices">NOTICE
 Archify
 Copyright (c) 2026 tt-a1i (Archify)
 Copyright (c) 2025 Cocoon AI
@@ -1143,7 +1210,10 @@ License. It is embedded in the analysis page and runs only when Atlas 3D is
 opened. The complete license is preserved in
 `modules/code-analysis/overlay/vendor/THREE-LICENSE.txt` in the packaged Skill.</metadata>
         <title id="archify-diagram-title">总控如何分派交付任务</title>
-        <desc id="archify-diagram-description">由 Archify 生成的工作流图。</desc>
+        <desc id="archify-diagram-description">由 Archify 生成的工作流图。
+repro · 核实原版问题 — QA 在维护基线上核实原始偏差。证据不足时保留调查缺口。已修复或确认没有产品缺陷且无未决问题时，以 no-change 结束。
+assess · 产品复核期望 — 如果要改变行为，按当前修订号提交新事实，重新分流。产品认为无需改变时，QA 仍要独立核实。仍有分歧时请求决定，不重复发起相同复核。
+closed · 结束调查 — 只记录调查结论和依据。不能把未能复现的偶发问题当作已修复。</desc>
         <!-- Definitions -->
         <defs>
           <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
@@ -1200,18 +1270,21 @@ opened. The complete license is preserved in
         <rect width="100%" height="100%" fill="url(#grid)"/>
 
         <!-- Swimlanes -->
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-0" x="16" y="24" width="786" height="112" rx="10" class="c-lane" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-0" x="16" y="24" width="1082" height="312" rx="10" class="c-lane" stroke-width="1"/>
         <text x="30" y="46" class="t-heading" font-size="10" font-weight="600">01 / 流程总控</text>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-1" x="16" y="166" width="786" height="112" rx="10" class="c-lane" stroke-width="1"/>
-        <text x="30" y="188" class="t-heading" font-size="10" font-weight="600">02 / 新需求</text>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-1" x="16" y="366" width="1082" height="286" rx="10" class="c-lane" stroke-width="1"/>
+        <text x="30" y="388" class="t-heading" font-size="10" font-weight="600">02 / 新需求</text>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-2" x="16" y="308" width="786" height="112" rx="10" class="c-lane" stroke-width="1"/>
-        <text x="30" y="330" class="t-heading" font-size="10" font-weight="600">03 / 独立缺陷</text>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-2" x="16" y="682" width="1082" height="328" rx="10" class="c-lane" stroke-width="1"/>
+        <text x="30" y="704" class="t-heading" font-size="10" font-weight="600">03 / 独立缺陷</text>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-3" x="16" y="450" width="786" height="118" rx="10" class="c-lane" stroke-width="1"/>
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="exception-lane" data-composition-frame-id="lane-3-exception" x="22" y="456" width="774" height="106" rx="8" class="c-security-group" stroke-width="1"/>
-        <text x="30" y="472" class="t-security" font-size="10" font-weight="600">EX / 证据不足</text>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-3" x="16" y="1040" width="1082" height="171" rx="10" class="c-lane" stroke-width="1"/>
+        <text x="30" y="1062" class="t-heading" font-size="10" font-weight="600">04 / 调查结论</text>
+
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-4" x="16" y="1241" width="1082" height="208" rx="10" class="c-lane" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="exception-lane" data-composition-frame-id="lane-4-exception" x="22" y="1247" width="1070" height="196" rx="8" class="c-security-group" stroke-width="1"/>
+        <text x="30" y="1263" class="t-security" font-size="10" font-weight="600">EX / 证据不足</text>
 
         <!-- Phase headers -->
 
@@ -1220,182 +1293,231 @@ opened. The complete license is preserved in
 
 
         <!-- Edge paths -->
-        <path data-edge-from="register" data-edge-to="fix" data-edge-label="证据与用例齐备" data-edge-key="0" data-edge-id="assigned" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="558.8,378;660,378" d="M 558.8 378 L 660 378" class="a-default" data-animate="edge" style="--step: 5;" stroke-width="1.4" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
-        <path data-edge-from="compare" data-edge-to="grade" data-edge-label="新增或改变行为" data-edge-key="1" data-edge-id="change" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="294.4,120;294.4,210" d="M 294.4 120 L 294.4 210" class="a-emphasis" data-animate="edge" style="--step: 1;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="repro" data-edge-to="register" data-edge-label="确认缺陷" data-edge-key="2" data-edge-id="found" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="358.4,378;430.79999999999995,378" d="M 358.4 378 L 430.79999999999995 378" class="a-default" data-animate="edge" style="--step: 7;" stroke-width="1.4" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
-        <path data-edge-from="match" data-edge-to="continue" data-edge-label="属于原单" data-edge-key="3" data-edge-id="matched" data-composition-routing="workflow-v2-auto" data-edge-role="branch" data-composition-points="94,68;94,52;494.79999999999995,52;494.79999999999995,68" d="M 94 68 L 94 59.68 Q 94 52 101.68 52 L 490.79999999999995 52 Q 494.79999999999995 52 494.79999999999995 56 L 494.79999999999995 68" class="a-default" data-animate="edge" style="--step: 8;" stroke-width="1.4" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
-        <path data-edge-from="repro" data-edge-to="hold" data-edge-label="无法证实" data-edge-key="4" data-edge-id="missing" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="294.4,404;294.4,494" d="M 294.4 404 L 294.4 494" class="a-security" data-animate="edge" style="--step: 9;" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
-        <path data-edge-from="match" data-edge-to="compare" data-edge-label="独立事项" data-edge-key="5" data-edge-id="new" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="158,94;230.39999999999998,94" d="M 158 94 L 230.39999999999998 94" class="a-emphasis" data-animate="edge" style="--step: 0;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="grade" data-edge-to="spec" data-edge-label="确定范围" data-edge-key="6" data-edge-id="prepare" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="358.4,236;430.79999999999995,236" d="M 358.4 236 L 430.79999999999995 236" class="a-emphasis" data-animate="edge" style="--step: 2;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="spec" data-edge-to="implement" data-edge-label="通过必要检查" data-edge-key="7" data-edge-id="ready" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="558.8,236;660,236" d="M 558.8 236 L 660 236" class="a-emphasis" data-animate="edge" style="--step: 3;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="hold" data-edge-to="compare" data-edge-label="补齐依据" data-edge-key="8" data-edge-id="recheck" data-composition-routing="workflow-v2-auto" data-edge-role="return" data-composition-points="230.39999999999998,520;214.39999999999998,520;214.39999999999998,110;230.39999999999998,110" d="M 230.39999999999998 520 L 222.07999999999998 520 Q 214.39999999999998 520 214.39999999999998 512.32 L 214.39999999999998 114 Q 214.39999999999998 110 218.39999999999998 110 L 230.39999999999998 110" class="a-dashed" data-animate="edge" style="--step: 12;" stroke-width="1.4" marker-start="url(#edge-port-dashed)" marker-end="url(#arrowhead-dashed)"/>
-        <path data-edge-from="compare" data-edge-to="repro" data-edge-label="疑似偏差或伤害" data-edge-key="9" data-edge-id="suspect" data-composition-routing="workflow-v2-auto" data-edge-role="branch" data-composition-points="258.4,120;258.4,144;222.39999999999998,144;222.39999999999998,328;294.4,328;294.4,352" d="M 258.4 120 L 258.4 132.48 Q 258.4 144 246.87999999999997 144 L 234.39999999999998 144 Q 222.39999999999998 144 222.39999999999998 156 L 222.39999999999998 316 Q 222.39999999999998 328 234.39999999999998 328 L 288.4 328 Q 294.4 328 294.4 334 L 294.4 352" class="a-default" data-animate="edge" style="--step: 12;" stroke-width="1.4" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
-        <path data-edge-from="compare" data-edge-to="hold" data-edge-label="期望不明" data-edge-key="10" data-edge-id="uncertain" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="358.4,94;421.79999999999995,94;421.79999999999995,201;797,201;797,520;358.4,520" d="M 358.4 94 L 409.79999999999995 94 Q 421.79999999999995 94 421.79999999999995 106 L 421.79999999999995 189 Q 421.79999999999995 201 433.79999999999995 201 L 785 201 Q 797 201 797 213 L 797 508 Q 797 520 785 520 L 358.4 520" class="a-security" data-animate="edge" style="--step: 12;" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
+        <path data-edge-from="assess" data-edge-to="grade" data-edge-label="改判需求" data-edge-key="0" data-edge-id="assess-grade" data-composition-routing="workflow-v2-auto" data-edge-role="return" data-composition-points="263,1135.5;133,1135.5;133,462;263,462" d="M 263 1135.5 L 145 1135.5 Q 133 1135.5 133 1123.5 L 133 474 Q 133 462 145 462 L 263 462" class="a-dashed" data-animate="edge" style="--step: 5;" stroke-width="1.4" marker-start="url(#edge-port-dashed)" marker-end="url(#arrowhead-dashed)"/>
+        <path data-edge-from="assess" data-edge-to="repro" data-edge-label="无需改变，交回核实" data-edge-key="1" data-edge-id="assess-repro" data-composition-routing="workflow-v2-auto" data-edge-role="return" data-composition-points="463,1120.5;651,1120.5;651,796;699,796" d="M 463 1120.5 L 639 1120.5 Q 651 1120.5 651 1108.5 L 651 808 Q 651 796 663 796 L 699 796" class="a-dashed" data-animate="edge" style="--step: 6;" stroke-width="1.4" marker-start="url(#edge-port-dashed)" marker-end="url(#arrowhead-dashed)"/>
+        <path data-edge-from="register" data-edge-to="fix" data-edge-label="证据与用例齐备" data-edge-key="2" data-edge-id="assigned" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="263,796;145,796;145,942;263,942" d="M 263 796 L 157 796 Q 145 796 145 808 L 145 930 Q 145 942 157 942 L 263 942" class="a-default" data-animate="edge" style="--step: 7;" stroke-width="1.4" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="compare" data-edge-to="grade" data-edge-label="新增或改变行为" data-edge-key="3" data-edge-id="change" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="699,138;615,138;615,447;463,447" d="M 699 138 L 627 138 Q 615 138 615 150 L 615 435 Q 615 447 603 447 L 463 447" class="a-emphasis" data-animate="edge" style="--step: 1;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="repro" data-edge-to="register" data-edge-label="确认缺陷" data-edge-key="4" data-edge-id="found" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="699,772;639,772;639,796;463,796" d="M 699 772 L 647 772 Q 639 772 639 780 L 639 788 Q 639 796 631 796 L 463 796" class="a-default" data-animate="edge" style="--step: 9;" stroke-width="1.4" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="hold" data-edge-to="repro" data-edge-label="补足证据" data-edge-key="5" data-edge-id="hold-repro" data-composition-routing="workflow-v2-auto" data-edge-role="return" data-composition-points="899,1316;1038,1316;1038,808;899,808" d="M 899 1316 L 1026 1316 Q 1038 1316 1038 1304 L 1038 820 Q 1038 808 1026 808 L 899 808" class="a-dashed" data-animate="edge" style="--step: 10;" stroke-width="1.4" marker-start="url(#edge-port-dashed)" marker-end="url(#arrowhead-dashed)"/>
+        <path data-edge-from="match" data-edge-to="continue" data-edge-label="属于原单" data-edge-key="6" data-edge-id="matched" data-composition-routing="workflow-v2-auto" data-edge-role="branch" data-composition-points="263,134;145,134;145,268;263,268" d="M 263 134 L 157 134 Q 145 134 145 146 L 145 256 Q 145 268 157 268 L 263 268" class="a-default" data-animate="edge" style="--step: 11;" stroke-width="1.4" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="repro" data-edge-to="hold" data-edge-label="无法证实" data-edge-key="7" data-edge-id="missing" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="899,781;1050,781;1050,1343;899,1343" d="M 899 781 L 1038 781 Q 1050 781 1050 793 L 1050 1331 Q 1050 1343 1038 1343 L 899 1343" class="a-security" data-animate="edge" style="--step: 12;" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
+        <path data-edge-from="match" data-edge-to="compare" data-edge-label="独立事项" data-edge-key="8" data-edge-id="new" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="463,134;603,134;603,114;699,114" d="M 463 134 L 597 134 Q 603 134 603 128 L 603 120 Q 603 114 609 114 L 699 114" class="a-emphasis" data-animate="edge" style="--step: 0;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="grade" data-edge-to="spec" data-edge-label="确定范围" data-edge-key="9" data-edge-id="prepare" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="463,477;627,477;627,456;699,456" d="M 463 477 L 620.5 477 Q 627 477 627 470.5 L 627 462.5 Q 627 456 633.5 456 L 699 456" class="a-emphasis" data-animate="edge" style="--step: 2;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="spec" data-edge-to="implement" data-edge-label="通过必要检查" data-edge-key="10" data-edge-id="ready" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="899,456;1026,456;1026,584;899,584" d="M 899 456 L 1014 456 Q 1026 456 1026 468 L 1026 572 Q 1026 584 1014 584 L 899 584" class="a-emphasis" data-animate="edge" style="--step: 3;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="hold" data-edge-to="compare" data-edge-label="补齐依据" data-edge-key="11" data-edge-id="recheck" data-composition-routing="workflow-v2-auto" data-edge-role="return" data-composition-points="899,1370;1074,1370;1074,126;899,126" d="M 899 1370 L 1062 1370 Q 1074 1370 1074 1358 L 1074 138 Q 1074 126 1062 126 L 899 126" class="a-dashed" data-animate="edge" style="--step: 12;" stroke-width="1.4" marker-start="url(#edge-port-dashed)" marker-end="url(#arrowhead-dashed)"/>
+        <path data-edge-from="repro" data-edge-to="assess" data-edge-label="符合原约定" data-edge-key="12" data-edge-id="repro-assess" data-composition-routing="workflow-v2-auto" data-edge-role="branch" data-composition-points="699,820;663,820;663,1156;463,1156" d="M 699 820 L 675 820 Q 663 820 663 832 L 663 1144 Q 663 1156 651 1156 L 463 1156" class="a-default" data-animate="edge" style="--step: 12;" stroke-width="1.4" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="repro" data-edge-to="closed" data-edge-label="排除缺陷或已修复" data-edge-key="13" data-edge-id="repro-closed" data-composition-routing="workflow-v2-auto" data-edge-role="branch" data-composition-points="899,835;1026,835;1026,1135.5;899,1135.5" d="M 899 835 L 1014 835 Q 1026 835 1026 847 L 1026 1123.5 Q 1026 1135.5 1014 1135.5 L 899 1135.5" class="a-default" data-animate="edge" style="--step: 12;" stroke-width="1.4" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="compare" data-edge-to="repro" data-edge-label="疑似偏差或伤害" data-edge-key="14" data-edge-id="suspect" data-composition-routing="workflow-v2-auto" data-edge-role="branch" data-composition-points="899,153;1062,153;1062,754;899,754" d="M 899 153 L 1050 153 Q 1062 153 1062 165 L 1062 742 Q 1062 754 1050 754 L 899 754" class="a-default" data-animate="edge" style="--step: 12;" stroke-width="1.4" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="compare" data-edge-to="hold" data-edge-label="期望不明" data-edge-key="15" data-edge-id="uncertain" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="899,99;1086,99;1086,1397;899,1397" d="M 899 99 L 1074 99 Q 1086 99 1086 111 L 1086 1385 Q 1086 1397 1074 1397 L 899 1397" class="a-security" data-animate="edge" style="--step: 12;" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
 
         <!-- Nodes -->
         <g id="node-match" data-node-id="match" data-node-label="匹配在途任务" tabindex="0" role="button" aria-label="聚焦匹配在途任务，核对编号、分支和范围, 流程总控" aria-pressed="false" data-node-kind="backend" data-node-sublabel="核对编号、分支和范围" data-node-context="流程总控" data-node-card="">
           <title>匹配在途任务 · 核对编号、分支和范围 · 流程总控</title>
-          <rect x="30" y="68" width="128" height="52" rx="8" class="c-mask"/>
-          <rect x="30" y="68" width="128" height="52" rx="8" class="c-backend" data-animate="node" style="--step: 0; --flow-node-name: archify-relay-node-0;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(37.666666666666664 88.66666666666667) scale(0.6666666666666666)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="263" y="98" width="200" height="72" rx="8" class="c-mask"/>
+          <rect x="263" y="98" width="200" height="72" rx="8" class="c-backend" data-animate="node" style="--step: 0; --flow-node-name: archify-relay-node-0;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(272 128) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" x="55" y="89.5" class="t-primary" font-size="12" font-weight="600" text-anchor="start" data-card-width="98">匹配在途任务</text>
-          <text x="55" y="106" class="t-muted" font-size="8.5" text-anchor="start" data-card-width="98">核对编号、分支和范围</text>
+          <text data-node-label="" x="292" y="134.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="165">匹配在途任务</text>
+          <text x="292" y="149.5" class="t-muted" font-size="8" text-anchor="start" data-card-width="165">核对编号、分支和范围</text>
         </g>
 
         <g id="node-compare" data-node-id="compare" data-node-label="对照已有承诺" tabindex="0" role="button" aria-label="聚焦对照已有承诺，比较实际与期望行为, 流程总控" aria-pressed="false" data-node-kind="security" data-node-sublabel="比较实际与期望行为" data-node-context="流程总控" data-node-card="">
           <title>对照已有承诺 · 比较实际与期望行为 · 流程总控</title>
-          <rect x="230.39999999999998" y="68" width="128" height="52" rx="8" class="c-mask"/>
-          <rect x="230.39999999999998" y="68" width="128" height="52" rx="8" class="c-security" data-animate="node" style="--step: 1; --flow-node-name: archify-relay-node-2;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(238.06666666666663 88.66666666666667) scale(0.6666666666666666)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="699" y="76" width="200" height="100" rx="8" class="c-mask"/>
+          <rect x="699" y="76" width="200" height="100" rx="8" class="c-security" data-animate="node" style="--step: 1; --flow-node-name: archify-relay-node-2;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(708 120) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
-          <text data-node-label="" x="255.39999999999998" y="89.5" class="t-primary" font-size="12" font-weight="600" text-anchor="start" data-card-width="98">对照已有承诺</text>
-          <text x="255.39999999999998" y="106" class="t-muted" font-size="8.5" text-anchor="start" data-card-width="98">比较实际与期望行为</text>
+          <text data-node-label="" x="728" y="126.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="165">对照已有承诺</text>
+          <text x="728" y="141.5" class="t-muted" font-size="8" text-anchor="start" data-card-width="165">比较实际与期望行为</text>
         </g>
 
         <g id="node-continue" data-node-id="continue" data-node-label="沿用原单" tabindex="0" role="button" aria-label="聚焦沿用原单，按原进度修复或修订, 流程总控" aria-pressed="false" data-node-kind="database" data-node-sublabel="按原进度修复或修订" data-node-context="流程总控" data-node-card="">
           <title>沿用原单 · 按原进度修复或修订 · 流程总控</title>
-          <rect x="430.79999999999995" y="68" width="128" height="52" rx="8" class="c-mask"/>
-          <rect x="430.79999999999995" y="68" width="128" height="52" rx="8" class="c-database" data-animate="node" style="--step: 7; --flow-node-name: archify-relay-node-1;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(438.46666666666664 88.66666666666667) scale(0.6666666666666666)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="263" y="232" width="200" height="72" rx="8" class="c-mask"/>
+          <rect x="263" y="232" width="200" height="72" rx="8" class="c-database" data-animate="node" style="--step: 7; --flow-node-name: archify-relay-node-1;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(272 262) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" x="455.79999999999995" y="89.5" class="t-primary" font-size="12" font-weight="600" text-anchor="start" data-card-width="98">沿用原单</text>
-          <text x="455.79999999999995" y="106" class="t-muted" font-size="8.5" text-anchor="start" data-card-width="98">按原进度修复或修订</text>
+          <text data-node-label="" x="292" y="268.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="165">沿用原单</text>
+          <text x="292" y="283.5" class="t-muted" font-size="8" text-anchor="start" data-card-width="165">按原进度修复或修订</text>
         </g>
 
         <g id="node-grade" data-node-id="grade" data-node-label="判定影响范围" tabindex="0" role="button" aria-label="聚焦判定影响范围，核对波及范围和风险, 新需求" aria-pressed="false" data-node-kind="backend" data-node-sublabel="核对波及范围和风险" data-node-context="新需求" data-node-card="">
           <title>判定影响范围 · 核对波及范围和风险 · 新需求</title>
-          <rect x="230.39999999999998" y="210" width="128" height="52" rx="8" class="c-mask"/>
-          <rect x="230.39999999999998" y="210" width="128" height="52" rx="8" class="c-backend" data-animate="node" style="--step: 2; --flow-node-name: archify-relay-node-3;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(238.06666666666663 230.66666666666666) scale(0.6666666666666666)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="263" y="424" width="200" height="76" rx="8" class="c-mask"/>
+          <rect x="263" y="424" width="200" height="76" rx="8" class="c-backend" data-animate="node" style="--step: 2; --flow-node-name: archify-relay-node-3;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(272 456) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" x="255.39999999999998" y="231.5" class="t-primary" font-size="12" font-weight="600" text-anchor="start" data-card-width="98">判定影响范围</text>
-          <text x="255.39999999999998" y="248" class="t-muted" font-size="8.5" text-anchor="start" data-card-width="98">核对波及范围和风险</text>
+          <text data-node-label="" x="292" y="462.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="165">判定影响范围</text>
+          <text x="292" y="477.5" class="t-muted" font-size="8" text-anchor="start" data-card-width="165">核对波及范围和风险</text>
         </g>
 
         <g id="node-spec" data-node-id="spec" data-node-label="准备需求材料" tabindex="0" role="button" aria-label="聚焦准备需求材料，按级别和界面变化裁剪, 新需求" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="按级别和界面变化裁剪" data-node-context="新需求" data-node-card="">
           <title>准备需求材料 · 按级别和界面变化裁剪 · 新需求</title>
-          <rect x="430.79999999999995" y="210" width="128" height="52" rx="8" class="c-mask"/>
-          <rect x="430.79999999999995" y="210" width="128" height="52" rx="8" class="c-frontend" data-animate="node" style="--step: 3; --flow-node-name: archify-relay-node-6;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(438.46666666666664 230.66666666666666) scale(0.6666666666666666)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="699" y="420" width="200" height="72" rx="8" class="c-mask"/>
+          <rect x="699" y="420" width="200" height="72" rx="8" class="c-frontend" data-animate="node" style="--step: 3; --flow-node-name: archify-relay-node-6;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(708 450) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <rect x="2" y="3" width="12" height="10" rx="2"/>
             <path d="M2 6.5h12"/>
             <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" x="455.79999999999995" y="231.5" class="t-primary" font-size="12" font-weight="600" text-anchor="start" data-card-width="98">准备需求材料</text>
-          <text x="455.79999999999995" y="248" class="t-muted" font-size="8.5" text-anchor="start" data-card-width="98">按级别和界面变化裁剪</text>
+          <text data-node-label="" x="728" y="456.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="165">准备需求材料</text>
+          <text x="728" y="471.5" class="t-muted" font-size="8" text-anchor="start" data-card-width="165">按级别和界面变化裁剪</text>
         </g>
 
         <g id="node-implement" data-node-id="implement" data-node-label="开发与验收" tabindex="0" role="button" aria-label="聚焦开发与验收，工程实现，质量独立验证, 新需求" aria-pressed="false" data-node-kind="backend" data-node-sublabel="工程实现，质量独立验证" data-node-context="新需求" data-node-card="">
           <title>开发与验收 · 工程实现，质量独立验证 · 新需求</title>
-          <rect x="660" y="210" width="128" height="52" rx="8" class="c-mask"/>
-          <rect x="660" y="210" width="128" height="52" rx="8" class="c-backend" data-animate="node" style="--step: 4; --flow-node-name: archify-relay-node-7;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(667.6666666666666 230.66666666666666) scale(0.6666666666666666)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="699" y="548" width="200" height="72" rx="8" class="c-mask"/>
+          <rect x="699" y="548" width="200" height="72" rx="8" class="c-backend" data-animate="node" style="--step: 4; --flow-node-name: archify-relay-node-10;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(708 578) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" x="685" y="231.5" class="t-primary" font-size="12" font-weight="600" text-anchor="start" data-card-width="98">开发与验收</text>
-          <text x="685" y="248" class="t-muted" font-size="8.5" text-anchor="start" data-card-width="98">工程实现，质量独立验证</text>
+          <text data-node-label="" x="728" y="584.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="165">开发与验收</text>
+          <text x="728" y="599.5" class="t-muted" font-size="8" text-anchor="start" data-card-width="165">工程实现，质量独立验证</text>
         </g>
 
-        <g id="node-repro" data-node-id="repro" data-node-label="核实原版问题" tabindex="0" role="button" aria-label="聚焦核实原版问题，隔离复现并核对证据, 独立缺陷" aria-pressed="false" data-node-kind="backend" data-node-sublabel="隔离复现并核对证据" data-node-context="独立缺陷" data-node-card="">
+        <g id="node-repro" data-node-id="repro" data-node-detail="QA 在维护基线上核实原始偏差。证据不足时保留调查缺口。已修复或确认没有产品缺陷且无未决问题时，以 no-change 结束。" data-node-label="核实原版问题" tabindex="0" role="button" aria-label="聚焦核实原版问题，隔离复现并核对证据, 独立缺陷" aria-pressed="false" data-node-kind="backend" data-node-sublabel="隔离复现并核对证据" data-node-context="独立缺陷" data-node-card="" aria-description="QA 在维护基线上核实原始偏差。证据不足时保留调查缺口。已修复或确认没有产品缺陷且无未决问题时，以 no-change 结束。">
           <title>核实原版问题 · 隔离复现并核对证据 · 独立缺陷</title>
-          <rect x="230.39999999999998" y="352" width="128" height="52" rx="8" class="c-mask"/>
-          <rect x="230.39999999999998" y="352" width="128" height="52" rx="8" class="c-backend" data-animate="node" style="--step: 11; --flow-node-name: archify-relay-node-4;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(238.06666666666663 372.6666666666667) scale(0.6666666666666666)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="699" y="734" width="200" height="124" rx="8" class="c-mask"/>
+          <rect x="699" y="734" width="200" height="124" rx="8" class="c-backend" data-animate="node" style="--step: 11; --flow-node-name: archify-relay-node-4;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(708 790) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" x="255.39999999999998" y="373.5" class="t-primary" font-size="12" font-weight="600" text-anchor="start" data-card-width="98">核实原版问题</text>
-          <text x="255.39999999999998" y="390" class="t-muted" font-size="8.5" text-anchor="start" data-card-width="98">隔离复现并核对证据</text>
+          <text data-node-label="" x="728" y="796.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="165">核实原版问题</text>
+          <text x="728" y="811.5" class="t-muted" font-size="8" text-anchor="start" data-card-width="165">隔离复现并核对证据</text>
         </g>
 
         <g id="node-register" data-node-id="register" data-node-label="登记缺陷" tabindex="0" role="button" aria-label="聚焦登记缺陷，绑定原构建和回归用例, 独立缺陷" aria-pressed="false" data-node-kind="database" data-node-sublabel="绑定原构建和回归用例" data-node-context="独立缺陷" data-node-card="">
           <title>登记缺陷 · 绑定原构建和回归用例 · 独立缺陷</title>
-          <rect x="430.79999999999995" y="352" width="128" height="52" rx="8" class="c-mask"/>
-          <rect x="430.79999999999995" y="352" width="128" height="52" rx="8" class="c-database" data-animate="node" style="--step: 12; --flow-node-name: archify-relay-node-8;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(438.46666666666664 372.6666666666667) scale(0.6666666666666666)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="263" y="760" width="200" height="72" rx="8" class="c-mask"/>
+          <rect x="263" y="760" width="200" height="72" rx="8" class="c-database" data-animate="node" style="--step: 12; --flow-node-name: archify-relay-node-7;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(272 790) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" x="455.79999999999995" y="373.5" class="t-primary" font-size="12" font-weight="600" text-anchor="start" data-card-width="98">登记缺陷</text>
-          <text x="455.79999999999995" y="390" class="t-muted" font-size="8.5" text-anchor="start" data-card-width="98">绑定原构建和回归用例</text>
+          <text data-node-label="" x="292" y="796.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="165">登记缺陷</text>
+          <text x="292" y="811.5" class="t-muted" font-size="8" text-anchor="start" data-card-width="165">绑定原构建和回归用例</text>
         </g>
 
         <g id="node-fix" data-node-id="fix" data-node-label="修复与复验" tabindex="0" role="button" aria-label="聚焦修复与复验，工程修复，质量逐单复验, 独立缺陷" aria-pressed="false" data-node-kind="backend" data-node-sublabel="工程修复，质量逐单复验" data-node-context="独立缺陷" data-node-card="">
           <title>修复与复验 · 工程修复，质量逐单复验 · 独立缺陷</title>
-          <rect x="660" y="352" width="128" height="52" rx="8" class="c-mask"/>
-          <rect x="660" y="352" width="128" height="52" rx="8" class="c-backend" data-animate="node" style="--step: 12; --flow-node-name: archify-relay-node-9;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(667.6666666666666 372.6666666666667) scale(0.6666666666666666)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="263" y="906" width="200" height="72" rx="8" class="c-mask"/>
+          <rect x="263" y="906" width="200" height="72" rx="8" class="c-backend" data-animate="node" style="--step: 12; --flow-node-name: archify-relay-node-11;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(272 936) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" x="685" y="373.5" class="t-primary" font-size="12" font-weight="600" text-anchor="start" data-card-width="98">修复与复验</text>
-          <text x="685" y="390" class="t-muted" font-size="8.5" text-anchor="start" data-card-width="98">工程修复，质量逐单复验</text>
+          <text data-node-label="" x="292" y="942.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="165">修复与复验</text>
+          <text x="292" y="957.5" class="t-muted" font-size="8" text-anchor="start" data-card-width="165">工程修复，质量逐单复验</text>
+        </g>
+
+        <g id="node-assess" data-node-id="assess" data-node-detail="如果要改变行为，按当前修订号提交新事实，重新分流。产品认为无需改变时，QA 仍要独立核实。仍有分歧时请求决定，不重复发起相同复核。" data-node-label="产品复核期望" tabindex="0" role="button" aria-label="聚焦产品复核期望，要改变原行为吗, 调查结论" aria-pressed="false" data-node-kind="security" data-node-sublabel="要改变原行为吗" data-node-context="调查结论" data-node-card="" aria-description="如果要改变行为，按当前修订号提交新事实，重新分流。产品认为无需改变时，QA 仍要独立核实。仍有分歧时请求决定，不重复发起相同复核。">
+          <title>产品复核期望 · 要改变原行为吗 · 调查结论</title>
+          <rect x="263" y="1092" width="200" height="87" rx="8" class="c-mask"/>
+          <rect x="263" y="1092" width="200" height="87" rx="8" class="c-security" data-animate="node" style="--step: 12; --flow-node-name: archify-relay-node-8;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(272 1129.5) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+            <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
+            <path d="m5.8 8 1.5 1.5 3-3"/>
+          </g>
+          <text data-node-label="" x="292" y="1136" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="165">产品复核期望</text>
+          <text x="292" y="1151" class="t-muted" font-size="8" text-anchor="start" data-card-width="165">要改变原行为吗</text>
+        </g>
+
+        <g id="node-closed" data-node-id="closed" data-node-detail="只记录调查结论和依据。不能把未能复现的偶发问题当作已修复。" data-node-label="结束调查" tabindex="0" role="button" aria-label="聚焦结束调查，不建修复单或准出建议, 调查结论" aria-pressed="false" data-node-kind="database" data-node-sublabel="不建修复单或准出建议" data-node-context="调查结论" data-node-card="" aria-description="只记录调查结论和依据。不能把未能复现的偶发问题当作已修复。">
+          <title>结束调查 · 不建修复单或准出建议 · 调查结论</title>
+          <rect x="699" y="1099.5" width="200" height="72" rx="8" class="c-mask"/>
+          <rect x="699" y="1099.5" width="200" height="72" rx="8" class="c-database" data-animate="node" style="--step: 12; --flow-node-name: archify-relay-node-9;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(708 1129.5) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+            <ellipse cx="8" cy="4" rx="5" ry="2"/>
+            <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
+          </g>
+          <text data-node-label="" x="728" y="1136" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="165">结束调查</text>
+          <text x="728" y="1151" class="t-muted" font-size="8" text-anchor="start" data-card-width="165">不建修复单或准出建议</text>
         </g>
 
         <g id="node-hold" data-node-id="hold" data-node-label="暂停相关改动" tabindex="0" role="button" aria-label="聚焦暂停相关改动，先调查，仍有歧义再询问, 证据不足" aria-pressed="false" data-node-kind="security" data-node-sublabel="先调查，仍有歧义再询问" data-node-context="证据不足" data-node-card="">
           <title>暂停相关改动 · 先调查，仍有歧义再询问 · 证据不足</title>
-          <rect x="230.39999999999998" y="494" width="128" height="52" rx="8" class="c-mask"/>
-          <rect x="230.39999999999998" y="494" width="128" height="52" rx="8" class="c-security" data-animate="node" style="--step: 12; --flow-node-name: archify-relay-node-5;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(238.06666666666663 514.6666666666666) scale(0.6666666666666666)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="699" y="1293" width="200" height="124" rx="8" class="c-mask"/>
+          <rect x="699" y="1293" width="200" height="124" rx="8" class="c-security" data-animate="node" style="--step: 12; --flow-node-name: archify-relay-node-5;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(708 1349) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
-          <text data-node-label="" x="255.39999999999998" y="515.5" class="t-primary" font-size="12" font-weight="600" text-anchor="start" data-card-width="98">暂停相关改动</text>
-          <text x="255.39999999999998" y="532" class="t-muted" font-size="8.5" text-anchor="start" data-card-width="98">先调查，仍有歧义再询问</text>
+          <text data-node-label="" x="728" y="1355.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="165">暂停相关改动</text>
+          <text x="728" y="1370.5" class="t-muted" font-size="8" text-anchor="start" data-card-width="165">先调查，仍有歧义再询问</text>
         </g>
 
         <!-- Edge labels -->
-        <g data-edge-from="register" data-edge-to="fix" data-edge-label="证据与用例齐备" data-edge-key="0" data-edge-id="assigned">
-          <rect x="570.8" y="358" width="77.2" height="14" rx="7" class="c-mask c-pill c-pill-default"/>
-          <text x="609.4" y="368" class="t-muted" font-size="8" text-anchor="middle">证据与用例齐备</text>
+        <g data-edge-from="assess" data-edge-to="grade" data-edge-label="改判需求" data-edge-key="0" data-edge-id="assess-grade">
+          <rect x="186" y="1128.5" width="57" height="14" rx="7" class="c-mask c-pill c-pill-dashed"/>
+          <text x="214.5" y="1138.5" class="t-edge-dashed" font-size="8" text-anchor="middle"><tspan x="214.5" dy="0">改判需求</tspan></text>
         </g>
-        <g data-edge-from="compare" data-edge-to="grade" data-edge-label="新增或改变行为" data-edge-key="1" data-edge-id="change">
-          <rect x="302.4" y="144" width="77.2" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="341" y="154" class="t-edge-emphasis" font-size="8" text-anchor="middle">新增或改变行为</text>
+        <g data-edge-from="assess" data-edge-to="repro" data-edge-label="无需改变，交回核实" data-edge-key="1" data-edge-id="assess-repro">
+          <rect x="483" y="1108" width="96" height="25" rx="12.5" class="c-mask c-pill c-pill-dashed" data-pill-multiline=""/>
+          <text x="531" y="1123.5" class="t-edge-dashed" font-size="8" text-anchor="middle"><tspan x="531" dy="-5.5">无需改变，</tspan><tspan x="531" dy="11">交回核实</tspan></text>
         </g>
-        <g data-edge-from="repro" data-edge-to="register" data-edge-label="确认缺陷" data-edge-key="2" data-edge-id="found">
-          <rect x="370.4" y="358" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-default"/>
-          <text x="394.59999999999997" y="368" class="t-muted" font-size="8" text-anchor="middle">确认缺陷</text>
+        <g data-edge-from="register" data-edge-to="fix" data-edge-label="证据与用例齐备" data-edge-key="2" data-edge-id="assigned">
+          <rect x="157" y="789" width="86" height="14" rx="7" class="c-mask c-pill c-pill-default"/>
+          <text x="200" y="799" class="t-muted" font-size="8" text-anchor="middle"><tspan x="200" dy="0">证据与用例齐备</tspan></text>
         </g>
-        <g data-edge-from="match" data-edge-to="continue" data-edge-label="属于原单" data-edge-key="3" data-edge-id="matched">
-          <rect x="270.2" y="34" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-default"/>
-          <text x="294.4" y="44" class="t-muted" font-size="8" text-anchor="middle">属于原单</text>
+        <g data-edge-from="compare" data-edge-to="grade" data-edge-label="新增或改变行为" data-edge-key="3" data-edge-id="change">
+          <rect x="483" y="440" width="86" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="526" y="450" class="t-edge-emphasis" font-size="8" text-anchor="middle"><tspan x="526" dy="0">新增或改变行为</tspan></text>
         </g>
-        <g data-edge-from="repro" data-edge-to="hold" data-edge-label="无法证实" data-edge-key="4" data-edge-id="missing">
-          <rect x="302.4" y="428" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
-          <text x="326.59999999999997" y="438" class="t-edge-security" font-size="8" text-anchor="middle">无法证实</text>
+        <g data-edge-from="repro" data-edge-to="register" data-edge-label="确认缺陷" data-edge-key="4" data-edge-id="found">
+          <rect x="483" y="789" width="57" height="14" rx="7" class="c-mask c-pill c-pill-default"/>
+          <text x="511.5" y="799" class="t-muted" font-size="8" text-anchor="middle"><tspan x="511.5" dy="0">确认缺陷</tspan></text>
         </g>
-        <g data-edge-from="match" data-edge-to="compare" data-edge-label="独立事项" data-edge-key="5" data-edge-id="new">
-          <rect x="170" y="74" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="194.2" y="84" class="t-edge-emphasis" font-size="8" text-anchor="middle">独立事项</text>
+        <g data-edge-from="hold" data-edge-to="repro" data-edge-label="补足证据" data-edge-key="5" data-edge-id="hold-repro">
+          <rect x="919" y="1309" width="57" height="14" rx="7" class="c-mask c-pill c-pill-dashed"/>
+          <text x="947.5" y="1319" class="t-edge-dashed" font-size="8" text-anchor="middle"><tspan x="947.5" dy="0">补足证据</tspan></text>
         </g>
-        <g data-edge-from="grade" data-edge-to="spec" data-edge-label="确定范围" data-edge-key="6" data-edge-id="prepare">
-          <rect x="370.4" y="216" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="394.59999999999997" y="226" class="t-edge-emphasis" font-size="8" text-anchor="middle">确定范围</text>
+        <g data-edge-from="match" data-edge-to="continue" data-edge-label="属于原单" data-edge-key="6" data-edge-id="matched">
+          <rect x="186" y="127" width="57" height="14" rx="7" class="c-mask c-pill c-pill-default"/>
+          <text x="214.5" y="137" class="t-muted" font-size="8" text-anchor="middle"><tspan x="214.5" dy="0">属于原单</tspan></text>
         </g>
-        <g data-edge-from="spec" data-edge-to="implement" data-edge-label="通过必要检查" data-edge-key="7" data-edge-id="ready">
-          <rect x="575.6" y="216" width="67.6" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="609.4" y="226" class="t-edge-emphasis" font-size="8" text-anchor="middle">通过必要检查</text>
+        <g data-edge-from="repro" data-edge-to="hold" data-edge-label="无法证实" data-edge-key="7" data-edge-id="missing">
+          <rect x="919" y="774" width="57" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
+          <text x="947.5" y="784" class="t-edge-security" font-size="8" text-anchor="middle"><tspan x="947.5" dy="0">无法证实</tspan></text>
         </g>
-        <g data-edge-from="hold" data-edge-to="compare" data-edge-label="补齐依据" data-edge-key="8" data-edge-id="recheck">
-          <rect x="158" y="144" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-dashed"/>
-          <text x="182.2" y="154" class="t-edge-dashed" font-size="8" text-anchor="middle">补齐依据</text>
+        <g data-edge-from="match" data-edge-to="compare" data-edge-label="独立事项" data-edge-key="8" data-edge-id="new">
+          <rect x="483" y="127" width="57" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="511.5" y="137" class="t-edge-emphasis" font-size="8" text-anchor="middle"><tspan x="511.5" dy="0">独立事项</tspan></text>
         </g>
-        <g data-edge-from="compare" data-edge-to="repro" data-edge-label="疑似偏差或伤害" data-edge-key="9" data-edge-id="suspect">
-          <rect x="230.4" y="286" width="77.2" height="14" rx="7" class="c-mask c-pill c-pill-default"/>
-          <text x="269" y="296" class="t-muted" font-size="8" text-anchor="middle">疑似偏差或伤害</text>
+        <g data-edge-from="grade" data-edge-to="spec" data-edge-label="确定范围" data-edge-key="9" data-edge-id="prepare">
+          <rect x="483" y="470" width="57" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="511.5" y="480" class="t-edge-emphasis" font-size="8" text-anchor="middle"><tspan x="511.5" dy="0">确定范围</tspan></text>
         </g>
-        <g data-edge-from="compare" data-edge-to="hold" data-edge-label="期望不明" data-edge-key="10" data-edge-id="uncertain">
-          <rect x="553.5" y="500" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
-          <text x="577.7" y="510" class="t-edge-security" font-size="8" text-anchor="middle">期望不明</text>
+        <g data-edge-from="spec" data-edge-to="implement" data-edge-label="通过必要检查" data-edge-key="10" data-edge-id="ready">
+          <rect x="919" y="449" width="76" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="957" y="459" class="t-edge-emphasis" font-size="8" text-anchor="middle"><tspan x="957" dy="0">通过必要检查</tspan></text>
+        </g>
+        <g data-edge-from="hold" data-edge-to="compare" data-edge-label="补齐依据" data-edge-key="11" data-edge-id="recheck">
+          <rect x="919" y="1363" width="57" height="14" rx="7" class="c-mask c-pill c-pill-dashed"/>
+          <text x="947.5" y="1373" class="t-edge-dashed" font-size="8" text-anchor="middle"><tspan x="947.5" dy="0">补齐依据</tspan></text>
+        </g>
+        <g data-edge-from="repro" data-edge-to="assess" data-edge-label="符合原约定" data-edge-key="12" data-edge-id="repro-assess">
+          <rect x="483" y="1149" width="66" height="14" rx="7" class="c-mask c-pill c-pill-default"/>
+          <text x="516" y="1159" class="t-muted" font-size="8" text-anchor="middle"><tspan x="516" dy="0">符合原约定</tspan></text>
+        </g>
+        <g data-edge-from="repro" data-edge-to="closed" data-edge-label="排除缺陷或已修复" data-edge-key="13" data-edge-id="repro-closed">
+          <rect x="919" y="828" width="95" height="14" rx="7" class="c-mask c-pill c-pill-default"/>
+          <text x="966.5" y="838" class="t-muted" font-size="8" text-anchor="middle"><tspan x="966.5" dy="0">排除缺陷或已修复</tspan></text>
+        </g>
+        <g data-edge-from="compare" data-edge-to="repro" data-edge-label="疑似偏差或伤害" data-edge-key="14" data-edge-id="suspect">
+          <rect x="919" y="146" width="86" height="14" rx="7" class="c-mask c-pill c-pill-default"/>
+          <text x="962" y="156" class="t-muted" font-size="8" text-anchor="middle"><tspan x="962" dy="0">疑似偏差或伤害</tspan></text>
+        </g>
+        <g data-edge-from="compare" data-edge-to="hold" data-edge-label="期望不明" data-edge-key="15" data-edge-id="uncertain">
+          <rect x="919" y="92" width="57" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
+          <text x="947.5" y="102" class="t-edge-security" font-size="8" text-anchor="middle"><tspan x="947.5" dy="0">期望不明</tspan></text>
         </g>
 
         <!-- Legend -->
 
-      </svg>
+      <text x="16" y="1544" style="white-space: pre; font-size: 13px; fill: var(--text);">1. repro — 核实原版问题 — QA 在维护基线上核实原始偏差。证据不足时保留调查缺口。已修复或确认没有产品缺陷且无未决问题时，以 no-change 结束。</text><text x="16" y="1571" style="white-space: pre; font-size: 13px; fill: var(--text);">2. assess — 产品复核期望 — 如果要改变行为，按当前修订号提交新事实，重新分流。产品认为无需改变时，QA 仍要独立核实。仍有分歧时请求决定，不重复发起相同复核。</text><text x="16" y="1598" style="white-space: pre; font-size: 13px; fill: var(--text);">3. closed — 结束调查 — 只记录调查结论和依据。不能把未能复现的偶发问题当作已修复。</text></svg>

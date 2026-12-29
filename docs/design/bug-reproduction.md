@@ -52,7 +52,7 @@
 
 产品给出 `assessment=no-change` 后，QA 仍须独立核实。确有偏差交 `confirmed`，已排除偏差交 `already-fixed` 或 `no-product-defect`。证据不足交 `inconclusive` 并说明补证办法。意见仍不一致时交 `needs-human`。不能再以 `expected-behavior` 发起相同复核。
 
-后三种 `pass` 结论都按目标版本的现行承诺填写 `expected`。实际结果须与该承诺相符，不填 `severity`。未能复现的偶发问题仍需调查。若有事项需负责人决定，或本轮发现必需知识有误，请用 `needs-human` 暂停。核实后才能按 `no-change` 结束调查。
+后三种 `pass` 结论都按目标版本的现行承诺填写 `expected`。实际结果须与该承诺相符，不填 `severity`。仍须填写 `clause_ids` 和 `red_lines`，无适用红线时 `red_lines` 填 `[]`。未能复现的偶发问题仍需调查。若有事项需负责人决定，或本轮发现必需知识有误，请用 `needs-human` 暂停。核实后才能按 `no-change` 结束调查。
 
 ## 从原版反例到正式缺陷
 

@@ -3,8 +3,8 @@
 ## Skills 目录
 
 - 公共技能放在 `.agents/skills/`。团队技能（含 Owner）放在 `teams/<团队>/skills/<技能名>/SKILL.md`。流程总控放在 `delivery-flow/skills/volvra-flow-owner/SKILL.md`。
-- Cursor 和 Codex 通过安装后的插件加载总控和团队 Owner。`.agents/skills/` 只放公共技能。WorkBuddy 通过 `.workbuddy/skills` 读取公共技能，修改时只改源目录。
-- 需要使用 WorkBuddy 链接时，用 `git clone -c core.symlinks=true <repo>` 克隆（Windows 需开启开发者模式）。
+- Cursor 和 Codex 通过安装后的插件加载总控和团队 Owner。`.agents/skills/` 只放公共技能。当前仓库已移除 `.workbuddy/skills` 链接。另行配置 WorkBuddy 时只链接公共技能，修改时只改源目录。
+- 克隆仍含 WorkBuddy 链接的旧版本时，可用 `git clone -c core.symlinks=true <repo>`（Windows 需开启开发者模式）。
 
 ## 流程总控与团队 Owner
 
@@ -21,6 +21,13 @@
 - 每次提交并更新插件版本后，执行 `python scripts/install_plugin.py` 同步安装到本机 Cursor 和 Codex，不要手工复制。脚本先检查 Git 跟踪的文件是否包含总控及各阶段的 Owner，再为两个宿主汇总 `skills/`，各安装副本的清单都指向该目录。Codex 另注册本地 marketplace `volvra-local`。升级时，旧版安装器生成的 Owner 子代理会移到 `~/.volvra/legacy-agents/<宿主>/`。安装后 Cursor 执行 Reload Window，Codex 重启。脚本测试用 `python -m unittest discover -s scripts`。
 - 新增团队或流程的技能目录时，同步更新 Cursor 清单里的 `skills` 路径。两个宿主的安装副本都按这份清单汇总技能。
 - 提交前用 `python scripts/plugin_version.py check` 校验一致性，脚本测试用 `python -m unittest discover -s scripts`。
+
+## 代码与文档同步
+
+- 每次修改代码、配置、流程或 Skill 时，必须在同一次变更中同步更新受影响的文档。新增能力没有对应说明时，补到相关章节。
+- 对照实际改动核查 `docs/html/volvra-architecture.html` 和 `docs/design/`。设计或流程变化时，写清要解决的问题、工作原理、交接产物和异常处理，同步更新受影响的跨模块协作全图、模块流程图、Skill 协作图、示例和索引。
+- 使用方式变化时，更新 `docs/html/volvra-user-guide.html`。知识库流程变化时，更新 `docs/html/data-knowledge-lifecycle.html`。影响插件使用者的改动仍须按版本规则记录到 `CHANGELOG.md`。
+- 交付前对照代码和测试核实文档，检查改动涉及的链接、图中分支和返工路径。交付时说明更新了哪些文档。若核对后确认无需改动文档，说明原因。
 
 ## 文档写作
 

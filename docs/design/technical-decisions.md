@@ -6,7 +6,7 @@
 
 ## 技术方案回执
 
-`tech-design` 在 `technical_decisions` 数组中逐项列出关键选择。正文和回执沿用相同编号。下面用假设的封面缓存需求说明决策字段。收到 `design_guards` 的新需求还要在回执顶层加入[方案评估](design-guards.md)，脚本将历次通过的评估保存在档案的 `assessments` 中。
+`tech-design` 在 `technical_decisions` 数组中逐项列出关键选择。正文和回执沿用相同编号。以下节选用假设的封面缓存需求说明决策字段。提交时按本轮派发补齐[方案评估](design-guards.md)、[工程检查计划及代码设计文件](engineering-quality.md)等要求。脚本将历次通过的方案评估保存在档案的 `assessments` 中。
 
 ```json
 {
@@ -17,7 +17,7 @@
   "owner": "volvra-dev-owner",
   "verdict": "pass",
   "tech_grade": "standard",
-  "artifacts": ["engineering/investigation.md", "engineering/volvra-tech-design.md"],
+  "artifacts": ["engineering/investigation.md", "engineering/volvra-tech-design.md", "engineering/code-design.md"],
   "skipped": [{"skill": "volvra-api-design", "reason": "只调整内存缓存，不改接口和持久化格式"}],
   "human_decisions": [],
   "blocking_issues": [],
@@ -74,7 +74,7 @@
 | `ux-review`、`product-acceptance` | 该选择对体验和需求验收的实际影响 |
 | `knowledge-capture` | 结合历次证据，哪些结论有依据，哪些仍待验证 |
 
-下面的验证因实现缺陷打回。构建、报告和编号均为示例，实际提交时要与本轮产物一致。
+下面节选一次因实现缺陷打回的验证回执。`blocking_issues` 中的新缺陷指向 `quality/defects.md`，`decision_updates` 的证据可以指向记录实际观察的验收报告。提交时按本轮派发填写完整提交号、执行会话、全部专项产物和报告结论，见[质量交付约定](quality-delivery.md)。
 
 ```json
 {
@@ -83,13 +83,18 @@
   "revision": 0,
   "owner": "volvra-qa-owner",
   "verdict": "fail",
-  "commit": "3f2a9c1",
+  "commit": "3f2a9c1b72f65403a21cba09d5498e10b80c51a7",
+  "executor": "verification-session-32",
   "isolation": "isolated",
-  "artifacts": ["quality/volvra-code-review.md", "quality/acceptance-test.md"],
+  "conclusions": {
+    "quality/volvra-code-review.md": "pass",
+    "quality/acceptance-test.md": "fail"
+  },
+  "artifacts": ["quality/volvra-code-review.md", "quality/acceptance-test.md", "quality/defects.md"],
   "skipped": [],
   "human_decisions": [],
   "blocking_issues": [
-    {"id": "BUG-2", "severity": "P1", "open": true, "blocks_release": true, "source": "quality/acceptance-test.md"}
+    {"id": "BUG-2", "severity": "P1", "open": true, "blocks_release": true, "source": "quality/defects.md"}
   ],
   "decision_updates": [
     {
@@ -97,7 +102,7 @@
       "result": "unverified",
       "cause": "implementation",
       "summary": "切换目录时实现漏掉了旧封面的释放。修复前无法判断三屏缓存能否满足内存预算。",
-      "evidence": "quality/acceptance-test.md 用例 C-12 的内存快照保留了旧目录引用",
+      "evidence": "quality/acceptance-test.md 用例 TC-12 的内存快照保留了旧目录引用",
       "defects": ["BUG-2"],
       "rework": "补上切换目录时的释放逻辑，再复测峰值"
     }

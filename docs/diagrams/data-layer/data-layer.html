@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark light">
   <meta name="generator" content="archify 3.4.0">
   <meta name="archify-reader-contract" content="declared-wide-v1">
-  <title>Volvra Data 层知识流转</title>
+  <title>Volvra 项目知识的核实与投递</title>
   <script>
     // Resolve the theme before first paint so light-preference users don't
     // see a dark flash. The toolbar script below re-applies with UI state.
@@ -7550,7 +7550,7 @@ Licensed under the SIL Open Font License, Version 1.1 (full text above).
            data-preset-badge-blueprint="蓝图 / 修订 01"
            data-preset-badge-editorial="编辑风格 / 现场笔记">
         <div class="pulse-dot"></div>
-        <h1>Volvra Data 层知识流转</h1>
+        <h1>Volvra 项目知识的核实与投递</h1>
       </div>
     </div>
 
@@ -7562,18 +7562,19 @@ Licensed under the SIL Open Font License, Version 1.1 (full text above).
     <div class="diagram-container" data-detail-level="read"
          data-preset-badge-editorial-plate="ARCHIFY / 图版 04">
       <svg viewBox="0 0 1085 626" data-reader-fit="intrinsic-height" data-reader-min-text="10" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-motion-choreography="stream">
-        <title id="archify-diagram-title">Volvra Data 层知识流转</title>
+        <title id="archify-diagram-title">Volvra 项目知识的核实与投递</title>
         <desc id="archify-diagram-description">由 Archify 生成的数据流图。
 code · 目标项目代码 — 存量项目从负责人指定的提交读取源码、构建脚本、测试和提交历史。新项目从工程骨架和技术选型决定起步。
-biz · 业务与设计资料 — 产品、UX、UI、业务规则按领域登记接入模式。已有版本化知识库的走链接，只存定位和引文；多源并存的走聚合；没有成文的走共建，从代码、页面、PRD 和访谈中起草。
+biz · 业务与设计资料 — 产品、UX、UI、业务规则按领域登记接入模式。链接模式保留原文定位和引文。多源资料按主题聚合。缺少成文规则时，从代码、页面、PRD 和访谈中起草，交业务方核实。
 artifacts · 需求产物 — 技术方案、缺陷单、方案挑战、验收和准出报告中的根因、取舍与反例。
-onboard · 接入与初始化 — 存量项目走 volvra-project-onboarding，新项目走 volvra-project-bootstrap。装了 code-review-graph 时用它查调用方和依赖，结果只算候选。
-intake · 知识起草 — volvra-knowledge-intake 处理聚合和共建两种模式，覆盖产品、UX、UI、业务规则四个领域。
-refresh · 合入后复核 — 按 git diff 找出引用了改动文件或符号的条目，标为待核。待核条目不再投递，直到重新核实。
+onboard · 接入与初始化 — 存量项目走 volvra-project-onboarding，新项目走 volvra-project-bootstrap。项目获准启用图谱且版本匹配时，可辅助查找调用方和依赖，结论仍须回查源码。
+intake · 知识起草 — 按领域登记资料来源、访问范围和版本。把可核对的原文、当前行为和推断分开，分别交有权人确认。
+capture · 经验沉淀 — 即使建议不放行，也要提交经验候选或说明没有候选的原因。获准导入后，kb.py intake --candidates 只接收本项目的架构、代码、质量和经验候选。
+refresh · 合入后复核 — kb.py stale --since 默认只预览。核实后加 --mark 才会将直接受影响的条目标为待核。对已启动的需求另按固定版本和本轮变更核对。
 check · 格式与引用校验 — 检查必填字段、引用的文件路径和提交号是否存在、状态取值是否合法。
 review · 人工确认 — 项目知识由项目负责人确认，业务规则由业务方确认。AI 只能产出候选。
 kb · .volvra/knowledge — 放在目标项目仓库内，版本就是 git 提交号。按 LLM Wiki 结构分为原始资料、整理层和依据层。只有依据层中状态为生效的条目会被投递。
-pack · 上下文组装 — 按阶段和领域筛选生效条目，写入 workspace/&lt;需求&gt;/context/&lt;阶段&gt;.md，并记录投递了哪些条目。</desc>
+pack · 上下文组装 — 按固定提交、必需依据、阶段领域和可见范围组包，写入 workspace/&lt;需求&gt;/context/&lt;阶段&gt;.md 并保存投递记录。经验沉淀阶段读取已有反馈，不另组包。</desc>
         <!-- Definitions -->
         <defs>
           <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
@@ -7628,13 +7629,13 @@ pack · 上下文组装 — 按阶段和领域筛选生效条目，写入 worksp
         <path data-edge-from="code" data-edge-to="onboard" data-edge-label="源码与构建脚本" data-edge-key="0" data-edge-id="f-code-onboard" data-composition-points="156,376;281,376" d="M 156 376 L 281 376" class="a-emphasis" data-animate="edge" style="--step:0" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
         <path data-edge-from="biz" data-edge-to="intake" data-edge-label="原文定位" data-edge-key="1" data-edge-id="f-biz-intake" data-composition-points="156,157;281,157" d="M 156 157 L 281 157" class="a-default" data-animate="edge" style="--step:1" stroke-width="1.4" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         <path data-edge-from="artifacts" data-edge-to="capture" data-edge-label="根因与取舍" data-edge-key="2" data-edge-id="f-art-capture" data-composition-points="156,271;281,271" d="M 156 271 L 281 271" class="a-default" data-animate="edge" style="--step:2" stroke-width="1.4" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
-        <path data-edge-from="code" data-edge-to="refresh" data-edge-label="合入后 diff" data-edge-key="3" data-edge-id="f-code-refresh" data-composition-points="156,394;184,394;184,499;281,499" d="M 156 394 L 172 394 Q 184 394 184 406 L 184 487 Q 184 499 196 499 L 281 499" class="a-dashed" data-animate="edge" style="--step:3" stroke-width="1.4" marker-start="url(#edge-port-dashed)" marker-end="url(#arrowhead-dashed)"/>
+        <path data-edge-from="code" data-edge-to="refresh" data-edge-label="合入差异" data-edge-key="3" data-edge-id="f-code-refresh" data-composition-points="156,394;199,394;199,499;281,499" d="M 156 394 L 187 394 Q 199 394 199 406 L 199 487 Q 199 499 211 499 L 281 499" class="a-dashed" data-animate="edge" style="--step:3" stroke-width="1.4" marker-start="url(#edge-port-dashed)" marker-end="url(#arrowhead-dashed)"/>
         <path data-edge-from="onboard" data-edge-to="check" data-edge-label="画像候选" data-edge-key="4" data-edge-id="f-onboard-check" data-composition-points="393,385;475,385;475,280;503,280" d="M 393 385 L 463 385 Q 475 385 475 373 L 475 288 Q 475 280 483 280 L 503 280" class="a-emphasis" data-animate="edge" style="--step:4" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
         <path data-edge-from="intake" data-edge-to="check" data-edge-label="知识候选" data-edge-key="5" data-edge-id="f-intake-check" data-composition-points="337,186;337,214;559,214;559,242" d="M 337 186 L 337 202 Q 337 214 349 214 L 551 214 Q 559 214 559 222 L 559 242" class="a-default" data-animate="edge" style="--step:5" stroke-width="1.4" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
-        <path data-edge-from="capture" data-edge-to="check" data-edge-label="经验候选" data-edge-key="6" data-edge-id="f-capture-check" data-composition-points="393,262;503,262" d="M 393 262 L 503 262" class="a-default" data-animate="edge" style="--step:6" stroke-width="1.4" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="capture" data-edge-to="check" data-edge-label="获准导入" data-edge-key="6" data-edge-id="f-capture-check" data-composition-points="393,262;503,262" d="M 393 262 L 503 262" class="a-default" data-animate="edge" style="--step:6" stroke-width="1.4" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         <path data-edge-from="check" data-edge-to="review" data-edge-label="校验通过" data-edge-key="7" data-edge-id="f-check-review" data-composition-points="559,300;559,356" d="M 559 300 L 559 356" class="a-emphasis" data-animate="edge" style="--step:7" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
         <path data-edge-from="review" data-edge-to="kb" data-edge-label="确认后生效" data-edge-key="8" data-edge-id="f-review-kb" data-composition-points="615,376;720,376" d="M 615 376 L 720 376" class="a-security" data-animate="edge" style="--step:8" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
-        <path data-edge-from="refresh" data-edge-to="kb" data-edge-label="标记待核" data-edge-key="9" data-edge-id="f-refresh-kb" data-composition-points="393,499;667.5,499;667.5,394;720,394" d="M 393 499 L 655.5 499 Q 667.5 499 667.5 487 L 667.5 406 Q 667.5 394 679.5 394 L 720 394" class="a-dashed" data-animate="edge" style="--step:9" stroke-width="1.4" marker-start="url(#edge-port-dashed)" marker-end="url(#arrowhead-dashed)"/>
+        <path data-edge-from="refresh" data-edge-to="kb" data-edge-label="确认后标待核" data-edge-key="9" data-edge-id="f-refresh-kb" data-composition-points="393,499;667.5,499;667.5,394;720,394" d="M 393 499 L 655.5 499 Q 667.5 499 667.5 487 L 667.5 406 Q 667.5 394 679.5 394 L 720 394" class="a-dashed" data-animate="edge" style="--step:9" stroke-width="1.4" marker-start="url(#edge-port-dashed)" marker-end="url(#arrowhead-dashed)"/>
         <path data-edge-from="kb" data-edge-to="pack" data-edge-label="生效条目" data-edge-key="10" data-edge-id="f-kb-pack" data-composition-points="832,385;935,385" d="M 832 385 L 935 385" class="a-emphasis" data-animate="edge" style="--step:10" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
         <path data-edge-from="pack" data-edge-to="teams" data-edge-label="阶段上下文包" data-edge-key="11" data-edge-id="f-pack-teams" data-composition-points="991,414;991,470" d="M 991 414 L 991 470" class="a-emphasis" data-animate="edge" style="--step:11" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
 
@@ -7651,7 +7652,7 @@ pack · 上下文组装 — 按阶段和领域筛选生效条目，写入 worksp
           <text data-detail="context" x="73" y="397" class="t-muted" font-size="9.5" text-anchor="start" data-card-width="77">指定提交</text>
         </g>
 
-        <g id="node-biz" data-node-id="biz" data-node-detail="产品、UX、UI、业务规则按领域登记接入模式。已有版本化知识库的走链接，只存定位和引文；多源并存的走聚合；没有成文的走共建，从代码、页面、PRD 和访谈中起草。" data-node-label="业务与设计资料" tabindex="0" role="button" aria-label="聚焦业务与设计资料，链接 聚合 共建, 01 / 来源" aria-pressed="false" data-node-kind="external" data-node-sublabel="链接 聚合 共建" data-node-context="01 / 来源" data-node-card="">
+        <g id="node-biz" data-node-id="biz" data-node-detail="产品、UX、UI、业务规则按领域登记接入模式。链接模式保留原文定位和引文。多源资料按主题聚合。缺少成文规则时，从代码、页面、PRD 和访谈中起草，交业务方核实。" data-node-label="业务与设计资料" tabindex="0" role="button" aria-label="聚焦业务与设计资料，链接 聚合 共建, 01 / 来源" aria-pressed="false" data-node-kind="external" data-node-sublabel="链接 聚合 共建" data-node-context="01 / 来源" data-node-card="">
           <title>业务与设计资料 · 链接 聚合 共建 · 01 / 来源</title>
           <rect x="44" y="128" width="112" height="58" rx="6" class="c-mask"/>
           <rect x="44" y="128" width="112" height="58" rx="6" class="c-external" data-animate="node" style="--step:1" stroke-width="1.5"/>
@@ -7675,7 +7676,7 @@ pack · 上下文组装 — 按阶段和领域筛选生效条目，写入 worksp
           <text data-detail="context" x="50" y="283" class="t-muted" font-size="9.5" text-anchor="start" data-card-width="100">workspace/&lt;需求&gt;</text>
         </g>
 
-        <g id="node-onboard" data-node-id="onboard" data-node-detail="存量项目走 volvra-project-onboarding，新项目走 volvra-project-bootstrap。装了 code-review-graph 时用它查调用方和依赖，结果只算候选。" data-node-label="接入与初始化" tabindex="0" role="button" aria-label="聚焦接入与初始化，画像 + 代码地图, 02 / 生产候选" aria-pressed="false" data-node-kind="backend" data-node-sublabel="画像 + 代码地图" data-node-context="02 / 生产候选" data-node-card="">
+        <g id="node-onboard" data-node-id="onboard" data-node-detail="存量项目走 volvra-project-onboarding，新项目走 volvra-project-bootstrap。项目获准启用图谱且版本匹配时，可辅助查找调用方和依赖，结论仍须回查源码。" data-node-label="接入与初始化" tabindex="0" role="button" aria-label="聚焦接入与初始化，画像 + 代码地图, 02 / 生产候选" aria-pressed="false" data-node-kind="backend" data-node-sublabel="画像 + 代码地图" data-node-context="02 / 生产候选" data-node-card="">
           <title>接入与初始化 · 画像 + 代码地图 · 02 / 生产候选</title>
           <rect x="281" y="356" width="112" height="58" rx="6" class="c-mask"/>
           <rect x="281" y="356" width="112" height="58" rx="6" class="c-backend" data-animate="node" style="--step:1" stroke-width="1.5"/>
@@ -7686,7 +7687,7 @@ pack · 上下文组装 — 按阶段和领域筛选生效条目，写入 worksp
           <text data-detail="context" x="310" y="397" class="t-muted" font-size="9.5" text-anchor="start" data-card-width="77">画像 + 代码地图</text>
         </g>
 
-        <g id="node-intake" data-node-id="intake" data-node-detail="volvra-knowledge-intake 处理聚合和共建两种模式，覆盖产品、UX、UI、业务规则四个领域。" data-node-label="知识起草" tabindex="0" role="button" aria-label="聚焦知识起草，引文与推断分列, 02 / 生产候选" aria-pressed="false" data-node-kind="backend" data-node-sublabel="引文与推断分列" data-node-context="02 / 生产候选" data-node-card="">
+        <g id="node-intake" data-node-id="intake" data-node-detail="按领域登记资料来源、访问范围和版本。把可核对的原文、当前行为和推断分开，分别交有权人确认。" data-node-label="知识起草" tabindex="0" role="button" aria-label="聚焦知识起草，引文与推断分列, 02 / 生产候选" aria-pressed="false" data-node-kind="backend" data-node-sublabel="引文与推断分列" data-node-context="02 / 生产候选" data-node-card="">
           <title>知识起草 · 引文与推断分列 · 02 / 生产候选</title>
           <rect x="281" y="128" width="112" height="58" rx="6" class="c-mask"/>
           <rect x="281" y="128" width="112" height="58" rx="6" class="c-backend" data-animate="node" style="--step:2" stroke-width="1.5"/>
@@ -7697,18 +7698,18 @@ pack · 上下文组装 — 按阶段和领域筛选生效条目，写入 worksp
           <text data-detail="context" x="310" y="169" class="t-muted" font-size="9.5" text-anchor="start" data-card-width="77">引文与推断分列</text>
         </g>
 
-        <g id="node-capture" data-node-id="capture" data-node-label="经验沉淀" tabindex="0" role="button" aria-label="聚焦经验沉淀，需求结束后, 02 / 生产候选" aria-pressed="false" data-node-kind="backend" data-node-sublabel="需求结束后" data-node-context="02 / 生产候选" data-node-card="">
-          <title>经验沉淀 · 需求结束后 · 02 / 生产候选</title>
+        <g id="node-capture" data-node-id="capture" data-node-detail="即使建议不放行，也要提交经验候选或说明没有候选的原因。获准导入后，kb.py intake --candidates 只接收本项目的架构、代码、质量和经验候选。" data-node-label="经验沉淀" tabindex="0" role="button" aria-label="聚焦经验沉淀，准出评估后, 02 / 生产候选" aria-pressed="false" data-node-kind="backend" data-node-sublabel="准出评估后" data-node-context="02 / 生产候选" data-node-card="">
+          <title>经验沉淀 · 准出评估后 · 02 / 生产候选</title>
           <rect x="281" y="242" width="112" height="58" rx="6" class="c-mask"/>
           <rect x="281" y="242" width="112" height="58" rx="6" class="c-backend" data-animate="node" style="--step:3" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(290 265) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="310" y="266.5" class="t-primary" font-size="12.5" font-weight="600" text-anchor="start" data-card-width="77">经验沉淀</text>
-          <text data-detail="context" x="310" y="283" class="t-muted" font-size="9.5" text-anchor="start" data-card-width="77">需求结束后</text>
+          <text data-detail="context" x="310" y="283" class="t-muted" font-size="9.5" text-anchor="start" data-card-width="77">准出评估后</text>
         </g>
 
-        <g id="node-refresh" data-node-id="refresh" data-node-detail="按 git diff 找出引用了改动文件或符号的条目，标为待核。待核条目不再投递，直到重新核实。" data-node-label="合入后复核" tabindex="0" role="button" aria-label="聚焦合入后复核，kb.py stale, 02 / 生产候选" aria-pressed="false" data-node-kind="backend" data-node-sublabel="kb.py stale" data-node-context="02 / 生产候选" data-node-card="">
+        <g id="node-refresh" data-node-id="refresh" data-node-detail="kb.py stale --since 默认只预览。核实后加 --mark 才会将直接受影响的条目标为待核。对已启动的需求另按固定版本和本轮变更核对。" data-node-label="合入后复核" tabindex="0" role="button" aria-label="聚焦合入后复核，kb.py stale, 02 / 生产候选" aria-pressed="false" data-node-kind="backend" data-node-sublabel="kb.py stale" data-node-context="02 / 生产候选" data-node-card="">
           <title>合入后复核 · kb.py stale · 02 / 生产候选</title>
           <rect x="281" y="470" width="112" height="58" rx="6" class="c-mask"/>
           <rect x="281" y="470" width="112" height="58" rx="6" class="c-backend" data-animate="node" style="--step:4" stroke-width="1.5"/>
@@ -7755,7 +7756,7 @@ pack · 上下文组装 — 按阶段和领域筛选生效条目，写入 worksp
           <text data-detail="context" x="726" y="397" class="t-muted" font-size="9.5" text-anchor="start" data-card-width="100">随提交版本化</text>
         </g>
 
-        <g id="node-pack" data-node-id="pack" data-node-detail="按阶段和领域筛选生效条目，写入 workspace/&lt;需求&gt;/context/&lt;阶段&gt;.md，并记录投递了哪些条目。" data-node-label="上下文组装" tabindex="0" role="button" aria-label="聚焦上下文组装，kb.py pack, 05 / 按阶段投递" aria-pressed="false" data-node-kind="backend" data-node-sublabel="kb.py pack" data-node-context="05 / 按阶段投递" data-node-card="">
+        <g id="node-pack" data-node-id="pack" data-node-detail="按固定提交、必需依据、阶段领域和可见范围组包，写入 workspace/&lt;需求&gt;/context/&lt;阶段&gt;.md 并保存投递记录。经验沉淀阶段读取已有反馈，不另组包。" data-node-label="上下文组装" tabindex="0" role="button" aria-label="聚焦上下文组装，kb.py pack, 05 / 按阶段投递" aria-pressed="false" data-node-kind="backend" data-node-sublabel="kb.py pack" data-node-context="05 / 按阶段投递" data-node-card="">
           <title>上下文组装 · kb.py pack · 05 / 按阶段投递</title>
           <rect x="935" y="356" width="112" height="58" rx="6" class="c-mask"/>
           <rect x="935" y="356" width="112" height="58" rx="6" class="c-backend" data-animate="node" style="--step:11" stroke-width="1.5"/>
@@ -7793,9 +7794,9 @@ pack · 上下文组装 — 按阶段和领域筛选生效条目，写入 worksp
           <rect x="188" y="250" width="61" height="16" rx="8" class="c-mask c-pill c-pill-default"/>
           <text x="218.5" y="261" class="t-edge-default" font-size="10" text-anchor="middle">根因与取舍</text>
         </g>
-        <g data-detail="context" data-edge-from="code" data-edge-to="refresh" data-edge-label="合入后 diff" data-edge-key="3" data-edge-id="f-code-refresh">
-          <rect x="192" y="478" width="66.6" height="16" rx="8" class="c-mask c-pill c-pill-dashed"/>
-          <text x="225.3" y="489" class="t-edge-dashed" font-size="9.6" text-anchor="middle">合入后 diff</text>
+        <g data-detail="context" data-edge-from="code" data-edge-to="refresh" data-edge-label="合入差异" data-edge-key="3" data-edge-id="f-code-refresh">
+          <rect x="207" y="478" width="51.2" height="16" rx="8" class="c-mask c-pill c-pill-dashed"/>
+          <text x="232.6" y="489" class="t-edge-dashed" font-size="10" text-anchor="middle">合入差异</text>
         </g>
         <g data-detail="context" data-edge-from="onboard" data-edge-to="check" data-edge-label="画像候选" data-edge-key="4" data-edge-id="f-onboard-check">
           <rect x="415.79999999999995" y="364" width="51.2" height="16" rx="8" class="c-mask c-pill c-pill-emphasis"/>
@@ -7805,9 +7806,9 @@ pack · 上下文组装 — 按阶段和领域筛选生效条目，写入 worksp
           <rect x="422.4" y="193" width="51.2" height="16" rx="8" class="c-mask c-pill c-pill-default"/>
           <text x="448" y="204" class="t-edge-default" font-size="10" text-anchor="middle">知识候选</text>
         </g>
-        <g data-detail="context" data-edge-from="capture" data-edge-to="check" data-edge-label="经验候选" data-edge-key="6" data-edge-id="f-capture-check">
+        <g data-detail="context" data-edge-from="capture" data-edge-to="check" data-edge-label="获准导入" data-edge-key="6" data-edge-id="f-capture-check">
           <rect x="422.4" y="241" width="51.2" height="16" rx="8" class="c-mask c-pill c-pill-default"/>
-          <text x="448" y="252" class="t-edge-default" font-size="10" text-anchor="middle">经验候选</text>
+          <text x="448" y="252" class="t-edge-default" font-size="10" text-anchor="middle">获准导入</text>
         </g>
         <g data-detail="context" data-edge-from="check" data-edge-to="review" data-edge-label="校验通过" data-edge-key="7" data-edge-id="f-check-review">
           <rect x="533.4" y="317" width="51.2" height="16" rx="8" class="c-mask c-pill c-pill-emphasis"/>
@@ -7817,9 +7818,9 @@ pack · 上下文组装 — 按阶段和领域筛选生效条目，写入 worksp
           <rect x="637" y="355" width="61" height="16" rx="8" class="c-mask c-pill c-pill-security"/>
           <text x="667.5" y="366" class="t-edge-security" font-size="10" text-anchor="middle">确认后生效</text>
         </g>
-        <g data-detail="context" data-edge-from="refresh" data-edge-to="kb" data-edge-label="标记待核" data-edge-key="9" data-edge-id="f-refresh-kb">
-          <rect x="641.9" y="425.5" width="51.2" height="16" rx="8" class="c-mask c-pill c-pill-dashed"/>
-          <text x="667.5" y="436.5" class="t-edge-dashed" font-size="10" text-anchor="middle">标记待核</text>
+        <g data-detail="context" data-edge-from="refresh" data-edge-to="kb" data-edge-label="确认后标待核" data-edge-key="9" data-edge-id="f-refresh-kb">
+          <rect x="632.1" y="425.5" width="70.8" height="16" rx="8" class="c-mask c-pill c-pill-dashed"/>
+          <text x="667.5" y="436.5" class="t-edge-dashed" font-size="10" text-anchor="middle">确认后标待核</text>
         </g>
         <g data-detail="context" data-edge-from="kb" data-edge-to="pack" data-edge-label="生效条目" data-edge-key="10" data-edge-id="f-kb-pack">
           <rect x="857.9" y="364" width="51.2" height="16" rx="8" class="c-mask c-pill c-pill-emphasis"/>
@@ -8087,7 +8088,7 @@ pack · 上下文组装 — 按阶段和领域筛选生效条目，写入 worksp
         </div>
         <ul>
           <li>需求启动时记录知识库提交号</li>
-          <li>整个需求只用这一版知识</li>
+          <li>普通修订沿用原版，经授权修订需求才可换版</li>
         </ul>
       </div>
 

@@ -2,6 +2,8 @@
 
 > 更新于 2026/12/29
 
+[架构设计与模块详解](../html/volvra-architecture.html)　[跨模块协作全图](../html/volvra-architecture.html#module-collaboration)　[按模块查看流程图](../html/volvra-architecture.html#module-flows)　[按任务查看 Skill 协作图](../html/volvra-architecture.html#skill-flows)　[对比交付路径](../html/volvra-architecture.html#pipeline)　[按问题查方案](../html/volvra-architecture.html#case-finder)　[工程和测试如何把关](../html/volvra-architecture.html#quality-chain)　[按团队查找 Skill](../html/volvra-architecture.html#skill-index)
+
 ## 1. 运行模式与输入
 
 7.0.0 起，用户照常描述问题或目标。总控先核对在途任务，调查期望和实际行为，再按[入口规则](flow-routing.md)分派。纯咨询和只要方案时不启动交付。独立 Bug 从 [QA 原版复现](bug-reproduction.md)开始，确认后走 `fix` 和独立复验。新需求按微小、局部、跨模块、高风险、系统级选择[入口材料](entry-materials.md)。微小需求用变更单，局部需求用简版规格，其余用完整规格。复用已核实界面时保留实测和体验走查，省去新原型、设计和设计确认。下文完整 PRD 与设计步骤只适用于要求这些产物的路径。
@@ -19,7 +21,7 @@
 
 5.0 起新建的界面需求按[从原始需求到页面验收](page-fidelity.md)登记各入口。准备阶段读取 `ui_fidelity`，后续执行者读取 `fidelity`。独立评审先从原件确定预期，再对照工作稿和实现。逐页记录实际窗口和差异，修复后重验。原有确认次数不变。
 
-无论模式如何，代码留在 `artifact/<需求标识>` 分支。自动交付到准出建议和经验候选，正式合入、发布、放行和知识入库由人决定。总控一次只调度一个需求。
+需要交付代码时，两种模式都把代码留在 `artifact/<需求标识>` 分支，自动执行到准出建议和经验候选。正式合入、发布、放行和知识入库由人决定。已核实无需改动的独立 Bug 以 `no-change` 结束，不生成准出建议。总控一次只调度一个需求。
 
 ### 设计来源
 
@@ -31,13 +33,13 @@
 | 无稿，存量产品 | `existing` | 从知识库、组件、Token、已有页面及代码提取规范 |
 | 无稿，新产品，已有偏好 | `preference` | 按截图、指定产品、文字偏好或自由发挥授权设计，不重复询问 |
 | 无稿，新产品，无偏好 | 全自动 `autonomous`，半自动 `preference` | 全自动根据产品、用户及场景建立视觉和组件体系。半自动在需求确认后先收集偏好，只在最终设计完成时确认 |
-| 纯文案等无需视觉设计 | `skip` | 保留交互稿和规格，明确跳过视觉稿的理由 |
+| 需要交互设计，已明确免做视觉稿 | `skip` | 保留交互稿和规格，记录免交理由。复用界面另按入口契约验收 |
 
-`--project new|existing` 表示产品类型。省略时以是否传入 `--existing-code` 推断，改动代码与沿用设计规范不一致时单独指定。`--design-input both|visual|interaction|partial` 表示正式稿覆盖范围。前两种默认 `visual_source=external`，记录视觉规格和采用说明。其余默认 `h5`，同时产出高保真视觉稿和规格。已有风格传 `--style`，纯文案可传 `--visual-source skip`。
+`--project new|existing` 表示产品类型。省略时以是否传入 `--existing-code` 推断，改动代码与沿用设计规范不一致时单独指定。`--design-input both|visual|interaction|partial` 表示正式稿覆盖范围。前两种默认 `visual_source=external`，记录视觉规格和采用说明。其余默认 `h5`，同时产出高保真视觉稿和规格。已有风格传 `--style`。只有 `ui_scope=design` 可指定 `--design-input`、`--style` 或 `--visual-source`。复用界面时，脚本自动将 `visual_source` 设为 `skip`，仍按旧版对照图和约定差异检查布局与视觉。
 
 移动端采用 H5 视觉稿时，在同一份 `experience/visual-design.html` 里提供多屏切换、并排对比、主题、字号和无障碍预览。体验团队按[移动端预览与验收](../../teams/experience-polish/standards/visual-fidelity-standard.md#四移动端预览与验收)自检，在 `experience/a11y-adaptation-report.md` 中区分网页模拟与设备实测。复用完整外部视觉稿时，在规格中引用画板并补充适配规则。评审沿用原有 UX 确认步骤。
 
-有动效时按[动效清单与逐项核对](motion.md)交付 `experience/motion-spec.md`。设计、工程自查、测试用例和体验走查共用同一组编号。没有动效时，体验团队在 `skipped` 中说明理由，无需单独交付文件。
+有动效时按[动效清单与逐项核对](motion.md)交付 `experience/motion-spec.md`。新设计由体验团队在设计阶段提交，复用界面在启动前随页面契约提交。工程自查、测试用例和体验走查使用同一组编号。新设计没有动效时，在设计回执的 `skipped` 中说明理由。
 
 ## 2. 总体结构
 
@@ -45,14 +47,14 @@
 
 [查看交互版](../diagrams/requirement-flow/requirement-flow.html)
 
-图中展示有界面需求的主要路径。完整阶段及适用条件见下表。无界面需求从入口进入技术方案，质量验证后直接做产品验收。新需求采用标准级或完整级方案时，工程与质量独立评审同一版方案，可并行执行。收齐意见后集中修改，按原编号验证修复。轻量方案跳过这两个阶段。详见[评审与修复验证](design-guards.md#一轮评审和修复验证)。
+图中展开需要新设计、技术方案为标准级或完整级的新需求。工程评审与质量挑战可并行派发，按队列登记回执，收齐意见后集中修改并按原编号复核。轻量方案跳过这两项评审，见[评审与修复验证](design-guards.md#一轮评审和修复验证)。复用界面、无界面和独立 Bug 的差异见[交付路径对比](../html/volvra-architecture.html#pipeline)和第 3 节。
 
 系统由四部分组成：
 
 | 部分 | 形态 | 职责 | 位置 |
 | :--- | :--- | :--- | :--- |
 | 流程总控 | 技能 | 在主会话查询下一步，安排执行，提交门禁，向用户转达待决事项 | `delivery-flow/skills/volvra-flow-owner/SKILL.md` |
-| 状态与门禁脚本 | Python 3.10+，只用标准库 | 保存流程状态，决定下一阶段，校验回执和产物，记录重试次数 | `delivery-flow/scripts/flow.py` |
+| 状态与门禁脚本 | Python 3.10+，基础命令只用标准库。核验 JPEG 等格式的图片需 Pillow | 保存流程状态，决定下一阶段，校验回执和产物，记录重试次数 | `delivery-flow/scripts/flow.py` |
 | 阶段定义 | JSON | 每个阶段的执行者、技能、执行条件、必须产出和通过条件 | `delivery-flow/stages.json` |
 | 团队 Owner | 技能 | 定义职责、专业技能路由和交付标准，可由主会话或通用子代理加载 | `teams/<团队>/skills/volvra-<名称>-owner/SKILL.md` |
 
@@ -62,35 +64,38 @@
 
 ## 3. 阶段定义
 
-产出路径相对于 `workspace/<需求标识>/`。表中“隔离”表示是否校验隔离回执。具体执行方式见第 8 节。
+[阶段配置](../../delivery-flow/stages.json)定义 18 个可派发阶段。`entry` 是启动检查，`no-change` 和 `awaiting-decision` 是两种不同的结束状态。下表按 8.0.1 新单说明，旧单沿用建单时的协议。“总是”指进入交付的任务。产出路径相对于 `workspace/<需求标识>/`。“隔离”表示脚本是否校验隔离回执，执行方式见第 8 节。
 
 | 阶段 | 执行者 | 执行的技能 | 执行条件 | 必须产出 | 通过条件 | 隔离 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `entry` 入口门禁 | 脚本 | 无 | 总是 | `prd.md`、`prd-review.md`，按需检查分析、澄清和封存的原意。界面需求另交 `prototype/index.html`、`prototype/prototype-brief.md` | 见第 6 节入口门禁 | — |
-| `ux-design` 体验设计 | 体验 Owner | 交互设计、界面文案、视觉设计、无障碍，按需加动效和设计系统 | `has_ui` 为真 | `experience/interaction-prototype.html`、`experience/interaction-spec.md`、`experience/ux-copy.md`、`experience/a11y-adaptation-report.md` | 有动效时交 `experience/motion-spec.md`。按视觉来源交视觉规格及适用的 H5 视觉稿。半自动等待 UX/UI 确认 | 否 |
+| `entry` 入口门禁 | 脚本 | 无 | 启动时 | 微小需求交 `change.md`，简版和完整规格交 `prd.md`、`prd-review.md`，独立 Bug 交 `bug.md`。界面任务另交 `product-intent.json`，新设计加产品原型和说明，复用界面加页面契约和对照依据 | 按 `routing.required` 和[入口材料](entry-materials.md)检查 | — |
+| `bug-reproduce` 原版调查 | 质量 Owner | 原版复现、证据核验 | 独立 Bug，含产品复核后的再核实 | `quality/reproduction.md` 和原版证据 | 确认偏差后进入技术方案，符合原约定时交产品复核。证据不足先补证，核实无需改动可结束 | 是 |
+| `bug-assessment` 产品复核 | 产品 Owner | 产品验收 | 原版调查判为 `expected-behavior` | `bug-assessment.md` | 新行为按需求重新分流，无需改动交 QA 再核实。不重复发起同一复核 | 否 |
+| `ux-design` 体验设计 | 体验 Owner | 交互设计、界面文案、视觉设计、无障碍，按需加动效和设计系统 | `ui_scope=design` | `experience/interaction-prototype.html`、`experience/interaction-spec.md`、`experience/ux-copy.md`、`experience/a11y-adaptation-report.md` | 按页面交 `experience/page-contracts.json` 及适用的对照图。有动效时交 `experience/motion-spec.md`。按视觉来源交视觉规格及适用的 H5 视觉稿。半自动等待 UX/UI 确认 | 否 |
 | `tech-design` 技术方案 | 工程 Owner | 调查、技术方案、代码设计和适用的接口设计 | 总是 | `engineering/volvra-tech-design.md`、`engineering/code-design.md`，改已有代码时加 `engineering/investigation.md` | 定级并校验关键决策和检查计划。脚本生成决策档案 | 否 |
 | `tech-review` 工程评审 | 工程 Owner | 独立工程架构评审 | 启用了 `design_guards` 的标准级或完整级方案 | `engineering/tech-review.md` | 明确通过，按编号核对决定及依据 | 是 |
 | `design-challenge` 方案挑战 | 质量 Owner | 方案挑战 | 定级为标准级或完整级 | `quality/design-challenge.md` | 结论为“通过”或“有条件通过”，无被推翻的当前决定 | 是 |
 | `test-planning` 测试规划 | 质量 Owner | 测试策略、测试用例设计 | 总是 | `quality/volvra-test-strategy.md`、`quality/test-cases.md` | 策略可交出或修改后交出。新需求须覆盖验收条款并登记取证类型 | 否 |
-| `test-case-review` 用例评审 | 独立质量评审者 | 测试用例设计中的评审步骤 | 启用 `quality` 的需求 | `quality/test-cases-review.md` | 先独立列风险再核对本版用例，需修改时退回测试规划 | 是 |
-| `implementation` 实现 | 工程 Owner | 功能开发、单测、简化、自审 | 总是 | `engineering/simplification.md`、`engineering/volvra-code-review.md` | 度量符合工程基线，自审可合入 | 否 |
+| `test-case-review` 用例评审 | 独立质量评审者 | 测试用例设计中的评审步骤 | `case_review` 为真 | `quality/test-cases-review.md`，启用 `red_line_scope` 时另交 `quality/red-line-scope.md` | 先独立列风险再核对本版用例，需修改时退回测试规划 | 是 |
+| `implementation` 实现 | 工程 Owner | 功能开发、单测、简化、自审 | 新需求首次编码及其返工，独立 Bug 走 `fix` | `engineering/simplification.md`、`engineering/volvra-code-review.md` | 度量符合工程基线，自审可合入 | 否 |
 | `engineering-review` 工程代码评审 | 独立工程评审者 | 复核设计、可读性、维护成本和并发风险 | 新流程每次实现或修复后 | `engineering/engineering-review.md` | 独立复核本轮提交，阻塞项逐一解决 | 是 |
 | `build-check` 提测检查 | 工程 Owner | 合入检查、命令取证、工程自测 | 新流程工程代码评审通过后 | `engineering/build-readiness.md` 和执行原件 | 同一提交的必需检查均通过 | 否 |
 | `verification` 独立验证 | 质量 Owner | 准入核对、独立代码审查、验收测试，按风险安排专项测试，收到修复后先复验 | 总是 | `quality/volvra-code-review.md`、`quality/acceptance-test.md`，有缺陷时加 `quality/defects.md`，待复验时加 `quality/retest.md` | 见第 6 节验证门禁 | 是 |
-| `fix` 缺陷修复 | 工程 Owner | 修复、回归保护、简化、自审 | 验证或体验走查不通过 | 同实现阶段，另交逐单修复依据 | 产生新提交，重走工程代码评审和提测检查 | 否 |
-| `ux-review` 体验走查 | 体验 Owner | 先盲测可用性，再核对设计还原度 | `has_ui` 为真 | `experience/volvra-design-fidelity-review.md`、`experience/usability-walkthrough-report.md` | 没有 P0，P1 记入准出报告 | 可用性走查需要隔离 |
+| `fix` 缺陷修复 | 工程 Owner | 修复、回归保护、简化、自审 | 独立 Bug 确认并通过用例评审，或验证、走查发现待修缺陷 | `engineering/simplification.md`、`engineering/volvra-code-review.md`，另交逐单修复依据 | 产生新提交，重走工程代码评审和提测检查 | 否 |
+| `ux-review` 体验走查 | 体验 Owner | 先盲测可用性，再核对设计还原度 | 新设计或复用界面 | `experience/volvra-design-fidelity-review.md`、`experience/usability-walkthrough-report.md` | 没有 P0，P1 记入准出报告 | 是 |
 | `product-acceptance` 产品验收 | 产品 Owner | 对照原始需求、澄清和决定记录验收 | 总是 | `acceptance.md` | 绑定当前提交号，阻塞项交质量团队复核 | 否 |
-| `quality-review` 质量交付验收 | 独立质量评审者 | 质量交付验收 | `quality.version=2` | `quality/delivery-review.md` | 逐项复核八个维度，任一阻塞退回验证 | 是 |
+| `quality-review` 质量交付验收 | 独立质量评审者 | 质量交付验收 | `quality_review` 为真（`quality.version` 至少为 2） | `quality/delivery-review.md`，启用 `red_line_checks` 时另交 `quality/red-line-review.md` | 逐项复核八个维度，任一阻塞退回验证 | 是 |
 | `release-gate` 准出评估 | 质量 Owner | 准出评估 | 总是 | `quality/volvra-release-gate.md` | 建议为三种之一，评估版本与当前提交号一致；建议不放行时也进入下一阶段 | 否 |
 | `knowledge-capture` 经验沉淀 | 知识 Owner | 经验沉淀 | 总是 | `knowledge/candidates.md` | 回执为通过 | 否 |
-| `awaiting-decision` 等待放行决定 | 人 | 无 | 总是 | 无 | 人给出放行决定 | — |
+| `awaiting-decision` 等待放行决定 | 人 | 无 | 经验沉淀通过 | 无 | 总控停止，正式放行另行决定 | — |
+| `no-change` 调查结束 | 脚本 | 无 | QA 核实已修复或没有产品缺陷，且无未决事项 | 保留原版调查和适用的产品复核记录 | 不建修复单，不进入准出流程 | — |
 
 补充说明：
 
-- `has_ui` 在 `entry` 阶段确定。启动时由用户指定；未指定时由主会话根据 PRD 判断，并写入状态文件，需求修订后重新判断。
+- `routing.ui_scope` 决定界面范围。`design` 要求新原型、新设计和走查，`reuse` 仅复用设计，仍要走查。两者都传 `--ui`，`has_ui=true`。`none` 传 `--no-ui`，不做界面验收。`--existing-code` 必须与分流记录一致。范围改变时修订需求。
 - 部分技能允许把结论写进合并请求评论。在流程中，所有结论统一写成文件，方便脚本校验。
 - 会话里通常没有真机。真机测试在会话中做不了时，标为“未验证”，由准出评估作为缺口列出，不能写成通过。
-- 目标项目有 `.volvra/knowledge/` 时，`stages.json` 中声明了 `knowledge_domains` 的阶段会收到上下文包 `context/<阶段>.md`。投递规则见 `docs/design/data-layer.md` 第 9 节。
+- 任务已固定 `knowledge_commit` 且阶段声明了 `knowledge_domains` 时，执行 `next.knowledge.command` 组装 `context/<阶段>.md`。经验沉淀不另组包，有使用记录时接收 `knowledge/feedback.json`。详见[知识投递](data-layer.md#9-接入需求自动工作流)。
 
 ## 4. 状态文件
 
@@ -107,7 +112,9 @@
   "build_commit": "3f2a9c1",
   "knowledge_commit": "9b31e07",
   "warnings": [],
-  "attempts": { "tech-design": 1, "design-challenge": 1, "verification": 2, "fix": 1 },
+  "runs": { "verification": 1, "fix": 1 },
+  "attempts": { "verification": 0, "fix": 0 },
+  "loops": { "verification": 1 },
   "pause": null,
   "history": [
     { "at": "2026-12-25T10:02:11+08:00", "stage": "entry", "result": "pass" },
@@ -116,29 +123,29 @@
 }
 ```
 
-准备时选择 `semi` 或 `auto`。暂停、恢复、修订和跨会话继续沿用原值。用户明确要求自动接续时，可用 `switch-auto` 在原需求切换。旧版在途状态没有 `mode`，`next` 返回 `legacy` 并沿用旧门禁，不补造确认及历史证据。上例只展示关键字段。
+准备时选择 `semi` 或 `auto`。暂停、恢复、修订和跨会话继续沿用原值。用户明确要求自动接续时，可用 `switch-auto` 在原需求切换。旧版在途状态没有 `mode`，`next` 返回 `legacy` 并沿用旧门禁，不补造确认及历史证据。示例节选自修复后准备第二次验证的状态。`runs` 记录已处理的回执轮次，下一轮 `attempt` 为对应值加一。`attempts` 统计连续门禁错误，合规的通过或打回都会清零。`loops` 单独记录返工次数。
 
-`status` 取值包括 `preparing`（产品准备或需求修订）、`running`（运行中）、`paused`（主阶段暂停，按 `recovery` 核对责任人、解除条件和可独立执行的任务）、`awaiting-decision`（准出建议和经验候选已交出，等放行决定）、`aborted`（人工终止）。
+`status` 取值包括 `preparing`（产品准备或需求修订）、`running`（运行中）、`paused`（主阶段暂停，按 `recovery` 核对责任人、解除条件和可独立执行的任务）、`awaiting-decision`（准出建议和经验候选已交出，等放行决定）、`no-change`（独立 Bug 已核实无需改动）、`aborted`（人工终止）。
 
-`knowledge_commit` 固定首次启动时知识库最近一次提交。普通修订不刷新。只有经负责人决定，执行 `revise <需求标识> requirements --refresh-knowledge --reason <依据>` 才能换版重走需求确认，详见[项目知识分层与维护](knowledge-lifecycle.md)。现有入口要求项目画像已生效、基线可查、测试环境通过或明确不适用。缺少必要前置条件时应先补齐，全自动也不代替人批准项目画像。工程基线未验证的提示记入 `warnings`。
+`knowledge_commit` 固定首次启动时知识库最近一次提交。普通修订不刷新。需要换版时，先核对任务是否仍允许修订需求。在途取证、未决修复或授权暂停要先处理。已确认的独立缺陷不能借换版清除，结束的任务不能修订。经负责人决定后，执行 `revise <需求标识> requirements --refresh-knowledge --reason <依据>` 换版并重新核对入口，详见[项目知识分层与维护](knowledge-lifecycle.md)。现有入口要求项目画像已生效、基线可查、测试环境通过或明确不适用。缺少必要前置条件时应先补齐，全自动也不代替人批准项目画像。工程基线未验证的提示记入 `warnings`。
 
 ## 5. 阶段回执
 
-阶段执行者提交产物并写入 `workspace/<需求标识>/flow/receipts/<阶段>-<第几次>.json`。两种执行方式使用同一份回执格式。`owner` 始终填团队技能名，`attempt` 沿用本次 `next` 返回的值。
+阶段执行者提交产物并写入 `workspace/<需求标识>/flow/receipts/<阶段>-<第几次>.json`。两种执行方式使用同一份回执格式。`owner` 始终填团队技能名，`attempt` 和 `revision` 沿用本次 `next` 返回的值。以下节选说明首次验证如何登记缺陷，提交号已缩写。实际按 `next.receipt` 写入完整回执，另附派发要求的测试证据、执行者和专项记录。
 
 ```json
 {
   "stage": "verification",
-  "attempt": 2,
+  "attempt": 1,
   "revision": 0,
   "decision_updates": [{"id":"TD-001","result":"unverified","cause":"unknown","summary":"修复前无法验证选择","evidence":"quality/defects.md D-003","defects":["D-003"]}],
   "owner": "volvra-qa-owner",
-  "commit": "3f2a9c1",
+  "commit": "2c378ad",
   "verdict": "fail",
   "conclusions": {"quality/volvra-code-review.md":"pass", "quality/acceptance-test.md":"fail"},
   "artifacts": ["quality/acceptance-test.md", "quality/volvra-code-review.md", "quality/defects.md"],
   "skipped": [{ "skill": "volvra-device-testing", "reason": "会话环境没有真机，列为未验证" }],
-  "blocking_issues": [{ "id": "D-003", "severity": "P0", "source": "quality/defects.md", "open": true }],
+  "blocking_issues": [{ "id": "D-003", "severity": "P0", "source": "quality/defects.md", "open": true, "blocks_release": true }],
   "human_decisions": [],
   "isolation": "isolated"
 }
@@ -185,15 +192,15 @@
 | 阶段 | 检查内容 |
 | :--- | :--- |
 | `bug-reproduce`、`bug-assessment` | QA 核对原版、反例和证据。行为符合预期时产品复核，按结论重判需求或由 QA 核实无需改动。`no-change` 不产生准出建议 |
-| `entry` | 按 `routing.required` 校验，完整规格及旧单按以下要求执行。半自动接受“待确认”，全自动接受“AI 已确认”，两者均接受“已确认”。评审结论为“可交付”或“修改后交付”。评审明确标注未隔离时拒绝启动。需要新设计时产品 H5 原型（`prototype/index.html`、`prototype/prototype-brief.md`）存在。第 9 节“验收要点”至少引用一条条款编号，第 8 节每条待决事项的“当前假设”非空。PRD 列出“适用红线”时，按[红线门禁](design-guards.md)检查编号和格式 |
+| `entry` | 按 `routing.required` 校验，以下为完整规格的校验要点，其他入口按[材料类型](entry-materials.md)核对，旧单沿用原协议。半自动接受“待确认”，全自动接受“AI 已确认”，两者均接受“已确认”。评审结论为“可交付”或“修改后交付”。评审明确标注未隔离时拒绝启动。需要新设计时产品 H5 原型（`prototype/index.html`、`prototype/prototype-brief.md`）存在。第 9 节“验收要点”至少引用一条条款编号，第 8 节每条待决事项的“当前假设”非空。PRD 列出“适用红线”时，按[红线门禁](design-guards.md)检查编号和格式 |
 | `tech-design` | 回执写明定级并提交关键决策。仅确无关键取舍的轻量方案允许写空列表并注明原因。完整级仍需独立挑战，按执行授权决定是否暂停 |
 | `implementation`、`fix` | 提交绑定简化、自审和度量。工程评审或提测打回后必须交新提交 |
-| `engineering-review`、`build-check` | 隔离身份、评审结论、工程自测、命令状态和日志摘要与当前提交一致 |
+| `engineering-review`、`build-check` | 先核实独立评审者身份和本轮评审结论。提测时再核对工程自测、命令状态和日志摘要是否对应同一提交 |
 | `verification` | 提交号匹配 `build_commit`，当前入口的有效验收条款均有结果。新需求还校验各次执行原件、判定表和适用的专项报告。用例失败、不稳定或有未关闭的阻塞问题时回执填 `fail` |
-| `ux-review` | 走查结论不是“阻断发布”；可用性走查的 `isolation` 已填写 |
-| `product-acceptance`、`release-gate` | 产物中的版本标识与 `build_commit` 一致；准出建议为三种之一 |
+| `ux-review` | 先隔离盲测，再核对还原。两份报告均不得阻断发布。按派发提交[页面实测](page-fidelity.md)和[动效核对](motion.md)。新版要求记录窗口和控件位置，有对照图时另报实测环境，判定动效通过时提交 `motion_checks` |
+| `product-acceptance`、`quality-review`、`release-gate` | 产物中的版本标识与 `build_commit` 一致。质量交付验收和准出评估重新核对测试原件、清单和报告。准出建议为三种之一 |
 
-入口只认最后一条评审记录中的结论、隔离情况和需求修订号。存在澄清记录时还检查问答、阻塞项和 PRD 引用。具体格式、旧文件名和历史恢复见[交付文档与历史](document-history.md)。
+需要 PRD 评审时，入口只认最后一条评审记录中的结论、隔离情况和需求修订号。存在澄清记录时还检查问答、阻塞项和 PRD 引用。具体格式、旧文件名和历史恢复见[交付文档与历史](document-history.md)。
 
 当前入口材料中每条要求验收的条款都要有明确结果，“未验证”也要写出来。
 
@@ -211,6 +218,7 @@
 | `flow.py preflight [需求标识] [--routing <事实文件>] [--ui] [--auto]` | 只读检查项目和适用的入口材料 |
 | `flow.py start <需求标识> [--routing <事实文件>] --ui \| --no-ui [--auto] [--existing-code]` | 跳过 prepare 首次启动须带 `--routing`。校验入口并切换到需求分支，分支不存在时创建。沿用已保存的模式。设计参数见第 1 节 |
 | `flow.py next <需求标识>` | 返回团队技能名与路径、执行方式、隔离要求、专业技能、输入、产物和回执路径。需要上下文包时带 `knowledge.command` |
+| `flow.py page-check <需求标识> <页面编号> --file <单页实测 JSON>` | 在工程实现或修复时预检一页的实测数据和截图，不推进阶段。见[页面验收](page-fidelity.md) |
 | `flow.py evidence <需求标识> <用例编号> ...` | 在验证阶段执行测试或导入证据。参数和归档要求见[测试取证](test-evidence.md) |
 | `flow.py evidence-report <需求标识>` | 核对原件并重建 `quality/evidence/` 下的清单、判定表和离线报告。准出时脚本再次核验，旧需求不追补 |
 | `flow.py complete <需求标识> <阶段> --revision <修订号> --attempt <轮次>` | 执行门禁检查，根据结果推进、打回或暂停。检查不通过时返回非零退出码并列出原因 |
@@ -220,6 +228,7 @@
 | `flow.py test-policy <需求标识> --file <文件>` | [记录按范围生效的延期、真机限制和解除决定](paused-work.md) |
 | `flow.py pause <需求标识> --reason <原因>` | 缺少输入或执行环境不具备时暂停 |
 | `flow.py resume <需求标识> [--confirm <类型>] --decision <决定文件>` | 按暂停类型恢复，UTF-8 答复追加到 `flow/decisions.md` |
+| `flow.py abort <需求标识> --reason <原因>` | 终止在途任务，保留历史。已终止、已交付或已核实无需改动的任务不能再终止 |
 | `flow.py revise <需求标识> <目标> --reason <原因> [--routing <事实文件> --revision <当前修订号>]` | 纠正分流时按当前修订号提交新事实。修订需求、体验或技术方案，作废受影响的结果，保留原档案 |
 | `flow.py engineering-check <需求标识> --kind <检查项> --environment <环境> -- <命令及参数>` | 在独立副本中执行已登记的单项检查，保存退出码和原始日志 |
 | `flow.py status <需求标识>` | 输出当前状态和历史 |
@@ -237,19 +246,19 @@
 
 ## 8. 主会话如何调度
 
-主会话运行 `flow.py next`。已有状态文件时从这里继续，不重复启动。收到 `prepare` 后按模式补齐产品材料并运行 `start`。收到 `run-stage` 后，先按原命令运行可选的 `knowledge.command`，再按 `execution` 安排本次任务。
+主会话运行 `flow.py next`。已有状态文件时从这里继续，不重复启动。收到 `prepare` 后按 `routing.required` 补齐变更单、规格或缺陷报告和适用的界面材料并运行 `start`。收到 `run-stage` 后，先按原命令运行可选的 `knowledge.command`，再按 `execution` 安排本次任务。
 
 | `execution` | `isolation` | 默认阶段 | 执行方式 |
 | :--- | :--- | :--- | :--- |
-| `inline` | `false` | 体验设计、产品验收、经验沉淀 | 主会话读取 `owner_skill`，完成指定的专业技能 |
-| `subagent` | `false` | 技术方案、测试规划、实现、修复、准出评估 | 委派给通用子代理，宿主不支持时可在主会话执行 |
-| `subagent` | `true` | 方案评审与挑战、用例评审、工程代码评审、独立验证、体验走查、质量交付验收 | 使用不继承父对话的新上下文，按任务限制输入，回执记录隔离结果 |
+| `inline` | `false` | Bug 产品复核、体验设计、产品验收、经验沉淀 | 主会话读取 `owner_skill`，完成指定的专业技能 |
+| `subagent` | `false` | 技术方案、测试规划、实现、修复、提测检查、准出评估 | 委派给通用子代理，宿主不支持时可在主会话执行 |
+| `subagent` | `true` | 原版调查、方案评审与挑战、用例评审、工程代码评审、独立验证、体验走查、质量交付验收 | 使用不继承父对话的新上下文，按任务限制输入，回执记录隔离结果 |
 
 `owner_skill` 是插件或仓库中团队技能的绝对路径。执行者先读该文件，再执行 `skills` 中的专业技能。委派时传入项目根目录、授权范围、模式、修订版本与意见、适用的决定、设计来源、决策字段和编号、阶段任务、所需文件路径、产物和回执要求，不转述作者推理。子代理直接执行任务，避免重复委派。
 
 独立性还取决于收到的材料。启动前的 PRD 评审另开独立上下文，先封存原始需求再读 PRD。质量审查先独立列风险。体验走查先用目标、场景和构建完成盲测，报告写完后才提供设计稿和其余输入，完成还原走查。
 
-两种方式都由执行者写回执，主会话运行 `flow.py complete`。按返回的 `next` 继续。需要补齐时，保留原始错误并使用新的轮次、回执路径和执行方式。状态为 `paused` 时交用户决定，收到决定再运行 `resume`。遇到 `awaiting-decision` 或 `aborted` 时停止。
+两种方式都由执行者写回执，主会话运行 `flow.py complete`。按返回的 `next` 继续。需要补齐时，保留原始错误并使用新的轮次、回执路径和执行方式。`paused` 时按 [`recovery` 和 `continuation`](paused-work.md) 核对解除条件及可独立推进的工作，需要用户决定时等待答复，再按暂停类型恢复。遇到 `awaiting-decision`、`no-change` 或 `aborted` 时停止。
 
 提交时使用本次 `next` 返回的 `revision` 和 `attempt`。旧调用可同时省略两项。响应丢失时先读 `next`，带原参数重试最近一次提交，脚本按阶段、修订号、轮次和原文件摘要返回上次处理结果与当前派发。更早的轮次或已改写的原回执会被拒绝。结构化回执还没写入时，补齐当前文件，不消耗轮次。
 
@@ -257,14 +266,14 @@
 
 ## 9. 确认、修订和异常恢复
 
-半自动流程即使复用“已确认”的 PRD 也要核对本次范围和原型。展示 `pause.artifacts`，用户明确同意后，用 `resume --confirm requirements` 或 `resume --confirm ux`，并用 `--decision` 提供本次答复。遇到 `style` 用相同命令提交偏好，不把它当成最终设计确认。普通恢复、错误类型或空答复不能替代确认。
+半自动模式下，新需求按本轮入口确认范围和材料。即使复用“已确认”的 PRD 也要核对本轮内容。需要新设计时随需求确认产品原型，设计完成后再确认最终稿。独立 Bug 没有这两次固定确认，遇到授权或证据问题仍可暂停。展示 `pause.artifacts`，用户明确同意后，用 `resume --confirm requirements` 或 `resume --confirm ux`，并用 `--decision` 提供本次答复。遇到 `style` 用相同命令提交偏好，不把它当成最终设计确认。普通恢复、错误类型或空答复不能替代确认。
 
 两种模式都在入口和各阶段登记文档历史。确认、派发和阶段完成前核对需求、正式稿、UX 和技术方案。收到 `revision-required` 时，按 `changed_files` 和 `affected_stages` 核对差异。误改可用 `restore` 导出原稿后恢复。有意修改按下表处理。未启用文档历史的在途需求继续使用 `flow/baselines/<修订号>/`。
 
 | `revise` 目标 | 后续动作 |
 | --- | --- |
-| `requirements` | 重新准备本轮入口材料，按分流结果复核。有 PRD 时在评审文件增加一行“需求修订：N”，N 为当前 `revision`。重新运行 start |
-| `ux` | 保留已确认需求，重新设计、自检。半自动再确认设计。正式稿覆盖范围变化时加 `--design-input both\|visual\|interaction\|partial\|none`，也可更新 `--visual-source` 和 `--style` |
+| `requirements` | 重新准备本轮入口材料，按分流结果复核。准备期纠正分流、产品改判时要同时提供 `--routing` 和 `--revision`。有 PRD 时在评审文件增加一行“需求修订：N”，N 为当前 `revision`。重新运行 start |
+| `ux` | 仅适用于需要新设计的任务。复用页面契约变化时改用 `requirements`。保留已确认需求，重新设计、自检。半自动再确认设计。正式稿覆盖范围变化时加 `--design-input both\|visual\|interaction\|partial\|none`，也可更新 `--visual-source` 和 `--style` |
 | `tech` | 关键技术选择改变时保留产品与体验成果，重新提交方案和修订理由，按定级重跑挑战，避免把新方案的证据记到旧方案 |
 
 修订后仅展示影响范围及变化，原轮次和历史保留。新回执沿用 `next.revision`，不能拿已作废的构建继续验收。
@@ -275,7 +284,7 @@
 
 两种模式都可因缺少环境、账号或授权、关键冲突无法消解、超过重试上限等阻塞暂停。完整级方案先独立完成分析和存档，逐项核对难以撤回的操作是否有授权。授权不足时记录 `human_decisions`，用普通 `resume --decision` 处理。若同时还有固定确认，解决异常后按下一次 `next` 继续。不得用修订跳过授权。
 
-无法委派时，优先在独立会话完成要求隔离的任务。方案评审与挑战、用例独立评审、工程代码评审、缺陷关单和质量交付验收无法隔离时提交 `needs-human`。其他允许降级的阶段填 `degraded`，在产物顶部注明“未完全隔离上下文，可信度受限”，准出评估将其列为未验证缺口。启动前的 PRD 自查不能替代独立评审。
+无法委派时，优先在独立会话完成要求隔离的任务。独立 Bug 原版调查、方案评审与挑战、用例独立评审、工程代码评审、红线专项复核、缺陷关单和质量交付验收无法隔离时提交 `needs-human`。其他允许降级的阶段填 `degraded`，在产物顶部注明“未完全隔离上下文，可信度受限”，准出评估将其列为未验证缺口。启动前的 PRD 自查不能替代独立评审。
 
 ## 10. 平台适配
 

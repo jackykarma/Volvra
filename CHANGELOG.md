@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [8.0.1] - 2026-12-29
+
+- 按 8.0.0 的阶段配置和校验规则修订[用户指南](docs/html/volvra-user-guide.html)、[交付流程](docs/design/requirement-flow.md)、[架构索引](docs/html/volvra-architecture.html#stage-index)和[知识库说明](docs/html/data-knowledge-lifecycle.html)。补齐独立 Bug 的调查结论、复用界面的验收要求、条件产物、证据复核和知识换版限制。
+
+- 重编[架构设计与模块详解](docs/html/volvra-architecture.html)，新增可按路径高亮、放大和保存为 SVG 的[跨模块协作全图](docs/html/volvra-architecture.html#module-collaboration)。[16 张模块流程图](docs/html/volvra-architecture.html#module-flows)和 [26 张 Skill 协作图](docs/html/volvra-architecture.html#skill-flows)说明各团队和 89 个技能如何分工、交接、复核和返工。支持[按问题查阅设计决策和技能案例](docs/html/volvra-architecture.html#case-finder)，或[切换断言查看哪些错误会漏测](docs/html/volvra-architecture.html#case-lab)。
+
 ## [8.0.0] - 2026-12-29
 
 - **回执格式变更。** 新建界面需求启用 `visual_checks_version=1`。页面实测回执须填写 `capture` 和 `bounds`，有设计对照图时还须填写 `profile`。体验走查判定动效通过时须提交 `motion_checks`。未启用该标记的在途需求沿用原格式。详见[页面验收](docs/design/page-fidelity.md)和[动效走查](docs/design/motion.md)。
