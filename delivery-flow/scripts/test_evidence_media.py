@@ -8,11 +8,11 @@ from struct import pack
 from evidence_media import check_media
 
 
-def png(pixels):
+def png(pixels, width=1, height=1):
     def chunk(kind, payload):
         return pack(">I", len(payload)) + kind + payload + pack(">I", zlib.crc32(kind + payload))
 
-    header = pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)
+    header = pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", pixels[:3])
             + chunk(b"IDAT", pixels[3:]) + chunk(b"IEND", b""))
 
@@ -82,6 +82,10 @@ class MediaTest(unittest.TestCase):
         frame = b"\xff\xc0\0\x0b\x08\0\x10\0\x10\x01\x01\x11\0"
         scan = b"\xff\xda\0\x08\x01\x01\0\0\x3f\0sample\xff\xd9"
         self.check("jpeg", head + frame + scan)
+        path = self.directory / "test.jpeg"
+        check_media(path, min_image_side=16)
+        with self.assertRaisesRegex(ValueError, "16×16"):
+            check_media(path, min_image_side=32)
         self.reject("jpg", head + scan, head + frame[:7] + bytes(2) + frame[9:] + scan,
                     head + frame + scan[:-2], b"\xff\xd8\xff\xda" + bytes(128) + b"\xff\xd9")
 

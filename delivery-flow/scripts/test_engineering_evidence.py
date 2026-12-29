@@ -48,6 +48,51 @@ class EngineeringEvidenceTest(unittest.TestCase):
     def validate(self):
         return evidence.validate(self.req, self.state, self.head)
 
+    def test_no_genuine_pass_in_test_summaries(self):
+        for output in [
+                "Ran 0 tests in 0.001s\nOK", "Ran 2 tests in 0.1s\nOK (skipped=1, expected failures=1)",
+                "Ran 1 test in 0.1s\nOK (expected failures=1)", "Ran 1 test in 0.1s\nOK (skipped=1)",
+                "=== no tests ran in 0.1s ===", "No tests found, exiting with code 0",
+                "collected 0 items", "0 tests collected", "=== 1 skipped, 1 xfailed in 0.2s ===",
+                "\x1b[33m2 xfailed\x1b[0m in 0.3s", "0 passed, 2 skipped", "test result: ok. 0 passed; 2 ignored",
+                "Tests run: 2, Failures: 0, Errors: 0, Skipped: 2", "2 tests completed, 2 skipped",
+                "Tests: 2 skipped, 2 total", "0 tests passed", "1 test ... skipped",
+                "No tests passed", "0 tests found", "Ran 0 tests", "2 expectedFailures",
+                "--- SKIP: TestOffline (0.00s)\nPASS", "# tests 1\n# pass 0\n# skipped 1",
+        ]:
+            with self.subTest(output=output):
+                self.assertTrue(evidence.no_tests_passed(output.splitlines()))
+        for output in [
+                "Ran 3 tests in 0.1s\nOK (skipped=1, expected failures=1)",
+                "Ran 0 tests in 0.1s\nOK\nRan 1 test in 0.1s\nOK", "Tests: 1 skipped, 2 passed, 3 total",
+                "Tests run: 2, Failures: 0, Errors: 0, Skipped: 1", "2 tests completed, 1 skipped",
+                "1 passed, 1 xfailed in 0.1s", "10 passed, 0 skipped", "done",
+                "test_no_tests_found ... ok", "test_no_run ... skipped\nRan 2 tests in 0.01s\nOK (skipped=1)",
+                "test result: ok. 1 passed; 0 failed; 1 ignored\ntest result: ok. 0 passed; 0 failed",
+                "--- SKIP: TestOffline (0.00s)\n--- PASS: TestSave (0.00s)\nPASS",
+        ]:
+            with self.subTest(output=output):
+                self.assertFalse(evidence.no_tests_passed(output.splitlines()))
+
+    def test_zero_exit_cannot_override_unexecuted_suite(self):
+        script = ("import unittest\n"
+                  "class Case(unittest.TestCase):\n"
+                  "    @unittest.skip('offline')\n"
+                  "    def test_reopen(self): self.fail()\n"
+                  "    @unittest.expectedFailure\n"
+                  "    def test_boundary(self): self.assertEqual(29,30)\n"
+                  "unittest.main(verbosity=2)\n")
+        self.plan["commands"]["unit"] = [sys.executable, "-c", script]
+        self.plan["commands"]["regression"] = [sys.executable, "-c", script, "Case.test_reopen"]
+        for kind in CHECKS:
+            entry = self.run_check(kind)
+            if kind in ("unit", "regression"):
+                self.assertEqual(entry["exit_code"], 0)
+                self.assertEqual(entry["status"], "failed")
+                self.assertIn("用例", entry["error"])
+        with self.assertRaisesRegex(ValueError, "unit"):
+            self.validate()
+
     def test_only_explicit_planned_argv_runs(self):
         for commands in ({}, {"unit": COMMAND}, {**self.plan["commands"], "misc": COMMAND}):
             with self.subTest(commands=commands), self.assertRaises(ValueError):

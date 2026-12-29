@@ -7,6 +7,8 @@ description: 设计还原走查。对照设计稿、交互稿与 Design Token �
 
 先对照原始画面写下预期，再从实际入口重走。逐项检查控件数量、顺序、分组、遮罩、真实内容和操作结果。控件存在、点击成功或布局未越界都不能证明还原。收到 `fidelity` 时按 `docs/design/page-fidelity.md` 独立留存窗口并填写 `page_checks`，发现差异交回修复。
 
+收到 `fidelity.path_checks_version=1` 时，在同一次走查中记录 `initial` 和 `steps`。首次操作前留 `screen`，末步后留 `after_screen`。无操作步骤时只留首图。
+
 设计还原走查要解决的核心问题是：防止只比对“默认数据的静态截图”而陷入 1px 扯皮，却漏掉状态缺失、反馈延迟、Token 硬编码、动效生硬和极端内容崩坏等真正伤体验的动态偏差。
 
 合格标准见 `teams/experience-polish/standards/visual-fidelity-standard.md`、`interaction-state-standard.md` 和 `motion-and-feedback-standard.md`；判定依据见 `teams/experience-polish/deepthinking/05-design-fidelity.md`。

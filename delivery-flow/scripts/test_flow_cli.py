@@ -135,7 +135,7 @@ class FlowCliTest(FlowCase):
         self.assertEqual(index, self.run_command("git", "write-tree"))
 
     def test_auto_runs_to_decision_through_real_context_packs(self):
-        commit = self.init_project()
+        base = commit = self.init_project()
         self.cli("prepare", "--auto")
         self.write_prototype()
         self.write("prd.md", PRD.replace("已确认", "AI 已确认"))
@@ -145,17 +145,22 @@ class FlowCliTest(FlowCase):
             if "knowledge" in action:
                 self.run_command(sys.executable, *action["knowledge"]["command"][1:])
             files = UX if stage == "ux-design" else HAPPY[stage]
+            if stage == "implementation":
+                commit = self.commit_implementation()
             if stage == "build-check":
                 self.check_build(commit)
             if stage == "verification":
+                self.assertIn("TC-01", action["delivery"]["capture"]["ready"])
+                self.assertEqual(action["delivery"]["capture"]["emulator_limit"], 1)
                 sample = self.sample_evidence()
                 script = ("import os, shutil, pathlib, sys\n"
                           "dest = pathlib.Path(os.environ['VOLVRA_EVIDENCE_DIR'])\n"
-                          "shutil.copyfile(sys.argv[1], dest / 'state.png')\n"
-                          "shutil.copyfile(sys.argv[2], dest / 'readback.json')\n")
+                          "shutil.copyfile(sys.argv[1], dest / 'state-1.png')\n"
+                          "shutil.copyfile(sys.argv[2], dest / 'state-2.png')\n"
+                          "shutil.copyfile(sys.argv[3], dest / 'readback.json')\n")
                 result = self.cli("evidence", "TC-01", "--build", commit, "--environment", "PC",
                                   "--summary", "对比清理结果", "--exec", sys.executable, "-c", script,
-                                  str(sample["screenshot"][0]), str(sample["readback"]))
+                                  *map(str, sample["screenshot"]), str(sample["readback"]))
                 self.assertEqual(result["status"], "passed")
                 self.assertEqual(self.cli("evidence-report")["cases"][0]["attempts"], 1)
             artifacts = self.write_stage_files(stage, action, files, commit)
@@ -187,7 +192,7 @@ class FlowCliTest(FlowCase):
             action = self.cli("complete", stage)["next"]
         self.assertEqual(action["action"], "awaiting-decision")
         self.assertEqual(self.cli("metrics")["pauses"], 0)
-        self.assertEqual(self.cli("status")["knowledge_commit"], commit)
+        self.assertEqual(self.cli("status")["knowledge_commit"], base)
         path = self.root / "反馈.json"
         flow.write_json(path, {"build": commit, "version": "v1", "released_on": "2026-12-25",
                                "through": "2026-12-26", "records": [
@@ -236,6 +241,8 @@ class FlowCliTest(FlowCase):
 
         complete("tech-design", old, tech_grade="light", technical_decisions=[DECISION], design_guards=GUARDS)
         for stage in ("test-planning", "test-case-review", "implementation", "engineering-review", "build-check"):
+            if stage == "implementation":
+                old = self.commit_implementation()
             complete(stage, old)
         # 导入失败记录的退出码是 1，执行记录仍须留在本次构建。
         sample = self.sample_evidence(failed=True)

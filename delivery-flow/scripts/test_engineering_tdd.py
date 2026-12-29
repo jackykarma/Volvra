@@ -142,6 +142,32 @@ class TddTests(unittest.TestCase):
             with self.subTest(status=status), self.assertRaisesRegex(ValueError, "跳过测试"):
                 tdd._check_output("reviewShareFooter", output + status, "red", {"failure": failure})
 
+    def test_expected_failure_is_not_a_green_test(self):
+        for output in [
+                "test_target ... expected failure\nRan 1 test in 0.001s\nOK (expected failures=1)",
+                "test_target ... unexpected success", "test_target XFAIL", "test_target XPASS",
+                "test_target ... expectedFailure", "test_target ... FAILED",
+                "test_target\n=== 1 xfailed in 0.1s ===", "test_target\n0 passed, 1 xpassed",
+                "test_target ... FAIL\nRan 1 test in 0.001s\nFAILED (failures=1)",
+                "=== RUN   test_target\n--- SKIP: test_target (0.00s)\nPASS",
+                "test_target\nNo tests found"]:
+            for phase in ("green", "verify", "baseline", "alternative"):
+                with self.subTest(output=output, phase=phase), self.assertRaisesRegex(ValueError, "TDD"):
+                    tdd._check_output("test_target", output, phase, {})
+        tdd._check_output("test_target", "test_target ... ok\n1 passed, 0 xfailed, 0 xpassed", "verify", {})
+        tdd._check_output("test_target", "test_target PASSED\n1 passed, 4 deselected", "verify", {})
+        tdd._check_output("test_target", "test_target ... ok\nOK (expected failures=0)", "green", {})
+
+    def test_archived_expected_failure_cannot_approve_implementation(self):
+        runs = self.seed()
+        output = f"{TEST} ... expected failure\nRan 1 test in 0.001s\nOK (expected failures=1)"
+        tdd._record(self.req, self.state, "verify", TEST, runs[0]["command"], HEAD, output.encode(), 0)
+        with self.assertRaisesRegex(ValueError, "TDD"):
+            self.author()
+
+    def test_zero_pass_count_is_valid_for_a_real_red_test(self):
+        tdd._check_output(TEST, f"{TEST} ... FAIL\n{FAILURE}\n0 passed, 1 failed\n", "red", {"failure": FAILURE})
+
     def test_fix_needs_the_regression_test(self):
         self.receipt["stage"] = self.state["stage"] = "fix"
         self.seed()
@@ -229,6 +255,13 @@ class TddTests(unittest.TestCase):
         self.assertIn("red", str(capture("green", 2)["errors"]))
         red = capture("red", 1)
         self.assertIn(FAILURE, (state_file.parents[1] / red["log"]).read_text(encoding="utf8"))
+        source = root / "test_days.py"
+        original = source.read_text(encoding="utf8")
+        source.write_text(original.replace("    def ", "    @unittest.expectedFailure\n    def "), encoding="utf8")
+        self.assertIn("预期失败", str(capture("green", 2)["errors"]))
+        records = json.loads(state_file.read_text(encoding="utf8"))["engineering"]["tdd_runs"]
+        self.assertIn("expected failure", tdd._read(state_file.parents[1], records[-1]))
+        source.write_text(original, encoding="utf8")
         (root / "days.py").write_text("keep = 30\n", encoding="utf8")
         capture("green", 0)
         self.assertFalse(capture("verify", 2)["ok"])

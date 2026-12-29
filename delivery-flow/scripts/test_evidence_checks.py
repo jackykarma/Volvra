@@ -105,7 +105,8 @@ class FeasibilityTest(unittest.TestCase):
         self.assertEqual(cases, [{"id": "TC-01", "tags": ["interaction", "data"]}])
 
     def test_probe_uses_target_package_without_device_questions(self):
-        with patch("android_ui.Device") as device, patch("qa_evidence.probe_capture", return_value={}) as probe, \
+        with patch("capture_pool.probe"), patch("android_ui.Device") as device, \
+                patch("qa_evidence.probe_capture", return_value={}) as probe, \
                 redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             with self.assertRaises(SystemExit):
                 qa.main(["--android", "auto"])
@@ -117,7 +118,8 @@ class FeasibilityTest(unittest.TestCase):
             self.assertTrue(probe.call_args.args[1])
 
     def test_screenshot_only_never_starts_recording(self):
-        with patch("android_ui.Device"), patch("qa_evidence.probe_capture", return_value={}) as probe:
+        with patch("capture_pool.probe"), patch("android_ui.Device"), \
+                patch("qa_evidence.probe_capture", return_value={}) as probe:
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(qa.main(["--android", "test", "--package", "example.test",
                                           "--confirm-device", "--confirm-screenshot"]), 0)

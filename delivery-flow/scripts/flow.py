@@ -529,6 +529,7 @@ class Flow:
             "delivery_version": 6,
             "motion_version": 1,
             "fidelity_version": 1,
+            "path_checks_version": 1,
             "evidence": {"version": 1, "runs": {}},
             "design_guards": {"version": 2},
             "review_cycle": {},
@@ -577,7 +578,9 @@ class Flow:
         self.check_baselines(state)
         self.check_handoff(state)
         try:
-            head = engineering_quality.checked_head(state, self.git)
+            # 分片审查只读指定的提交，作者可以同时编辑其他模块。
+            engineering_quality.check_branch(rid, self.git)
+            head = self.git.head_commit()
             change_scope.checkpoint(self.req_dir(rid), state, data, self.git, head)
         except (OSError, ValueError) as exc:
             raise FlowError(str(exc)) from exc
@@ -786,7 +789,7 @@ class Flow:
         action = self.route(rid, state)
         progress = self.progress(state, action)
         action["progress"] = progress
-        if change_scope.enabled(state) and state.get("mode") == "auto":
+        if change_scope.enabled(state) and (state.get("mode") == "auto" or state["stage"] == "verification"):
             change_scope.recovery(self.req_dir(rid), state, action)
         path = self.flow_dir(rid) / "progress.md"
         with tempfile.TemporaryDirectory(dir=path.parent) as folder:
@@ -863,6 +866,8 @@ class Flow:
         if state["status"] == "preparing":
             if state.get("fidelity_version"):
                 base["ui_fidelity"] = {"guide": page_fidelity.GUIDE, "intent": page_fidelity.INTENT}
+                if state.get("path_checks_version"):
+                    base["ui_fidelity"]["path_checks_version"] = state["path_checks_version"]
             if "engineering" in state:
                 base.update(self.project_setup())
             if red_lines.active(state):
@@ -984,6 +989,7 @@ class Flow:
                 reports = qa_evidence.reports(state)
                 action["evidence"]["reports"] = reports
                 if stage == "verification":
+                    action["evidence"]["report_pending"] = bool(state["evidence"].get("report_pending"))
                     action["artifacts"].extend(reports)
                     action["generated_artifacts"] = archive
                 else:
@@ -1158,6 +1164,9 @@ class Flow:
                     allow_model=allow_model, required=self.requires_artemis(state))
             if state.get("delivery_version") == 6:
                 return self._parallel_evidence(rid, state, case, options)
+            if options.get("android"):
+                config = qa_evidence.local(req, "flow/capture.json")
+                options["resources"] = capture_pool.load(config) if config.exists() else {}
             result = qa_evidence.collect(req, state, case, **options)
             self.save_state(rid, state)
             data = qa_evidence.manifest(req, state, verify=False)
@@ -1222,10 +1231,11 @@ class Flow:
             if qa_evidence.next_number(runs, result["revision"], result["build"], case) != result["run"]:
                 raise FlowError("同一用例执行轮次已改变，请先核对原件")
             runs[rel] = state["evidence"]["runs"][rel]
-            data = qa_evidence.manifest(req, latest, verify=False)
+            verdict, data = qa_evidence.preview(req, latest, result)
             self.save_state(rid, latest)
-            qa_evidence.export(req, data)
-        return {**result, "case_status": next(c["status"] for c in data["cases"] if c["id"] == case)}
+            if data is not None:
+                qa_evidence.export(req, data)
+        return {**result, "case_status": verdict, "report_pending": data is None}
 
     @serialized
     def evidence_report(self, rid, recover=False):
@@ -1237,7 +1247,7 @@ class Flow:
             if recover:
                 qa_evidence.recover(req, state)
             data = qa_evidence.manifest(req, state)
-            if recover:
+            if state["evidence"].pop("report_pending", None) or recover:
                 self.save_state(rid, state)
             qa_evidence.export(req, data)
         except (ValueError, OSError) as exc:

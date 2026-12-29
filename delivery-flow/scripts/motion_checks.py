@@ -1,8 +1,10 @@
 """从体验稿固定动效编号，按同一版清单核对工程、用例和还原走查。"""
 import re
+import sys
 
 import document_history
 import change_scope
+from flow_git import FlowError, GitOps
 from quality_gates import fields, meaningful
 
 
@@ -21,9 +23,11 @@ def _prior(state, stage):
     return state.get("motion_bank", {}).get(key, {}) if change_scope.enabled(state) else {}
 
 
-def _combine(state, rows, ids, label, build):
+def _combine(state, rows, ids, label, build, *, req=None):
     prior = _prior(state, state["stage"])
     coverage(ids, set(prior) | rows.keys(), label)
+    if req is not None and rows and state.get("path_checks_version") == 1:
+        _check_locations(req, rows, build)
     if change_scope.enabled(state):
         key = "author" if state["stage"] in change_scope.AUTHORS else state["stage"]
         bank = state.setdefault("motion_bank", {}).setdefault(key, {})
@@ -95,6 +99,46 @@ def coverage(expected, actual, label):
         raise ValueError(f"{label}与动效清单不符，缺少 {sorted(missing)}，多出 {sorted(extra)}")
 
 
+def _location(root, key, value):
+    label = f"动效 {key} 实现位置"
+    value = value.replace("`", "").replace("\\", "/").removeprefix("./")
+    match = re.fullmatch(r"(.+?)(?:(?::|#L)([0-9]+)|(?:#|\s+)([^\s/#:]+))", value)
+    if not match:
+        raise ValueError(f"{label} 请写项目相对路径和符号或行号，如 ui/FilterPanel.ts open")
+    path, line, symbol = match.groups()
+    try:
+        file = document_history.local(root, path)
+    except (document_history.HistoryError, OSError, ValueError) as exc:
+        raise ValueError(f"{label} 须指向项目内的普通源码文件") from exc
+    if (path.split("/")[0].lower() in (".git", ".volvra", "workspace") or not file.is_file()
+            or file.suffix.lower() in (".md", ".rst", ".txt", ".log")):
+        raise ValueError(f"{label} 须指向实际项目源码，找不到可用文件 {path}")
+    return path, line, symbol
+
+
+def _check_locations(req, rows, commit):
+    root = req.parents[1]
+    locations = {key: _location(root, key, row["实现位置"]) for key, row in rows.items()}
+    # 同一文件的多个动作共用一次读取。只采信回执提交中的普通文件，忽略未提交或被 Git 忽略的内容。
+    paths = {path for path, _, _ in locations.values()}
+    try:
+        sources = dict(GitOps(root).small_text_files(commit, paths, sys.maxsize))
+    except FlowError as exc:
+        raise ValueError("无法核对动效实现位置，请检查提交号及项目仓库") from exc
+    for key, (path, line, symbol) in locations.items():
+        label = f"动效 {key} 实现位置 {path}"
+        text = sources.get(path, "")
+        if not text.strip() or "\0" in text:
+            raise ValueError(f"{label} 在本次提交中缺少可读的 UTF-8 源码")
+        if line is not None:
+            number = int(line)
+            lines = text.splitlines()
+            if not 1 <= number <= len(lines) or not lines[number - 1].strip():
+                raise ValueError(f"{label} 的第 {line} 行越界或为空")
+        elif not re.search(r"(?<!\w)" + re.escape(symbol) + r"(?!\w)", text):
+            raise ValueError(f"{label} 找不到符号 {symbol}")
+
+
 def _design(req, state, receipt):
     interaction = _read(req, INTERACTION)
     refs = re.findall(r"动效\[([^\]\n]*)\]", interaction)
@@ -138,10 +182,10 @@ def validate(req, state, receipt):
     elif stage in ("implementation", "fix") and passed:
         rows = _rows(_read(req, SELF), "动效自查", ("编号", "实现位置", "判定", "自查依据"),
                      allow_empty=set(ids) == _prior(state, stage).keys())
-        _combine(state, rows, ids, SELF, receipt.get("commit"))
         for key, row in rows.items():
             if row["判定"] != "通过":
                 raise ValueError(f"动效 {key} 工程自查{row['判定']}，不能交付")
+        _combine(state, rows, ids, SELF, receipt.get("commit"), req=req)
     elif stage == "ux-review":
         text = _read(req, REVIEW)
         if fields(text, ("动效构建",), REVIEW)["动效构建"] != state["build_commit"]:

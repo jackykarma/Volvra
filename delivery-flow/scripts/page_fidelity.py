@@ -4,6 +4,7 @@ import re
 
 import document_history
 import change_scope
+import evidence_media
 import flow_policy
 import product_records
 import qa_evidence
@@ -20,6 +21,24 @@ ID = r"P(?:0[1-9]|[1-9]\d+)"
 DIMENSIONS = ("function", "interaction", "layout", "visual")
 OBSERVE = ("implementation", "fix", "verification", "ux-review")
 TRACE = ("tech-design", "test-case-review", "engineering-review", "product-acceptance")
+MIN_SCREEN_SIDE = 32
+
+
+def _path_checks(state):
+    # 尚未 prepare 的 preflight 也按新需求检查。已建需求以建单时的版本为准。
+    return not state or state.get("path_checks_version") == 1
+
+
+def _intent_steps(key, page):
+    _text(page, "initial", key)
+    steps = page.get("steps")
+    if not isinstance(steps, list) or (not steps and page.get("controls")):
+        raise ValueError(f"{key} 须用 steps 按顺序列出操作及结果，只有无主控件的展示页可填空数组")
+    for index, item in enumerate(steps):
+        label = f"{key} steps[{index}]"
+        _keys(item, ("action", "after"), label)
+        _text(item, "action", label)
+        _text(item, "after", label)
 
 
 def _local(req, path):
@@ -131,7 +150,9 @@ def entry(req, git, state, review, sources, clauses, assumptions, files):
         seen.add(route)
         _ordered(page, "journey", key)
         if "controls" in page:
-            _ordered(page, "controls", key)
+            _ordered(page, "controls", key, empty=_path_checks(state))
+        if _path_checks(state):
+            _intent_steps(key, page)
         if "facts" in page:
             _facts(page["facts"], key)
     _assumptions(req, data, assumptions, files)
@@ -157,7 +178,20 @@ def _prior(state, stage, req=None):
     prior = state.get("page_bank", {}).get(_bank_key(stage), {})
     if stage == "verification":
         allowed = change_scope.inherited(state, req)
-        return {k: item for k, item in prior.items() if item["row"].get("case") in allowed}
+        # 整轮失败时页面记录可能还停在上次验收。同一用例重新实测后，两张图都要对应最新原件。
+        matched = {}
+        for key, item in prior.items():
+            row = item["row"]
+            case = row.get("case")
+            if case not in allowed:
+                continue
+            source = change_scope.source_build(state, case)
+            if item.get("build", source) != source:
+                continue
+            folder = qa_evidence.ROOT + "/" + allowed[case].rsplit("/", 1)[0]
+            if all(row[name].rsplit("/", 1)[0] == folder for name in ("screen", "after_screen") if name in row):
+                matched[key] = item
+        return matched
     return prior
 
 
@@ -167,6 +201,8 @@ def dispatch(action, state, req=None):
         return
     action["fidelity"] = {"guide": GUIDE, "intent": INTENT, "contract": CONTRACT, "pages": pages,
                           "dimensions": list(dimensions(state)), "stage": action["stage"]}
+    if _path_checks(state):
+        action["fidelity"]["path_checks_version"] = state["path_checks_version"]
     if action["stage"] in OBSERVE + TRACE:
         action["fidelity"]["receipt_field"] = "page_checks"
         if change_scope.enabled(state):
@@ -190,11 +226,14 @@ def dimensions(state):
     return DIMENSIONS[:2] if state["flags"]["visual_source"] == "skip" else DIMENSIONS
 
 
-def _screenshot(req, name, folder):
+def _screenshot(req, name, folder, state):
     if not name.startswith(folder + "/"):
         raise ValueError(f"截图须在 {folder}/ 下")
     path = _local(req, name)
-    qa_evidence.check_file(path, "screenshot")
+    if _path_checks(state):
+        evidence_media.check_media(path, min_image_side=MIN_SCREEN_SIDE)
+    else:
+        qa_evidence.check_file(path, "screenshot")
     return qa_evidence.digest(path)
 
 
@@ -220,13 +259,15 @@ def _design(req, state, receipt):
         page = pages[key]
         if page.get("controls", row["controls"]) != row["controls"]:
             raise ValueError(f"{key} 主控件内容或顺序与原始需求不符")
+        if _path_checks(state) and row["controls"] and not page["steps"]:
+            raise ValueError(f"{key} 有主控件，请在原意清单补充 steps 并重新核对需求")
         if not page.get("facts", {}).items() <= row["facts"].items():
             raise ValueError(f"{key} 不得删改原始需求指定的页面特征")
         if flags["visual_source"] != "skip":
             _text(row, "layout", key)
             _text(row, "visual", key)
             ref = _text(row, "reference", key)
-            _screenshot(req, ref, "experience/references")
+            _screenshot(req, ref, "experience/references", state)
             if ref not in receipt["artifacts"]:
                 raise ValueError(f"{key} 须在 artifacts 中列出渲染后的对照图 {ref}")
             refs.append(ref)
@@ -244,6 +285,34 @@ def _trace(key, row, page, spec, stage):
         _text(row, "location", key)
     if stage == "product-acceptance" and row.get("journey") != page["journey"]:
         raise ValueError(f"{key} 核心路径与原始需求不符")
+
+
+def _screens(req, state, stage, key, row, page, build, run):
+    screen = _text(row, "screen", key)
+    images = [screen]
+    if _path_checks(state):
+        if row.get("initial") != page["initial"]:
+            raise ValueError(f"{key} initial 须符合首次操作前的状态，操作后的结果不能代替初始状态")
+        if row.get("steps") != page["steps"]:
+            raise ValueError(f"{key} steps 的操作顺序或操作后的状态与原意不符")
+        if page["steps"]:
+            after = _text(row, "after_screen", key)
+            if after == screen:
+                raise ValueError(f"{key} after_screen 须单独记录最后一次操作后的画面")
+            images.append(after)
+    folder = f"flow/screens/{state['revision']}/{build}/{stage}"
+    if run is not None:
+        folder = "quality/evidence"
+        allowed = {f"{folder}/{f['path']}" for f in run["files"] if f["kind"] == "screenshot"}
+        if not set(images) <= allowed:
+            raise ValueError(f"{key} 截图未绑定本次用例的最新执行记录")
+    hashes = {path: _screenshot(req, path, folder, state) for path in images}
+    refs = {state["baselines"]["ux"]["hashes"][ref] for ref in state["flags"]["page_refs"]}
+    if refs.intersection(hashes.values()):
+        raise ValueError(f"{key} 不能用设计对照图冒充运行截图")
+    if len(images) > 1 and page["steps"][-1]["after"] != page["initial"] and len(set(hashes.values())) == 1:
+        raise ValueError(f"{key} 初始状态与操作结果不同，不能用同一张截图证明两种状态")
+    return hashes
 
 
 def _observed(req, state, stage, key, row, page, spec, evidence, build):
@@ -273,7 +342,7 @@ def _observed(req, state, stage, key, row, page, spec, evidence, build):
         _text(item, "observation", key)
     if stage in ("implementation", "fix"):
         _text(row, "location", key)
-    screen = _text(row, "screen", key)
+    run = None
     if stage == "verification":
         case = _text(row, "case", key)
         result = next((c for c in evidence["cases"] if c["id"] == case and c.get("page_id") == key), None)
@@ -282,14 +351,7 @@ def _observed(req, state, stage, key, row, page, spec, evidence, build):
         run = next(r for r in evidence["runs"] if r["files"][-1]["path"] == result["latest"])
         if run.get("device_kind") and run["device_kind"] != row["environment"]:
             raise ValueError(f"{key} 页面环境与取证设备不符")
-        if not any(f["kind"] == "screenshot" and screen == f"quality/evidence/{f['path']}" for f in run["files"]):
-            raise ValueError(f"{key} 截图未绑定本次用例的最新执行记录")
-        digest = _screenshot(req, screen, "quality/evidence")
-    else:
-        digest = _screenshot(req, screen, f"flow/screens/{state['revision']}/{build}/{stage}")
-    if digest in {state["baselines"]["ux"]["hashes"][ref] for ref in state["flags"]["page_refs"]}:
-        raise ValueError(f"{key} 不能用设计对照图冒充运行截图")
-    return digest
+    return _screens(req, state, stage, key, row, page, build, run)
 
 
 def check_page(req, state, key, row, build):
@@ -300,8 +362,11 @@ def check_page(req, state, key, row, build):
         raise ValueError(f"未派发页面 {key}")
     page = _read(req, INTENT)["pages"][key]
     spec = _read(req, CONTRACT)[key]
-    digest = _observed(req, state, stage, key, _object(row, key), page, spec, None, build)
-    return {"ok": True, "page": key, "build": build, "screenshot_sha256": digest}
+    images = _observed(req, state, stage, key, _object(row, key), page, spec, None, build)
+    result = {"ok": True, "page": key, "build": build, "screenshot_sha256": images[row["screen"]]}
+    if len(images) > 1:
+        result["after_screen_sha256"] = images[row["after_screen"]]
+    return result
 
 
 def pending(state):
@@ -363,7 +428,7 @@ def validate(req, state, receipt, evidence=None):
     rows = {**{key: item["row"] for key, item in inherited.items()}, **supplied}
     _keys(rows, pages, f"{stage} page_checks")
     build = receipt["commit"] if stage in ("implementation", "fix") else state["build_commit"]
-    hashes = {}
+    hashes, proofs = {}, {}
     for key, row in rows.items():
         _object(row, key)
         if stage in TRACE:
@@ -371,12 +436,16 @@ def validate(req, state, receipt, evidence=None):
         else:
             original = inherited[key]["build"] if key in inherited else build
             source_stage = inherited[key]["stage"] if key in inherited else stage
-            digest = _observed(req, state, source_stage, key, row, pages[key], specs[key], evidence, original)
-            if key in inherited and digest != inherited[key]["sha256"]:
+            images = _observed(req, state, source_stage, key, row, pages[key], specs[key], evidence, original)
+            proof = {"sha256": images[row["screen"]]}
+            if len(images) > 1:
+                proof["after_sha256"] = images[row["after_screen"]]
+            if key in inherited and not proof.items() <= inherited[key].items():
                 raise ValueError(f"{key} 原始核对截图已变化，请重新验证")
-            if row["screen"] in hashes:
+            if hashes.keys() & images.keys():
                 raise ValueError(f"{key} 须提供该入口的独立窗口记录")
-            hashes[row["screen"]] = digest
+            hashes.update(images)
+            proofs[key] = proof
     _recheck(req, state, stage, supplied, build)
     records = state.setdefault("page_reviews", {})
     if stage in ("implementation", "fix"):
@@ -388,9 +457,9 @@ def validate(req, state, receipt, evidence=None):
     records[stage] = {"build": build, "screens": hashes, "rows": rows}
     if change_scope.enabled(state) and stage in ("implementation", "fix", "engineering-review",
                                                   "verification", "ux-review", "product-acceptance"):
-        bank = {key: {"row": row, "stage": inherited.get(key, {}).get("stage", stage),
+        bank = {key: {"row": row, **proofs.get(key, {}), "stage": inherited.get(key, {}).get("stage", stage),
                       "build": row["build"] if stage in OBSERVE else
-                      inherited.get(key, {}).get("build", build), "sha256": hashes.get(row.get("screen"))}
+                      inherited.get(key, {}).get("build", build)}
                 for key, row in rows.items()}
         state.setdefault("page_bank", {})[_bank_key(stage)] = bank
         records[stage]["inherited"] = {k: v["build"] for k, v in bank.items() if v["build"] != build}

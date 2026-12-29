@@ -19,6 +19,8 @@ class LiveCliCase(FlowCase):
         self.start()
         for stage in ("tech-design", "test-planning", "test-case-review", "implementation", "engineering-review"):
             extra = {"tech_grade": "light"} if stage == "tech-design" else {}
+            if stage == "implementation":
+                head = self.commit_implementation()
             if stage in ("implementation", "engineering-review"):
                 extra["commit"] = head
             if stage == "test-planning":

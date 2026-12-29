@@ -352,15 +352,17 @@ def main():
             if args.resources:
                 from capture_pool import load
                 config = load(args.resources)
-            serial, kind = select_device(args.root.resolve(), args.package,
-                                         serials=config.get("serials"), kind=config.get("devices", "auto"))
-            print(json.dumps({"serial": serial, "kind": kind}))
+            from capture_pool import select
+            req = args.resources.parent.parent if args.resources else None
+            with select(args.root.resolve(), req, config, package=args.package) as (serial, kind):
+                print(json.dumps({"serial": serial, "kind": kind}))
             return 0
-        if args.resources:
-            parser.error("--resources 仅用于 --select，检查控件时用 --android 固定已选定的设备")
+        import capture_pool
+        config = capture_pool.load(args.resources) if args.resources else {}
         device = Device(args.root.resolve(), args.android, args.package)
-        device.connect()
-        nodes = device.tree()
+        with capture_pool.probe(args.root.resolve(), args.resources, config, device):
+            device.connect()
+            nodes = device.tree()
         result = {"adb": True, "uiautomator": nodes is not None, "device_kind": device.kind}
         if args.inspect:
             result["nodes"] = [{"id": n["resource-id"], "bounds": n.get("bounds")}

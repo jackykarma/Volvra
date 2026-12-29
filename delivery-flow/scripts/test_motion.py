@@ -1,4 +1,5 @@
 """动效按需列出，设计、工程和验收共用同一版编号。"""
+import motion_checks
 from test_evidence_media import mp4
 from test_flow import ENGINEERING_PLAN, HAPPY, RID, FlowCase
 from test_modes import UX
@@ -23,8 +24,8 @@ CHECKS = """
 ## 动效自查
 | 编号 | 实现位置 | 判定 | 自查依据 |
 | --- | --- | --- | --- |
-| M01 | Panel.open | 通过 | 展开中关闭测试通过，减弱时无位移 |
-| M02 | Panel.close | 通过 | 关闭中重开测试通过，减弱时即时关闭 |
+| M01 | ui/FilterPanel.ts open | 通过 | 展开中关闭测试通过，减弱时无位移 |
+| M02 | ui/FilterPanel.ts:2 | 通过 | 关闭中重开测试通过，减弱时即时关闭 |
 """
 WALK = """
 - 动效构建：{commit}
@@ -134,11 +135,57 @@ class MotionTest(FlowCase):
         self.reject("implementation", "M02", files={**files, SELF: files[SELF].replace("M02", "M03")})
         self.reject("implementation", "未验证", files={**files, SELF: files[SELF].replace("| 通过 |", "| 未验证 |")})
 
+    def commit_panel(self, cancel_previous=False):
+        source = self.root / "ui/FilterPanel.ts"
+        source.parent.mkdir(exist_ok=True)
+        cancel = "el.getAnimations().forEach(a => a.cancel()); " if cancel_previous else ""
+        source.write_text(
+            "export function open(el: Element) { " + cancel + "el.animate([{opacity:0},{opacity:1}], 240) }\n"
+            "export function close(el: Element) { " + cancel + "el.animate([{opacity:1},{opacity:0}], 200) }\n",
+            encoding="utf-8")
+        self.run_command("git", "add", "--", "ui/FilterPanel.ts")
+        self.run_command("git", "-c", "user.name=FlowTest", "-c", "user.email=test@example.invalid",
+                         "-c", "commit.gpgsign=false", "commit", "--quiet", "-m",
+                         "test: 调整临时筛选面板的动效\n\n修改点：\n- 在 FilterPanel.ts 中实现展开与收起")
+        return self.git.head_commit()
+
+    def test_motion_location_must_resolve_in_reported_commit(self):
+        base = self.init_project()
+        commit = self.commit_panel()
+        state = self.flow.initial_state(RID, True)
+        state["flags"]["motion_ids"] = ["M01", "M02"]
+        state["stage"] = "implementation"
+        receipt = {"verdict": "pass", "commit": commit}
+        (self.root / "untracked.ts").write_text("export function open() {}", encoding="utf-8")
+        for location in ("ui/FilterPanel.ts open", "ui/FilterPanel.ts#open", "`ui/FilterPanel.ts:1`",
+                         "ui/FilterPanel.ts#L1"):
+            with self.subTest(location=location):
+                self.write(SELF, CHECKS.replace("ui/FilterPanel.ts open", location))
+                motion_checks.validate(self.req, state, receipt)
+        for location in ("Panel.open", "missing.ts open", "ui:1", "../ui/FilterPanel.ts:1",
+                         str(self.root / "ui/FilterPanel.ts") + ":1", "untracked.ts open",
+                         ".volvra/knowledge/profile.md:1", "ui/FilterPanel.ts:0", "ui/FilterPanel.ts#L3",
+                         "ui/FilterPanel.ts#notImplemented", "ui/FilterPanel.ts pen"):
+            with self.subTest(location=location), self.assertRaisesRegex(ValueError, "M01.*实现位置"):
+                self.write(SELF, CHECKS.replace("ui/FilterPanel.ts open", location))
+                motion_checks.validate(self.req, state, receipt)
+        self.write(SELF, CHECKS)
+        with self.assertRaisesRegex(ValueError, "M01.*实现位置"):
+            motion_checks.validate(self.req, state, dict(receipt, commit=base))
+        self.assertEqual(state["motion_bank"]["author"]["M01"]["build"], commit)
+        state["stage"] = "fix"
+        self.write(SELF, CHECKS.replace("ui/FilterPanel.ts:2", "Panel.close"))
+        with self.assertRaisesRegex(ValueError, "M02.*实现位置"):
+            motion_checks.validate(self.req, state, receipt)
+        state.pop("path_checks_version")
+        motion_checks.validate(self.req, state, receipt)
+
     def verify(self):
-        commit = self.init_project()
+        self.init_project()
         self.planning()
         self.accept("test-planning", files=plan())
         self.accept("test-case-review")
+        commit = self.commit_panel()
         files = dict(HAPPY["implementation"])
         files[SELF] += CHECKS
         self.accept("implementation", files=files, commit=commit)
@@ -184,10 +231,7 @@ class MotionTest(FlowCase):
         self.accept("ux-review", verdict="fail", files=files, conclusions=conclusions, commit=commit)
         self.assertEqual(self.action()["stage"], "fix")
         self.assertIn("| M01 | 待自查 | TC-01 待验证 | 待走查 |", self.flow.report(RID))
-        self.run_command("git", "-c", "user.name=FlowTest", "-c", "user.email=test@example.invalid",
-                         "-c", "commit.gpgsign=false", "commit", "--allow-empty", "--quiet", "-m",
-                         "test: 模拟动效修复构建\n\n修改点：\n- 生成修复提交号")
-        new = self.run_command("git", "rev-parse", "HEAD")
+        new = self.commit_panel(cancel_previous=True)
         self.reject("fix", "动效自查", commit=new)
         self.accept("fix", files={**HAPPY["fix"], SELF: HAPPY["fix"][SELF] + CHECKS}, commit=new)
 

@@ -179,14 +179,15 @@ def digest(value):
 def remember(state, evidence):
     if not enabled(state):
         return
-    # 只从已正式提交的 QA 轮次继承；不把继承结论再次当作实测来源。
-    signatures = {r["case"]: r.get("capture_signature") for r in evidence["runs"]
-                  if r["build"] == state["build_commit"] and not r.get("superseded")}
+    # 正式验证已核对本轮全部原件。每条通过项指回真实执行，不能把中间构建当成实测来源。
+    runs = {r["files"][-1]["path"]: r for r in evidence["runs"] if not r.get("superseded")}
+    passed = {c["id"]: c["latest"] for c in evidence["cases"]
+              if c["status"] == "passed" and (c["attempts"] or c.get("inherited_from"))}
     state["qa_anchor"] = {"build": state["build_commit"], "revision": state["revision"],
-                          "signatures": signatures,
                           "plan": state["evidence"]["plan"]["sha256"],
-                          "passed": {c["id"]: c["latest"] for c in evidence["cases"]
-                                     if c["attempts"] and c["status"] == "passed"}}
+                          "passed": passed,
+                          "sources": {k: runs[path]["build"] for k, path in passed.items()},
+                          "signatures": {k: runs[path].get("capture_signature") for k, path in passed.items()}}
 
 
 def reuse_cases(state, git, head):
@@ -195,11 +196,28 @@ def reuse_cases(state, git, head):
     if (not anchor or anchor["revision"] != state["revision"]
             or anchor["plan"] != state["evidence"]["plan"]["sha256"]):
         return {}
-    coverage = calculate(state, git, anchor["build"], head)
-    keep = set(coverage["cases"]).intersection(anchor["passed"]) - live_quality.retest_cases(state)
+    base = state["build_commit"]
+    keep = set(calculate(state, git, base, head)["cases"]) & anchor["passed"].keys()
+    keep -= live_quality.retest_cases(state)
+    if base != anchor["build"]:
+        # 工程评审可能连续打回，上一候选已失效的记录不能因为净差异缩小而恢复。
+        prior = inherited(state)
+        keep = {k for k in keep if prior.get(k) == anchor["passed"][k]}
+    # 旧版只有一个实测来源。多轮复验按原提交分组，每组只核对一次祖先关系和累计差异。
+    sources = {k: anchor.get("sources", {}).get(k, anchor["build"]) for k in keep}
+    for source in set(sources.values()) - {base}:
+        safe = set(calculate(state, git, source, head)["cases"])
+        keep -= {k for k in keep if sources[k] == source and k not in safe}
+    cases = sorted(keep)
     return {"build": head, "revision": state["revision"], "source": anchor["build"],
-            "cases": sorted(keep), "plan": anchor["plan"], "signatures": anchor["signatures"],
-            "proofs": {case: anchor["passed"][case] for case in sorted(keep)}}
+            "cases": cases, "plan": anchor["plan"], "sources": {k: sources[k] for k in cases},
+            "signatures": {k: anchor["signatures"].get(k) for k in cases},
+            "proofs": {k: anchor["passed"][k] for k in cases}}
+
+
+def source_build(state, case):
+    reuse = state["reuse"]
+    return reuse.get("sources", {}).get(case, reuse.get("source"))
 
 
 def inherited(state, req=None, *, verify=True):
@@ -210,6 +228,8 @@ def inherited(state, req=None, *, verify=True):
         return {}
     import live_quality
     excluded = live_quality.retest_cases(state) | recorded_cases(state).keys()
+    excluded.update(state.get("quality", {}).get("exceptions", {}))
+    excluded.update(state.get("regression_cases", []))
     if req and verify:
         import capture_pool
         import qa_evidence
@@ -235,6 +255,8 @@ def module_work(state, git, head):
     direct, touched, unknown = affected(modules, paths or [])
     # 有红线时未归属变更也要独立检查。首次范围以技术方案和本次实际变更共同决定。
     high = set(result["risk_modules"])
+    high.update(row["module"] for row in state.get("module_checks", [])
+                if row["module"] in touched and row["revision"] == state["revision"] and row["verdict"] == "fail")
     if base and paths is None and hasattr(git, "changed_files"):
         high.add("@unmapped")
         result.update(level="system", policy="full")
@@ -249,24 +271,54 @@ def module_work(state, git, head):
     return result
 
 
+def _still_valid(modules, name, paths):
+    if paths is None or name == "@unmapped" or any(SYSTEM.search(p) or SENSITIVE.search(p) for p in paths):
+        return False
+    _, touched, unknown = affected(modules, paths)
+    return not unknown and name not in touched and not any(
+        "global" in modules[m].get("risks", []) for m in touched)
+
+
+def _last_check(state, name):
+    return next((r for r in reversed(state.get("module_checks", [])) if r["module"] == name
+                 and r["revision"] == state["revision"]), None)
+
+
 def checkpoint(req, state, data, git, head):
     """工程分片提交后先由隔离评审者核实；未通过的模块不能沿用旧通过记录。"""
     if not enabled(state) or state["stage"] not in AUTHORS or state["status"] != "running":
         raise ValueError("只在 6.0 的开发或修复期间提交模块检查")
-    if not isinstance(data, dict) or data.get("commit") != head or data.get("isolation") != "isolated":
-        raise ValueError("模块独立检查须绑定当前提交并使用隔离会话")
-    work = module_work(state, git, head)
-    if data.get("module") not in work["modules"] + work["checks"]:
+    if (not isinstance(data, dict) or not head or not isinstance(data.get("commit"), str)
+            or not re.fullmatch("[0-9a-f]{40}", data["commit"]) or data.get("isolation") != "isolated"):
+        raise ValueError("模块独立检查须绑定完整提交并使用隔离会话")
+    reviewed, name = data["commit"], data.get("module")
+    if not isinstance(name, str):
+        raise ValueError("请填写评审模块")
+    modules = state.get("impact_map", {}).get("modules", {})
+    work = module_work(state, git, reviewed)
+    if reviewed != head and (not work["changed"] or not _still_valid(modules, name, changed(git, reviewed, head))):
+        raise ValueError("评审提交之后存在相关变化或无法确认范围，请按最新提交重新核对")
+    if name not in work["modules"] + work["checks"]:
         raise ValueError("请按当前变更派发的模块登记检查")
     if data.get("verdict") not in ("pass", "fail") or any(
             not isinstance(data.get(key), str) or not data[key].strip()
             for key in ("executor", "author", "test", "counterexample", "observation")):
         raise ValueError("请记录模块作者、独立检查人、测试、反例、实测结果和判定")
+    if data["verdict"] == "pass" and state.get("path_checks_version") == 1:
+        import engineering_quality
+        if not engineering_quality.checked(data["observation"]):
+            raise ValueError("分片评审通过须写明反例的实测结果")
     eng = state["engineering"]
     data = {**data, "executor": data["executor"].strip(), "author": data["author"].strip()}
     if data["executor"] in [data["author"], *eng["authors"], *eng["designers"],
                             *(row["executor"] for row in eng["reviews"])]:
         raise ValueError("模块评审与设计或实现人员必须隔离")
+    previous = _last_check(state, name)
+    if previous and previous["verdict"] == "fail" and data["verdict"] == "pass":
+        paths = changed(git, previous["commit"], reviewed)
+        _, touched, unknown = affected(modules, paths or [])
+        if not paths or (not unknown if name == "@unmapped" else name not in touched):
+            raise ValueError("反例未解决，请提交相关模块的修复后重新检查")
     state.setdefault("module_checks", []).append({**data, "revision": state["revision"]})
 
 
@@ -274,14 +326,13 @@ def outstanding(state, git, work, author=None):
     missing = []
     modules = state.get("impact_map", {}).get("modules", {})
     for name in work["checks"]:
-        row = next((r for r in reversed(state.get("module_checks", [])) if r["module"] == name
-                    and r["revision"] == state["revision"]), None)
+        row = _last_check(state, name)
         if not row or row["verdict"] != "pass" or row["executor"] == author:
             missing.append(name)
             continue
         if row["commit"] != work["build"]:
             paths = changed(git, row["commit"], work["build"])
-            if paths is None or name == "@unmapped" or affected(modules, paths)[2] or name in affected(modules, paths)[1]:
+            if not _still_valid(modules, name, paths):
                 missing.append(name)
     return missing
 
@@ -315,6 +366,10 @@ def validate(state, git, receipt):
     elif stage in AUTHORS:
         head = receipt["commit"]
         work = prepare_author(state, git, head)
+        if (stage == "implementation" and state.get("path_checks_version") == 1
+                and not state.get("build_commit") and hasattr(git, "changed_files")
+                and not any(not path.startswith(("workspace/", ".volvra/")) for path in work["changed"] or [])):
+            raise ValueError("首版相对需求基线没有实现差异或无法验证提交关系，请核对实现提交")
         if any(r["executor"] == executor for r in state.get("module_checks", [])):
             raise ValueError("分片检查人不能代改实现")
         if missing := outstanding(state, git, work, executor):
@@ -359,7 +414,7 @@ def dispatch(state, action, git, req=None):
         paused = live_quality.paused_cases(state)
         recorded = recorded_cases(state)
         reuse = {k: v for k, v in inherited(state, req).items() if k not in recorded}
-        info["inherit"] = {k: state["reuse"]["source"] for k in reuse}
+        info["inherit"] = {k: source_build(state, k) for k in reuse}
         smoke = set(state.get("impact_map", {}).get("smoke", []))
         queue = {key: [] for key in ("smoke", "risk", "feature", "regression")}
         for c in plan_data["cases"]:
@@ -371,15 +426,17 @@ def dispatch(state, action, git, req=None):
         info["test_batches"] = queue
 
 
-def recorded_cases(state):
+def current_runs(state):
     evidence = state.get("evidence", {})
     prefix = f"r{state['revision']}/build-{state['build_commit']}/"
-    records = {}
     for index, (rel, checksum) in enumerate(evidence.get("runs", {}).items()):
         if rel.startswith(prefix) and index >= evidence.get("replan_after", 0):
             key = rel[len(prefix):].partition("/")[0]
-            records[key] = (rel, checksum)
-    return records
+            yield key, rel, checksum
+
+
+def recorded_cases(state):
+    return {key: (rel, checksum) for key, rel, checksum in current_runs(state)}
 
 
 def recovery(req, state, action):
@@ -387,20 +444,18 @@ def recovery(req, state, action):
     if action["action"] != "run-stage" or action.get("knowledge_alert"):
         return
     steps = list(action.get("progress", {}).get("runtime", {}).get("recovery", []))
-    if steps:
+    if steps and state.get("mode") == "auto":
         action["recovery_steps"] = steps
     if state["stage"] != "verification" or "quality" not in action or "test_batches" not in action["delivery"]:
         return
     import qa_evidence
     quality = action["quality"]
     live = quality.get("live", {})
-    queue = action["delivery"]["test_batches"]
-    todo = {key for cases in queue.values() for key in cases}
-    for key, task in quality.get("tasks", {}).items():
-        if key in ("api", "device", "ui") and isinstance(task.get("scope"), list):
-            task["pending_capture"] = sorted(todo.intersection(task["scope"]))
-    actions = {}
-    for case, (rel, checksum) in recorded_cases(state).items():
+    import capture_pool
+    actions, results, failures = {}, {}, {}
+    for case, rel, checksum in current_runs(state):
+        if case in results and results[case] is None:
+            continue
         try:
             path = qa_evidence.local(req / qa_evidence.ROOT, rel)
             if qa_evidence.digest(path) != checksum:
@@ -408,9 +463,15 @@ def recovery(req, state, action):
             result = json.loads(path.read_text(encoding="utf-8"))
         except (ValueError, OSError):
             actions[case] = {"kind": "restore", "action": "核对原始记录，勿执行产品操作"}
+            results[case] = None
             continue
-        recovery = result.get("recovery")
+        if result["status"] == "failed":
+            failures[case] = result
+        results[case] = failures.get(case, result)
+    for case, result in results.items():
+        recovery = result and result.get("recovery")
         if recovery and case not in live.get("paused_cases", []) and recovery["kind"] != "policy":
             actions[case] = recovery
+    capture_pool.schedule(req, state, action, results)
     if actions:
         quality["recovery_queue"] = actions

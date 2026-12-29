@@ -25,15 +25,19 @@
 
 ## 工程实现和修复
 
-技术方案把编号对应到实现步骤和验证方法。`implementation` 和 `fix` 都在 `engineering/volvra-code-review.md` 原有提交号下核对全表，写出实际文件、符号或行号和检查结果。组件复用要能定位到调用点。只检查了代码或单元测试时，注明检查范围，设备表现留给提测和验收。
+技术方案把编号对应到实现步骤和验证方法。`implementation` 和 `fix` 在 `engineering/volvra-code-review.md` 原有提交号下逐项自查。派发了 `motion.required_ids` 时只需填写指定编号，其他编号按原记录核对。复用组件时写出项目里的实际调用点。只检查了代码或单元测试时，注明检查范围，设备表现留给提测和验收。
 
 ```markdown
 ## 动效自查
 | 编号 | 实现位置 | 判定 | 自查依据 |
 | --- | --- | --- | --- |
 | M01 | FilterPanel.tsx open | 通过 | openThenClose 测试覆盖 240ms 入场、半途关闭和减弱时零位移 |
-| M02 | FilterPanel.tsx close | 通过 | closeThenOpen 测试覆盖 200ms 退场、反向衔接和即时关闭 |
+| M02 | FilterPanel.tsx:42 | 通过 | closeThenOpen 测试覆盖 200ms 退场、反向衔接和即时关闭 |
 ```
+
+收到 `fidelity.path_checks_version=1` 时，“实现位置”从项目根目录写起。可写 `ui/FilterPanel.tsx open`、`ui/FilterPanel.tsx#open`、`ui/FilterPanel.tsx:42` 或 `ui/FilterPanel.tsx#L42`。只写 `Panel.open` 无法定位文件。原有需求未收到该标记时沿用旧格式。
+
+脚本从回执指定的提交读取 UTF-8 源码，检查符号原文或从 1 起算的非空行。目录、链接、未提交的文件和需求材料不能作为实现位置。独立评审仍须核实该处代码确实实现了指定动效。
 
 逐项判定用“通过”“未通过”或“未验证”。有遗漏、未实现或自查缺口时，补齐后再交通过回执。独立评审从设计和代码核实实现，提测自查在目标构建上触发动作。实现有偏差就修复，确需改变已确认设计时先交总控修订。
 

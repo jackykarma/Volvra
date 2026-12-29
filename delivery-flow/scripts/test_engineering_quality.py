@@ -46,8 +46,9 @@ class EngineeringTest(FlowCase):
         self.accept("test-case-review")
 
     def real_build(self, plan=ENGINEERING_PLAN):
-        head = self.init_project()
+        self.init_project()
         self.implement(plan)
+        head = self.commit_implementation()
         self.accept("implementation", commit=head)
         self.accept("engineering-review", commit=head)
         for kind, command in plan["commands"].items():
@@ -131,9 +132,10 @@ class EngineeringTest(FlowCase):
         self.assertFalse(self.flow.state_path(RID).exists())
 
     def test_switch_after_dispatch_blocks_same_commit_without_spending_retry(self):
-        head = self.init_project()
+        self.init_project()
         original = self.run_command("git", "branch", "--show-current")
         self.implement()
+        head = self.commit_implementation()
         for stage in ("implementation", "engineering-review"):
             issued = self.action()
             before = self.state()
@@ -314,8 +316,9 @@ class EngineeringTest(FlowCase):
         self.assertEqual(self.action()["stage"], "engineering-review")
 
     def test_worktree_and_commit_drift(self):
-        head = self.init_project()
+        self.init_project()
         self.implement()
+        head = self.commit_implementation()
         (self.root / "dirty.py").touch()
         self.reject("implementation", "未提交", commit=head)
         (self.root / "dirty.py").unlink()
@@ -332,6 +335,23 @@ class EngineeringTest(FlowCase):
         self.accept("engineering-review")
         for key, reason in (("合入检查", "失败"), ("工程自测", "未执行")):
             body = HAPPY["build-check"][BUILD].replace(key + "：通过", key + "：" + reason)
+            self.reject("build-check", key, files={BUILD: body})
+
+    def test_unchecked_review_cannot_pass(self):
+        self.implement()
+        self.accept("implementation")
+        report = HAPPY["engineering-review"][REVIEW]
+        self.reject("engineering-review", "可读性", files={
+            REVIEW: report.replace("筛选条件直接使用删除时间", "未核查")})
+        self.accept("engineering-review", files={
+            REVIEW: report.replace("筛选条件直接使用删除时间", "核对清理入口，撤权后未执行写入")})
+
+    def test_success_prefix_does_not_override_missing_verification(self):
+        self.implement()
+        self.accept("implementation")
+        self.accept("engineering-review")
+        for key, reason in (("合入检查", "未核查主干"), ("工程自测", "主流程未执行，未保留任何记录")):
+            body = HAPPY["build-check"][BUILD].replace(key + "：通过，", key + "：通过，" + reason + "，")
             self.reject("build-check", key, files={BUILD: body})
 
     def test_failed_command_remains_visible_and_blocks_build(self):
@@ -367,16 +387,14 @@ class EngineeringTest(FlowCase):
 
     def test_run_project_tests_and_compare_tool_measurement_across_gates(self):
         self.init_project()
-        (self.root / "retention.py").write_text("def expired(days):\n    return days >= 30\n", encoding="utf-8")
         (self.root / "test_retention.py").write_text(
             "from unittest import TestCase\nfrom retention import expired\n"
             "class Retention(TestCase):\n    def test_boundary(self):\n"
             "        self.assertTrue(expired(30))\n        self.assertFalse(expired(29))\n", encoding="utf-8")
-        self.run_command("git", "add", "retention.py", "test_retention.py")
+        self.run_command("git", "add", "test_retention.py")
         self.run_command("git", "-c", "user.name=FlowTest", "-c", "user.email=test@example.invalid",
                          "-c", "commit.gpgsign=false", "commit", "--quiet", "-m",
-                         "test: 添加示例功能\n\n修改点：\n- 实现保留期判断和边界测试")
-        head = self.git.clean_head()
+                         "test: 添加示例边界测试\n\n修改点：\n- 覆盖保留期边界")
         commands = {
             "build": [sys.executable, "-m", "py_compile", "retention.py"],
             "static": [sys.executable, "-m", "tabnanny", "retention.py"],
@@ -389,6 +407,7 @@ class EngineeringTest(FlowCase):
         plan = dict(ENGINEERING_PLAN, commands=commands, baseline={"branches": 0}, limits={"branches": 4},
                     measure_from={"branches": "complexity"}, exemptions={"duplication": "检查函数复用", "architecture": "单模块"})
         self.implement(plan)
+        head = self.commit_implementation()
         self.accept("implementation", commit=head, measurements={"branches": 0})
         self.accept("engineering-review", commit=head)
         for kind, command in commands.items():

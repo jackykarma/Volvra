@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 from contextlib import ExitStack, contextmanager
+from types import SimpleNamespace
 
 import android_ui
 from evidence_media import check_media
@@ -46,6 +47,16 @@ def case_lock(req, case):
     return lock(req / "flow" / "leases" / f"{case}.lock")
 
 
+@contextmanager
+def device_lock(serial):
+    import emulator_pool
+    key = hashlib.sha256(serial.encode()).hexdigest()
+    # 与旧版临时锁互斥。另用用户目录防止工作树指定不同的 TMP。
+    with lock(Path(tempfile.gettempdir()) / "volvra-device-locks" / key), \
+            lock(emulator_pool.REGISTRY.parent / "locks" / key):
+        yield
+
+
 def _memory_mib():
     try:
         if sys.platform == "win32":
@@ -77,14 +88,22 @@ def budget(root, config):
 
 def load(path):
     config = json.loads(path.read_text(encoding="utf-8-sig"))
-    if (not isinstance(config, dict) or config.keys() - {"devices", "serials", "workers", "cases"}
+    if (not isinstance(config, dict) or config.keys() - {
+            "devices", "serials", "workers", "cases", "emulator_limit", "parallel_reason"}
             or config.get("devices", "auto") not in ("auto", "physical", "emulator", "none")):
-        raise ValueError("取证配置须限定 devices、serials、workers 和 cases")
+        raise ValueError("取证配置中的设备范围或字段无效")
     if "serials" in config:
         ids = config["serials"]
         if not isinstance(ids, list) or not ids or not all(
                 isinstance(v, str) and android_ui.SERIAL.fullmatch(v) and v != "auto" for v in ids):
             raise ValueError("serials 须为有效的设备白名单")
+    limit = config.get("emulator_limit", 1)
+    reason = config.get("parallel_reason", "")
+    if type(limit) is not int or limit not in (1, 2) or not isinstance(reason, str):
+        raise ValueError("emulator_limit 只能为 1 或 2，parallel_reason 须为文本")
+    if limit == 2 and (not reason.strip() or config.get("devices") in ("physical", "none")
+                       or len({s for s in config.get("serials", []) if re.fullmatch("emulator-[0-9]+", s)}) != 2):
+        raise ValueError("并行使用两台模拟器须明确列出两台设备并填写隔离理由 parallel_reason")
     if "workers" in config and (type(config["workers"]) is not int or not 1 <= config["workers"] <= 32):
         raise ValueError("workers 需为 1 到 32 的整数")
     cases = config.get("cases", {})
@@ -92,8 +111,9 @@ def load(path):
         raise ValueError("cases 应为按用例编号登记的对象")
     for key, item in cases.items():
         if (not re.fullmatch(r"TC-\d+", key) or not isinstance(item, dict)
-                or item.keys() - {"lane", "fixtures", "scripts", "ui_plan", "recording_ms"}
+                or item.keys() - {"lane", "setup", "fixtures", "scripts", "ui_plan", "recording_ms"}
                 or not isinstance(item.get("lane", ""), str)
+                or not isinstance(item.get("setup", ""), str)
                 or any(not isinstance(item.get(k, []), list) for k in ("fixtures", "scripts"))
                 or type(item.get("recording_ms", 0)) is not int or item.get("recording_ms", 0) < 0):
             raise ValueError(f"{key} 取证配置无效")
@@ -116,9 +136,10 @@ def _compile(source, name):
         raise ValueError("测试脚本语法错误，修正后再执行") from exc
 
 
-def preflight(root, item, command=None):
+def preflight(root, item, command=None, *, checked=None):
     """检查用例实际依赖，不运行脚本，不把文件名当作样本标识。"""
     ids = set()
+    checked = set() if checked is None else checked
     for fixture in item.get("fixtures", []):
         if not isinstance(fixture, dict) or fixture.keys() - {"id", "path", "min_ms"}:
             raise ValueError("测试素材须声明 id、path，可指定 min_ms")
@@ -132,13 +153,16 @@ def preflight(root, item, command=None):
             raise ValueError("min_ms 须为非负整数")
         if duration or path.suffix.lower() in (".mp4", ".webm", ".png", ".jpg", ".jpeg"):
             try:
-                check_media(path, min_ms=duration)
+                if (path, duration) not in checked:
+                    check_media(path, min_ms=duration)
+                    checked.add((path, duration))
             except ValueError as exc:
                 raise ValueError(f"测试素材不符合要求，{exc}") from exc
     for name in item.get("scripts", []):
         path = _file(root, name)
-        if path.suffix.lower() == ".py":
+        if path.suffix.lower() == ".py" and path not in checked:
             _compile(path.read_bytes(), path.name)
+            checked.add(path)
     if command and len(command) > 1 and re.fullmatch(
             r"python(?:\d+(?:\.\d+)?)?(?:\.exe)?", Path(command[0]).name, re.I):
         if command[1] == "-c" and len(command) > 2:
@@ -158,19 +182,98 @@ def preflight(root, item, command=None):
 
 def inspect(root, config, cases):
     planned = {c["id"] for c in cases}
-    errors = {}
+    errors, checked = {}, set()
     for key, item in config.get("cases", {}).items():
         try:
             if key not in planned:
                 raise ValueError("未包含在当前测试计划内")
-            preflight(root, item)
+            preflight(root, item, checked=checked)
         except (OSError, ValueError) as exc:
             errors[key] = str(exc)
     return {**budget(root, config), "devices": config.get("devices", "auto"),
+            "emulator_limit": config.get("emulator_limit", 1),
             "unchecked": sorted(planned - config.get("cases", {}).keys()), "issues": errors}
 
 
-def _reserve_device(stack, root, device, config):
+def schedule(req, state, action, results):
+    """同环境先派一条实际用例。共用同一次取证，保留各专项独立核对范围。"""
+    import flow_policy
+    import qa_evidence
+    delivery = action["delivery"]
+    tasks = action["quality"].get("tasks", {})
+    scopes = {}
+    for name in ("device", "ui", "api"):
+        task = tasks.get(name)
+        if task and isinstance(task.get("scope"), list) and not task.get("skip_reason"):
+            scopes[name] = set(task["scope"])
+            task.update(pending_capture=[], shared_capture={})
+    todo = [key for batch in delivery["test_batches"].values() for key in batch]
+    out = {"ready": [], "pilots": [], "waiting": {}, "issues": {}, "owners": {}}
+    delivery["capture"] = out
+    if not todo:
+        return
+    try:
+        path = qa_evidence.local(req, "flow/capture.json")
+        config = load(path) if path.exists() else {}
+    except (ValueError, OSError) as exc:
+        out["issues"]["capture.json"] = str(exc)
+        return
+    root = req.parents[1]
+    out.update(budget(root, config), emulator_limit=config.get("emulator_limit", 1))
+    cases = {c["id"]: c for c in state["evidence"]["plan"]["cases"]}
+    items = config.get("cases", {})
+    groups, proven, blocked, cache, checked = {}, set(), {}, {}, set()
+    for key in [*results, *todo]:
+        if key not in cases:
+            continue
+        rule = flow_policy.restriction(state, key)
+        if rule == "defer" or rule == "physical-only" and config.get("devices") in ("emulator", "none"):
+            if key not in results:
+                out["issues"][key] = "仅登记未验证，遵守延期或真机限制"
+            continue
+        item = items.get(key, {})
+        try:
+            if key not in results:
+                preflight(root, item, checked=checked)
+            group = (rule, item.get("setup", ""), item.get("lane", ""), tuple(sorted(cases[key]["requires"])),
+                     tuple(item.get("scripts", [])), bool(item.get("ui_plan")), item.get("recording_ms", 0))
+            if key in results:
+                result = results[key]
+                if result and result["status"] == "passed":
+                    if result.get("capture_signature") == signature(root, config, key, cache):
+                        proven.add(group)
+                elif not result or result["status"] == "unverified":
+                    blocked[group] = key
+            else:
+                groups.setdefault(group, []).append(key)
+        except (ValueError, OSError, TypeError) as exc:
+            out["issues"][key] = str(exc)
+    ready = set()
+    for group, members in groups.items():
+        if group in proven:
+            ready.update(members)
+        elif group in blocked:
+            out["waiting"][blocked[group]] = members
+        else:
+            pilot, *others = members
+            ready.add(pilot)
+            out["pilots"].append(pilot)
+            if others:
+                out["waiting"][pilot] = others
+    for key in todo:
+        if key not in ready:
+            continue
+        out["ready"].append(key)
+        agents = [name for name in scopes if key in scopes[name]]
+        out["owners"][key] = agents[0] if agents else "qa"
+        if agents:
+            tasks[agents[0]]["pending_capture"].append(key)
+            for other in agents[1:]:
+                tasks[other]["shared_capture"][key] = agents[0]
+
+
+def _reserve_device(stack, root, req, device, config, *, touch=True):
+    import emulator_pool
     kind = config.get("devices", "auto")
     serials = config.get("serials")
     if kind == "none" or device.physical_only and kind == "emulator":
@@ -191,16 +294,48 @@ def _reserve_device(stack, root, device, config):
             if occupied:
                 raise Busy("匹配的测试设备在用，请等待交接后再派发") from exc
             raise
-        # 不在锁文件名中泄露序列号。同一台宿主机的不同工作树也要互斥。
-        key = hashlib.sha256(serial.encode()).hexdigest()
+        if serial in occupied:
+            raise Busy("匹配的测试设备在用")
         try:
-            stack.enter_context(lock(Path(tempfile.gettempdir()) / "volvra-device-locks" / key))
+            with ExitStack() as candidate:
+                candidate.enter_context(device_lock(serial))
+                if selected == "emulator":
+                    for n in range(config.get("emulator_limit", 1)):
+                        try:
+                            candidate.enter_context(device_lock(f"emulator-slot/{n}"))
+                            break
+                        except Busy:
+                            continue
+                    else:
+                        raise Busy("模拟器名额在用")
+                    emulator_pool.check(root, req, serial, touch=touch)
+                stack.enter_context(candidate.pop_all())
             break
         except Busy:
             occupied.add(serial)
     device.serial = serial
     device.adb = [device.path, "-s", serial]
     device.required_kind = selected
+
+
+@contextmanager
+def select(root, req, config, *, package=None, serial="auto", touch=False):
+    target = SimpleNamespace(serial=serial, package=package, physical_only=False, path=None)
+    with ExitStack() as stack:
+        _reserve_device(stack, root, req, target, config, touch=touch)
+        yield target.serial, target.required_kind
+
+
+@contextmanager
+def probe(root, resources, config, device):
+    """未提供配置的只读试采同样不能占用已登记、保留或正在测试的设备。"""
+    if resources:
+        with workers(root, resources.parent.parent, config, "", {"device": device}):
+            yield
+    else:
+        with ExitStack() as stack:
+            _reserve_device(stack, root, None, device, config)
+            yield
 
 
 @contextmanager
@@ -219,14 +354,15 @@ def workers(root, req, config, case, options):
             raise Busy("取证并发已达当前资源上限，请等待空闲名额")
         device = options.get("device")
         if device:
-            _reserve_device(stack, root, device, config)
+            _reserve_device(stack, root, req, device, config)
             options["android"] = device.serial
         elif options.get("android"):
             raise ValueError("自动调度须用 --package 或 --ui-plan 限定应用")
-        lane = item.get("lane", "").strip() or (None if device else "local")
+        lane = item.get("lane", "").strip()
         if lane:
-            key = hashlib.sha256(lane.encode()).hexdigest()
-            stack.enter_context(lock(locks / f"lane-{key}.lock"))
+            stack.enter_context(device_lock("lane/" + lane))
+        if lane == "local" or not lane and not device:
+            stack.enter_context(lock(locks / ("lane-" + hashlib.sha256(b"local").hexdigest() + ".lock")))
         yield
 
 

@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from engineering_evidence import TIMEOUT
+from engineering_evidence import EMPTY_RUN, NON_PASS, TIMEOUT, no_tests_passed
 from engineering_metrics import specific
 from qa_evidence import digest, local
 
@@ -83,13 +83,15 @@ def _check_output(test, output, phase, item):
     output = re.sub(r"\x1b\[[0-9;]*m", "", output)
     target = r"(?<!\w)" + re.escape(test) + r"(?!\w)"
     # 常见测试框架即使没有跳过用例，也会输出 “0 skipped” 或 “ignored: 0”。
-    skip = r"\b(?:skipped|ignored|disabled)\b"
+    skip = rf"\b(?:{NON_PASS}|unexpected success(?:es)?)\b"
     # 只忽略断言消息本身。保留同一行的执行状态和后续框架摘要。
     summary = re.sub(r"\b(?:AssertionError|AssertionFailedError):[^\r\n]*", "", output)
     summary = re.sub(rf"\b0\s+{skip}|{skip}\s*[:=]\s*0\b", "", summary, flags=re.I)
-    if (not re.search(target, output)
-            or re.search(rf"{skip}|Ran 0 tests|no tests ran", summary, re.I)):
-        raise ValueError(f"TDD {test} 日志须包含实际执行的测试标识，不得跳过测试")
+    if (not re.search(target, output) or re.search(rf"{skip}|--- SKIP:", summary, re.I)
+            or EMPTY_RUN.search(summary) or phase != "red" and no_tests_passed(summary.splitlines())):
+        raise ValueError(f"TDD {test} 须实际执行目标测试，不能跳过测试、标记预期失败或接受意外成功")
+    if phase != "red" and re.search(r"^(?:FAILED\b|ERROR:|--- FAIL:)|\.\.\. (?:FAILED|FAIL|ERROR)\b", summary, re.M):
+        raise ValueError(f"TDD {test} 日志仍含失败结果，请核对实际用例和命令退出码")
     if phase == "red":
         failure = item.get("failure")
         detail = _failure_text(test, target, output)
@@ -201,6 +203,8 @@ def capture(workflow, rid, phase, test, command):
         raise ValueError("TDD 执行期间提交发生变化，请重新执行")
     entry = _record(workflow.req_dir(rid), state, phase, test, command, head, output, code, timed_out=timed_out)
     workflow.save_state(rid, state)
+    if phase != "red" and code == 0:
+        _check_output(test, output.decode(errors="replace"), phase, {})
     return entry
 
 

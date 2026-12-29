@@ -333,6 +333,20 @@ class FlowCase(unittest.TestCase):
         self.flow.git = self.git = flow.GitOps(self.root)
         return head
 
+    def commit_implementation(self):
+        (self.root / "retention.py").write_text("def expired(days):\n    return days >= 30\n", encoding="utf-8")
+        self.run_command("git", "add", "--", "retention.py")
+        self.run_command("git", "-c", "user.name=FlowTest", "-c", "user.email=test@example.invalid",
+                         "-c", "commit.gpgsign=false", "commit", "--quiet", "-m",
+                         "test: 在临时项目实现保留期判断\n\n修改点：\n- 在 retention.py 判断是否已满三十天")
+        return self.git.head_commit()
+
+    def review_retention(self, head):
+        self.flow.module_check(RID, {"commit": head, "module": "@unmapped", "executor": "observer",
+                                     "author": "implementation-session", "test": "expiry_boundary",
+                                     "isolation": "isolated", "counterexample": "保留第 29 天的照片",
+                                     "observation": "仅第 30 天的照片被选中", "verdict": "pass"})
+
     def write_profile(self, text):
         path = self.root / flow.KNOWLEDGE_DIR / "profile.md"
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -369,7 +383,12 @@ class FlowCase(unittest.TestCase):
         png = self.req / "image.png"
         png.write_bytes(base64.b64decode(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="))
-        return dict(log=self.req / "output.log", readback=self.req / "query.json", screenshot=[png])
+        screens = [png]
+        if self.flow.state_path(RID).is_file():
+            state = self.state()
+            if state.get("path_checks_version") and state.get("flags", {}).get("page_ids"):
+                screens = test_page_samples.qa_screens(self.req)
+        return dict(log=self.req / "output.log", readback=self.req / "query.json", screenshot=screens)
 
     def write_stage_files(self, stage, action, files, commit):
         files = dict(files)
@@ -622,6 +641,8 @@ class FlowTest(FlowCase):
                 self.assertEqual(skill.parts[-3:], ("skills", action["owner"], "SKILL.md"))
                 if stage == "ux-review":
                     self.assertEqual(action["skills"][0], "volvra-usability-walkthrough")
+                if stage == "implementation":
+                    commit = self.commit_implementation()
                 if stage == "build-check":
                     for kind, command in ENGINEERING_PLAN["commands"].items():
                         self.flow.engineering_check(RID, kind, "local", command)

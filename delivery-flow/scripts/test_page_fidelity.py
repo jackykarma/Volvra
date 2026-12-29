@@ -141,6 +141,102 @@ class FidelityTest(FlowCase):
         rows["P01"]["quote"] = "自行改写工作稿"
         self.reject("test-case-review", "原始条款", page_checks=rows)
 
+    def test_entry_defines_initial_state_and_ordered_actions(self):
+        self.flow.prepare(RID, auto=True)
+        self.assertEqual(self.action()["ui_fidelity"]["path_checks_version"], 1)
+        for field, wrong in (("initial", None), ("steps", []), ("steps", ["点播放"]),
+                             ("steps", [{"action": "点播放", "after": "待定"}])):
+            with self.subTest(field=field, wrong=wrong):
+                data = deepcopy(samples.INTENT)
+                data["pages"]["P01"][field] = wrong
+                self.intent(data)
+                self.assertIn(field, str(self.flow.preflight(RID, True)))
+
+    def test_pausing_later_does_not_prove_initial_pause(self):
+        data = deepcopy(samples.INTENT)
+        page = data["pages"]["P01"]
+        page.update(initial="停在首帧，未播放", steps=[{"action": "点播放", "after": "播放中"},
+                                                    {"action": "点暂停", "after": "停在当前帧"}])
+        self.intent(data)
+        self.plan()
+        state = self.state()
+        action = self.action()
+        self.assertEqual(action["fidelity"]["path_checks_version"], 1)
+        row = samples.checks(self.req, "implementation", C1, action)["P01"]
+        row.update(initial=page["initial"], steps=page["steps"])
+        self.assertTrue(fidelity.check_page(self.req, state, "P01", row, C1)["ok"])
+        for field, wrong in (("initial", "已自动播放"), ("initial", "可暂停"),
+                             ("steps", page["steps"][1:]), ("steps", page["steps"][::-1]),
+                             ("steps", [page["steps"][0], {"action": "点暂停", "after": "仍在播放"}]),
+                             ("after_screen", None), ("after_screen", row["screen"])):
+            with self.subTest(field=field, wrong=wrong), self.assertRaisesRegex(ValueError, field):
+                fidelity.check_page(self.req, state, "P01", {**row, field: wrong}, C1)
+
+    def test_window_images_bound_to_each_state_and_minimum_dimensions(self):
+        self.plan()
+        state = self.state()
+        row = samples.checks(self.req, "implementation", C1, self.action())["P01"]
+        samples.screen(self.req, row["after_screen"], 82)
+        with self.assertRaisesRegex(ValueError, "同一张"):
+            fidelity.check_page(self.req, state, "P01", row, C1)
+        for width, height in ((1, 1), (120, 1), (1, 120)):
+            with self.subTest(width=width, height=height), self.assertRaisesRegex(ValueError, "像素"):
+                samples.screen(self.req, row["after_screen"], 24, width, height)
+                fidelity.check_page(self.req, state, "P01", row, C1)
+        samples.screen(self.req, row["after_screen"], 24)
+        samples.screen(self.req, row["screen"], 82, 1, 1)
+        with self.assertRaisesRegex(ValueError, "像素"):
+            fidelity.check_page(self.req, state, "P01", row, C1)
+
+    def test_legacy_page_accepts_single_original_screen(self):
+        self.flow.prepare(RID, auto=True)
+        state = self.state()
+        state.pop("path_checks_version", None)
+        self.flow.save_state(RID, state)
+        data = deepcopy(samples.INTENT)
+        for k in ("initial", "steps"):
+            data["pages"]["P01"].pop(k, None)
+        self.intent(data)
+        self.plan()
+        action = self.action()
+        self.assertNotIn("path_checks_version", action["fidelity"])
+        row = samples.checks(self.req, "implementation", C1, action)["P01"]
+        for k in ("initial", "steps", "after_screen"):
+            row.pop(k, None)
+        samples.screen(self.req, row["screen"], 82, 1, 1)
+        self.assertTrue(fidelity.check_page(self.req, self.state(), "P01", row, C1)["ok"])
+
+    def test_display_only_page_needs_only_initial_image(self):
+        data = deepcopy(samples.INTENT)
+        data["pages"]["P01"].update(controls=[], steps=[])
+        self.intent(data)
+        self.start(ui=True)
+        state = self.state()
+        spec = dict(samples.SPEC, source=fidelity.DESIGN, controls=[])
+        self.write(fidelity.CONTRACT, json.dumps({"P01": spec}))
+        samples.screen(self.req, spec["reference"], 8)
+        fidelity.validate(self.req, state, {"verdict": "pass", "artifacts": [spec["reference"]]})
+        state["baselines"]["ux"] = {"hashes": {spec["reference"]: flow.qa_evidence.digest(self.req / spec["reference"])}}
+        state["evidence"]["plan"] = {"cases": []}
+        state["stage"] = "implementation"
+        row = samples.checks(self.req, "implementation", C1, self.action())["P01"]
+        row.update(controls=[], steps=[])
+        row.pop("after_screen")
+        result = fidelity.check_page(self.req, state, "P01", row, C1)
+        self.assertNotIn("after_screen_sha256", result)
+
+    def test_fix_must_verify_original_after_screen_before_reuse(self):
+        self.plan()
+        state = self.state()
+        rows = samples.checks(self.req, "implementation", C1, self.action())
+        fidelity.validate(self.req, state, {"verdict": "pass", "commit": C1, "page_checks": rows})
+        state.update(stage="fix", build_commit=C1)
+        receipt = {"verdict": "pass", "commit": C2, "page_checks": {}}
+        fidelity.validate(self.req, state, receipt)
+        samples.screen(self.req, rows["P01"]["after_screen"], 57)
+        with self.assertRaisesRegex(ValueError, "原始核对截图已变化"):
+            fidelity.validate(self.req, state, receipt)
+
     def test_author_cannot_claim_design_or_demo_as_actual(self):
         self.plan()
         rows = samples.checks(self.req, "implementation", C1, self.action())
@@ -180,8 +276,9 @@ class FidelityTest(FlowCase):
         self.assertIn("fix", state["page_reviews"])
 
     def test_full_flow_binds_latest_qa_screen_and_rechecks_release(self):
-        commit = self.init_project()
+        self.init_project()
         self.plan()
+        commit = self.commit_implementation()
         self.accept("implementation", commit=commit)
         self.accept("engineering-review", commit=commit)
         for kind, cmd in ENGINEERING_PLAN["commands"].items():
@@ -191,20 +288,26 @@ class FidelityTest(FlowCase):
         self.flow.record_evidence(RID, "TC-01", build=commit, environment="PC", summary="实测本机图库",
                                   status="passed", **self.sample_evidence())
         rows = samples.checks(self.req, "verification", commit, self.action())
-        rows["P01"]["screen"] = "quality/evidence/old.png"
         evidence = flow.qa_evidence.manifest(self.req, self.state())
-        with self.assertRaisesRegex(ValueError, "最新执行记录"):
-            fidelity.validate(self.req, self.state(), {"verdict": "pass", "page_checks": rows}, evidence)
+        for field in ("screen", "after_screen"):
+            broken = deepcopy(rows)
+            broken["P01"][field] = "quality/evidence/old.png"
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "最新执行记录"):
+                fidelity.validate(self.req, self.state(), {"verdict": "pass", "page_checks": broken}, evidence)
         self.accept("verification", commit=commit, collect=False)
         self.reject("ux-review", "P01", commit=commit, page_checks={})
         self.accept("ux-review", commit=commit)
         self.accept("product-acceptance", commit=commit)
         self.accept("quality-review", commit=commit)
         self.assertIn("| P01 | 4.1.1 | 通过 | 通过 | 通过 | 通过 | 通过 |", self.flow.report(RID))
-        path = self.state()["page_reviews"]["implementation"]["rows"]["P01"]["screen"]
-        samples.screen(self.req, path, 15)
-        self.reject("release-gate", "页面证据变动", commit=commit)
-        samples.screen(self.req, path, 82)
+        page = self.state()["page_reviews"]["implementation"]["rows"]["P01"]
+        for field in ("screen", "after_screen"):
+            path = self.req / page[field]
+            previous = path.read_bytes()
+            samples.screen(self.req, page[field], 15)
+            with self.subTest(field=field):
+                self.reject("release-gate", "页面证据变动", commit=commit)
+            path.write_bytes(previous)
         self.accept("release-gate", commit=commit)
 
     def test_finding_requires_engineering_response_and_independent_retest(self):

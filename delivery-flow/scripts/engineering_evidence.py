@@ -1,6 +1,7 @@
 """在目标提交的独立副本执行工程检查，门禁从原始记录复核每项最近一次结果。"""
 import json
 import os
+import re
 import subprocess
 import tempfile
 from datetime import datetime
@@ -12,6 +13,58 @@ ROOT = "engineering/evidence"
 REQUIRED = ("build", "static", "unit", "regression")
 OPTIONAL = ("complexity", "duplication", "architecture")
 TIMEOUT = 3600
+
+# 只判定日志能明确说明的空跑。自定义框架没有通用摘要时仍由独立评审核对。
+EMPTY_RUN = re.compile(r"\b(?:no (?:matching )?tests? (?:ran|found|collected|executed|files|to run)|"
+                       r"collected 0 (?:items?|tests?)|(?:ran|running|executed) 0 tests?|"
+                       r"0 tests? (?:collected|executed|found|ran)|0 tests?$)\b", re.I | re.M)
+PASSED = re.compile(r"\b(\d+) (?:tests? )?passed\b|\bpassed\s*[:=]\s*(\d+)\b|^# pass (\d+)\b", re.I)
+TOTAL = re.compile(r"\btests? run:\s*(\d+)|\b(\d+) tests? completed\b|\b(\d+) total\b", re.I)
+NON_PASS = r"(?:skipped|ignored|disabled|expected ?failures?|xfail(?:ed)?|xpass(?:ed)?)"
+EXCLUDED = rf"(?:{NON_PASS}|deselected|pending)"
+OMITTED = re.compile(rf"\b(\d+) (?:tests? )?{EXCLUDED}\b|\b{EXCLUDED}\s*[:=]\s*(\d+)\b", re.I)
+
+
+def no_tests_passed(lines):
+    """多套测试共用一条命令时，只要有一套确实通过了用例，就不属于全部空跑。"""
+    empty = False
+    ran = None
+    for raw in lines:
+        line = re.sub(r"\x1b\[[0-9;]*m", "", raw).strip()
+        if match := re.match(r"Ran (\d+) tests?\b", line):
+            ran = int(match[1])
+            empty |= ran == 0
+            continue
+        if line.startswith("--- PASS:"):
+            return False
+        if passed := PASSED.search(line):
+            if int(passed[passed.lastindex]):
+                return False
+            empty = True
+            continue
+        # unittest 分两行给出总数和跳过、预期失败数。其他框架常在同一行汇总。
+        omitted = sum(int(a or b) for a, b in OMITTED.findall(line))
+        if ran is not None and line.startswith("OK"):
+            total, ran = ran, None
+        elif (counts := TOTAL.search(line)) and ("test" in line.lower() or omitted):
+            total = int(counts[counts.lastindex])
+        else:
+            if (omitted or EMPTY_RUN.search(line) or line.startswith("--- SKIP:")
+                    or re.search(r"\.\.\. (?:skipped|expected ?failure)\b|\bno tests passed\b", line, re.I)):
+                empty = True
+            continue
+        if total > omitted:
+            return False
+        empty = True
+    return empty
+
+
+def _empty_suite(path, kind):
+    if kind not in ("unit", "regression"):
+        return False
+    with path.open(encoding="utf-8", errors="replace") as log:
+        next(log, None)  # 参数和环境也可能含有摘要样例，只检查实际输出。
+        return no_tests_passed(log)
 
 
 def validate_commands(commands: dict) -> None:
@@ -116,7 +169,12 @@ def run(root: Path, req: Path, state: dict, kind: str, environment: str, command
         try:
             entry["exit_code"] = _execute(root, commit, env, command, log)
             if entry["exit_code"] == 0:
-                entry["status"] = "passed"
+                if _empty_suite(path, kind):
+                    entry["error"] = f"{kind} 没有实际通过的用例，请核查测试发现、跳过和预期失败记录"
+                else:
+                    entry["status"] = "passed"
+                    if kind in ("unit", "regression"):
+                        entry["output_checked"] = True
         except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
             entry["error"] = str(exc)
             log.write(f"\n[volvra] {exc}\n".encode(errors="replace"))
@@ -175,5 +233,8 @@ def validate(req: Path, state: dict, commit: str) -> dict:
             raise ValueError(f"{kind} 工程检查与本轮提交或计划不一致，请重新执行")
         if entry.get("status") != "passed" or type(entry.get("exit_code")) is not int or entry["exit_code"]:
             raise ValueError(f"{kind} 工程检查未通过，详见 {entry['log']}")
+        # 旧归档只核过退出码。新记录的输出和判定已一起校验摘要，无需每次 QA 取证时重新解析。
+        if not entry.get("output_checked") and _empty_suite(local(req, entry["log"]), kind):
+            raise ValueError(f"{kind} 没有实际通过的用例，详见 {entry['log']}")
         results[kind] = entry
     return results

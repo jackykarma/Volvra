@@ -347,6 +347,7 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
               "source": "command" if command or ui else "import", "device": android}
     errors = []
     files = {}
+    legacy_device = not allocate and android and resources is not None
     resources = resources or {}
     config = resources.get("cases", {}).get(case, {})
     if command or ui:
@@ -356,7 +357,10 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
         timed_out = False
         try:
             options = dict(android=android, record=record, timeout=timeout, ui=ui, device=device)
-            if allocate:
+            if legacy_device and not device:
+                with capture_pool.select(req.parents[1], req, resources, serial=android, touch=True):
+                    code = capture(directory, command, **options)
+            elif allocate or legacy_device:
                 project = req.parents[1]
                 capture_pool.preflight(project, config, command)
                 with capture_pool.workers(project, req, resources, case, options):
@@ -443,6 +447,8 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
             status = "unverified"
     if change_scope.enabled(state) and status == "passed":
         try:
+            if result["source"] == "import":
+                capture_pool.preflight(req.parents[1], config)
             result["capture_signature"] = capture_pool.signature(req.parents[1], resources, case)
         except (OSError, ValueError) as exc:
             status = "unverified"
@@ -459,7 +465,39 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
     return result
 
 
-def manifest(req, state, *, verify=True):
+def _verdict(statuses):
+    latest = statuses[-1] if statuses else "unverified"
+    if "failed" in statuses:
+        return "unstable" if latest == "passed" else "failed"
+    return latest
+
+
+def preview(req, state, result):
+    """大计划在收齐记录时汇总。中间只复核同一用例本轮的结果，不用预览代替验收。"""
+    evidence = state["evidence"]
+    case = result["case"]
+    cases = evidence["plan"]["cases"]
+    if len(cases) >= 16:
+        accounted = change_scope.recorded_cases(state).keys() | change_scope.inherited(state, verify=False).keys()
+        if any(c["id"] not in accounted for c in cases):
+            statuses = []
+            for key, rel, checksum in change_scope.current_runs(state):
+                if case == key:
+                    path = local(req / ROOT, rel)
+                    if digest(path) != checksum:
+                        raise ValueError(f"执行记录缺失或已改变 {rel}")
+                    statuses.append(json.loads(path.read_text(encoding="utf-8"))["status"])
+            if not evidence.get("report_pending"):
+                note = "本批证据待汇总。运行 flow.py evidence-report 核对全部原件并刷新报告。"
+                _publish(req, (json.dumps({"report_pending": True}), '<meta charset="utf-8">' + note, note))
+            evidence["report_pending"] = True
+            return _verdict(statuses), None
+    data = manifest(req, state, verify=False, check_inputs=True)
+    evidence.pop("report_pending", None)
+    return next(c["status"] for c in data["cases"] if c["id"] == case), data
+
+
+def manifest(req, state, *, verify=True, check_inputs=False):
     root = local(req, ROOT)
     cases = check_plan(req, state)
     build, revision = state["build_commit"], state["revision"]
@@ -506,19 +544,25 @@ def manifest(req, state, *, verify=True):
         elif (run["revision"], run["build"]) == (revision, build):
             current[run["case"]].append(run)
     rows = []
-    inherit = change_scope.inherited(state, req, verify=verify)
-    sources = {r["files"][-1]["path"]: r for r in runs if not r.get("superseded")}
+    inherit = change_scope.inherited(state, req, verify=verify or check_inputs)
+    sources, failed = {}, set()
+    for run in runs:
+        key = run["case"]
+        if (key in inherit and not run.get("superseded") and run["revision"] == revision
+                and run["build"] == change_scope.source_build(state, key)):
+            sources[key] = run
+            if run["status"] == "failed":
+                failed.add(key)
     for case in cases:
         attempts = current[case["id"]]
-        status = attempts[-1]["status"] if attempts else "unverified"
-        if any(run["status"] == "failed" for run in attempts):
-            status = "unstable" if status == "passed" else "failed"
+        status = _verdict([run["status"] for run in attempts])
         link = attempts[-1]["files"][-1]["path"] if attempts else None
         row = {**case, "status": status, "attempts": len(attempts), "latest": link}
         if not attempts and case["id"] in inherit:
             path = inherit[case["id"]]
-            prior = sources.get(path)
-            if (not prior or prior["build"] != state["reuse"]["source"] or prior["revision"] != revision
+            prior = sources.get(case["id"])
+            if (not prior or case["id"] in failed or prior["files"][-1]["path"] != path
+                    or prior.get("capture_signature") != state["reuse"]["signatures"].get(case["id"])
                     or prior["definition"] != case or prior["status"] != "passed" or prior.get("missing_files")):
                 raise ValueError(f"{case['id']} 继承证据与原构建不符")
             row.update(status="passed", latest=path, inherited_from=prior["build"])
@@ -557,9 +601,12 @@ def table(data):
 
 
 def export(req, data):
+    _publish(req, (json.dumps(data, ensure_ascii=False, indent=2) + "\n", render(data), table(data)))
+
+
+def _publish(req, outputs):
     root = local(req, ROOT)
     root.mkdir(parents=True, exist_ok=True)
-    outputs = (json.dumps(data, ensure_ascii=False, indent=2) + "\n", render(data), table(data))
     for name, content in zip(OUTPUTS, outputs):
         dest = local(root, name)
         with NamedTemporaryFile("w", encoding="utf-8", dir=root, delete=False) as temp:
@@ -680,10 +727,7 @@ def main(argv=None):
                 parser.error("请指定 --plan 做离线检查，或用 --package 指定试采应用")
             from android_ui import Device
             device = Device(args.root, "auto" if args.android is None else args.android, args.package)
-            if args.resources:
-                with capture_pool.workers(args.root, args.resources.parent.parent, config, "", {"device": device}):
-                    result = probe_capture(device, args.record)
-            else:
+            with capture_pool.probe(args.root, args.resources, config, device):
                 result = probe_capture(device, args.record)
     except (ValueError, OSError) as exc:
         result = {"error": str(exc) if isinstance(exc, ValueError) else "无法读取用例文件或检查设备"}

@@ -1,5 +1,6 @@
 """用临时项目和模拟设备检查并发、恢复与预检，绝不连接真实设备。"""
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 from threading import Barrier
 from unittest.mock import patch, Mock
 
@@ -13,6 +14,9 @@ from test_flow import C1, C2, FlowCase, RID, flow
 class CapturePoolTest(FlowCase):
     def setUp(self):
         super().setUp()
+        self.locks = ExitStack()
+        self.locks.enter_context(patch("emulator_pool.REGISTRY", self.root / "registry.json"))
+        self.locks.enter_context(patch.object(pool.tempfile, "gettempdir", return_value=str(self.root)))
         self.write(qa.PLAN, "".join(
             f"### TC-0{i} 记录\n- 追溯：4.1.1\n- 取证：data\n" for i in range(1, 4)))
         path = self.req / qa.PLAN
@@ -23,6 +27,10 @@ class CapturePoolTest(FlowCase):
         self.resources = self.req / "flow/capture.json"
         self.config = {"cases": {"TC-01": {"lane": "A"}, "TC-02": {"lane": "B"}, "TC-03": {"lane": "A"}}}
         flow.write_json(self.resources, self.config)
+
+    def tearDown(self):
+        self.locks.close()
+        super().tearDown()
 
     def execute(self, case="TC-01", **options):
         return self.flow.record_evidence(RID, case, environment="本地", summary="独立回读", build=C1,

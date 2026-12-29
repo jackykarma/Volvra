@@ -31,6 +31,10 @@ class RedLineTest(FlowCase):
         self.accept("test-planning", files=files)
 
     def build(self, stage="implementation", **kwargs):
+        if stage == "implementation":
+            self.head = self.commit_implementation()
+            if self.rules:
+                self.review_retention(self.head)
         self.accept(stage, **kwargs)
         self.accept("engineering-review")
         for kind, cmd in ENGINEERING_PLAN["commands"].items():
@@ -182,6 +186,8 @@ class RedLineTest(FlowCase):
     def test_scope_reviewer_cannot_become_implementer(self):
         self.plan("R01")
         self.accept("test-case-review")
+        self.head = self.commit_implementation()
+        self.review_retention(self.head)
         self.reject("implementation", "红线范围", executor="test-case-review-session")
 
     def test_in_flight_engineering_flow_keeps_original_contract(self):

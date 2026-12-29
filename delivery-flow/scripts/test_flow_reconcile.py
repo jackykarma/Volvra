@@ -275,6 +275,9 @@ class RedLineRecovery(FlowCase):
         for stage, params in (("tech-design", {"tech_grade": "full", "design_guards": SAFE}),
                               ("tech-review", {}), ("design-challenge", {}), ("test-planning", {"files": files}),
                               ("test-case-review", {}), ("implementation", {}), ("engineering-review", {})):
+            if stage == "implementation":
+                head = self.commit_implementation()
+                self.review_retention(head)
             ok, errors, _ = self.advance(stage, commit=head, **params)
             self.assertTrue(ok, errors)
         for kind, command in ENGINEERING_PLAN["commands"].items():

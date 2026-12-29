@@ -53,20 +53,22 @@ python delivery-flow/scripts/qa_evidence.py --plan "workspace/$rid/quality/test-
 
 ### 6.0 的并行取证和素材检查
 
-总控把设备限制和隔离条件写入当前需求的 `flow/capture.json`。已记录设备约定时，先把原约定映射到 `devices`，不重新询问。它只收窄可用范围，不授予访问权限。用户指定了设备时再填写 `serials` 白名单，文件仅留本机。下面的例子限定使用隔离模拟器，两个用例共用同一份可写测试库。
+总控把设备限制和隔离条件写入当前需求的 `flow/capture.json`。已记录设备约定时，先把原约定映射到 `devices`，不重新询问。它只收窄可用范围，不授予访问权限。用户指定设备或需要登记专用模拟器时填写 `serials` 白名单，文件仅留本机。下面的例子限定使用隔离模拟器，两个用例共用同一份可写测试库。
 
 ```json
 {
   "devices": "emulator",
+  "serials": ["emulator-5554"],
   "workers": 2,
   "cases": {
     "TC-01": {
       "lane": "sample-A",
+      "setup": "empty",
       "scripts": ["tests/check_cleanup.py"],
       "fixtures": [{"id": "clip-A", "path": "tests/samples/clip.mp4", "min_ms": 5000}],
       "recording_ms": 800
     },
-    "TC-02": {"lane": "sample-A", "ui_plan": "tests/open.json"}
+    "TC-02": {"lane": "sample-A", "setup": "upgrade", "ui_plan": "tests/open.json"}
   }
 }
 ```
@@ -86,9 +88,42 @@ python delivery-flow/scripts/qa_evidence.py --package org.example.demo --record 
 - 同一用例、设备或非空 `lane` 内的命令互斥。多个设备共用账号或数据库时，填写相同的 `lane`。本地命令未声明隔离时串行。设备或数据环境占用时仅重排尚未开始的任务。采集期间其他执行者可登记发现。脚本在建立执行目录和合并归档时锁定需求，重新核对构建、轮次、计划及授权，保留并发写入的其他结果。
 - 失败或未验证时查看 `recovery.kind` 和 `action`。先处理脚本、样本、环境或证据缺口，再复核该用例。非零退出码不直接归因为产品缺陷。原件和失败历史须保留，发生过写入的操作不能盲目重复。只在确认操作中断后使用 `evidence-report --recover`，在办用例不会被当成中断。
 
+### 分组试跑和共享原件
+
+`delivery.test_batches` 保留完整待测范围。先看 `delivery.capture.issues`，再按 `ready` 和 `owners` 分配本批操作。脚本按安装或数据初态 `setup`、共享环境 `lane`、取证类型、脚本、是否有 UI 计划、录屏时长和真机限制分组。未填写 `setup` 时按相同初态处理。清洁安装、已授权和旧版升级要分别填写，例如 `empty`、`authorized`、`upgrade`。这些字段供调度使用，不会自动恢复设备。
+
+1. 每组先运行 `pilots` 指定的正式用例。用合成素材核对入口、控件定位、读屏、数据回读、录屏和所需帧时钟。前面的设备试采只检查采集能力，无法替代这次执行。
+2. 重读 `next`。试跑通过后派发同组其他用例。未验证的组列在 `waiting`，先恢复缺失的能力或补齐原件。保留断言失败，排查根因，按实时缺陷流程暂停受影响的路径。其余组继续。试跑结果只代表该用例，每条 P0、红线和失败反例仍须实测。
+3. 同一用例由设备、UI、接口专项中首个适用的执行者采集，其他专项按 `shared_capture` 独立核对这次原件。无匹配专项时由 QA 安排执行者。各专项保留完整验收范围，不为同一用例重复触发写入。
+
+### 专用模拟器和现场保留
+
+工程、QA 和各工作树共用已经授权的隔离设备。同一用户的模拟器取证默认最多占用一台。设备在用就排队，先做不依赖设备的检查。确需同时保留两套互斥状态时，在 `serials` 列出两台模拟器，设置 `emulator_limit` 为 2，用 `parallel_reason` 说明隔离原因。并发预算和用户授权仍生效。增大 `workers` 不会增加模拟器名额。同一用户下相同的显式 `lane` 跨工作树互斥。
+
+`emulator_pool.py list` 只读本机登记表 `~/.volvra/emulators.json`。先核对已有环境、所属需求、用途、最近使用时间和保留原因。登记前确认序列号和 AVD 名称都属于本次专用测试设备。以下示例使用前面的白名单，按实际设备替换名称。团队共用同一需求目录和资源文件。
+
+```powershell
+$pool = "delivery-flow/scripts/emulator_pool.py"
+$target = @("--resources", $resources, "--android", "emulator-5554", "--avd", "GalleryTest")
+python $pool list
+python $pool bind @target --purpose "验证首次授权和旧版升级"
+```
+
+只有测试确实需要恢复初态时，才按需保存 `empty`、`authorized` 或 `upgrade` 快照。每次保存、恢复或交还前，确认安装、迁移、写入和回读已结束，所有原件已归档，且没有待核查的现场，再传 `--idle`。恢复会替换当前模拟器状态。核对测试包版本、权限、数据和前台应用后再继续。以下命令按场景单独使用。
+
+```powershell
+python $pool save @target --snapshot empty --idle
+python $pool restore @target --snapshot empty --idle
+python $pool hold @target --reason "BUG-02 等待核对中断现场"
+python $pool resume @target --reason "已核对并归档 BUG-02 现场"
+python $pool release @target --idle
+```
+
+保留期间禁止采集、切换快照和交还。快照操作结果不明时自动保留，不自动重试。端口换用后须重新核对名称和登记，不能仅凭端口判断归属。交还仅解除占用，登记表保留快照归属。同一需求重新登记同名 AVD 时可复用原快照，其他需求不能通过此命令加载。脚本不会新建、复制或删除 AVD，也不清理快照。未登记的历史环境先核对归属和证据引用，再决定清理范围。项目自行调用的外部脚本也要遵守此约定，设备锁只能约束使用同一调度入口的操作。
+
 ### 自动选机和试采
 
-安装前可运行 `python delivery-flow/scripts/android_ui.py --select`。命令只检查本机 ADB 已连接、已授权且启动完成的设备，优先返回真机，其次返回模拟器。输出的 `serial` 只用于本机指定设备，`kind` 为 `physical` 或 `emulator`。未找到设备时先启动已有的隔离测试模拟器，等系统就绪后再选机。仍无可用设备时先做其他检查，记录受影响的用例。
+安装前运行 `python delivery-flow/scripts/android_ui.py --select --resources $resources`。无资源文件时省略 `--resources`。选机只反映当时的空闲情况，执行时还要重新获取设备。命令只检查本机 ADB 已连接、已授权且启动完成的设备，优先返回真机，其次返回模拟器。输出的 `serial` 只用于本机指定设备，`kind` 为 `physical` 或 `emulator`。未找到设备时先启动已有的隔离测试模拟器，等系统就绪后再选机。仍无可用设备时先做其他检查，记录受影响的用例。
 
 由执行者核实设备属于本次测试范围。已有指定设备、多个候选中只有部分符合要求，或已在某台设备准备样本时，使用 `--android <序列号>` 固定目标。脚本不会替指定设备改选其他设备。测试开始后即使失败、断开或前台应用变化，也不换机重跑。模拟器证据标记为降级，涉及真机专属行为的结论留待补测。
 
@@ -184,6 +219,7 @@ python delivery-flow/scripts/flow.py evidence $rid TC-01 --build $build --enviro
 ## 判定、归档和准出
 
 - 每次执行在 `quality/evidence/r<轮次>/build-<提交>/<用例>/run-<序号>/` 单独归档。每份 `result.json` 记录当时的条款、标题、取证要求、构建、环境、时间、来源、判定和附件摘要。修复后按派发范围在新提交复验。可继承项单列来源，不能算作本版执行。
+- 6.x 调度中，计划达到 16 条时，脚本逐次保存原件并返回 `case_status`，收齐本构建的记录和可继承项再汇总。中途 `report_pending=true` 时，查阅页只提示待汇总，运行下方 `evidence-report` 可立即刷新。正式验收和准出仍从原件重算，逐项核对附件、判定表和报告。
 - 6.0 要求提供录屏的用例至少有一段包含两帧及以上的视频。配置了 `recording_ms` 时，还要能从同段视频的时间戳或样本表核实时长。片段不够时，原件仍保留在记录中，`short_clips` 列明原因。审核者须确认画面覆盖了操作及预期状态，尤其是动作开始、中断和结束的位置。分片 MP4 无法核实时长时，保留原件并补充能核实时长的记录。
 - 非零测试退出码、回读值不符或明确报告失败，都判未通过。取证失败或缺少必要附件时，原本的通过降为未验证，已有失败保留。同一计划和构建下先失败后通过记为不稳定，仍按未通过处理。
 - 命令输出中的 `status` 对应本次执行，`case_status` 对应当前构建的汇总判定。退出码 0 表示该用例通过，1 表示记录已归档但用例未通过或未验证，2 表示命令或流程出错。发生错误先查归档状态，避免重复触发操作。

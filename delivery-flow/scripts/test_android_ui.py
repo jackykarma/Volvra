@@ -280,6 +280,10 @@ class AndroidTest(unittest.TestCase):
 class AndroidEvidenceTest(FlowCase):
     def setUp(self):
         super().setUp()
+        for mock in (patch("emulator_pool.REGISTRY", self.root / "registry.json"),
+                     patch("capture_pool.tempfile.gettempdir", return_value=str(self.root))):
+            mock.start()
+            self.addCleanup(mock.stop)
         self.write_profile(profile_text().replace("Artemis", "Android SDK"))
         self.start_legacy()
         for stage in ("tech-design", "test-planning", "test-case-review", "implementation"):
@@ -291,6 +295,7 @@ class AndroidEvidenceTest(FlowCase):
 
     def record(self, script):
         with patch("project_tools.find_external", return_value="adb"), patch.object(ui.Device, "connect"), \
+                patch.object(ui, "select_device", return_value=(SERIAL, "emulator")), \
                 patch.object(ui.Device, "guard"), patch.object(ui.Device, "tree", return_value=None), \
                 patch.object(ui.Device, "step") as step, patch("evidence_capture._adb", return_value=self.image):
             result = self.flow.record_evidence(RID, "TC-01", build=C1, environment="隔离模拟器", summary="回读",

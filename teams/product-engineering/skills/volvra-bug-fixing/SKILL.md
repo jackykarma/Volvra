@@ -5,7 +5,7 @@ description: 缺陷修复。从最小反例定位根因，在根因处做最小�
 
 # 缺陷修复
 
-界面缺陷先在原入口和数据范围复现，核对原稿及相邻路径。收到 `fidelity` 时按 `docs/design/page-fidelity.md` 在新提交逐页重验，填写 `page_checks` 和适用的 `retest`，不得沿用旧构建窗口。
+界面缺陷先在原入口和数据范围复现，核对原稿及相邻路径。收到 `fidelity` 时按 `docs/design/page-fidelity.md` 在新提交重验指定页面，填写 `page_checks` 和适用的 `retest`。有 `path_checks_version=1` 时分别核对 `initial` 和 `steps`，从同一次复测留存首尾截图。只有派发允许继承的页面可引用旧证据。
 
 收到 `quality.fix_ids` 时，按 `docs/design/quality-gates.md` 为每个编号提交一条 `fixes` 记录。`regression` 填稳定的回归测试标识，`before` 和 `after` 分别给出旧版失败和新版通过的证据。未复现或证据不足时说明阻塞原因，不能把推断修复写成已验证。
 

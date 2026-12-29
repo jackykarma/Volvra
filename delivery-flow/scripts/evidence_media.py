@@ -50,7 +50,9 @@ def _png(data):
                     return False
                 chunk = stream.unconsumed_tail
         elif key == b"IEND":
-            return not size and end + 4 == len(data) and stream.eof and pixels == expected
+            if not size and end + 4 == len(data) and stream.eof and pixels == expected:
+                return w, h
+            return False
         pos = end + 4
     return False
 
@@ -72,7 +74,9 @@ def _jpeg(data):
             frame = w and h and channels and length == 8 + 3 * channels
         if marker == 0xDA:
             channels = data[pos + 3]
-            return bool(frame and channels and length == 6 + 2 * channels and end < len(data) - 2)
+            if frame and channels and length == 6 + 2 * channels and end < len(data) - 2:
+                return w, h
+            return False
         pos = end
     return False
 
@@ -254,7 +258,7 @@ def _webm(data):
     return (len(times), (max(times) - min(times)) * scale // 1_000_000) if times else False
 
 
-def check_media(path: Path, *, min_frames=1, min_ms=0) -> None:
+def check_media(path: Path, *, min_frames=1, min_ms=0, min_image_side=0) -> None:
     """按扩展名检查结构，大文件只映射只读视图。"""
     validators = {".png": _png, ".jpg": _jpeg, ".jpeg": _jpeg, ".mp4": _mp4, ".webm": _webm}
     suffix = path.suffix.lower()
@@ -265,14 +269,19 @@ def check_media(path: Path, *, min_frames=1, min_ms=0) -> None:
             except (IndexError, KeyError, ValueError, struct.error, zlib.error):
                 info = False
             if info:
-                if isinstance(info, tuple):
+                if suffix in (".png", ".jpg", ".jpeg"):
+                    if min_frames > 1 or min_ms:
+                        raise ValueError(f"{path.name} 不是录屏")
+                    if min(info) < min_image_side:
+                        raise ValueError(f"{path.name} 仅有 {info[0]}×{info[1]} 像素，"
+                                         f"页面截图的宽和高均须至少 {min_image_side} 像素")
+                else:
+                    if min_image_side:
+                        raise ValueError(f"{path.name} 须为 PNG 或 JPEG 截图")
                     frames, duration = info
                     if frames < min_frames:
                         raise ValueError(f"{path.name} 仅有 {frames} 帧，至少需要 {min_frames} 帧")
                     if min_ms and (duration is None or duration < min_ms):
                         raise ValueError(f"{path.name} 无法证明时长达到 {min_ms} 毫秒")
-                else:
-                    if min_frames > 1 or min_ms:
-                        raise ValueError(f"{path.name} 不是录屏")
                 return
     raise ValueError(f"{path.name} {suffix[1:].upper()} 文件损坏或不完整")

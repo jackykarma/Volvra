@@ -85,6 +85,16 @@ def _conclusion(data, key, passed, failed, verdict):
         raise ValueError(f"{key}“{value}”与回执 {verdict} 不一致或不属于规定值")
 
 
+def checked(value):
+    """通过依据不能同时声明未检查。失败报告仍可如实写明未执行项。"""
+    # “撤权后未执行写入”可以是正确的观察，只对检查本身的执行状态作判断。
+    return metrics.specific(value) and not re.search(
+        r"(?:未|没有|无法|待)(?:实际|进行|完成|做)?(?:核查|核对|检查|评审|复验|实测|验证|自测|测试)"
+        r"|(?:^|[\s，,。；;：:]|流程|路径|场景|检查|自测|测试|用例|回归|冒烟)"
+        r"(?:尚|仍|暂|都|均)?(?:未|没有|无法|待)(?:实际|完成)?(?:执行|运行)"
+        r"|\bnot (?:checked|reviewed|run|executed|tested|verified)\b", value, re.I)
+
+
 def design(req, state, receipt):
     plan = receipt.get("engineering_plan")
     if not isinstance(plan, dict) or not metrics.specific(plan.get("standard")):
@@ -171,8 +181,10 @@ def independent(req, state, receipt):
     questions = ("复验范围",) if review_cycle.previous_commit(state) else QUESTIONS
     data, text = _report(req, REVIEW, ("评审结论", *questions), receipt["commit"])
     _conclusion(data, "评审结论", "通过", "需修改", receipt["verdict"])
-    if not all(metrics.specific(data[k]) for k in questions):
-        raise ValueError("工程评审须逐项写明判断依据")
+    valid = checked if receipt["verdict"] == "pass" else metrics.specific
+    for key in questions:
+        if not valid(data[key]):
+            raise ValueError(f"工程评审须写明「{key}」的判断依据，未核查不能通过")
     metrics.review(eng, receipt, text)
     eng["reviews"].append({"executor": name, "commit": receipt["commit"], "revision": state["revision"],
                            "verdict": receipt["verdict"], "round": eng["round"]})
@@ -254,7 +266,7 @@ def validate(req, state, receipt, git):
         if receipt["verdict"] == "pass":
             for key in ("合入检查", "工程自测"):
                 match = re.fullmatch(r"通过[，,]\s*(.+)", data[key])
-                if not match or not metrics.specific(match[1]):
+                if not match or not checked(match[1]):
                     raise ValueError(f"提测报告须明确 {key} 通过并附依据")
             check_evidence(req, state)
     elif stage in BUILD_GATES:
