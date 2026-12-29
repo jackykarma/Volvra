@@ -7,6 +7,14 @@ from pathlib import Path
 
 KB_DIR = ".volvra/knowledge"
 COMMIT_PATTERN = re.compile(r"[0-9a-f]{7,40}")
+# 与交付流程约定的固定数据文件。不能按目录或扩展名排除其他代码和测试资源。
+QA_ASSETS = frozenset(f".volvra/testing/{name}" for name in (
+    "index.json", "cases/active.json", "deprecated/cases.json", "history/versions.json",
+    "suites/index.json", "modules/index.json", "scripts/index.json", "fixtures/index.json"))
+
+
+def is_qa_asset(path):
+    return os.path.normcase(os.path.normpath(path)).replace("\\", "/") in QA_ASSETS
 
 
 class KbError(ValueError):

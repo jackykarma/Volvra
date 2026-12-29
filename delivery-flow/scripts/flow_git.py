@@ -2,6 +2,8 @@
 import subprocess
 from pathlib import Path
 
+from case_store import MANAGED
+
 
 class FlowError(Exception):
     """流程命令无法执行时抛出，main 会把它转成失败输出。"""
@@ -33,7 +35,7 @@ class GitOps:
         diff = self._run("diff", "--no-renames", "--name-only", "-z", base, commit, "--")
         if diff.returncode or "\ufffd" in diff.stdout:
             return None
-        return [p for p in diff.stdout.split("\0") if p]
+        return [p for p in diff.stdout.split("\0") if p and p not in MANAGED]
 
     def current_branch(self):
         ref = self._run("symbolic-ref", "--quiet", "HEAD")
@@ -44,7 +46,7 @@ class GitOps:
         return ref.stdout.strip().removeprefix("refs/heads/")
 
     def clean_head(self, branch=None, *, tracked_only=False, validate_branch=None):
-        """工作流只会在 workspace 下写入材料。其他代码、配置和测试必须已提交。"""
+        """只豁免需求材料及用例库固定的声明式清单。实现、脚本和测试数据仍须提交。"""
         refs = ["HEAD^{commit}"]
         if branch:
             refs.append(f"refs/heads/{branch}^{{commit}}")
@@ -58,10 +60,14 @@ class GitOps:
             else:
                 ref = commits.pop()
                 validate_branch(ref.removeprefix("refs/heads/") if ref.startswith("refs/heads/") else None)
-        untracked = "no" if tracked_only else "normal"
-        status = subprocess.run(["git", "status", "--porcelain", "-z", f"--untracked-files={untracked}",
-                                 "--", ".", ":(exclude)workspace"], cwd=self.root, capture_output=True)
-        if head.returncode or len(commits) != len(refs) or status.returncode or status.stdout:
+        untracked = "no" if tracked_only else "all"
+        status = subprocess.run(["git", "status", "--porcelain", "-z", "--no-renames",
+                                 f"--untracked-files={untracked}", "--", ".", ":(exclude)workspace"],
+                                cwd=self.root, capture_output=True)
+        allowed = {p.encode() for p in MANAGED}
+        dirty = any(item[3:] not in allowed or b"U" in item[:2] or item[:2] in (b"AA", b"DD")
+                    for item in status.stdout.split(b"\0") if item)
+        if head.returncode or len(commits) != len(refs) or status.returncode or dirty:
             raise ValueError("无法确定当前提交或工作区在 workspace/ 外有未提交改动")
         if branch and commits[0] != commits[1]:
             raise ValueError(f"HEAD 与 {branch} 指向不同，请运行 git status 核对提交")

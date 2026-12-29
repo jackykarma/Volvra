@@ -63,19 +63,34 @@ python $kb --root $project facts --commit <知识提交> --code-commit <工程�
 
 ## 跨需求复用测试用例
 
-6.0 的新需求通过独立用例评审后，总控将已评审的用例定义和 `impact_map` 存到本地仓库的 `git rev-parse --git-common-dir` 所指目录下的 `volvra/cases-v6/`。同仓库的各工作树共用这份目录。它不会进入工程提交或随克隆同步。每份文件对应一个需求和修订版本，保留规划摘要、用例正文、条款、页面、动效、风险及模块映射。完成验证或准出评估后，脚本同步关联的缺陷编号、等级与状态。
+项目用例库位于目标仓库的 `.volvra/testing/`，由质量团队维护，与 `.volvra/knowledge/` 分开存放。独立评审通过后，总控保存可共享的用例正文、条款、页面、动效、风险、模块映射和来源摘要。验证或准出评估后，再更新关联缺陷的编号、等级与状态。项目方审核并提交这组文件后，其他克隆可通过 Git 获取同一版用例。流程不会自动提交或上传。
 
-有可复用脚本和特定测试环境时，质量规划者在 `test-planning` 回执提供 `case_assets`。脚本路径相对于项目根目录。只记录脱敏的环境条件和已获准跨需求复用的步骤，避免写入凭据、个人数据和受限引文。
+对 `delivery_version=6` 的需求，总控在派发测试规划和验证任务时，自动从 `workspace/` 和 6.0 的兼容缓存增量导入历史用例，跳过当前需求。缓存通常位于 `.git/volvra/cases-v6/`，同仓库各工作树共用。可用 `git rev-parse --git-common-dir` 确认 Git 公共目录。
 
-```json
-{"case_assets":{"TC-001":{"features":["照片收藏"],"scripts":["tests/favorites.py"],"environment":"本地合成图库，初始收藏为空"}}}
+同一需求的同一修订优先采用可核实的工作区记录。规划摘要未变时不重复导入。缺少评审记录、文件摘要不符或来源冲突时，查看 `warnings` 核对原件。
+
+也可从插件目录手动检查。`cases status` 只读现有用例库，`cases sync --dry-run` 预览导入和复核结果，`cases sync` 将变更写入目标项目工作区。
+
+```powershell
+$flow = 'delivery-flow/scripts/flow.py'
+python $flow --root $project cases status
+python $flow --root $project cases sync --dry-run
+python $flow --root $project cases sync
 ```
 
-总控仅向质量团队的测试规划和验证汇总派发 `case_library`。独立评审的盲测阶段不接收该字段。
+有可复用脚本、测试样本或特定环境时，质量规划者在 `test-planning` 回执提供 `case_assets`。脚本和样本路径相对于项目根目录。只记录脱敏的环境条件和获准复用的步骤。受限用例标记 `restricted: true`，不进入共享库。不要写入凭据、个人数据和受限引文。
+
+```json
+{"case_assets":{"TC-001":{"features":["照片收藏"],"scripts":["tests/favorites.py"],"fixtures":["tests/fixtures/gallery.json"],"environment":"本地合成图库，初始收藏为空"}}}
+```
+
+总控仅向质量团队的测试规划和验证汇总派发 `case_library`。独立评审的盲测阶段不接收该字段。提交后文件的可见范围由仓库权限决定。
 
 1. 规划前将预计改动的项目相对路径写到 `context/test-planning.scope.json` 的 `paths`，再读取 `next`。验证时按需求基线与待验提交的实际差异重新选择。
-2. 按 `groups` 中的 `source` 和 `selected` 读取原用例。核对冒烟、直接改动、调用方、共享数据读写方、相关红线和历史缺陷。未映射的用例保留。遇到未知文件、全局组件、敏感路径或无法计算差异时按完整范围复核。
-3. `same_steps` 仅说明操作与断言摘要相同。复用前核对本轮条款、数据、入口和预期，审查脚本后再执行。实际改动超出计划时先补规划和评审。历史用例和历史通过结论不能直接充当本次证据。用例库损坏时按本轮材料完整规划，查清原因再重建目录。
+2. 查看 `groups` 中的 `selected`，按 `asset_ids` 到 `.volvra/testing/cases/active.json` 查当前定义。核对冒烟、直接改动、调用方、共享数据读写方、相关红线和历史缺陷。保留未映射的用例。遇到未知文件、全局组件、敏感路径或无法计算差异时按完整范围复核。
+3. `same_steps` 仅说明操作与断言摘要相同。复用前核对本轮条款、数据、入口和预期，审查脚本后再执行。实际改动超出计划时先补规划和评审。跨需求不能沿用历史通过结论或原始证据。
+
+用例库缺文件或摘要不符时，先按本轮材料完整规划。核实本地改动后，从同一可信 Git 版本恢复整组文件，再预览同步。用例编号、版本、合并和退役规则见[项目测试资产](test-assets.md)。
 
 ## 回流和复核
 

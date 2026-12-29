@@ -297,6 +297,33 @@ class KnowledgeTest(unittest.TestCase):
         manifest = self.kb.pack("REQ-1", "verification", pinned, ["quality"], True, 60000)
         self.assertEqual([item["id"] for item in manifest["delivered"]], ["KB-quality-0001"])
 
+    def test_managed_test_sources_are_private_even_in_unchecked_snapshots(self):
+        asset = ".volvra/testing/cases/active.json"
+        other = ".volvra/testing/cases/other.json"
+        for path in (asset, other):
+            self.write_repo(path, "{}")
+        version = self.commit("test: 增加项目测试数据\n\n修改点：\n- 添加用例库文件和普通 JSON")
+        self.add_entry("KB-code-0001", "code", [f"{other}#L1@{version}"])
+        self.add_entry("KB-quality-0001", "quality", [f"{asset}#L1@{version}"], restricted="quality")
+        self.assertEqual(self.kb.check(), [])
+        index = (self.kb.kb / "index.json").read_text(encoding="utf-8")
+        self.assertNotIn(asset, index)
+        self.assertIn(other, index)
+        self.add_entry("KB-code-0002", "code", [f"{asset}#L1@{version}"], body="受限用例的预期结果")
+        self.write_kb("sources.md", SOURCES.replace("Figma 设计系统", asset))
+        self.add_entry("KB-ui-0001", "ui", ["SRC-figma-ds#L1@v1"], body="受限样本")
+        errors = self.kb.check()
+        self.assert_error(errors, "restricted: quality")
+        self.assert_error(errors, "SRC-figma-ds 指向测试资产")
+        pinned = self.commit("test: 模拟旧知识版本\n\n修改点：\n- 保留未标注质量权限的直接和登记引用")
+        public = self.kb.pack("REQ-1", "implementation", pinned, ["quality", "code", "ui"], False, 60000,
+                              current_facts=True)
+        self.assertEqual([row["id"] for row in public["delivered"]], ["KB-code-0001"])
+        self.assertFalse(public["current_facts"]["changed"])
+        self.assertNotIn("受限", (self.root / "workspace/REQ-1/context/implementation.md").read_text(encoding="utf-8"))
+        qa = self.kb.pack("REQ-1", "verification", pinned, ["quality"], True, 60000)
+        self.assertEqual([row["id"] for row in qa["delivered"]], ["KB-quality-0001"])
+
     def test_pack_lists_omitted_entries_instead_of_truncating(self):
         long_body = "## 结论\n" + "很长的说明。" * 200 + "\n"
         self.add_entry("KB-code-0001", "code", [f"app/Trash.kt#L1@{self.c1}"], body=long_body)

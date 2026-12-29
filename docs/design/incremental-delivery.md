@@ -25,7 +25,11 @@ python delivery-flow/scripts/flow.py next $rid
 
 ## 2. 复用历史测试设计
 
-在 `context/test-planning.scope.json` 的 `paths` 中填写预计改动的项目相对文件名，再读 `next`。质量团队从 `case_library.groups` 的 `source` 读取历史用例正文。按选择原因核实冒烟、直接改动、间接调用、红线和既往缺陷，合并相同断言。路径不明或目录损坏时扩大检查。验证阶段根据实际 Git 差异再次推荐。原计划未覆盖的风险要补充回归依据，验收条款或保护决策发生变化时修订后重新规划。
+在 `context/test-planning.scope.json` 的 `paths` 中填写预计改动的项目相对文件名，再读 `next`。派发测试规划和验证任务时，总控自动从历史需求和本机 Git 公共目录的 `volvra/cases-v6/` 兼容缓存增量导入已评审的用例。只有质量团队在这两个阶段收到 `case_library`，独立评审者先自行列出风险。
+
+按 `case_library.groups` 中的 `asset_ids` 到 `.volvra/testing/cases/active.json` 查当前定义。根据 `selected` 列出的原因，逐项核对冒烟、直接改动、间接调用、共享数据、红线和既往缺陷。对 `same_steps` 里的用例，先比对入口、环境和预期，再合并相同断言。遇到 `needs-review` 先核实需求、设计、代码、脚本和样本是否仍适用。
+
+验证阶段按实际 Git 差异重新推荐。路径不明或用例库损坏时，按本轮材料完整复核。原计划未覆盖的风险要补充回归依据，验收条款或保护决策变化时先修订再重新规划。跨需求只复用测试设计，历史执行不能替代本次验收。
 
 测试规划通过回执可以增加以下两个字段。路径、模块和数据关系由质量团队核实。测试优先级按失败后果决定，不能为缩短时间降低级别。
 
@@ -48,7 +52,9 @@ python delivery-flow/scripts/flow.py next $rid
 
 `paths` 只接受精确文件名或以斜杠结尾的目录。`depends_on` 指向被调用方。数据的读写者共用相同 `data` 名称。`risks` 标明模块风险，影响全局时填 `global`。一个页面、动效或用例涉及多个模块时要在各模块列出。缺省映射时完整验证，未映射项不能继承。
 
-用例评审先完成独立风险清单，再接收 `delivery.impact_map` 和 `delivery.impact_sha256`，核对路径归属、反向依赖和冒烟集。接受后将摘要原样写入评审回执的 `impact_sha256`。评审通过的用例存放在本机 Git 公共目录的 `volvra/cases-v6/`，同一仓库的工作树共享。其他克隆不会自动同步。跨需求只复用设计，历史执行不能替代本次验收。
+用例评审先完成独立风险清单，再接收 `delivery.impact_map` 和 `delivery.impact_sha256`，核对路径归属、反向依赖和冒烟集。接受后将摘要原样写入评审回执的 `impact_sha256`。绑定已有项目编号、合并或退役用例时，按 `delivery.asset_review` 独立核对受影响的版本和变更，接受后回填 `asset_sha256`。
+
+评审通过后，可共享的定义写入项目用例库 `.volvra/testing/`。项目方可通过 Git 提交并共享，流程不会自动提交或上传。用 `flow.py cases status` 查看现状，`flow.py cases sync --dry-run` 预览历史导入，`flow.py cases sync` 写入本地变更。指定目标项目和恢复用例库的方法见[项目测试资产](test-assets.md)。
 
 ## 3. 实现期间的独立检查
 

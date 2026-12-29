@@ -201,6 +201,7 @@ PRD 中每条要求验收的条款都要有明确结果，“未验证”也要�
 | `flow.py workspace <需求标识> [--base <本地分支名>] [--worktree]` | 可选。新需求在准备材料前指定本地基准或新建独立工作树 |
 | `flow.py prepare <需求标识> [--auto]` | 产品分析前选择模式。已有完整材料也可直接 start |
 | `flow.py switch-auto <需求标识>` | 明确切换原需求为全自动，保留授权及异常暂停 |
+| `flow.py cases status`、`flow.py cases sync [--dry-run]` | 查看、预览或同步[项目测试资产](test-assets.md)。不自动提交或上传 |
 | `flow.py module-check <需求标识> --file <JSON>` | 登记分片独立检查，见[增量交付](incremental-delivery.md) |
 | `flow.py live-qa <需求标识> --file <JSON>` | 登记专项进展、确认阻塞和领取隔离候选修复，见[质量交接](quality-delivery.md) |
 | `flow.py preflight [需求标识] [--ui] [--auto]` | 只读检查项目和适用的入口材料 |

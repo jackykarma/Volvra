@@ -32,7 +32,7 @@ import kb_search
 import kb_lifecycle
 import kb_delivery
 import kb_facts
-from kb_git import COMMIT_PATTERN, KB_DIR, GitOps, KbError
+from kb_git import COMMIT_PATTERN, KB_DIR, GitOps, KbError, is_qa_asset
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 TEMPLATE_DIR = SCRIPT_DIR.parent / "templates" / "knowledge"
@@ -298,6 +298,8 @@ class Knowledge:
                 for row in table["rows"]:
                     sid = row.get("来源编号", "")
                     if SRC_ID_PATTERN.fullmatch(sid):
+                        if is_qa_asset(row.get("位置", "")):
+                            errors.append(f"sources.md：{sid} 指向测试资产，请在质量受限条目中直接引用")
                         if sid in registered:
                             errors.append(f"sources.md：重复来源编号 {sid}")
                         registered[sid] = row.get("领域", "")
@@ -419,6 +421,8 @@ class Knowledge:
             return errors
         for ref in sources:
             target, anchor, revision = split_source(ref)
+            if is_qa_asset(target) and scalars["restricted"] != "quality":
+                errors.append(f"{rel}：引用测试资产的条目须标明 restricted: quality")
             if source_kind(target) == "registered" and (not anchor or not revision):
                 errors.append(f"{rel}：外部引用需要定位和修订")
             errors.extend(self.check_source(rel, ref, registered))
@@ -487,6 +491,9 @@ class Knowledge:
     @staticmethod
     def index_data(entries, modes):
         keys = (*REQUIRED_KEYS, *kb_lifecycle.EXTRA_KEYS)
+        # 通用索引不登记用例资产。质量上下文从固定知识版本按权限组装。
+        entries = [item for item in entries if not any(is_qa_asset(split_source(ref)[0])
+                                                       for ref in item[1].get("sources", []))]
         reverse = {}
         for _, meta, _ in entries:
             for key in ("sources", "modules", "symbols", "features", "entities", "aliases", "actions", "related_entries"):

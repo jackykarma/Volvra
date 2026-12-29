@@ -45,6 +45,7 @@ import flow_recovery
 import flow_support
 import engineering_quality
 import knowledge_flow
+import case_catalog
 import change_scope
 import live_quality
 import motion_checks
@@ -1520,6 +1521,8 @@ class Flow:
         if stage == "test-case-review" and not errors:
             try:
                 qa_evidence.check_plan(self.req_dir(rid), state)
+                if change_scope.enabled(state):
+                    case_catalog.validate_review(self.root, state, receipt)
                 if receipt["verdict"] == "pass" and flow_policy.unbound(state):
                     raise ValueError("请先按 bind_test_scopes 把用户指定的测试限制关联到已规划的用例")
                 quality_gates.check_review(self.req_dir(rid), state, receipt)
@@ -1541,6 +1544,8 @@ class Flow:
                         clauses = prd_clause_ids(section_text(read_text(req / "prd.md"), "9"))
                         state["evidence"]["plan"] = qa_evidence.plan(req, state, clauses)
                         change_scope.plan(state, receipt)
+                        if change_scope.enabled(state):
+                            case_catalog.plan(self.root, state, receipt)
                         if state.get("quality", {}).get("exceptions"):
                             missing = state["quality"]["exceptions"].keys() - {
                                 case["id"] for case in state["evidence"]["plan"]["cases"]}
@@ -1611,6 +1616,9 @@ class Flow:
                 errors.append(str(exc))
         errors.extend(receipt_protocol.check_results(codes, receipt["verdict"], must_fail, test_statuses,
                                              tracked="quality" in state and stage == "verification"))
+        # 规划回执的资产按本次解析的新计划校验，不能拿空计划或上轮用例号来比对。
+        if not errors and stage == "test-planning":
+            errors.extend(self.check_context(rid, state, cfg, receipt))
         if not errors:
             try:
                 change_scope.validate(state, self.git, receipt)
@@ -1641,7 +1649,8 @@ class Flow:
             path = req / rel
             if not path.is_file() or path.stat().st_size == 0:
                 errors.append(f"缺少或为空：{rel}")
-        errors.extend(self.check_context(rid, state, cfg, receipt))
+        if state["stage"] != "test-planning":
+            errors.extend(self.check_context(rid, state, cfg, receipt))
         if cfg.get("isolation"):
             isolation = receipt.get("isolation")
             if isolation not in ISOLATION_VALUES:
@@ -1957,7 +1966,8 @@ class Flow:
             review_cycle.reset(state)
         state["baselines"].pop("tech", None)
         state.pop("page_reviews", None)
-        for key in ("delta", "impact_map", "delivery_risk", "qa_anchor", "page_bank", "motion_bank", "reuse"):
+        for key in ("delta", "impact_map", "delivery_risk", "qa_anchor", "page_bank", "motion_bank", "reuse",
+                    "regression_cases", "case_change_review", "case_assets"):
             state.pop(key, None)
         if target != "tech":
             state["flags"].pop("motion_ids", None)
@@ -2068,6 +2078,9 @@ def build_parser():
     sub = parser.add_subparsers(dest="command", required=True)
 
     live_quality.register(sub)
+    cases = sub.add_parser("cases", help="检查或同步本项目的测试资产")
+    cases.add_argument("operation", choices=("status", "sync"))
+    cases.add_argument("--dry-run", action="store_true", help="只预览，不写入用例库")
     to_auto = sub.add_parser("switch-auto", help="按用户本次明确指令将原需求切换为全自动")
     to_auto.add_argument("requirement")
     module = sub.add_parser("module-check", help="提交高风险模块的隔离反例检查")
@@ -2204,6 +2217,12 @@ def build_parser():
 
 
 def dispatch(flow, args):
+    if args.command == "cases":
+        try:
+            print_json(case_catalog.status(flow.root, args.operation, args.dry_run))
+        except (TypeError, KeyError, ValueError, AttributeError, subprocess.TimeoutExpired) as exc:
+            raise FlowError(f"无法核对项目用例库，保留现有文件。{exc}") from exc
+        return 0
     rid = args.requirement
     if args.command in ("switch-auto", "live-qa", "module-check"):
         if args.command == "switch-auto":

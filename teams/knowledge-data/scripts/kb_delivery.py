@@ -10,6 +10,7 @@ import kb_graph
 import kb_intake
 import kb_lifecycle as lifecycle
 import kb_search
+from kb_git import is_qa_asset
 
 BASE = ".volvra/knowledge"
 VERSION = Path(__file__).resolve().parents[3] / "VERSION"
@@ -50,6 +51,12 @@ def catalog(kb, commit, include_restricted):
                 or not meta["sources"] or kb.check_confirmation(path, meta)):
             raise ValueError(f"生效条目格式或确认记录不完整，请运行 check：{path}")
         refs = [kb.split_source(ref) for ref in meta["sources"] if ref.startswith("SRC-")]
+        # 固定版本可能早于当前校验规则。手工写入的直接引用和登记位置都须核对。
+        if restriction != "quality" and (
+                any(is_qa_asset(kb.split_source(ref)[0]) for ref in meta["sources"])
+                or any(is_qa_asset(table.get(target, {}).get("location", ""))
+                       for target, _, _ in refs for table in (pinned, current))):
+            continue
         denied = any(not anchor or not revision or target not in pinned or target not in current
                      or any(r[target]["status"] in lifecycle.DENIED for r in (current, pinned))
                      for target, anchor, revision in refs)

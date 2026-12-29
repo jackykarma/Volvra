@@ -68,7 +68,7 @@ def archive(req, state, stage, receipt):
         return
     try:
         case_library.archive(req, state, stage, receipt)
-    except (OSError, subprocess.TimeoutExpired, ValueError, TypeError, KeyError) as exc:
+    except (OSError, subprocess.TimeoutExpired, ValueError, TypeError, KeyError, AttributeError, RecursionError) as exc:
         # 独立于正式质量台账，旧用例不得成为本轮的执行证据。
         state.setdefault("warnings", []).append(f"本次用例未写入项目用例库，请核对归档文件和用例元数据（{type(exc).__name__}）。")
 

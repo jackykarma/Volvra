@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 import shutil
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -349,6 +350,10 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
     resources = resources or {}
     config = resources.get("cases", {}).get(case, {})
     if command or ui:
+        import case_resources
+        scripts = state.get("case_assets", {}).get(case, {}).get("scripts", [])
+        script = case_resources.script_entry(req.parents[1], scripts, command) if scripts else None
+        timed_out = False
         try:
             options = dict(android=android, record=record, timeout=timeout, ui=ui, device=device)
             if allocate:
@@ -369,7 +374,10 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
         except (ValueError, OSError) as exc:
             errors.append(str(exc))
             result["exit_code"] = getattr(exc, "exit_code", None)
+            timed_out = isinstance(exc.__cause__, subprocess.TimeoutExpired) and exc.__cause__.cmd == command
             status = "failed" if result["exit_code"] else "unverified"
+        if script and case_resources.confirmed(req.parents[1], script, directory, result["exit_code"], timed_out):
+            result["script_run"] = script
         if device:
             result["device"] = None if device.serial == "auto" else device.serial
             if device.kind:

@@ -26,5 +26,12 @@ python $kb --root $project graph ensure --commit 52f0b8e --seed src/api.py --see
 ```
 
 - `ready` 表示图谱与当前提交一致。`action` 分别记录首次构建 `build`、复用 `reuse`、增量更新 `update` 或重建 `rebuild`。只有原提交是当前提交的祖先且旧图谱完整时，才从旧提交增量更新。
-- `disabled` 表示本机未授权。`fallback` 表示本次无法使用图谱，原因写在 `reason`。工具缺失、工作区与构建提交不符、更新中断、并发占用或查询失败时，检索仍可继续。检查工作区时只忽略 Git 已忽略的文件、`.volvra/knowledge/` 下的 Markdown 和 `index.json`，以及 `workspace/` 下的 Markdown 和 JSON。
+- `disabled` 表示本机未授权。`fallback` 表示本次无法使用图谱，原因写在 `reason`。工具缺失、工作区与构建提交不符、更新中断、并发占用或查询失败时，检索仍可继续。
 - `related` 给出可能相关的仓库相对路径和符号名。每次最多取 64 个现存文件查直接影响，最多取 8 个符号查调用方。结果只供筛选和复核。遇到符号重名、文件删除、依赖注入、反射或动态路由时，图谱可能漏掉调用方。即使查询结果为空，也要用 `rg`、Git 历史和测试核实影响。
+
+核对工作区时，图谱跳过 Git 已忽略的文件、`.volvra/knowledge/` 下的 Markdown 和 `index.json`、`workspace/` 下的 Markdown 和 JSON，以及[项目测试资产](../../../docs/design/test-assets.md)的 8 份固定清单。清单路径均相对于 `.volvra/testing/`。
+
+- `index.json`、`cases/active.json`、`deprecated/cases.json`、`history/versions.json`
+- `suites/index.json`、`modules/index.json`、`scripts/index.json`、`fixtures/index.json`
+
+工作区检查逐一匹配这 8 个路径。同目录下的脚本、样本及其他 JSON 仍要检查。重命名时分别核对新旧路径。查询时不使用这些清单作为源码入口，也不在 `related` 中返回清单及其符号。

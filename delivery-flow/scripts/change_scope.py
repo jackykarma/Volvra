@@ -144,6 +144,7 @@ def calculate(state, git, base, head):
     safe_motion = excluded("motion", motion)
     safe_cases = excluded("cases", {c["id"] for c in cases})
     safe_cases.difference_update(mapping.get("smoke", []))
+    safe_cases.difference_update(state.get("regression_cases", []))
     qa = state.get("quality", {})
     safe_pages.difference_update(f["page"] for f in qa.get("page_findings", {}).values()
                                  if not f.get("verified_build"))
@@ -338,6 +339,8 @@ def dispatch(state, action, git, req=None):
         info["mapping_field"] = "impact_map"
     if stage == "test-case-review" and state.get("impact_map"):
         info.update(impact_sha256=digest(state["impact_map"]), impact_map=state["impact_map"])
+    if stage == "test-case-review" and state.get("case_change_review"):
+        info["asset_review"] = state["case_change_review"]
     if stage in AUTHORS and plan_data:
         head = git.head_commit()
         if head and head != (state.get("build_commit") or state.get("delivery_base")):

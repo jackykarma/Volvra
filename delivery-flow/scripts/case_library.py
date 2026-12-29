@@ -4,9 +4,10 @@ import json
 import re
 import subprocess
 import tempfile
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 import change_scope
+import case_resources
 
 
 def _directory(root):
@@ -49,18 +50,20 @@ def metadata(data, plan):
         raise ValueError("case_assets 应按用例编号提供信息")
     extras = {}
     for name, item in data.items():
-        if not isinstance(item, dict) or set(item) - {"features", "scripts", "environment"}:
-            raise ValueError("用例资产仅收录功能、测试脚本路径和环境说明")
-        for key in ("features", "scripts"):
-            if not isinstance(item.get(key, []), list) or not all(
-                    isinstance(v, str) and v.strip() for v in item.get(key, [])):
-                raise ValueError("功能和脚本须为字符串列表")
+        if not isinstance(item, dict) or set(item) - {"features", "scripts", "environment", "fixtures",
+                                                     "asset_id", "restricted"}:
+            raise ValueError("用例资产包含未知字段")
+        case_resources.validate(item)
+        if type(item.get("restricted", False)) is not bool:
+            raise ValueError("restricted 必须是布尔值")
+        if "asset_id" in item and (not isinstance(item["asset_id"], str)
+                                   or not re.fullmatch(r"QA-[0-9a-f]{20}", item["asset_id"])):
+            raise ValueError("asset_id 必须是项目用例的永久编号")
+        features = item.get("features", [])
+        if not isinstance(features, list) or not all(isinstance(v, str) and v.strip() for v in features):
+            raise ValueError("功能须为非空字符串列表")
         if not isinstance(item.get("environment", ""), str):
             raise ValueError("用例环境须为文字说明")
-        for script in item.get("scripts", []):
-            if (not PurePosixPath(script).parts or script.startswith("/") or ".." in PurePosixPath(script).parts
-                    or any(c in script for c in "\\:*?") or script != str(PurePosixPath(script))):
-                raise ValueError("用例脚本仅允许项目相对路径")
         extras[name] = item
     if extras.keys() - {c["id"] for c in plan.get("cases", [])}:
         raise ValueError("用例资产包含规划外的编号")
@@ -81,9 +84,15 @@ def archive(req, state, stage, receipt):
     directory = _directory(req.parents[1])
     if not directory:
         return
-    plan = state.get("evidence", {}).get("plan")
-    if not plan:
+    if not state.get("evidence", {}).get("plan"):
         return
+    doc = snapshot(req, state, stage)
+    import case_catalog
+    case_catalog.update(req, state, doc, directory)
+
+
+def snapshot(req, state, stage):
+    plan = state["evidence"]["plan"]
     path = req / "quality/test-cases.md"
     if path.resolve() != path or not path.is_file() or path.stat().st_nlink != 1:
         raise ValueError("用例路径无法核实")
@@ -93,36 +102,39 @@ def archive(req, state, stage, receipt):
     sections = re.split(r"^###\s+(?=TC-)", text.decode("utf-8-sig"), flags=re.M)[1:]
     bodies = {part.split()[0]: "### " + re.split(r"^#{1,3}\s", part, maxsplit=1, flags=re.M)[0].strip()
               for part in sections}
+    if len(sections) != len(bodies) or len(bodies) != len(plan["cases"]):
+        raise ValueError("用例编号重复或与规划数量不一致")
     bugs = state.get("quality", {}).get("defects", {})
     cases = {}
     for case in plan["cases"]:
         key = case["id"]
         related = {name: {"severity": b["severity"], "status": b["status"]}
                    for name, b in bugs.items() if key in b.get("cases", [])}
-        cases[key] = {**case, "body": bodies[key], "features": [case["title"]], "defects": related,
+        for name, info in related.items():
+            if bugs[name].get("history"):
+                info["sequence"] = len(bugs[name]["history"])
+            if info["status"] == "closed":
+                guard = next((event["regression"] for event in reversed(bugs[name].get("history", []))
+                              if event.get("regression")), None)
+                if guard:
+                    import case_lifecycle
+                    if case_lifecycle.shareable(guard):
+                        info["regression"] = guard
+        if key not in bodies:
+            raise ValueError("用例正文与编号不一致")
+        definition = {k: case[k] for k in ("id", "title", "clauses", "tags", "priority", "red_lines",
+                                            "requires", "decisions", "page_id", "motion_ids") if k in case}
+        cases[key] = {**definition, "body": bodies[key], "features": [case["title"]], "defects": related,
                       "scripts": [], "environment": "", **state.get("case_assets", {}).get(key, {}),
                       "signature": plan.get("signatures", {}).get(key)}
     rid = state["requirement_id"]
     revision = state["revision"]
     if not re.fullmatch(r"[a-zA-Z0-9-]+", rid) or type(revision) is not int:
         raise ValueError("用例来源无效")
-    name = f"{rid}-r{revision}.json"
     snapshot = {"schema": 1, "requirement_id": rid, "revision": revision, "stage": stage,
                 "plan_sha256": plan["sha256"], "base": state.get("delivery_base"), "build": state.get("build_commit"),
                 "impact_map": state.get("impact_map", {}), "cases": cases}
-    _write(directory / name, snapshot)
-
-
-def _sources(directory, rid):
-    for path in sorted(directory.glob("*.json")):
-        data = _read(path)
-        if not isinstance(data, dict) or data.get("schema") != 1:
-            raise ValueError("无法辨认用例库版本")
-        checksum = data.pop("digest", None)
-        if checksum != _hash(data):
-            raise ValueError("用例库摘要不符")
-        if data["requirement_id"] != rid:
-            yield path, data
+    return snapshot
 
 
 def _change_paths(req, state, git, stage):
@@ -136,50 +148,8 @@ def _change_paths(req, state, git, stage):
 
 
 def recommend(req, state, git, stage):
+    import case_catalog
     directory = _directory(req.parents[1])
-    docs = list(_sources(directory, state["requirement_id"])) if directory else []
-    if not docs:
+    if not directory:
         return {"mode": "empty", "groups": []}
-    paths = _change_paths(req, state, git, stage)
-    # 按历史映射的并集核对重名模块、调用方和共享数据。
-    modules = {}
-    for mapping in [*(doc["impact_map"] for _, doc in docs), state.get("impact_map", {})]:
-        for key, module in mapping.get("modules", {}).items():
-            merged = modules.setdefault(key, {})
-            for field in ("paths", "depends_on", "data", "risks"):
-                merged.setdefault(field, set()).update(module.get(field, []))
-    direct, touched, unknown = change_scope.affected(modules, paths)
-    full = (not paths or unknown or any(change_scope.SYSTEM.search(p) or change_scope.SENSITIVE.search(p)
-                                        for p in paths) or any("global" in modules[k]["risks"] for k in touched))
-    groups = []
-    plan = state.get("evidence", {}).get("plan", {})
-    signatures = set(plan.get("signatures", {}).values())
-    for source, doc in docs:
-        mapping = doc["impact_map"]
-        selected, matches = {}, []
-        for case, row in doc["cases"].items():
-            owners = {k for k, v in mapping.get("modules", {}).items() if case in v.get("cases", [])}
-            reasons = []
-            if full:
-                reasons.append("full")
-            if case in mapping.get("smoke", []):
-                reasons.append("smoke")
-            if not owners:
-                reasons.append("unmapped")
-            if owners & touched:
-                reasons.append("direct" if owners & direct else "indirect")
-                if row.get("red_lines"):
-                    reasons.append("red-line")
-                if row["defects"]:
-                    reasons.append("history")
-            if reasons:
-                selected[case] = reasons
-                if row["signature"] and row["signature"] in signatures:
-                    matches.append(case)
-        if selected:
-            groups.append({"source": str(source), "requirement_id": doc["requirement_id"],
-                           "revision": doc["revision"], "selected": selected, "same_steps": matches})
-    return {"mode": "full" if full else "targeted", "basis": "diff" if stage == "verification" else "planned",
-            "groups": groups, "unknown": unknown,
-            "instruction": "按来源读取候选步骤和关联风险，核对本轮条款、测试范围与数据。脚本先审查再复用。"
-                           "同样的步骤也要核实验收标准，新增遗漏按流程补充规划，任何历史结果均不计本轮通过。"}
+    return case_catalog.recommend(req, state, git, stage, directory)

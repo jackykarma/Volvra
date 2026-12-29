@@ -8,6 +8,8 @@ import shutil
 import subprocess
 from pathlib import Path, PureWindowsPath
 
+from kb_git import QA_ASSETS
+
 
 class _Unavailable(Exception):
     """可以直接写入项目清单的降级原因，不包含本机路径或命令输出。"""
@@ -143,17 +145,19 @@ class _Graph:
         tmp.replace(self.approval)
 
     def git(self, *args):
-        return _run([self.git_exe, "-C", str(self.root), *args], self.home, self.env, 20).strip()
+        return _run([self.git_exe, "-C", str(self.root), *args], self.home, self.env, 20).rstrip()
 
     def revision(self, commit):
         head = self.git("rev-parse", "--verify", "HEAD")
         if commit is not None and (not re.fullmatch(r"[0-9a-f]{7,64}", commit)
                                    or self.git("rev-parse", "--verify", commit + "^{commit}") != head):
             raise _Unavailable("工作区与要求的代码提交不符")
-        # 投递产生的元数据不属于源码。仍检查这些目录内的新增或改动代码。
-        if self.git("status", "--porcelain", "-z", "--untracked-files=all", "--ignore-submodules=none",
-                    "--", ".", ":(exclude).volvra/knowledge/*.md", ":(exclude).volvra/knowledge/index.json",
-                    ":(exclude)workspace/*.md", ":(exclude)workspace/*.json"):
+        # 保留 porcelain 的两位状态码。重命名两端分别核对，精确匹配资产路径，避免忽略同名目录内的代码。
+        status = self.git("status", "--porcelain", "-z", "--no-renames", "--untracked-files=all",
+                          "--ignore-submodules=none", "--", ".", ":(exclude).volvra/knowledge/*.md",
+                          ":(exclude).volvra/knowledge/index.json", ":(exclude)workspace/*.md",
+                          ":(exclude)workspace/*.json")
+        if any(line and line[3:] not in QA_ASSETS for line in status.split("\0")):
             raise _Unavailable("工作区有未提交的改动")
         return head
 

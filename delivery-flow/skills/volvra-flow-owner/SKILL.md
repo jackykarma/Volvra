@@ -15,7 +15,8 @@ description: 在主会话启动或继续 Volvra 需求交付。默认半自动�
 
 收到 `delivery_version=6` 时先读 [增量交付](../../../docs/design/incremental-delivery.md)。按 `delivery.level`、实际模块和保护决策安排工作。产品只列本次受影响的页面和下游路径。工程逐片运行测试，第一次可运行就走核心路径。提交每片后重读 `next`，有 `delivery.pending_checks` 时立即派隔离工程评审者提交 `module-check`，作者接着做无关模块。正式交接前复核最新派发。
 
-- 质量规划前在 `context/test-planning.scope.json` 的 `paths` 写入预计改动文件，重读 `next` 并核对 `case_library`。质量团队随规划交 `impact_map` 和 `case_assets`。用例独立评审先交风险清单，再提供依赖表和摘要，评审通过时带回 `impact_sha256`。
+- 质量规划前在 `context/test-planning.scope.json` 的 `paths` 写入预计改动文件，重读 `next`，按[项目测试资产](../../../docs/design/test-assets.md)处理 `case_library`。只把用例库交给质量规划者和验证汇总者。由质量团队按原编号维护已有行为，补齐新场景、失效资产、缺陷反例与移除项，随规划交 `impact_map`、`case_assets` 及适用的 `case_changes`。不让用户逐条维护。
+- 独立用例评审先交风险清单，再提供依赖表、`delivery.asset_review` 和对应的脱敏定义。通过时按派发交回 `impact_sha256`、`asset_sha256`。验证和准出后核对归档告警。交付前运行 `flow.py cases status`，说明变更、待复核和未导入的来源。按项目已确认的本地提交策略处理 `.volvra/testing/`，不可在复验中途改变待测提交，不自动推送。
 - QA 验证先核实用户的设备及采集范围。已有设备约束时先写 `flow/capture.json` 的 `devices` 和可选 `serials`。用 `qa_evidence.py --plan <用例文件> --resources <配置文件>` 预检。按 `delivery.test_batches` 从冒烟和高风险路径开始，指定每条用例的唯一执行者，优先安排不同设备、不同测试库的独立任务。
 - 任务状态变化、发现、确认和领取修复时运行 `flow.py live-qa <需求标识> --file <JSON>`，格式见[质量交接](../../../docs/design/quality-delivery.md)。每次先调度 `quality.live.repairs`，工程以隔离工作树开始修复，QA 原分支继续不受影响的用例。暂停项只归档已有证据或登记未验证，禁止在旧构建继续触发。不得自动合并或发布。
 - `quality.recovery_queue` 和 `recovery_steps` 给出异常类别和建议操作。自动核对脚本、素材、环境和原件，能安全恢复时补齐并只重排受影响的操作。重复失败须换修法或补新证据，已写入的操作先回读，不能盲目重放。仅在缺少授权、实际资源或必须由人决定时请求介入。

@@ -182,6 +182,29 @@ class GraphTests(unittest.TestCase):
         (self.root / "workspace/REQ/test.py").touch()
         self.assertEqual(kb_graph.ensure(self.root)["status"], "fallback")
 
+    def test_only_managed_test_data_is_ignored_and_cannot_seed_code_search(self):
+        self.enable()
+        for name in ("index.json", "cases/active.json", "deprecated/cases.json", "history/versions.json",
+                     "suites/index.json", "modules/index.json", "scripts/index.json", "fixtures/index.json"):
+            path = self.root / ".volvra/testing" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("{}", encoding="utf-8")
+        asset = ".volvra/testing/cases/active.json"
+        self.git("add", "--", asset)
+        self.query_reply = dict(status="ok", results=[dict(file_path=asset, name="PrivateCase")])
+        result = kb_graph.ensure(self.root, seeds=[asset, "API"])
+        self.assertEqual(result["action"], "reuse")
+        self.assertEqual(result["related"], [])
+        self.assertNotIn("impact", self.calls)
+        (self.root / ".volvra/testing/index.json").unlink()
+        for name in ("scripts/check.py", "cases/other.json", "index.json/nested.py"):
+            with self.subTest(path=name):
+                path = self.root / ".volvra/testing" / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+                self.assertEqual(kb_graph.ensure(self.root)["status"], "fallback")
+                path.unlink()
+
     def test_invalid_input_is_not_forwarded_and_malformed_reply_falls_back(self):
         self.enable()
         seeds = ["--version", "../secret", "C:/outside", ".git/config", "workspace/state.json",
