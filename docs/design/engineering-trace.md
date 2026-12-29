@@ -4,6 +4,8 @@
 
 新建且已分流的任务在 `next.engineering.trace` 中收到本轮要求。没有该字段的旧单沿用原回执。半自动和全自动使用相同规则。流程复用技术决定和 [TDD 切片](engineering-quality.md)，不增加审批或独立报告。
 
+另有 `next.engineering.slices` 时，先读[垂直切片与整体验收](slice-plan.md)。下例是条款追溯的基础字段，新协议须补 `slice`、`points` 和适用的 `integrations`。`--plan` 仍只读，编码前运行 `python $flow trace $rid --register $draft` 才会登记。修复计划同时列出待修的 `fixes[].id`、`regression` 和受阻单 `blocked_fixes`。即使只新增文件，仍须复验本版缺陷关联的原条款。
+
 ## 从条款开始
 
 技术方案的每项 `technical_decisions[].spec_refs` 至少引用一个本轮 `entry_clauses` 编号，例如 `prd.md §4.1.1`。还可以引用其他设计章节。轻量方案没有关键选择时仍按[技术决策档案](technical-decisions.md)说明理由。修订决定后，追溯使用该决定的最新一版。

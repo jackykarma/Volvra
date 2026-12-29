@@ -243,7 +243,7 @@ def current_reports(state):
     return paths
 
 
-def validate_batch(expected, changes, blocked):
+def validate_batch(expected, changes, blocked, *, planning=False):
     if not isinstance(changes, list) or not all(
             isinstance(c, dict) and isinstance(c.get("id"), str) for c in changes):
         raise ValueError("fixes 应为带缺陷编号 id 的列表")
@@ -255,6 +255,10 @@ def validate_batch(expected, changes, blocked):
         raise ValueError(f"fixes 至少修复一单，与 blocked_fixes 须逐单对应本轮任务 {expected}，不能遗漏、重复或新增")
     for item in changes:
         key = item["id"]
+        if planning:
+            if not meaningful(item.get("regression")):
+                raise ValueError(f"{key} 须在切片计划中填写 regression 测试标识")
+            continue
         if not all(meaningful(item.get(name)) and item[name].strip() != "无" for name in FIX_FIELDS):
             raise ValueError(f"{key} 缺少根因、修复内容、回归用例或修复前后自测证据 {FIX_FIELDS}")
 

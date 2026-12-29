@@ -9,6 +9,8 @@ import engineering_evidence as evidence
 import engineering_metrics as metrics
 import engineering_tdd as tdd
 import engineering_trace as trace
+import engineering_slices as slices
+import slice_plan
 import review_cycle
 from qa_evidence import local
 from quality_gates import fields
@@ -41,6 +43,10 @@ def dispatch(action, state, cfg):
     eng = state["engineering"]
     info = {"guide": GUIDE, "round": eng["round"]}
     action["engineering"] = info
+    if slice_plan.enabled(state) and stage != "knowledge-capture":
+        info["slices"] = slices.context(state)
+        if stage == "tech-design":
+            action["generated_artifacts"] = [*action.get("generated_artifacts", []), slices.PATH]
     if trace.enabled(state) and stage in ("tech-design", *AUTHORS, "engineering-review"):
         changed = action.get("delivery", {}).get("changed")
         if stage == "engineering-review":
@@ -71,7 +77,7 @@ def dispatch(action, state, cfg):
         # 独立评审先读规格、设计和实际改动，不继承作者结论及 QA 的测试材料。
         action["inputs"] = [p for p in action["inputs"] if not p.startswith("quality/")
                             and (not p.startswith("engineering/") or p in
-                                 (DESIGN, "engineering/volvra-tech-design.md", "engineering/investigation.md"))]
+                                 (DESIGN, "engineering/volvra-tech-design.md", "engineering/investigation.md", slices.PATH))]
     if stage in ("tech-review", "design-challenge", *AUTHORS, *GATES):
         info.update(commands=eng["commands"], exemptions=eng["exemptions"], measure_from=eng["measure_from"])
     if stage == "build-check":
@@ -109,6 +115,8 @@ def checked(value):
 
 
 def design(req, state, receipt):
+    if slice_plan.enabled(state):
+        state["engineering"]["slice_plan"] = slice_plan.build(state, receipt.get("slice_plan"))
     if trace.enabled(state):
         trace.check_design(state, receipt["technical_decisions"])
     plan = receipt.get("engineering_plan")
@@ -163,7 +171,17 @@ def preview_trace(req, state, draft, *, head=None, git=None):
     if type(revision) is not int or revision != state["revision"]:
         raise ValueError("草稿修订号已过期，请按当前派发重新核对")
     planning = head is None
+    if slice_plan.enabled(state):
+        number = state["engineering"]["round"] + 1
+        if (draft.get("stage", state["stage"]) != state["stage"]
+                or type(draft.get("round", number)) is not int or draft.get("round", number) != number):
+            raise ValueError("草稿阶段或轮次与当前派发不符")
     fixes = []
+    if planning and slice_plan.enabled(state) and state["stage"] == "fix":
+        # 计划只需已知的编号和测试名。修复成果与根因在正式交回时才有依据。
+        fixes = draft.get("fixes", [])
+        pending = defect_tracking.pending(state["quality"]["defects"], "open", "reopened")
+        defect_tracking.validate_batch(pending, fixes, draft.get("blocked_fixes", []), planning=True)
     if not planning:
         if draft.get("commit") != head or draft.get("stage", state["stage"]) != state["stage"]:
             raise ValueError("预检须绑定当前阶段和需求分支的完整 HEAD")
@@ -324,6 +342,8 @@ def validate(req, state, receipt, git):
             eng["designers"].append(name)
     if stage == "tech-design" and receipt["verdict"] == "pass":
         design(req, state, receipt)
+    if stage == "tech-review" and receipt["verdict"] == "pass" and slice_plan.enabled(state):
+        slices.review(state, receipt, checked)
     # 评审或构建中发现工作区有变化时，仍可打回原提交。不得在新树上确认旧结果。
     if (stage in (*AUTHORS, *GATES) and receipt["verdict"] == "pass"
             and receipt["commit"] != checked_head(state, git)):

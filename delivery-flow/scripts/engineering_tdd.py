@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 
 import capture_pool
+import slice_plan
 from engineering_evidence import EMPTY_RUN, NON_PASS, TIMEOUT, no_tests_passed
 from engineering_metrics import specific
 from qa_evidence import local
@@ -96,7 +97,7 @@ def _unindexed(req, state, number):
                   if p.suffix.lower() == ".log" and f"{folder}/{p.name}" not in indexed)
 
 
-def _check_index(req, state, number):
+def check_index(req, state, number):
     pending = _unindexed(req, state, number)
     if pending:
         raise ValueError(f"TDD 有执行中或未登记的日志 {pending[0]}，请先核对命令和副作用，"
@@ -149,23 +150,26 @@ def _check_output(test, output, phase, item):
             raise ValueError(f"TDD {test} 需引用红灯日志中的预期断言失败")
 
 
-def _check_slice(item, runs, req, commit):
-    test, kind = item["test"], item.get("kind", "behavior")
+def phases(item):
+    kind = item.get("kind", "behavior")
     if kind == "behavior":
-        phases = ("red", "green", "verify")
-    elif kind == "refactor":
-        phases = ("baseline", "verify")
-    elif kind in EXCEPTIONS and specific(item.get("reason")):
-        phases = ("alternative",)
-    else:
-        raise ValueError("TDD 例外只允许纯视觉、空脚手架或隔离实验，须写明理由并实跑替代验证")
+        return ("red", "green", "verify")
+    if kind in ("refactor", "regression"):
+        return ("baseline", "verify")
+    if kind in EXCEPTIONS and specific(item.get("reason")):
+        return ("alternative",)
+    raise ValueError("TDD 例外只允许纯视觉、空脚手架或隔离实验，须写明理由并实跑替代验证")
+
+
+def _check_slice(item, runs, req, commit):
+    test, steps = item["test"], phases(item)
     # 每步只采信最近一次，重跑上一步就要重跑后续各步。
     latest = {run["phase"]: run for run in runs}
-    if tuple(sorted(latest, key=lambda p: latest[p]["number"])) != phases:
-        raise ValueError(f"TDD {test} 须按顺序执行 {phases}")
-    for phase in phases:
+    if tuple(sorted(latest, key=lambda p: latest[p]["number"])) != steps:
+        raise ValueError(f"TDD {test} 须按顺序执行 {steps}")
+    for phase in steps:
         run = latest[phase]
-        if (run.get("unverified") or run["command"] != latest[phases[0]]["command"]
+        if (run.get("unverified") or run["command"] != latest[steps[0]]["command"]
                 or not _expected_exit(phase, run["exit_code"])
                 or phase in FINAL and run["commit"] != commit):
             raise ValueError(f"TDD {test} 的 {phase} 命令、退出码或最终提交不符")
@@ -174,7 +178,7 @@ def _check_slice(item, runs, req, commit):
 
 def validate(req, state, receipt):
     eng = state["engineering"]
-    _check_index(req, state, eng["round"] + 1)
+    check_index(req, state, eng["round"] + 1)
     items = receipt.get("tdd")
     commit = receipt["commit"]
     if not isinstance(items, list) or not items or not re.fullmatch(r"[0-9a-f]{40}", commit):
@@ -193,6 +197,8 @@ def validate(req, state, receipt):
                 or not specific(item.get("test")) or item["test"] not in groups):
             raise ValueError("TDD 切片缺行为、重复引用或没有本轮测试记录")
         test = item["test"]
+        if item.get("kind") == "regression" and not slice_plan.enabled(state):
+            raise ValueError("regression 仅用于切片计划中的旧行为保护")
         _check_slice(item, groups.pop(test), req, commit)
         if item.get("kind", "behavior") == "behavior":
             behaviors.add(test)
@@ -209,7 +215,7 @@ def validate(req, state, receipt):
 def recheck(req, state):
     eng = state["engineering"]
     if "tdd_version" in eng:
-        _check_index(req, state, eng["round"])
+        check_index(req, state, eng["round"])
     for run in eng.get("tdd_runs", []):
         if run["round"] == eng["round"] or state["stage"] == "release-gate":
             _read(req, run)
@@ -280,6 +286,14 @@ def recover(workflow, rid):
         if pending != [rel]:
             raise ValueError(f"TDD 日志序号不连续或有多个未登记原件，请核对 {pending}")
         entry = _unindexed_entry(req, state, rel)
+        if slice_plan.enabled(state):
+            import engineering_slices
+            engineering_slices.before_capture(state, entry["test"], entry["phase"])
+            if entry["phase"] != "red" and entry["exit_code"] == 0:
+                try:
+                    _check_output(entry["test"], _read(req, entry), entry["phase"], {})
+                except ValueError:
+                    entry["unverified"] = True
         if entry["phase"] in FINAL and entry["commit"] != checked_head(state, workflow.git):
             entry["unverified"] = True
         eng.setdefault("tdd_runs", []).append(entry)
@@ -311,6 +325,7 @@ def _head(workflow, state, phase):
 
 def capture(workflow, rid, phase, test, command):
     from engineering_quality import current_execution, execution
+    import engineering_slices
     import flow_budget
 
     if phase not in PHASES or not specific(test) or not command:
@@ -320,7 +335,8 @@ def capture(workflow, rid, phase, test, command):
         with capture_pool.lock(writer, wait=30):
             state = _ready(workflow, rid)
             flow_budget.guard(state)
-            _check_index(req, state, state["engineering"]["round"] + 1)
+            check_index(req, state, state["engineering"]["round"] + 1)
+            engineering_slices.before_capture(state, test, phase)
             _check_order(state, phase, test, command)
             head = _head(workflow, state, phase)
             commit = head if phase in FINAL else None
@@ -334,9 +350,14 @@ def capture(workflow, rid, phase, test, command):
                 raise ValueError("TDD 执行期间提交发生变化，请核对原件后恢复")
             entry = _record(req, latest, phase, test, command, commit, output, code,
                             timed_out=timed_out, reservation=reservation)
-            workflow.save_state(rid, latest)
-    if phase != "red" and code == 0:
-        _check_output(test, output.decode(errors="replace"), phase, {})
+            try:
+                if phase != "red" and code == 0:
+                    _check_output(test, output.decode(errors="replace"), phase, {})
+            except ValueError:
+                entry["unverified"] = True
+                raise
+            finally:
+                workflow.save_state(rid, latest)
     return entry
 
 

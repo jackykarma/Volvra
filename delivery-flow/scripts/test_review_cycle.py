@@ -138,6 +138,37 @@ class ReviewCycleTest(FlowCase):
         self.assertIn("隔离边界", action["review"]["impact"])
         self.assertEqual(action["parallel_review"]["review"]["mode"], "verify")
 
+    def test_only_changed_slice_plan_reopens_both_reviews_without_a_decision_change(self):
+        self.start()
+        state = self.state()
+        state["entry_clauses"] = ["4.1.1", "4.1.2"]
+        state["engineering"]["slice_version"] = 1
+        self.flow.save_state(RID, state)
+        row = dict(id="S1", goal="清理到期照片", owns=state["entry_clauses"], depends_on=[],
+                   protects=[], shared=[], verify="核对保留期两侧的文件", rollback="恢复清理条件")
+        plan = dict(slices=[row], integrations=[])
+        self.design(slice_plan=plan)
+        self.accept(TECH, slice_review={"S1": "用两张照片验证到期判断，原条件可回退"})
+        self.accept(QA, "fail", files={Q: "DC-01 缺少重启回读"}, blocking_issues=[CHALLENGE])
+
+        # 补显式修订号后，规范化的计划仍相同，仅原退回方复验。
+        self.design(slice_plan=dict(plan, revision=0), repairs={"DC-01": "补充回读说明"})
+        self.assertEqual(self.action()["stage"], QA)
+        self.assertNotIn("parallel_review", self.action())
+        self.accept(QA, "fail", files={Q: "DC-01 回读未核对索引"}, blocking_issues=[CHALLENGE])
+
+        updated = dict(row, verify="重启后同时核对文件和媒体索引")
+        self.design(slice_plan=dict(plan, slices=[updated]), repairs={"DC-01": updated["verify"]})
+        action = self.action()
+        self.assertEqual(action["stage"], TECH)
+        self.assertIn("切片", action["review"]["impact"])
+        self.assertEqual(action["parallel_review"]["stage"], QA)
+        self.assertEqual(action["review"]["repairs"], {})
+        self.reject(TECH, "slice_review", slice_review={})
+        self.accept(TECH, slice_review={"S1": "重启后能分别核对到期和未到期记录"})
+        self.accept(QA, files={Q: "DC-01 重启回读通过"}, resolved={"DC-01": "文件与媒体索引一致"})
+        self.assertEqual(self.action()["stage"], "test-planning")
+
     def test_revision_keeps_evidence_but_starts_a_new_baseline(self):
         self.start()
         self.design()

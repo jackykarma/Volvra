@@ -45,6 +45,8 @@ description: 产品化工程师团队 Owner。负责存量调查、新工程架�
 
 ### 工程阶段的交接
 
+收到 `engineering.slices` 时按[切片计划](../../../../docs/design/slice-plan.md)执行。方案回执交 `slice_plan`，由总控生成 `engineering/slice-plan.json`。实现或修复前，按实际派发核对完整规格、技术决定、全部切片、本轮范围、已完成行为和待复测路径。先预检，再用 `flow.py trace <需求编号> --register <草稿文件>` 登记本轮测试，随后逐片实现。中断恢复时先读 `engineering.slices` 的 `order`、`registered` 和 `progress`，核对已执行的测试再继续。`tested` 只表示当前测试进度。技术方案缺少主责条款或联测、需要改变切片边界时，交总控修订技术方案。未派发此字段的在途任务沿用原协议。
+
 收到 `engineering.trace` 时按 `docs/design/engineering-trace.md` 组织工作。先核对阻塞条款、禁止结果、边界和故障恢复，优先实现一条能暴露最大不确定性的真实路径。用同一份 `tdd` 草稿做开工预检和提交复查。按改动文件逐条复测受影响的旧约定。交接时说明仍依赖真机、外部环境或独立验收的部分。
 
 接到 `routing.performance` 时先按 `volvra-performance-optimization` 复现并测量原版。入口条件受限时记录可证明的等待关系和不能验证的指标，优先交出核心路径可用的调试包，明确其验证范围。首轮评审集中交回可复现的阻塞项。复验从原编号、提交差异和受影响的调用方展开，新发现注明与这次改动的关系，不把无关建议并入本轮。
@@ -116,7 +118,7 @@ description: 产品化工程师团队 Owner。负责存量调查、新工程架�
 
 - 任一单向门决定或适用红线定为完整级。逐项写明防护、验证和执行授权。
 - 跨模块、改共享模块或接口、新增依赖、性能、并发、关键预研、新增埋点、选用止损措施等至少标准级。标准级和完整级由独立工程评审者执行 `volvra-tech-design-review`，质量团队对同版方案执行 `volvra-tech-design-challenge`。两者各用独立上下文。旧流程沿用实际派发的阶段和回执。
-- 轻量仅限可撤回的局部改动，且不改接口、数据，无上述风险。写清范围、影响和验证即可。
+- 轻量仅限可撤回的局部改动，且不改接口、数据，无上述风险。写清范围、影响、切片和验证即可。
 
 接口与数据契约交 `volvra-api-design`。关键假设缺证据时用 `volvra-technical-spike`。按风险调用 `volvra-data-safety-design`、`volvra-privacy-security-design`。用 `volvra-observability-design` 分别判断产品和技术埋点需求，用 `volvra-resilience-design` 选择停用、降级或灾备措施。结论并入同一方案，已有证据直接引用。
 

@@ -278,6 +278,7 @@ class ReusedPageFlowTest(FlowCase):
                 extra = {}
                 if stage == "tech-design":
                     extra["tech_grade"] = "light"
+                    extra["slice_plan"] = self.single_slice("设置页显示使用帮助")
                     files["engineering/investigation.md"] = "设置页独立使用本条文案"
                 elif stage == "test-planning":
                     module = {"paths": ["settings.py"], "cases": ["TC-01"], "pages": ["P01"]}
@@ -288,6 +289,7 @@ class ReusedPageFlowTest(FlowCase):
                     extra["intent_review"] = dict(scope="仅设置页", risks="检查标题截断",
                                                   expected="点击仍进帮助页", sources=action["intent_review"]["sources"])
                 elif stage == "implementation":
+                    self.register_sample("settings.py", "设置页仍显示旧标题")
                     head = self.commit_title("使用帮助")
                 elif stage == "build-check":
                     for kind, command in ENGINEERING_PLAN["commands"].items():

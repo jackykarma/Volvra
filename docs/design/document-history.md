@@ -20,6 +20,7 @@
 | `product-intent.json` | 用户原文、入口、数据、路径及假设影响，随界面需求基线封存 |
 | `experience/page-contracts.json`、`experience/references/` | 新设计的页面契约及对照图随体验基线封存。复用界面则在启动前交页面契约、对照依据及适用的动效清单，随需求基线封存 |
 | `prd-review.md` | 独立评审者逐轮追加问题、复核结果和结论 |
+| `engineering/slice-plan.json` | 总控从通过的技术方案回执生成[切片计划](slice-plan.md)，随技术基线封存。逐轮测试登记与进度保留在流程状态中 |
 | `experience/`、`engineering/`、`quality/` 和 `acceptance.md` | 各团队沿用阶段指定的文件名更新交付物。技术决策、测试原件和回执各按原规则留存 |
 
 ## 查看当前文件和历史

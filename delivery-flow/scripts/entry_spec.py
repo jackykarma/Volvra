@@ -201,7 +201,7 @@ def check(req, git, state, entry, auto, flags, *, validated=None, details=None):
             if task.get("review_scope", {}).get("mode") == "incremental":
                 flags["coverage_base"] = task["review_scope"]["base_sha256"]
             if validated is not None:
-                validated.update(criteria=checked, hashes=hashes)
+                validated.update(criteria=checked, hashes=hashes, dependencies=task.get("dependencies", {}))
         name = path(state)
         text = _read(req, name)
         ids = _clauses(text, profile, covered=requirement_coverage.enabled(route))

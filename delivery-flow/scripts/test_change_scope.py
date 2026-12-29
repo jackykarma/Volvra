@@ -55,6 +55,99 @@ class ScopeTest(FlowCase):
         self.assertEqual(result["cases"], [])
         self.assertEqual(result["pages"], [])
 
+    def test_integration_retested_for_participating_slice_or_missing_scope_only(self):
+        refs = ["4.1.1", "4.1.2", "4.1.3", "4.1.4"]
+        self.s["entry_clauses"] = refs
+        self.s["engineering"].update(slice_version=1, slice_plan={
+            "revision": self.s["revision"],
+            "slices": [dict(id="S1", owns=refs[:2], protects=[]),
+                       dict(id="S2", owns=refs[2:3], protects=[]), dict(id="S3", owns=refs[3:], protects=[])],
+            "integrations": [dict(id="I1", slices=["S1", "S2"], clauses=[refs[0], refs[2]])]})
+        self.cases[-1].update(integration="I1", clauses=[refs[0], refs[2]])
+        self.cases[1]["clauses"] = [refs[1]]
+        self.cases[2]["clauses"] = [refs[3]]
+        # TC-04 只在 editor 登记，但 gallery 验证同一实现片的另一条款。
+        scope.prepare_author(self.s, Diff("src/gallery/List.kt"), C2)
+        self.assertNotIn("TC-04", self.s["delta"]["cases"])
+        why = scope._verification_reasons(self.s, {"TC-04"})
+        self.assertIn("跨片联测", why["case_reasons"]["TC-04"])
+        modules = self.s["impact_map"]["modules"]
+        modules["index"].pop("data")
+        self.assertIn("TC-04", scope.calculate(self.s, Diff("Index.kt"), C1, C2)["cases"])
+        modules["index"].pop("cases")
+        self.assertNotIn("TC-04", scope.calculate(self.s, Diff("Index.kt"), C1, C2)["cases"])
+
+    def _incomplete_video_mapping(self):
+        refs = ["4.1.1", "4.1.2", "4.1.3"]
+        self.s["entry_clauses"] = refs
+        self.s["entry_criteria"] = {ref: {"blocking": False} for ref in refs}
+        self.s["engineering"].update(slice_version=1, slice_plan={
+            "revision": self.s["revision"],
+            "slices": [dict(id=f"S{i}", owns=[ref], protects=[]) for i, ref in enumerate(refs, 1)],
+            "integrations": [dict(id="I1", slices=["S1", "S2"], clauses=refs[:2])]})
+        del self.cases[2:]
+        self.cases[0].update(clauses=refs[2:])
+        self.cases[1].update(integration="I1", clauses=refs[:2])
+        # 漏把联测登记到 open 模块。单靠模块表看不到文件与 S1 的实际关系。
+        scope.plan(self.s, {"impact_map": {"smoke": ["TC-01"], "modules": {
+            "open": {"paths": ["open_video.py", "notes.py"], "cases": ["TC-01"]},
+            "seek": {"paths": ["seek.py"], "cases": ["TC-02"]}}}})
+        self.s["qa_anchor"] = {"revision": self.s["revision"], "build": C1, "plan": "abc",
+                               "passed": {"TC-02": "prior/result.json"}, "signatures": {"TC-02": "abc"}}
+
+    def test_historical_file_binding_overrides_incomplete_module_map_for_reuse(self):
+        self._incomplete_video_mapping()
+        diff = Diff("open_video.py")
+        trend = self.s["engineering"]["trend"]
+        self.assertEqual(scope.reuse_cases(self.s, diff, C2)["cases"], ["TC-02"])
+        run = dict(revision=self.s["revision"], commit=C1,
+                   tdd=[dict(slice="S1", paths=["open_video.py"], clauses=["4.1.1"])])
+        trend.append(dict(run, revision=self.s["revision"] - 1))
+        self.assertEqual(scope.reuse_cases(self.s, diff, C2)["cases"], ["TC-02"])
+        trend.append(run)
+        self.assertEqual(scope.reuse_cases(self.s, Diff("notes.py"), C2)["cases"], ["TC-02"])
+        self.assertEqual(scope.reuse_cases(self.s, diff, C2)["cases"], [])
+        scope.prepare_author(self.s, diff, C2)
+        self.s["build_commit"] = C2
+        self.assertIn("跨片联测", scope._verification_reasons(self.s, {"TC-02"})["case_reasons"]["TC-02"])
+
+    def test_cumulative_integration_scope_uses_original_source_and_explains_retest(self):
+        self._incomplete_video_mapping()
+        older = "1" * 40
+        self.s["engineering"]["trend"].append(dict(revision=self.s["revision"], commit=older,
+            tdd=[dict(slice="S1", paths=["open_video.py"], clauses=["4.1.1"])]))
+        self.s["qa_anchor"]["sources"] = {"TC-02": older}
+
+        class CumulativeDiff:
+            def changed_files(self, base, head):
+                return ["notes.py", "open_video.py"] if base == older else ["notes.py"]
+
+        scope.prepare_author(self.s, CumulativeDiff(), C2)
+        self.s["build_commit"] = C2
+        self.assertIn("TC-02", self.s["delta"]["cases"])
+        self.assertNotIn("TC-02", self.s["reuse"]["cases"])
+        self.assertIn("跨片联测", scope._verification_reasons(self.s, {"TC-02"})["case_reasons"]["TC-02"])
+
+    def test_current_candidate_also_disallows_inheriting_affected_integration(self):
+        self._incomplete_video_mapping()
+        # 本次新增文件无历史关联，正式回执的 TDD 此时还未写入 trend。
+        row = dict(slice="S1", paths=["open_video.py"], clauses=["4.1.1"])
+        for test in (row, dict(row, integrations=["I1"], clauses=["4.1.1", "4.1.2"])):
+            with self.subTest(test=test):
+                candidate = deepcopy(self.s)
+                scope.validate(candidate, Diff("open_video.py"),
+                               dict(verdict="pass", executor="dev", commit=C2, tdd=[test]))
+                self.assertEqual(candidate["reuse"]["cases"], [])
+                self.assertNotIn("TC-02", candidate["delta"]["cases"])
+                candidate.update(stage="verification", build_commit=C2)
+                action = {}
+                scope.dispatch(candidate, action, self.git, self.req)
+                why = action["delivery"]["verification_scope"]["case_reasons"]
+                self.assertIn("跨片联测", why["TC-02"])
+        # 初次预览没有模块表时全量验证，不因缺映射抛出异常。
+        self.s.pop("impact_map")
+        self.assertFalse(scope.calculate(self.s, Diff("open_video.py"), C1, C2)["cases"])
+
     def test_gallery_readers_do_not_propagate_unrelated_writes_or_test_edits(self):
         test = "app/src/androidTest/java/gallery/GalleryChecks.java"
         modules = {

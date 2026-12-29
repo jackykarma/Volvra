@@ -88,6 +88,7 @@ Android UI 验证先复用项目已有的等价自动化用例。缺少合适用
 同构建补测若返回 `mode=reuse`，原审查已核实，保留 `reused_from` 所指的报告与回执。若补测暴露失败、不稳定或新风险，重读 `next`，按最新范围重新独审。用 `delivery.verification_scope.case_reasons` 逐条说明待测原因，整批重测时核对 `full_reasons`。
 
 - 规划时在 `quality/test-cases.md` 中按条款登记用例和取证类型。不同设备和条件要分别判定时分开编号。
+- 先从原始需求独立核对整条用户路径，再按 `engineering/slice-plan.json` 逐项检查跨片联测。按 `volvra-test-case-design` 关联并独立评审联测用例。复验按 `delivery.verification_scope` 核对涉及的切片和共享状态。联测未通过、不稳定或缺证时，交准出评估并建议不放行。
 - 在规划和评审中交叉核对入口变更、实际依赖、`feasibility.actions` 和取证标签。涉及接口改动时必须有 `api` 用例。旧计划漏标时，空范围的接口专项只能报未验证，补齐并独立复评后才能建议放行。
 - 验证时用 `flow.py evidence` 逐次执行或归档。保留失败和重试，环境不具备时登记 `unverified` 和具体原因。缺陷复现、修复前后对照也要保留原始记录。按派发的 `evidence.reports` 交齐专项报告。
 - 按[遗留项与自动补测](../../../../docs/design/test-evidence.md#遗留项与自动补测)登记尚未执行的用例。已限定真机或已指定性能设备时沿用原条件。其他用例可用 `--wait-for` 说明缺少的设备或资源。缺授权、外部条件待核实或可能已经执行时保留原件，标明人工核实事项。不要因单项缺设备暂停其余用例，也不要把缺口改成缺陷或不适用。

@@ -6,6 +6,8 @@
 
 ## 开发前评审用例
 
+启用[切片计划](slice-plan.md)后，独立评审者先读原始需求写风险，再从 `review_inputs` 查看计划和用例。通过评审时在“边界与时序”逐项填写 `I1=TC-03`，说明怎样重放操作、排除错误实现。一个联测分多条用例时逐一列出对应关系。编号不符、漏测或断言不足，返回规划修正。
+
 质量团队在 `test-planning` 写测试策略和 `quality/test-cases.md`。按[用例设计标准](../../teams/quality/standards/test-strategy-standard.md)逐项核对条款、例子、异常和用户结果。按[测试取证约定](test-evidence.md)登记证据类型。以下节选假定保留期限为连续 720 小时，`TD-001` 负责保护原件，测试通过后台任务接口执行。
 
 ```markdown

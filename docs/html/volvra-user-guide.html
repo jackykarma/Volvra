@@ -20,7 +20,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Volvra 13.0.0 使用指南</title>
+<title>Volvra 14.0.0 使用指南</title>
 <style>
   :root {
     --bg: #F5F6F8;
@@ -482,7 +482,7 @@
         <i style="background:var(--product)"></i><i style="background:var(--ux)"></i><i style="background:var(--eng)"></i><i style="background:var(--qa)"></i>
       </span>
       Volvra
-      <span class="brand-ver">13.0.0 使用指南</span>
+      <span class="brand-ver">14.0.0 使用指南</span>
     </div>
     <nav class="topnav" aria-label="主要章节">
       <a href="#install">安装</a>
@@ -529,7 +529,7 @@
           </div>
         </div>
         <div class="track-body" tabindex="0" role="region" aria-label="交付泳道图，可横向滚动">
-          <svg viewBox="0 0 1192 374" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="入口检查后按需自主设计、按稿补缺或沿用规范，技术方案经适用的工程评审和质量挑战，再规划测试与评审用例。实现或修复均须评审和提测。验证与走查发现实现问题退回修复，产品或质量交付验收打回先由质量团队复核。准出评估和经验沉淀后交人决定。" font-family="HarmonyOS Sans SC, PingFang SC, Microsoft YaHei UI, Microsoft YaHei, sans-serif">
+          <svg viewBox="0 0 1192 374" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="入口检查后按需自主设计、按稿补缺或沿用规范，技术方案和切片计划经适用的工程评审和质量挑战，再规划测试与评审用例。工程登记测试，逐片实现或修复，再评审和提测。验证与走查发现实现问题退回修复，产品或质量交付验收打回先由质量团队复核。准出评估和经验沉淀后交人决定。" font-family="HarmonyOS Sans SC, PingFang SC, Microsoft YaHei UI, Microsoft YaHei, sans-serif">
             <defs>
               <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                 <path d="M0 1 L10 5 L0 9 z" fill="#77818D"/>
@@ -609,7 +609,8 @@
               <text x="228" y="155" fill="#7C2C5A">体验设计</text>
               <!-- tech-design -->
               <rect x="280" y="188" width="80" height="36" rx="6" fill="#E7F4EE" stroke="#23785A" stroke-width="1.4"/>
-              <text x="320" y="211" fill="#18573F">技术方案</text>
+              <text x="320" y="203" fill="#18573F">技术方案</text>
+              <text x="320" y="218" fill="#18573F">切片计划</text>
               <!-- tech-review -->
               <rect x="372" y="188" width="80" height="36" rx="6" fill="#FFFFFF" stroke="#23785A" stroke-width="1.4" stroke-dasharray="4 3"/>
               <text x="412" y="211" fill="#18573F">方案评审</text>
@@ -622,8 +623,8 @@
               <text x="504" y="274" fill="#86460F">用例评审</text>
               <!-- implementation -->
               <rect x="556" y="188" width="80" height="36" rx="6" fill="#E7F4EE" stroke="#23785A" stroke-width="1.4"/>
-              <text x="596" y="203" fill="#18573F">实现与评审</text>
-              <text x="596" y="218" fill="#18573F">提测检查</text>
+              <text x="596" y="203" fill="#18573F">逐片实现</text>
+              <text x="596" y="218" fill="#18573F">评审与提测</text>
               <!-- fix -->
               <rect x="648" y="188" width="80" height="36" rx="6" fill="#FFFFFF" stroke="#23785A" stroke-width="1.4" stroke-dasharray="4 3"/>
               <text x="688" y="203" fill="#18573F">修复与复审</text>
@@ -667,7 +668,7 @@
           </svg>
         </div>
         <figcaption class="track-note">
-          图中合并了相邻步骤。新单写简版或完整规格前，产品团队<a href="#clarification">并行分析、集中澄清，再独立查漏</a>。虚线框按条件执行。新设计先<a href="#design-input">区分自主设计与按稿补缺</a>，评审在体验设计阶段内完成。复用界面跳过新设计，仍须走查。标准级和完整级方案由工程与质量独立评审同一版，收齐意见后集中修改。红色虚线标出主要退回路径。产品验收或质量交付验收打回时，先由 QA 在同一构建复核。<a href="#bug">独立 Bug 从原版复现开始</a>。
+          图中合并了相邻步骤。新单写简版或完整规格前，产品团队<a href="#clarification">并行分析、集中澄清，再独立查漏</a>。虚线框按条件执行。新设计先<a href="#design-input">区分自主设计与按稿补缺</a>，评审在体验设计阶段内完成。复用界面跳过新设计，仍须走查。工程按用户行为制定<a href="#slice-plan">切片计划</a>。标准级和完整级方案由工程与质量独立评审同一版，收齐意见后集中修改。红色虚线标出主要退回路径。产品验收或质量交付验收打回时，先由 QA 在同一构建复核。<a href="#bug">独立 Bug 从原版复现开始</a>。
         </figcaption>
       </figure>
     </div>
@@ -889,7 +890,7 @@ python $flow --root $project preflight</code></pre>
             <div class="role" style="--c:var(--eng);--t:var(--eng-tint)">
               <div class="role-name">产品化工程<span class="role-id">volvra-dev-owner</span></div>
               <div>
-                <p>新项目先跑通最小工程，存量项目先调查调用方并测量基线。工程团队设计代码、实现需求和修复缺陷。作者简化并自审后，独立评审者核对可读性、职责和并发风险。构建与测试通过后才能提测。</p>
+                <p>新项目先跑通最小工程，存量项目先调查调用方并测量基线。工程团队按用户行为切片，逐片实现或修复，并验证关联操作。作者简化并自审后，独立评审者核对可读性、职责和并发风险。构建与测试通过后才能提测。</p>
                 <div class="skills"><span>代码调查</span><span>技术方案</span><span>代码设计</span><span>接口设计</span><span>功能开发</span><span>单元测试</span><span>缺陷修复</span><span>重构</span><span>性能优化</span><span>代码简化</span><span>作者自审</span><span>独立工程代码评审</span><span>提测自检</span><span>合入检查</span><span>项目脚手架</span><span>另 7 项</span></div>
               </div>
             </div>
@@ -927,7 +928,7 @@ python $flow --root $project preflight</code></pre>
           </div>
           <div class="prompt" style="--c:var(--eng)">
             <div class="prompt-who">产品化工程</div>
-            <div class="prompt-text">请 volvra-dev-owner 调查回收站模块现在的清理逻辑，写一份技术方案。</div>
+            <div class="prompt-text">请 volvra-dev-owner 调查回收站模块的清理逻辑，写一份技术方案。列出每片负责的验收条款，说明怎样防止恢复成功的照片被旧任务误删。</div>
           </div>
           <div class="prompt" style="--c:var(--qa)">
             <div class="prompt-who">质量</div>
@@ -1016,8 +1017,11 @@ python $flow --root $project preflight</code></pre>
           <p>项目条件有缺口时，总控根据 <code>project_setup</code> 调用<a href="#setup">项目接入向导</a>，保留原编号和模式。启动时记录知识库最近一次提交 <code>knowledge_commit</code>。每阶段按派发的命令组装依据，另核对当次工程提交。遇到必需知识错误，先核实受影响的阶段，再由负责人决定是否换版。</p>
           <p>半自动在启动检查通过后确认本轮需求范围、验收条件和适用的产品原型。新设计完成后再确认体验稿。仅当新项目需要视觉设计且既无正式稿又无偏好时，中途会收集风格偏好。即使复用标为“已确认”的 PRD，半自动仍按本轮确认记录推进。</p>
           <p>全自动按授权处理可逆选择，把假设和依据写进材料，跳过常规确认。只有你明确要求时，总控才用 <code>switch-auto</code> 把原单切换为全自动。模式切换保留现有授权、手动暂停和测试限制。两种模式都保留独立评审及工程、质量门禁。</p>
+          <h4 id="slice-plan">怎样检查垂直切片有没有漏需求？</h4>
+          <p>可以直接问总控“每片负责哪些验收条款？哪些操作需要连起来测？还有哪些结果没验证？”新单的切片计划在需求目录的 <code>engineering/slice-plan.json</code>。每条验收要求都有一个主责切片。简单需求可以只用一片。</p>
+          <p>例如，拖动进度和切换视频分开开发，单测都通过了，还要试着拖动视频 A 后立即切到 B。等 A 的跳转操作完成，检查 B 是否仍停在首帧。工程在编码前登记这类联测，QA 还要从原始需求独立设计用例，验证完整路径。若发现计划漏了操作，先修订方案再继续。<a href="../design/slice-plan.md">查看切片和联测示例</a>。</p>
           <p><a href="#track">图中的实现和修复</a>都要经过作者自审、独立工程评审和提测检查。工程在同一提交上逐项验证构建、静态检查、全量单测和回归或冒烟，再交 QA 独立验证。用 <code>report</code> 查看指标、技术债和日志位置。<a href="../design/engineering-quality.md">查看工程质量门禁</a>。</p>
-          <p>想知道首版漏了什么，可以让总控按文件列出对应的验收条款、反例和测试。工程团队在编码前查漏，提交后对照实际差异复查。进入 QA 验证后，还能追到用例的结果与证据。用 <code>report</code> 查看独立首评和返工情况，未评审的版本单列为未知。</p>
+          <p>用 <code>trace</code> 从提交中的文件反查验收条款、反例和测试。进入 QA 验证后，还能查到用例结果与证据。用 <code>report</code> 查看独立首评和返工情况，未评审的版本单列为未知。</p>
 
           <h3 id="bug">3. 报告独立 Bug</h3>
           <div class="prompt">
@@ -1085,14 +1089,15 @@ python $flow --root $project preflight</code></pre>
                 <tr><td><code>revise ID requirements|ux|tech --reason 原因</code></td><td>按受影响的最早环节修订。重新分流用 <code>requirements</code>，另加 <code>--routing 新事实.json --revision 当前修订号</code>。负责人决定更新知识版本时，仅需求修订可加 <code>--refresh-knowledge</code></td></tr>
                 <tr><td><code>history ID [--path 文件]</code><br><code>restore ID 记录号 --output 新目录</code></td><td>查询历史，再将指定记录导出到需求目录外尚不存在的目录。不会覆盖工作稿</td></tr>
                 <tr><td><code>abort ID --reason 原因</code></td><td>明确终止任务，保留历史，不自动回滚代码</td></tr>
-                <tr><td><code>trace ID</code></td><td>按文件和条款反查本修订测试。<code>--plan 草稿</code> 检查预计范围，<code>--check 回执</code> 核对本轮提交和实测日志。两者都不推进流程</td></tr>
+                <tr><td><code>trace ID</code></td><td>按文件和条款反查本修订测试。<code>--plan 草稿</code> 只读预检，<code>--check 回执</code> 核对本轮提交和实测日志。两者都不推进流程</td></tr>
+                <tr><td><code>trace ID --register 草稿</code></td><td>派发 <code>engineering.slices</code> 时，工程在本轮实现或修复前登记测试。预检通过后仍须登记，才能采集 TDD 证据</td></tr>
                 <tr><td><code>report ID</code><br><code>metrics ID</code></td><td>前者汇总阶段、决定和证据位置，后者给出可统计的 JSON 指标</td></tr>
               </tbody>
             </table>
           </div>
           <p>仅 <code>ui_scope=design</code> 时，按需给 <code>start</code> 增加设计参数。<code>--project new|existing</code> 选择设计依据。<code>--design-input both|visual|interaction|partial</code> 标注<a href="#design-input">正式稿覆盖范围</a>。<code>--style</code> 填已有偏好，参考图放在 <code>sources/reference/</code>。<code>--visual-source h5|external|skip</code> 选择交付方式。只有完整视觉稿可选 <code>external</code>，仅在无正式稿且无风格偏好时才可明确跳过视觉稿。</p>
           <p>接入自定义调度器时，按 <code>ux-design</code> 派发中的 <code>design_review.kind</code> 区分探索、按稿保真和沿用规范。评审者使用独立上下文，体验 Owner 汇总后在主会话提交一次回执。字段、示例和旧单兼容见<a href="../design/ux-design.md">体验设计协议</a>。</p>
-          <p>新单派发 <code>engineering.trace</code> 时，技术决定引用验收编号，TDD 切片增加 <code>clauses</code>、<code>paths</code> 和 <code>counterexample</code>。旧单沿用原回执。参见<a href="../design/engineering-trace.md">预检示例</a>、<a href="../design/structure-check.md">代码结构检查</a>和<a href="../design/mutation-check.md">变异测试</a>。</p>
+          <p>派发 <code>engineering.trace</code> 时，技术决定引用验收编号，TDD 记录增加 <code>clauses</code>、<code>paths</code> 和 <code>counterexample</code>。另有 <code>engineering.slices</code> 时按<a href="../design/slice-plan.md">切片协议</a>登记测试，逐项核对验收结果和跨片联测。未派发的在途任务沿用原回执。参见<a href="../design/engineering-trace.md">预检示例</a>、<a href="../design/structure-check.md">代码结构检查</a>和<a href="../design/mutation-check.md">变异测试</a>。</p>
           <p>工程和质量取证还要绑定构建与环境。按本轮派发查看<a href="../design/engineering-quality.md">工程检查</a>、<a href="../design/test-evidence.md">测试取证与中断恢复</a>和<a href="../design/test-assets.md">用例库维护</a>。跨需求可复用测试设计，不能直接沿用其他需求的通过结论。</p>
 
           <p>例如，TC-01 的性能计划指定真机。缺真机且尚未执行时，QA 按下例登记。沿用<a href="#knowledge">接入时的 PowerShell 变量</a>，把 <code>$rid</code> 和 <code>$build</code> 换成本次需求标识和提测提交号。只有尚未执行、没有附件的未验证记录可以指定等待条件。</p>
@@ -1152,7 +1157,7 @@ python $flow --root $project next $rid</code></pre>
           </details>
           <details>
             <summary>没有真机，真机测试会卡住流程吗</summary>
-            <div><p>验证期间缺真机，只影响依赖该环境的用例。允许模拟器时可先用模拟器，限真机的用例则记入<a href="#retests">遗留项台账</a>。已延期的测试要等限制解除。P0、必验条款或性能目标缺少本构建的合格证据时，只能建议不放行。启动前仍要核对<a href="#test-environment">画像第八节</a>，项目要求的测试环境未通过验证会阻止启动。</p></div>
+            <div><p>验证期间缺真机，只影响依赖该环境的用例。允许模拟器时可先用模拟器，限真机的用例则记入<a href="#retests">遗留项台账</a>。已延期的测试要等限制解除。P0、必验条款或性能目标缺少本构建的合格证据，或<a href="#slice-plan">跨片联测</a>缺少有效的通过记录时，只能建议不放行。启动前仍要核对<a href="#test-environment">画像第八节</a>，项目要求的测试环境未通过验证会阻止启动。</p></div>
           </details>
           <details>
             <summary>想新增或修改技能，该改哪里</summary>
@@ -1175,6 +1180,7 @@ python $flow --root $project next $rid</code></pre>
           <li><a class="sub" href="#entry">入口与材料</a></li>
           <li><a class="sub" href="#design-input">自主设计与按稿补缺</a></li>
           <li><a class="sub" href="#start">启动或继续</a></li>
+          <li><a class="sub" href="#slice-plan">垂直切片与联测</a></li>
           <li><a class="sub" href="#bug">独立 Bug</a></li>
           <li><a class="sub" href="#resume">暂停与返工</a></li>
           <li><a class="sub" href="#retests">遗留项与补测</a></li>

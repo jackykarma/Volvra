@@ -444,6 +444,21 @@ class FlowCase(unittest.TestCase):
             self.write(path, text.replace("{c7}", commit[:7]).replace("{commit}", commit))
         return list(files) + extra
 
+    def single_slice(self, goal):
+        return dict(slices=[dict(id="S1", goal=goal, owns=self.state()["entry_clauses"],
+                                 depends_on=[], protects=[], shared=[], verify="从原入口核实" + goal,
+                                 rollback="撤回本片提交并复测旧入口")], integrations=[])
+
+    def register_sample(self, path, counterexample, fixes=()):
+        from test_engineering_tdd import TEST
+        state = self.state()
+        refs = state["entry_clauses"]
+        points = {ref: sorted(flow.slice_plan.required_points(state, ref)) for ref in refs}
+        goal = state["engineering"]["slice_plan"]["slices"][0]["goal"]
+        row = dict(test=fixes[0]["regression"] if fixes else TEST, slice="S1", clauses=refs, points=points,
+                   behavior=goal, paths=[path], counterexample=counterexample)
+        self.flow.register_slices(RID, dict(tdd=[row], fixes=list(fixes)))
+
     def submit_tasks(self, stage, receipt, outcomes=None):
         state = self.state()
         if state.get("receipt_version") == 2 and self.flow.stages[stage].get("conclusions"):
@@ -461,6 +476,8 @@ class FlowCase(unittest.TestCase):
                     item.update(clauses=state["entry_clauses"], paths=paths,
                                 counterexample="清理任务在第 29 天误删" if "retention.py" in paths
                                 else "入口返回旧值或访问空列表的首项")
+                    if flow.slice_plan.enabled(state):
+                        item.update(state["engineering"]["slice_registration"]["tests"][item["test"]])
             self.flow.save_state(RID, state)
         if stage in ("tech-design", "tech-review", "design-challenge", "test-planning", "test-case-review",
                      "verification", "quality-review"):

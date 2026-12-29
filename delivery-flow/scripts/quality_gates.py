@@ -84,7 +84,13 @@ def check_review(req, state, receipt):
     if data["评审结论"] == "通过":
         if any(data[name] == "无" for name in REVIEW_FIELDS if name != "重复与缺口"):
             raise ValueError("请逐项说明独立风险和用例覆盖依据")
-        ids = {c["id"] for c in state["evidence"]["plan"]["cases"]}
+        cases = state["evidence"]["plan"]["cases"]
+        ids = {c["id"] for c in cases}
         refs = set(re.findall(r"TC-[0-9]+", data["条款与异常分支"]))
         if not refs or refs - ids:
             raise ValueError("请在「条款与异常分支」引用本轮登记的用例")
+        links = {(c["integration"], c["id"]) for c in cases if c.get("integration")}
+        if links:
+            reviewed = set(re.findall(r"(?<![\w-])(I\d+)\s*=\s*(TC-\d+)(?![\w-])", data["边界与时序"], re.ASCII))
+            if links != reviewed:
+                raise ValueError(f"「边界与时序」须按 I1=TC-01 核对联测用例，差异 {sorted(links ^ reviewed)}")

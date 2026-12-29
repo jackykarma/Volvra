@@ -52,6 +52,8 @@ import flow_recovery
 import flow_support
 import engineering_quality
 import engineering_trace
+import engineering_slices
+import slice_plan
 import knowledge_flow
 import case_catalog
 import change_scope
@@ -297,8 +299,8 @@ class Flow:
         write_json(self.state_path(rid), state)
         if state.get("retest_ledger"):
             retest_ledger.export(self.req_dir(rid), state, locked=True)
-        if "technical_decisions" in state:
-            technical_decisions.export(self.req_dir(rid), state)
+        if "technical_decisions" in state or state.get("engineering", {}).get("slice_plan"):
+            technical_decisions.export(self.req_dir(rid), state, engineering_slices.render(state))
 
     @staticmethod
     def append_history(state, entry):
@@ -714,6 +716,9 @@ class Flow:
                     k: {f: row[f] for f in ("blocking", "performance") if f in row}
                     for k, row in criteria.items()}
                 event["criteria_sha256"] = change_scope.digest(state["entry_criteria"])
+                if slice_plan.enabled(state):
+                    state["slice_dependencies"] = validated["dependencies"]
+                    event["dependencies_sha256"] = change_scope.digest(state["slice_dependencies"])
         self.git.ensure_branch(engineering_quality.target_branch(rid))
         if route and route.get("baseline_commit") and self.git.head_commit() != route["baseline_commit"]:
             raise FlowError("目标分支与已核对的提交不符，停止启动并保留原分支内容")
@@ -762,7 +767,10 @@ class Flow:
                              if baseline and not flags.get("page_ids") else product_sources(req))
             return files + (entry["ui_artifacts"] if flags["has_ui"] else [])
         if kind == "tech":
-            return self.required_artifacts(self.stages["tech-design"], flags)
+            paths = self.required_artifacts(self.stages["tech-design"], flags)
+            if slice_plan.enabled(state):
+                paths.append(engineering_slices.PATH)
+            return paths
         if kind == "ux":
             return self.required_artifacts(self.stages["ux-design"], flags)
         if kind == "sources":
@@ -1244,8 +1252,11 @@ class Flow:
 
     def inputs(self, state):
         paths = [entry_spec.path(state)]
+        if slice_plan.enabled(state) and "tech-design" in state["completed"]:
+            paths.append(engineering_slices.PATH)
         if state.get("entry_criteria") and (state["stage"] in (
                 "tech-design", "test-planning", "test-case-review", "verification", "product-acceptance", "release-gate")
+                or slice_plan.enabled(state) and state["stage"] in ("tech-review", "design-challenge", "quality-review")
                 or engineering_trace.enabled(state) and state["stage"] in (*change_scope.AUTHORS, "engineering-review")):
             paths.append(requirement_coverage.MATRIX)
         if state.get("routing", {}).get("ui_scope") == "reuse":
@@ -1489,6 +1500,32 @@ class Flow:
             raise FlowError(str(exc)) from exc
         return data["cases"]
 
+    @serialized
+    def register_slices(self, rid, draft):
+        state = self.load_state(rid)
+        if not slice_plan.enabled(state):
+            raise FlowError("本单不使用切片登记，请按 next 派发执行")
+        flow_budget.guard(state)
+        self.check_baselines(state)
+        self.check_handoff(state)
+        req = self.req_dir(rid)
+        result = engineering_quality.preview_trace(req, state, draft)
+        engineering_quality.check_branch(rid, self.git)
+        engineering_quality.tdd.check_index(req, state, state["engineering"]["round"] + 1)
+        registration = engineering_slices.register(state, draft["tdd"])
+        if not engineering_slices.registered(state):
+            head = engineering_quality.checked_head(state, self.git)
+            base = state.get("build_commit") or state["engineering"].get("slice_base") or state["delivery_base"]
+            if head != base:
+                raise FlowError("本轮首次登记必须在开工提交上完成，请核对需求分支和已有改动")
+        if registration != state["engineering"].get("slice_registration"):
+            state["engineering"]["slice_registration"] = registration
+            self.append_history(state, {"stage": state["stage"], "result": "slices-registered",
+                                        "revision": state["revision"], "round": registration["round"],
+                                        "sha256": change_scope.digest(registration)})
+            self.save_state(rid, state)
+        return {**result, "mode": "register", "round": registration["round"]}
+
     def engineering_check(self, rid, kind, environment, command):
         if kind not in engineering_evidence.REQUIRED + engineering_evidence.OPTIONAL:
             raise FlowError("工程检查项无效")
@@ -1660,6 +1697,9 @@ class Flow:
             paths.append(defect_tracking.REPORT)
         if stage == "tech-design" and state.get("technical_decisions"):
             generated = technical_decisions.rendered_files(state["technical_decisions"])
+        if stage == "tech-design" and verdict == "pass" and slice_plan.enabled(state):
+            generated.update(engineering_slices.render(state))
+            paths.append(engineering_slices.PATH)
         if stage == "verification" and self.evidence_gate(state, cfg):
             paths.extend(qa_evidence.reports(state))
             paths.extend(f"{qa_evidence.ROOT}/{name}" for name in qa_evidence.OUTPUTS)
@@ -2340,6 +2380,10 @@ class Flow:
                      pause=None, build_commit=None)
         if "engineering" in state:
             state["engineering"].pop("results", None)
+            state["engineering"].pop("slice_plan", None)
+            state["engineering"].pop("slice_registration", None)
+            if slice_plan.enabled(state):
+                state["engineering"]["slice_base"] = self.git.head_commit()
         if "evidence" in state:
             state["evidence"].pop("plan", None)
         if "quality" in state:
@@ -2370,7 +2414,7 @@ class Flow:
         elif target == "requirements":
             if route:
                 state["flags"] = entry_protocol.flags(state["routing"])
-                for key in ("entry_clauses", "entry_criteria", "start_options", "scope_inputs"):
+                for key in ("entry_clauses", "entry_criteria", "slice_dependencies", "start_options", "scope_inputs"):
                     state.pop(key, None)
                 # 同类任务升档仍须核对导致升档的首个提交，不能把它变成新的起点。
                 if updated and (route["kind"] != updated["kind"] or updated["kind"] == "bug"):
@@ -2571,6 +2615,7 @@ def build_parser():
     trace.add_argument("requirement")
     mode = trace.add_mutually_exclusive_group()
     mode.add_argument("--plan", type=Path, help="编码前预检预计条款、路径与反例")
+    mode.add_argument("--register", type=Path, help="校验并登记本轮切片和测试，取证前执行")
     mode.add_argument("--check", type=Path, help="提交后按 Git 差异和 TDD 日志预检回执")
     page = sub.add_parser("page-check", help="预检当前工程提交的单页实测记录，不推进流程")
     page.add_argument("requirement")
@@ -2681,7 +2726,9 @@ def dispatch(flow, args):
         if not engineering_trace.enabled(state):
             raise FlowError("本单尚未启用工程条款追溯，请核对启动状态和 next 派发")
         req = flow.req_dir(rid)
-        if args.plan or args.check:
+        if args.register:
+            print_json(flow.register_slices(rid, receipt_protocol.read_receipt(args.register)))
+        elif args.plan or args.check:
             flow.check_baselines(state)
             flow.check_handoff(state)
             draft = receipt_protocol.read_receipt(args.plan or args.check)

@@ -1,0 +1,222 @@
+"""把已审定的技术方案关联到每轮测试。计划不随取证改写，进度从本轮日志推导。"""
+import json
+from collections import defaultdict
+
+import change_scope
+import engineering_tdd
+import slice_plan
+
+
+PATH = "engineering/slice-plan.json"
+GUIDE = "docs/design/slice-plan.md"
+
+
+def render(state):
+    plan = state.get("engineering", {}).get("slice_plan")
+    if not plan:
+        return {}
+    return {PATH: (json.dumps(plan, ensure_ascii=False, indent=2) + "\n").encode()}
+
+
+def _plan(state):
+    plan = state["engineering"].get("slice_plan")
+    if not plan or plan.get("revision") != state["revision"]:
+        raise ValueError("缺少本修订的 slice_plan，请核对技术方案")
+    return plan
+
+
+def review(state, receipt, checked):
+    plan = _plan(state)
+    required = {row["id"] for row in plan["slices"] + plan["integrations"]}
+    findings = receipt.get("slice_review")
+    if (not isinstance(findings, dict) or findings.keys() != required
+            or not all(checked(v) for v in findings.values())):
+        raise ValueError(f"slice_review 须逐项说明切片与联测的核查依据 {sorted(required)}")
+
+
+def _references(item, rows, links, consumers, first):
+    test, sid = item["test"], item.get("slice")
+    if not isinstance(sid, str) or sid not in rows:
+        raise ValueError(f"{test} 缺少有效的 slice")
+    refs = set(item["clauses"])
+    ids = item.get("integrations", [])
+    if (not isinstance(ids, list) or not all(isinstance(i, str) and i in links for i in ids)
+            or len(set(ids)) != len(ids)):
+        raise ValueError(f"{test} 的 integrations 须为本方案不重复的联测编号")
+    allowed = set(rows[sid]["owns"] + rows[sid]["protects"])
+    if not rows[sid]["owns"]:
+        allowed.update(consumers[sid])
+    for key in ids:
+        link = links[key]
+        if first and sid != next(s for s in reversed(rows) if s in link["slices"]):
+            raise ValueError(f"{test} 首轮联测 {key} 须归属最后一个参与切片")
+        if sid not in link["slices"] or not refs.issuperset(link["clauses"]):
+            raise ValueError(f"{test} 须归属 {key} 的参与切片，且覆盖联测全部条款")
+        allowed.update(link["clauses"])
+    if refs - allowed:
+        raise ValueError(f"{test} 含 {sid} 无关条款 {sorted(refs - allowed)}")
+    return sid, ids
+
+
+def _points(state, item):
+    points = item.get("points")
+    if not isinstance(points, dict) or set(points) != set(item["clauses"]):
+        raise ValueError(f"{item['test']} 的 points 须逐条对应 clauses")
+    for ref, values in points.items():
+        valid = slice_plan.required_points(state, ref)
+        if (not isinstance(values, list) or not values
+                or not all(isinstance(v, str) and v in valid for v in values) or len(values) != len(set(values))):
+            raise ValueError(f"{item['test']} 条款 {ref} 的 points 须从 {sorted(valid)} 中列出实际断言")
+    return points
+
+
+def _consumers(plan):
+    # 兼容前置片只可借用依赖它的业务条款，不替代业务片本身的验证。
+    consumers = defaultdict(set)
+    for row in reversed(plan["slices"]):
+        for dep in row["depends_on"]:
+            consumers[dep].update(row["owns"] or consumers[row["id"]])
+    return consumers
+
+
+def _bindings(items):
+    # paths 在计划中是预计路径，交付时由追溯门禁用真实差异核实。
+    return {item["test"]: dict(slice=item["slice"], points=item["points"],
+                               integrations=sorted(item.get("integrations", [])),
+                               behavior=item["behavior"], counterexample=item["counterexample"],
+                               kind=item.get("kind", "behavior"), reason=item.get("reason")) for item in items}
+
+
+def validate(state, items, required, *, planning):
+    plan = _plan(state)
+    rows = {row["id"]: row for row in plan["slices"]}
+    links = {link["id"]: link for link in plan["integrations"]}
+    consumers = _consumers(plan)
+    first = not any(t["revision"] == state["revision"] for t in state["engineering"]["trend"])
+    covered, seen, tested = defaultdict(set), set(), set()
+    for item in items:
+        engineering_tdd.phases(item)
+        sid, ids = _references(item, rows, links, consumers, first)
+        seen.add(sid)
+        tested.update(ids)
+        for ref, points in _points(state, item).items():
+            if ref in rows[sid]["owns"]:
+                if first and item.get("kind") == "regression":
+                    continue
+                covered[ref].update(points)
+
+    # 首版每片须有独立证据。返工只复查历史文件关联及本次触及的主责和联测。
+    if not any(item.get("kind") != "regression" for item in items):
+        raise ValueError("不能只登记旧行为保护测试，请补本次改动的测试")
+    active = set(required) | set(covered)
+    affected = {sid for sid, row in rows.items() if active.intersection(row["owns"])}
+    affected.update(seen)
+    if first:
+        affected.update(rows)
+    missing = [f"{sid} 无测试" for sid in sorted(affected - seen)]
+    for ref in sorted(active):
+        if gap := slice_plan.required_points(state, ref) - covered[ref]:
+            missing.append(f"{ref} 主责片缺 {sorted(gap)}")
+    for key, link in links.items():
+        if key not in tested and affected.intersection(link["slices"]):
+            missing.append(f"缺联测 {key}")
+    if missing:
+        raise ValueError("切片未覆盖：" + "，".join(missing))
+    if not planning and _registered(state)["tests"] != _bindings(items):
+        raise ValueError("回执与本轮登记的测试、切片、断言或反例不一致，请核对 trace --register")
+    return {"slices": [sid for sid in rows if sid in seen], "integrations": sorted(tested)}
+
+
+def _scope(state):
+    return dict(revision=state["revision"], stage=state["stage"], round=state["engineering"]["round"] + 1,
+                plan_sha256=change_scope.digest(_plan(state)))
+
+
+def registered(state):
+    return _scope(state).items() <= state["engineering"].get("slice_registration", {}).items()
+
+
+def _registered(state):
+    if not registered(state):
+        raise ValueError("取证和交回前须先用 trace --register 登记本轮切片测试")
+    record = state["engineering"]["slice_registration"]
+    last = next((e for e in reversed(state["history"]) if e.get("result") == "slices-registered"), {})
+    if last.get("sha256") != change_scope.digest(record):
+        raise ValueError("切片测试与最近登记记录不一致，请恢复原始状态")
+    return record
+
+
+def _runs(state):
+    eng = state["engineering"]
+    return [r for r in eng.get("tdd_runs", []) if r["round"] == eng["round"] + 1
+            and r["revision"] == state["revision"]]
+
+
+def register(state, items):
+    tests = _bindings(items)
+    started = {run["test"] for run in _runs(state) if run["exit_code"] is not None
+               or run.get("timed_out") or run.get("interrupted")}
+    if started:
+        prior = _registered(state)["tests"]
+        for name in sorted(started):
+            if name not in tests or prior.get(name) != tests[name]:
+                raise ValueError(f"不能移除或改绑已经启动的测试 {name}，请保留原测试并补测")
+    return dict(**_scope(state), tests=tests)
+
+
+def _progress(state, tests):
+    # 只显示准备情况。最终判断仍须检查命令、阶段次序、失败原文、日志摘要和提交。
+    latest = {r["test"]: r for r in _runs(state)}
+    grouped = defaultdict(list)
+    for name, row in tests.items():
+        run = latest.get(name, {})
+        phase = run.get("phase")
+        passed = (not run.get("unverified") and run.get("exit_code") == 0
+                  and phase in ("green", "baseline", "verify", "alternative"))
+        grouped[row["slice"]].append(passed)
+    return {sid: ("tested" if all(results) else "pending") for sid, results in grouped.items()}
+
+
+def before_capture(state, test, phase):
+    if not slice_plan.enabled(state):
+        return
+    tests = _registered(state)["tests"]
+    if test not in tests:
+        raise ValueError(f"{test} 尚未登记，请用 trace --register 补充测试计划")
+    if phase not in engineering_tdd.phases(tests[test]):
+        raise ValueError(f"{test} 不能用 {phase} 替代已登记的测试步骤")
+    if phase == "verify" or phase == "baseline" and tests[test]["kind"] == "regression":
+        return
+    if phase in ("green", "alternative"):
+        successes = {r["test"]: r for r in _runs(state) if r["phase"] == "baseline"}
+        for name, row in tests.items():
+            previous = successes.get(name, {})
+            if row["kind"] == "regression" and (previous.get("exit_code") != 0 or previous.get("unverified")):
+                raise ValueError(f"请先记录改动前的回归基线 {name}")
+    progress = _progress(state, tests)
+    for row in _plan(state)["slices"]:
+        if row["id"] == tests[test]["slice"]:
+            break
+        if progress.get(row["id"]) == "pending":
+            raise ValueError(f"请先完成前序切片 {row['id']} 的测试")
+
+
+def context(state):
+    info = dict(version=1, guide=GUIDE, path=PATH,
+                points={ref: sorted(slice_plan.required_points(state, ref)) for ref in state["entry_clauses"]})
+    if state["stage"] == "tech-design":
+        return dict(**info, field="slice_plan", dependencies=state.get("slice_dependencies", {}))
+    plan = _plan(state)
+    info["order"] = [row["id"] for row in plan["slices"]]
+    if state["stage"] == "tech-review":
+        info["review_field"] = "slice_review"
+    if state["stage"] in change_scope.AUTHORS:
+        info["registered"] = registered(state)
+        tests = _registered(state)["tests"] if info["registered"] else {}
+        info["progress"] = _progress(state, tests)
+        info["tests"] = tests
+        info["current"] = next((sid for sid in info["order"] if info["progress"].get(sid) == "pending"), None)
+    else:
+        info["progress"] = {item["slice"]: "submitted" for row in state["engineering"]["trend"]
+                            if row["revision"] == state["revision"] for item in row["tdd"]}
+    return info

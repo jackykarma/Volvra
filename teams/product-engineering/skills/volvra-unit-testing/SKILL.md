@@ -36,6 +36,8 @@ description: 单元测试。编写能区分“真正确”与“看似正确”�
 
 每个用例写成“在什么条件下，做什么，期望什么”，作为测试名。
 
+收到 `engineering.slices` 时，按[切片计划](../../../../docs/design/slice-plan.md)用本轮已登记的测试标识采集。覆盖记录中的 `then`、`forbidden`、`boundary`、`exception` 和适用的 `performance` 各自要有判据。联测应触发真实的组合顺序。修复时仅复查已有行为的测试可用 `kind=regression`，改动前跑 `baseline`，最后在候选提交跑 `verify`。新增行为和缺陷反例仍要先证明失败。
+
 新增行为或修缺陷时，先在未修改的实现上跑新测试，核对失败的断言、预期值和实际值。若意外通过，检查测试发现、输入和断言，核对需求是否已有实现。编译、依赖或环境错误先修好再测。只有反例成立才写最少实现使测试通过。简化后保持同一输入、断言和命令复测。收到 `engineering.tdd` 时按 `docs/design/engineering-quality.md` 留下三次实跑日志。第 5 步的有效性检查不能代替实施前的红灯。
 
 TDD 取证用精确到单个用例的命令，例如 `python -m unittest -v tests.test_retention.Retention.test_keep_day_29`。三步沿用同一命令。核对失败详情中的用例名和断言原文，其他用例失败或测试准备出错都不能算作本例红灯。全量测试另跑。

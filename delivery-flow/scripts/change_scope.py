@@ -150,7 +150,7 @@ def classify(state, paths=None):
                        "high-risk": "independent-risk-review", "system": "full"}[level]}
 
 
-def calculate(state, git, base, head):
+def calculate(state, git, base, head, *, tdd=None):
     mapping = state.get("impact_map", {})
     paths = changed(git, base, head)
     modules = mapping.get("modules", {})
@@ -166,13 +166,49 @@ def calculate(state, git, base, head):
         reasons.append("全局组件、工程配置或敏感路径发生变化")
     if any("global" in modules[m].get("risks", []) for m in touched):
         reasons.append("变更涉及全局模块")
-    safe_cases, safe_pages, safe_motion = _unaffected(state, touched, reasons)
+    integrations = _integration_retests(state, touched, set(paths or []), head, tdd)
+    safe_cases, safe_pages, safe_motion = _unaffected(state, touched, reasons, integrations=integrations)
     return {"base": base, "build": head, "revision": state["revision"],
             "direct": sorted(direct), "indirect": sorted(touched - direct), "full_reasons": reasons,
+            **({"integrations": sorted(integrations)} if integrations else {}),
             "pages": sorted(safe_pages), "motion": sorted(safe_motion), "cases": sorted(safe_cases)}
 
 
-def _required_cases(state, *, cross_build):
+def _trace_changes(state, paths, head, tdd):
+    """历史记录按真实文件匹配。正式回执先在候选状态算影响，通过工程门禁才会持久化。"""
+    for row in state["engineering"].get("trend", []):
+        if row.get("revision") == state["revision"]:
+            for item in row.get("tdd", []):
+                if (head and row.get("commit") == head) or paths.intersection(item.get("paths", [])):
+                    yield item
+    if isinstance(tdd, list):
+        yield from (item for item in tdd if isinstance(item, dict))
+
+
+def _integration_retests(state, touched, paths, head, tdd):
+    """合并工程测试与质量用例关联。任一参与切片变化，都要重测相应组合路径。"""
+    plan = state.get("engineering", {}).get("slice_plan")
+    if not plan or not plan["integrations"]:
+        return set()
+    cases = state["evidence"]["plan"]["cases"]
+    modules = state.get("impact_map", {}).get("modules", {})
+    if any(not modules[name].get("cases") for name in touched):
+        return {item["id"] for item in plan["integrations"]}
+    changed = {key for name in touched for key in modules[name]["cases"]}
+    refs = {ref for case in cases if case["id"] in changed for ref in case["clauses"]}
+    slices, links = set(), set()
+    for test in _trace_changes(state, paths, head, tdd):
+        if isinstance(test.get("slice"), str):
+            slices.add(test["slice"])
+        for field, target in (("clauses", refs), ("integrations", links)):
+            if isinstance(test.get(field), list):
+                target.update(v for v in test[field] if isinstance(v, str))
+    slices.update(row["id"] for row in plan["slices"] if refs.intersection(row["owns"] + row["protects"]))
+    return {item["id"] for item in plan["integrations"]
+            if item["id"] in links or slices.intersection(item["slices"])}
+
+
+def _required_cases(state, *, cross_build, integrations=()):
     """复用筛选和派发说明共用必测规则。同构建重评可保留有效的必验条款实测。"""
     qa = state.get("quality", {})
     groups = {
@@ -187,6 +223,7 @@ def _required_cases(state, *, cross_build):
         key = case["id"]
         for label, active in (("P0", case.get("priority") == "P0"), ("红线", case.get("red_lines")),
                               ("技术决策", case.get("decisions")), ("性能", "performance" in case),
+                              ("跨片联测", cross_build and case.get("integration") in integrations),
                               ("必验条款", cross_build and mandatory.intersection(case.get("clauses", ()))),
                               ("测试限制", flow_policy.restriction(state, key))):
             if active:
@@ -194,7 +231,7 @@ def _required_cases(state, *, cross_build):
     return groups
 
 
-def _unaffected(state, touched, reasons, *, candidates=None):
+def _unaffected(state, touched, reasons, *, candidates=None, integrations=()):
     mapping = state.get("impact_map", {})
     modules = mapping.get("modules", {})
     cases = state["evidence"]["plan"]["cases"]
@@ -212,7 +249,8 @@ def _unaffected(state, touched, reasons, *, candidates=None):
     safe_cases = excluded("cases", {c["id"] for c in cases})
     if candidates is not None:
         safe_cases.intersection_update(candidates)
-    safe_cases.difference_update(*_required_cases(state, cross_build=candidates is None).values())
+    required = _required_cases(state, cross_build=candidates is None, integrations=integrations)
+    safe_cases.difference_update(*required.values())
     qa = state.get("quality", {})
     safe_pages.difference_update(f["page"] for f in qa.get("page_findings", {}).values()
                                  if not f.get("verified_build"))
@@ -281,14 +319,15 @@ def replan_candidates(state, recheck):
             "proofs": {k: anchor["passed"][k] for k in keep}}
 
 
-def reuse_cases(state, git, head):
+def reuse_cases(state, git, head, *, delta=None):
     import live_quality
     anchor = state.get("qa_anchor")
     if (not anchor or anchor["revision"] != state["revision"]
             or anchor["plan"] != state["evidence"]["plan"]["sha256"]):
         return {}
     base = state["build_commit"]
-    keep = set(calculate(state, git, base, head)["cases"]) & anchor["passed"].keys()
+    delta = delta or calculate(state, git, base, head)
+    keep = set(delta["cases"]) & anchor["passed"].keys()
     keep -= live_quality.retest_cases(state)
     if base != anchor["build"]:
         # 工程评审可能连续打回，上一候选已失效的记录不能因为净差异缩小而恢复。
@@ -296,12 +335,18 @@ def reuse_cases(state, git, head):
         keep = {k for k in keep if prior.get(k) == anchor["passed"][k]}
     # 旧版只有一个实测来源。多轮复验按原提交分组，每组只核对一次祖先关系和累计差异。
     sources = {k: anchor.get("sources", {}).get(k, anchor["build"]) for k in keep}
+    historical_links = set()
     for source in set(sources.values()) - {base}:
-        safe = set(calculate(state, git, source, head)["cases"])
+        total = calculate(state, git, source, head)
+        safe = set(total["cases"])
+        if total.get("integrations"):
+            historical_links.update(c["integration"] for c in state["evidence"]["plan"]["cases"]
+                                    if sources.get(c["id"]) == source and c.get("integration") in total["integrations"])
         keep -= {k for k in keep if sources[k] == source and k not in safe}
     cases = sorted(keep)
     return {"build": head, "revision": state["revision"], "source": anchor["build"],
             "cases": cases, "plan": anchor["plan"], "sources": {k: sources[k] for k in cases},
+            **({"integrations": sorted(historical_links)} if historical_links else {}),
             "signatures": {k: anchor["signatures"].get(k) for k in cases},
             "proofs": {k: anchor["passed"][k] for k in cases}}
 
@@ -435,12 +480,12 @@ def outstanding(state, git, work, author=None):
     return missing
 
 
-def prepare_author(state, git, head):
+def prepare_author(state, git, head, *, tdd=None):
     """仅在候选副本或只读预览中调用。每次换版丢弃受影响的历史结论。"""
     work = module_work(state, git, head)
-    delta = calculate(state, git, state.get("build_commit"), head)
+    delta = calculate(state, git, state.get("build_commit"), head, tdd=tdd)
     state["delta"] = delta
-    state["reuse"] = reuse_cases(state, git, head)
+    state["reuse"] = reuse_cases(state, git, head, delta=delta)
     for stage, bank in state.get("page_bank", {}).items():
         for page in list(bank):
             if page not in delta["pages"]:
@@ -473,7 +518,7 @@ def validate(state, git, receipt):
             raise ValueError("独立评审须确认当前模块依赖和冒烟集，填写 impact_sha256")
     elif stage in AUTHORS:
         head = receipt["commit"]
-        work = prepare_author(state, git, head)
+        work = prepare_author(state, git, head, tdd=receipt.get("tdd"))
         test_paths = {p for mod in state.get("impact_map", {}).get("modules", {}).values()
                       for p in mod.get("test_paths", [])}
         if ((stage == "implementation" or state["flags"].get("bug")) and state.get("path_checks_version") == 1
@@ -521,7 +566,8 @@ def _verification_reasons(state, pending):
     delta = state.get("delta", {})
     modules = state.get("impact_map", {}).get("modules", {})
     reuse = state.get("reuse", {})
-    groups = _required_cases(state, cross_build=reuse.get("source") != state["build_commit"])
+    links = set(delta.get("integrations", ())) | set(reuse.get("integrations", ()))
+    groups = _required_cases(state, cross_build=reuse.get("source") != state["build_commit"], integrations=links)
 
     def cases_of(names):
         return {key for name in names for key in modules.get(name, {}).get("cases", [])}
@@ -575,7 +621,7 @@ def dispatch(state, action, git, req=None):
         if head and head != (state.get("build_commit") or state.get("delivery_base")):
             work = prepare_author(state, git, head)
             info.update(work, pending_checks=outstanding(state, git, work),
-                        delta={k: v for k, v in state["delta"].items() if k != "cases"})
+                        delta={k: v for k, v in state["delta"].items() if k not in ("cases", "integrations")})
         else:
             # 改完才知道最终差异。不能把未变更的 HEAD 当成可继承的结论。
             state.pop("page_bank", None)

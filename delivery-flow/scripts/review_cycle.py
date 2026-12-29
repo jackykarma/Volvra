@@ -100,12 +100,17 @@ def _prepare_design(state, receipt, batch):
     boundary = {"scope": guards["scope"], "red_lines": guards["red_lines"], "grade": receipt["tech_grade"],
                 "required": red_lines.required_decisions(guards),
                 "choices": {key: item["choice"] for key, item in current.items()}}
+    # 只摘要本轮已校验的计划。未启用切片的在途任务保留原评审边界。
+    if plan := state.get("engineering", {}).get("slice_plan"):
+        boundary["slice_plan_sha256"] = change_scope.digest(plan)
     if batch["open"]:
         changed = {k for k, item in current.items() if item["attempt"] == receipt["attempt"]}
         impact = receipt.get("review_impact")
         if impact is not None and not specific(impact):
             raise ValueError("review_impact 须说明实质变更及影响范围，无变更时省略")
         if boundary != batch["boundary"]:
+            if boundary.get("slice_plan_sha256") != batch["boundary"].get("slice_plan_sha256"):
+                impact = impact or "切片计划已变化，须按新版复核切片和跨片联测"
             impact = impact or "方案级别、项目范围、关键选择或保护边界有变化"
             changed.update(boundary["required"])
             changed.update(batch["boundary"]["required"])

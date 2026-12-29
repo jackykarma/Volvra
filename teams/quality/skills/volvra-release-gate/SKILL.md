@@ -50,6 +50,8 @@ description: 准出评估。汇总测试、审查、探索、复验的结论，�
 
 收到 `evidence.gate=release` 时按 `docs/design/test-evidence.md` 复核原件。报告第一节原样引用当前构建的 `quality/evidence/results.md`，注明缺口、适用条件和原因。任何未验证项都排除无条件放行，全部未验证时建议不放行。
 
+判定表有“联测”列时，逐项核对该编号下的全部用例及继承来源。任一联测用例缺证、未通过、未验证或不稳定，只能建议不放行。涉及必验条款还须有本构建实测通过记录。
+
 收到 `requirement-coverage.json` 时，按条款号核对 `criteria` 中所有 `blocking: true` 的条款。每条都须有用例，且全部关联用例在当前修订和构建上通过。原构建重新规划时，只能沿用经独立复核且流程保留的记录。换了构建就要重测。任一必验条款有缺口时，列明条款号、用例号和补测条件，只能建议不放行。
 
 先独立列出发布风险，再看决策档案。按 `teams/quality/standards/red-line-verification.md` 和派发的 `design_guards`（见 `docs/design/design-guards.md`）核对以下条件。任一不满足，**只能建议不放行**。

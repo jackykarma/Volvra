@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [14.0.0] - 2026-12-29
+
+- **[垂直切片与整体验收](docs/design/slice-plan.md)。** 新分流任务须随技术方案提交 `slice_plan`。总控核对条款归属、依赖和联测，生成 `engineering/slice-plan.json`。工程评审逐项提交 `slice_review`。实现和修复前用 `trace --register` 登记本轮测试，交回时对照断言、真实差异与日志。QA 独立核查联测用例，缺少有效通过证据时不能建议放行。在途任务未收到 `engineering.slices` 时沿用原协议。
+
 ## [13.0.0] - 2026-12-29
 
 - **升级说明。** 独立 Bug 涉及多条断言时，结束调查前须在回读的 `clause_ids` 或日志中逐条标明编号。涉及接口改动的旧计划须补齐 `api` 用例并重新评审。自定义调度器请按 `next` 返回的结论选项处理页面缺证，遇到 `review_scope.mode=reuse` 时沿用原审查回执。

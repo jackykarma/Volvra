@@ -1,6 +1,9 @@
 """用验收编号连接技术选择、实际差异、工程反例与独立验收，不复制用例或另建台账。"""
 from pathlib import PurePosixPath
 
+import engineering_slices
+import slice_plan
+
 from quality_gates import CLAUSE_PATTERN, specific
 
 
@@ -82,15 +85,17 @@ def _paths(item, label):
 
 def _regressions(state, fixes, tests):
     ledger = state["quality"]
+    affected = set()
     cases = {c["id"]: c["clauses"] for c in state["evidence"].get("plan", {}).get("cases", [])}
     for fix in fixes:
         key, name = fix.get("id"), fix.get("regression")
-        if not isinstance(key, str) or key not in ledger["defects"] or name not in tests:
+        if not isinstance(key, str) or key not in ledger["defects"] or not isinstance(name, str) or name not in tests:
             raise ValueError("fixes 须逐项关联已登记的缺陷和本轮回归测试")
         bug = ledger["defects"][key]
         if key == "BUG-1" and ledger.get("reproduction"):
             # 独立缺陷的后两条用例还覆盖同源变体与相邻行为，不能替代原始反例。
-            valid = set(ledger["reproduction"]["clause_ids"]) <= tests[name]
+            refs = set(ledger["reproduction"]["clause_ids"])
+            valid = refs <= tests[name]
         elif bug["history"][0]["revision"] == state["revision"]:
             refs = {ref for case in bug["cases"] for ref in cases.get(case, [])}
             valid = not refs or bool(refs.intersection(tests[name]))
@@ -98,6 +103,8 @@ def _regressions(state, fixes, tests):
             continue  # 条款或用例可能已改号，修订后的映射由独立复验核对。
         if not valid:
             raise ValueError(f"{key} 回归测试 {name} 未覆盖原缺陷对应条款")
+        affected.update(refs)
+    return affected
 
 
 def validate(state, items, changed=None, *, planning=False, fixes=()):
@@ -123,6 +130,10 @@ def validate(state, items, changed=None, *, planning=False, fixes=()):
     refs = set().union(*tests.values())
     actual = paths if planning else _files(changed)
     coverage = _coverage(state, actual)
+    if fixes:
+        affected = _regressions(state, fixes, tests)
+        if slice_plan.enabled(state):
+            coverage["required"] = sorted(affected.union(coverage["required"]))
     gaps = {"无效条款": refs - set(state["entry_clauses"]), "漏测条款": set(coverage["required"]) - refs,
             "未关联的改动文件": actual - paths, "本轮未改动的文件": paths - actual}
     errors = [f"{name} {sorted(values)}" for name, values in gaps.items() if values]
@@ -131,8 +142,8 @@ def validate(state, items, changed=None, *, planning=False, fixes=()):
             errors.append(f"{path} 漏列复验条款 {sorted(missing)}")
     if errors:
         raise ValueError("，".join(errors))
-    if fixes:
-        _regressions(state, fixes, tests)
+    if slice_plan.enabled(state):
+        coverage.update(engineering_slices.validate(state, items, coverage["required"], planning=planning))
     return coverage
 
 
@@ -150,11 +161,18 @@ def report(state, cases):
                 files.setdefault(path, set()).update(item["clauses"])
             entry = dict(commit=row["commit"], test=item["test"], behavior=item["behavior"], paths=item["paths"],
                          counterexample=item["counterexample"], log=logs.get((row["round"], item["test"])))
+            if slice_plan.enabled(state):
+                entry.update(slice=item["slice"], points=item["points"], integrations=item.get("integrations", []))
             for ref in item["clauses"]:
                 clauses[ref]["tests"].append(entry)
     for case in cases:
         result = {k: case[k] for k in ("id", "status", "latest", "inherited_from") if k in case}
+        if case.get("integration"):
+            result["integration"] = case["integration"]
         for ref in case["clauses"]:
             clauses[ref].setdefault("qa", []).append(result)
-    return dict(revision=state["revision"], build=state.get("build_commit"), clauses=clauses,
-                files={k: sorted(v) for k, v in files.items()})
+    result = dict(revision=state["revision"], build=state.get("build_commit"), clauses=clauses,
+                  files={k: sorted(v) for k, v in files.items()})
+    if slice_plan.enabled(state) and state["engineering"].get("slice_plan"):
+        result["slices"] = engineering_slices.context(state)
+    return result

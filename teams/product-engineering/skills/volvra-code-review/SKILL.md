@@ -11,7 +11,7 @@ description: 工程作者自审或常规合并请求评阅。代码简化后对�
 
 ## 评审的作用和局限
 
-收到 `engineering.trace` 时，按验收原文从真实入口重走关键路径，核对首次操作前、动作完成、失败中断与重开后的结果。再从本轮 Git 差异反查每个文件的条款和测试，逐一确认反例能区分正确与错误实现。按 `docs/design/engineering-trace.md` 在最终提交执行 `trace --check`，有缺口先修复并复测。
+收到 `engineering.trace` 时，按验收原文从真实入口重走关键路径，核对首次操作前、动作完成、失败中断与重开后的结果。再从本轮 Git 差异反查每个文件的条款和测试，逐一确认反例能区分正确与错误实现。收到 `engineering.slices` 时，对照主责片、回归条款和联测，检查每个登记结果都有对应断言。按 `docs/design/engineering-trace.md` 在最终提交执行 `trace --check`，有缺口先修复并复测。
 
 研究显示，开发者把发现缺陷当作评审的首要目的，但实际评审意见中只有约 14% 涉及缺陷，更多是代码改进和知识传递；评审者最大的困难是理解改动本身（见 `deepthinking/01-what-makes-good-engineering.md`）。所以：
 

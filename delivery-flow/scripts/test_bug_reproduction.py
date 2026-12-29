@@ -438,9 +438,10 @@ class BugJourney(FlowCase):
         self.assertIsNone(state["build_commit"])
         self.assertEqual(state["stage"], "tech-design")
         tech = {**HAPPY["tech-design"], "engineering/investigation.md": "读取空列表首项时抛出异常"}
-        self.checked("tech-design", tech_grade="standard", files=tech)
+        self.checked("tech-design", tech_grade="standard", files=tech, slice_plan=self.single_slice("空列表安全导出"))
         for stage in ("tech-review", "design-challenge"):
-            self.checked(stage)
+            self.checked(stage, **({"slice_review": {"S1": "覆盖空列表和正常导出，分支可撤回"}}
+                                   if stage == "tech-review" else {}))
         files = dict(HAPPY["test-planning"])
         text = files["quality/test-cases.md"].split("### TC-01")[0]
         for tc, title in zip(CASES, ("空列表", "过滤后为空", "正常列表")):
@@ -474,6 +475,7 @@ class BugJourney(FlowCase):
         self.checked("test-case-review", impact_sha256=flow.change_scope.digest(impact))
         self.assertEqual(self.action()["quality"]["fix_ids"], ["BUG-1"])
         # 工程退回未提测的提交，原版仍是唯一经 QA 核实的失败对照。
+        self.register_sample("settings.py", "导出空列表时读取首项", [FIX])
         rejected = self.commit_settings("items[0] if len(items) > 1 else 'empty'")
         self.checked("fix", commit=rejected, fixes=[FIX])
         problem = dict(id="ENG-01", level="blocker", location="settings.export",
@@ -484,6 +486,7 @@ class BugJourney(FlowCase):
         self.checked("engineering-review", verdict="fail", commit=rejected, findings=[problem],
                      files={review: rejected_text + "\nENG-01 单项列表被当作空列表"})
         self.assertEqual(self.action()["quality"]["fix_ids"], ["BUG-1"])
+        self.register_sample("settings.py", "单项列表被当作空列表", [FIX])
         failed = self.commit_settings("len(items[-1]) if items else 'empty'")
         state = self.checked("fix", commit=failed, fixes=[FIX])
         self.assertEqual(state["quality"]["defects"]["BUG-1"]["history"][-1]["compare_build"], base)
@@ -492,6 +495,7 @@ class BugJourney(FlowCase):
         state = self.verify_export(cmd, failed, base, failed=True)
         self.assertEqual(state["stage"], "fix")
         self.assertEqual(self.action()["quality"]["fix_ids"], ["BUG-1"])
+        self.register_sample("settings.py", "导出单项列表时仍未返回首项", [FIX])
         head = self.commit_settings("items[0] if items else 'empty'")
         self.assertEqual(self.run_command(*cmd), "empty")
         self.checked("fix", commit=head, fixes=[FIX])

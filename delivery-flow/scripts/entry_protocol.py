@@ -10,11 +10,16 @@ DEFECT_STAGES = ("bug-reproduce", "bug-assessment")
 
 
 def bind(state, route):
+    # 只在首次分流时启用，旧任务调整分流或修订时仍按原协议执行。
+    initial = {}
+    if not state.get("history") and state.get("engineering", {}).get("trace_version") == 1:
+        state["engineering"]["slice_version"] = 1
+        initial["slice_version"] = 1
     state["entry_version"] = VERSION
     state["routing"] = route
     state["flags"].update(flags(route))
     state.pop("routing_revision", None)
-    return {"entry_version": VERSION, "route_sha256": change_scope.digest(route),
+    return {**initial, "entry_version": VERSION, "route_sha256": change_scope.digest(route),
             "kind": route["kind"], "level": route["level"], "ui_scope": route["ui_scope"]}
 
 
@@ -33,6 +38,11 @@ def check(state):
             and not any("route_sha256" in e for e in history)):
         return
     route = state.get("routing")
+    if "slice_version" in first:
+        eng = state.get("engineering", {})
+        if (first["slice_version"] != 1 or eng.get("slice_version") != 1
+                or eng.get("trace_version") != 1 or eng.get("tdd_version") != 1):
+            raise FlowError("切片协议与首次分流记录不一致")
     record = next((e for e in reversed(history) if "route_sha256" in e), {})
     if (type(state.get("entry_version")) is not int or state["entry_version"] != VERSION
             or first.get("entry_version") != VERSION or not isinstance(route, dict)
@@ -47,6 +57,10 @@ def check(state):
         if (not isinstance(criteria, dict) or not criteria or set(criteria) != set(state.get("entry_clauses", []))
                 or change_scope.digest(criteria) != proof):
             raise FlowError("验收标准与启动记录不一致，不能跳过必验条款，请恢复本轮状态")
+        if "slice_version" in first:
+            original = next((e["dependencies_sha256"] for e in reversed(history) if "dependencies_sha256" in e), None)
+            if change_scope.digest(state.get("slice_dependencies")) != original:
+                raise FlowError("条款依赖与启动记录不一致，请恢复本轮状态")
 
 
 def build(root, req, git, data):

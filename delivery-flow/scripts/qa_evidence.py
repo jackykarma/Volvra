@@ -22,6 +22,7 @@ import performance_gate
 import quality_gates
 import red_lines
 import retest_conditions
+import slice_plan
 
 PLAN = "quality/test-cases.md"
 ROOT = "quality/evidence"
@@ -74,7 +75,7 @@ def required_files(tags):
 
 
 def read_cases(path, *, strict=False, guarded=False, signatures=None, motion_ids=None, pages=None,
-               performance=False):
+               performance=False, integrations=None):
     """草稿预检与正式规划共用取证标签解析。正式规划另核对 PRD 和界面范围。"""
     text = path.read_text(encoding="utf-8-sig")
     sections = re.split(r"^###\s+(?=TC-)", text, flags=re.M)[1:]
@@ -111,6 +112,15 @@ def read_cases(path, *, strict=False, guarded=False, signatures=None, motion_ids
                 extra = red_lines.case_fields(case, body, tags, priority)
         if performance and (spec := performance_gate.criterion(case, body, files)):
             extra["performance"] = spec
+        if integrations is not None:
+            links = re.findall(r"^-[ \t]*联测[：:][ \t]*(.*)$", body, re.M)
+            if links:
+                key = links[0].strip()
+                if len(links) != 1 or key not in integrations:
+                    raise ValueError(f"{case} 联测须单列一行且只引用当前计划的一项联测编号")
+                if missing := integrations[key] - set(ids):
+                    raise ValueError(f"{case} 联测 {key} 缺少同一条用例中的追溯条款 {sorted(missing)}")
+                extra["integration"] = key
         if motion_ids is not None:
             keys = motion_checks.case_ids(case, body, tags, has_design=bool(motion_ids))
             if keys:
@@ -131,13 +141,15 @@ def read_cases(path, *, strict=False, guarded=False, signatures=None, motion_ids
         motion_checks.coverage(motion_ids, covered, "测试用例")
     if pages and (missing := pages.keys() - {c.get("page_id") for c in cases}):
         raise ValueError(f"缺少实际入口的页面用例 {sorted(missing)}")
+    if integrations and (missing := integrations.keys() - {c.get("integration") for c in cases}):
+        raise ValueError(f"缺少跨片联测用例 {sorted(missing)}")
     return cases
 
 
 def parse_cases(path, clauses, ui, *, strict=False, guarded=False, signatures=None, motion_ids=None, pages=None,
-                performance=False):
+                performance=False, integrations=None):
     cases = read_cases(path, strict=strict, guarded=guarded, signatures=signatures, motion_ids=motion_ids,
-                       pages=pages, performance=performance)
+                       pages=pages, performance=performance, integrations=integrations)
     valid = set(clauses)
     for case in cases:
         if set(case["clauses"]) - valid:
@@ -220,9 +232,15 @@ def plan(req, state, clauses):
     guarded = red_lines.active(state)
     signatures = {}
     motion_ids = state["flags"].get("motion_ids", []) if "motion_version" in state else None
+    integrations = None
+    if slice_plan.enabled(state):
+        design = state["engineering"].get("slice_plan")
+        if not design or design["revision"] != state["revision"]:
+            raise ValueError("请先核对当前修订的切片计划再设计联测用例")
+        integrations = {item["id"]: set(item["clauses"]) for item in design["integrations"]}
     cases = parse_cases(path, clauses, state["flags"]["has_ui"], strict=strict, guarded=guarded,
                         signatures=signatures, motion_ids=motion_ids, pages=state["flags"].get("page_ids"),
-                        performance="performance" in state.get("routing", {}))
+                        performance="performance" in state.get("routing", {}), integrations=integrations)
     check_api_cases(state, cases)
     for ref, rule in state.get("entry_criteria", {}).items():
         if "performance" in rule and not any(
@@ -753,6 +771,10 @@ def table(data):
     if pages:
         lines[0] = lines[0].replace(" 判定 |", " 页面 | 判定 |")
         lines[1] += " --- |"
+    integrations = any(case.get("integration") for case in data["cases"])
+    if integrations:
+        lines[0] = lines[0].replace(" 判定 |", " 联测 | 判定 |")
+        lines[1] += " --- |"
     for case in data["cases"]:
         count = case.get("latest_run", case["attempts"])
         if not count and not case.get("inherited_from"):
@@ -765,6 +787,8 @@ def table(data):
         column = f" {ids} |" if motion else ""
         if pages:
             column += f" {case.get('page_id', '—')} |"
+        if integrations:
+            column += f" {case.get('integration', '—')} |"
         for ref in case["clauses"]:
             lines.append(f"| {ref} | {case['id']} |{column} {status} | [{source}](evidence/{case['latest']}) |")
     if data.get("archive_gaps"):
@@ -872,9 +896,32 @@ def validate(req, state, stage):
     return data
 
 
+def _check_integration_passes(state, evidence):
+    """同一联测下每条用例都要通过，沿用的记录按实际来源构建核对。"""
+    planned = [c for c in state["evidence"]["plan"]["cases"] if c.get("integration")]
+    if not planned:
+        return
+    results = {c["id"]: c for c in evidence["cases"]}
+    runs = {r["files"][-1]["path"]: r for r in evidence["runs"]
+            if r["revision"] == state["revision"] and r["status"] == "passed"
+            and (not r.get("superseded") or r.get("retained"))}
+    gaps = []
+    for case in planned:
+        result = results.get(case["id"], {})
+        run = runs.get(result.get("latest"), {})
+        if (result.get("status") != "passed" or result.get("integration") != case["integration"]
+                or run.get("definition") != case or run.get("case") != case["id"]
+                or run.get("build") != result.get("inherited_from", state["build_commit"])):
+            gaps.append(f"{case['integration']}（{case['id']}）")
+    if gaps:
+        raise ValueError(f"跨片联测缺少通过证据 {'、'.join(gaps)}，不能建议放行")
+
+
 def check_required_criteria(state, evidence):
     """仅在建议放行时检查。manifest 已核实同一构建重新规划后保留的原件。"""
     check_api_cases(state, evidence["cases"])
+    if slice_plan.enabled(state):
+        _check_integration_passes(state, evidence)
     required = {ref for ref, rule in state.get("entry_criteria", {}).items() if rule["blocking"]}
     if not required:
         return

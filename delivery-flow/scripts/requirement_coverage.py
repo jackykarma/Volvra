@@ -428,6 +428,8 @@ def inspect(req, route, revision, sources, *, verified=None):
         if fields["结论"] not in ("可交付", "修改后交付"):
             raise ValueError("请核对本轮 PRD 评审结论")
         task.update(step="ready", skill=None, isolation=False)
+        if "dependencies" in matrix:
+            task["dependencies"] = matrix["dependencies"]
         return task, criteria
     except (ValueError, OSError, document_history.HistoryError) as exc:
         task["reason"] = str(exc)

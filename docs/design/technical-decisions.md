@@ -50,6 +50,8 @@
 
 派发 `engineering.trace` 的新单还要核对每项决定的 `spec_refs` 是否包含本版验收编号。实现后用 [flow.py trace](engineering-trace.md) 从决定关联的条款回查提交、文件、反例和测试证据。
 
+收到 `engineering.slices` 时，技术方案回执还须交[切片计划](slice-plan.md)。技术决定说明为什么选择这套实现，切片计划说明哪片兑现哪条要求、怎样联测和回退。两份记录共用本版验收编号。
+
 | `actor` | 决策主体 |
 | --- | --- |
 | `ai` | AI 自主决定 |

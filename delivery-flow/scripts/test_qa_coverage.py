@@ -4,11 +4,13 @@ import json
 import change_scope
 import defect_tracking
 import qa_evidence as qa
+import quality_gates
 import quality_tasks
 import routing
 from test_change_scope import Diff
 from test_flow import C1, C2, HAPPY, RID, FlowCase
 from test_routed_flow import facts
+from test_slice_plan import behavior, integration
 
 
 STARTUP = dict(metric="startup", unit="ms", op="<=", target=500, environment="host", samples=3)
@@ -105,6 +107,119 @@ class CoverageTest(FlowCase):
         self.s["routing"] = {"performance": {"readiness": "unknown"}}
         self.plan(("4.1.1、4.1.2", None))
         self.check()
+
+    def prepare_integration(self):
+        refs = ["4.1.1", "4.1.2"]
+        # 条款本身可选，组合路径仍要有独立的通过依据。
+        self.s["entry_criteria"]["4.1.1"]["blocking"] = False
+        link = integration("I1", ["S1", "S2"], refs)
+        link.update(scenario="同时放入删除 29 天和 30 天的照片并执行清理", expected="前者仍可打开，后者被清理")
+        plan = dict(revision=1, slices=[behavior("S1", refs[0]), behavior("S2", refs[1])],
+                    integrations=[link])
+        self.s.update(engineering=dict(slice_version=1, slice_plan=plan), entry_clauses=list(refs))
+        return HAPPY["test-planning"][qa.PLAN].replace("- 取证：data", "- 取证：data\n- 联测：I1")
+
+    def test_planning_and_review_block_omissions_without_revealing_qa_to_author(self):
+        example = self.prepare_integration()
+        self.start()
+        state = self.state()
+        state["entry_clauses"] = self.s["entry_clauses"]
+        state["engineering"]["slice_version"] = 1
+        self.flow.save_state(RID, state)
+        plan = dict(self.s["engineering"]["slice_plan"], revision=state["revision"])
+        ok, errors, _ = self.advance("tech-design", tech_grade="light", slice_plan=plan)
+        self.assertTrue(ok, errors)
+        self.assertIn("engineering/slice-plan.json", self.action()["inputs"])
+        ok, errors, _ = self.advance("test-planning")
+        self.assertFalse(ok)
+        self.assertIn("I1", str(errors))
+        files = {**HAPPY["test-planning"], qa.PLAN: example}
+        ok, errors, _ = self.advance("test-planning", files=files)
+        self.assertTrue(ok, errors)
+        action = self.action()
+        self.assertIn("engineering/slice-plan.json", action["review_inputs"])
+        self.assertNotIn("engineering/slice-plan.json", action["inputs"])
+        ok, errors, _ = self.advance("test-case-review")
+        self.assertFalse(ok)
+        self.assertIn("I1", str(errors))
+        report = HAPPY["test-case-review"][quality_gates.REVIEW].replace("对照 29 天", "I1=TC-01 对照 29 天")
+        ok, errors, _ = self.advance("test-case-review", files={quality_gates.REVIEW: report})
+        self.assertTrue(ok, errors)
+        self.assertNotIn(qa.PLAN, self.action()["inputs"])
+        self.assertNotIn(quality_gates.REVIEW, self.action()["inputs"])
+
+    def test_integration_requires_one_case_covering_all_linked_clauses(self):
+        example = self.prepare_integration()
+        for marker in ("", "- 联测：I2", "- 联测：I1\n- 联测：I1", "- 联测：I1、I2", "- 联测："):
+            self.write(qa.PLAN, example.replace("- 联测：I1", marker))
+            with self.subTest(marker=marker), self.assertRaisesRegex(ValueError, "联测"):
+                qa.plan(self.req, self.s, self.s["entry_clauses"])
+        self.write(qa.PLAN, example.replace("4.1.1、4.1.2", "4.1.1") +
+                   "\n### TC-02 独立验证另一条款\n- 追溯：4.1.2\n- 取证：data\n")
+        with self.assertRaisesRegex(ValueError, "I1.*4.1.2"):
+            qa.plan(self.req, self.s, self.s["entry_clauses"])
+        self.write(qa.PLAN, example)
+        del self.s["engineering"]["slice_version"]
+        old = qa.plan(self.req, self.s, self.s["entry_clauses"])
+        self.assertNotIn("integration", old["cases"][0])
+        self.assertNotIn("联测", qa.table(dict(cases=[])))
+
+    def test_independent_review_confirms_each_integration_case(self):
+        self.write(qa.PLAN, self.prepare_integration())
+        self.s["quality"] = {}
+        plan = self.s["evidence"]["plan"] = qa.plan(self.req, self.s, self.s["entry_clauses"])
+        template = HAPPY["test-case-review"][quality_gates.REVIEW].format(plan=plan["sha256"])
+        for note in ("", "I1=TC-011", "I3=TC-01", "I1=TC-01，I2=TC-02"):
+            self.write(quality_gates.REVIEW, template.replace("对照 29 天", note + " 对照 29 天"))
+            with self.subTest(note=note), self.assertRaisesRegex(ValueError, "联测"):
+                quality_gates.check_review(self.req, self.s, {"isolation": "isolated"})
+        self.write(quality_gates.REVIEW, template.replace("对照 29 天", "I1=TC-01 对照 29 天"))
+        quality_gates.check_review(self.req, self.s, {"isolation": "isolated"})
+
+    def test_unverified_failed_and_unstable_integration_cannot_pass_release(self):
+        self.write(qa.PLAN, self.prepare_integration())
+        plan = self.s["evidence"]["plan"] = qa.plan(self.req, self.s, self.s["entry_clauses"])
+        self.assertEqual(plan["cases"][0]["integration"], "I1")
+        for status in ("unverified", "failed", "passed"):
+            self.record("TC-01", status)
+            with self.subTest(status=status), self.assertRaisesRegex(ValueError, "联测.*I1.*TC-01"):
+                self.check()
+
+    def test_integration_appears_in_results_and_missing_case_cannot_pass(self):
+        self.write(qa.PLAN, self.prepare_integration())
+        self.s["evidence"]["plan"] = qa.plan(self.req, self.s, self.s["entry_clauses"])
+        self.record("TC-01", "passed")
+        data = qa.manifest(self.req, self.s)
+        self.check()
+        self.assertIn("| 联测 |", qa.table(data))
+        self.assertIn("| I1 | 通过 |", qa.table(data))
+        for change in ({"build": C2}, {"revision": 0}, {"status": "failed"}, {"superseded": True},
+                       {"definition": dict(data["runs"][0]["definition"], integration="I2")}):
+            other = qa.manifest(self.req, self.s)
+            other["runs"][0].update(change)
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "联测.*I1"):
+                qa.check_required_criteria(self.s, other)
+        data["cases"].clear()
+        with self.assertRaisesRegex(ValueError, "联测.*I1"):
+            qa.check_required_criteria(self.s, data)
+
+    def test_optional_integration_can_keep_an_unaffected_pass_on_another_build(self):
+        self.write(qa.PLAN, self.prepare_integration() +
+                   "\n### TC-02 独立编辑备注\n- 追溯：4.1.3\n- 取证：data\n")
+        self.s["entry_clauses"].append("4.1.3")
+        self.s["engineering"]["slice_plan"]["slices"].append(behavior("S3", "4.1.3"))
+        self.s["evidence"]["plan"] = qa.plan(self.req, self.s, self.s["entry_clauses"])
+        change_scope.plan(self.s, {"impact_map": {"smoke": ["TC-02"], "modules": {
+            "movies": {"paths": ["movies/"], "cases": ["TC-01"]},
+            "notes": {"paths": ["notes/"], "cases": ["TC-02"]}}}})
+        self.record("TC-01", "passed")
+        self.record("TC-02", "failed")
+        change_scope.remember(self.s, qa.manifest(self.req, self.s))
+        self.s["reuse"] = change_scope.reuse_cases(self.s, Diff("notes/fix.py"), C2)
+        self.s["build_commit"] = C2
+        current = qa.manifest(self.req, self.s)
+        self.assertEqual(current["cases"][0]["inherited_from"], C1)
+        qa.check_required_criteria(self.s, current)
 
     def test_all_cases_of_required_clause_must_pass_including_retries(self):
         self.plan(("4.1.1、4.1.2", None), ("4.1.1", None))

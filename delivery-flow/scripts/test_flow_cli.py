@@ -166,6 +166,7 @@ class FlowCliTest(FlowCase):
                 self.run_command(sys.executable, *action["knowledge"]["command"][1:])
             files = UX if stage == "ux-design" else HAPPY[stage]
             if stage == "implementation":
+                self.register_sample("retention.py", "清理任务在第 29 天误删")
                 commit = self.commit_implementation()
             if stage == "build-check":
                 self.check_build(commit)
@@ -205,11 +206,14 @@ class FlowCliTest(FlowCase):
             if self.flow.stages[stage].get("commit_required"):
                 receipt["commit"] = commit
             if stage == "tech-design":
-                receipt.update(tech_grade="full", technical_decisions=[DECISION], design_guards=GUARDS)
+                receipt.update(tech_grade="full", technical_decisions=[DECISION], design_guards=GUARDS,
+                               slice_plan=self.single_slice("只清理保留期已满的照片"))
             elif action.get("decision_ids"):
                 receipt["decision_updates"] = [UPDATE]
             if stage in ("tech-review", "design-challenge"):
                 receipt["design_attempt"] = action["review"]["design_attempt"]
+            if stage == "tech-review":
+                receipt["slice_review"] = {"S1": "同时验证 29 和 30 天到期边界和清理回退"}
             self.submit_tasks(stage, receipt)
             flow.write_json(self.req / action["receipt"], receipt)
             action = self.cli("complete", stage)["next"]

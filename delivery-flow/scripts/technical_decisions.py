@@ -234,16 +234,17 @@ def rendered_files(archive):
             "engineering/technical-decisions.md": _markdown(archive).encode("utf-8")}
 
 
-def export(req_dir, state):
+def export(req_dir, state, extra=None):
     """先写好两份临时文件，再分别原子替换。中断后可从同一状态重新导出。"""
     archive = state.get("technical_decisions")
-    if not archive:
+    if not archive and not extra:
         return
     directory = req_dir / "engineering"
     directory.mkdir(parents=True, exist_ok=True)
     pending = {}
     try:
-        for rel, content in rendered_files(archive).items():
+        files = rendered_files(archive) if archive else {}
+        for rel, content in {**files, **(extra or {})}.items():
             path = req_dir / rel
             if path.is_file() and path.read_bytes() == content:
                 continue

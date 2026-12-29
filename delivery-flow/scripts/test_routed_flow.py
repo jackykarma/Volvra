@@ -135,7 +135,11 @@ class RoutedTest(FlowCase):
         self.assertIn("change.md", self.action()["inputs"])
         self.assertEqual(self.action()["delivery"]["recommended_grade"], "light")
         design = {**HAPPY["tech-design"], "engineering/investigation.md": "帮助资源仅设置页调用"}
-        self.assertEqual(self.advance("tech-design", tech_grade="light", files=design)[:2], (True, []))
+        slices = dict(slices=[dict(id="S1", goal="设置页显示使用帮助", owns=["4.1.1"], depends_on=[],
+                                   protects=[], shared=[], verify="核对新标题和点击目标", rollback="恢复原资源")],
+                      integrations=[])
+        self.assertEqual(self.advance("tech-design", tech_grade="light", files=design,
+                                      slice_plan=slices)[:2], (True, []))
         plan = {k: text.replace("4.1.1、4.1.2", "4.1.1") for k, text in HAPPY["test-planning"].items()}
         self.assertEqual(self.advance("test-planning", files=plan)[:2], (True, []))
         self.assertIn("intent_review", self.action())

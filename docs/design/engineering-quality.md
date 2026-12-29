@@ -66,6 +66,8 @@
 
 有 `engineering.trace` 时先按[首版实现查漏](engineering-trace.md)预检。下文示例展示 TDD 取证字段，新单每个切片还需填写 `clauses`、`paths` 和 `counterexample`。首版逐条核对验收要求，后续按本次修改的文件核对关联条款。
 
+派发 `engineering.slices` 时，先在技术方案回执提交[切片计划](slice-plan.md)，由技术评审核对 `slice_review`。每轮处于实现或修复阶段时，须在编码前运行 `trace <编号> --register <草稿>`，再按下文取证。下例只展示 TDD 字段，实际回执保留登记时的 `slice`、`points` 和适用的 `integrations`。用于保护已有行为的 `kind=regression` 先跑 `baseline`，最终跑 `verify`，不能替代缺陷回归的红灯。
+
 按[编码标准 D7](../../teams/product-engineering/standards/coding-and-test-standard.md)执行测试驱动开发（TDD）。存量行为缺少保护时先补特征测试。新增行为、行为变更和缺陷修复按可观察的行为切片。每片只改到测试通过，随后用 `volvra-code-simplification` 简化并复测，再用 `volvra-code-review` 自审。
 
 ### 每个切片怎样留证

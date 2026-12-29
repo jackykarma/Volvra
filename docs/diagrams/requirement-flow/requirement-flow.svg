@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg viewBox="0 0 696 1520" data-reader-fit="width-first" data-layout-contract="readable-v2" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" style="--flow-cycle: 9.997s; width: 696px; height: 1520px; min-width: 0px;" width="696" height="1520" xmlns="http://www.w3.org/2000/svg" data-theme="light"><style>
+<svg viewBox="0 0 971 1363" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="10" data-layout-contract="readable-v2" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" style="--flow-cycle: 9.745s; width: 971px; height: 1363px; min-width: 0px;" width="971" height="1363" xmlns="http://www.w3.org/2000/svg" data-theme="light"><style>
 /*
 JetBrains Mono variable WOFF2 subsets from Google Fonts service revision v24.
 These fixed bytes are shared by the viewer and its SVG/raster exports.
@@ -561,362 +561,362 @@ svg[data-preset="editorial"] { --flow-halo-peak: 0.07; --flow-glow-peak: 0.28; -
 }
 @keyframes archify-relay-ripple {
   0% { r: 2px; opacity: var(--flow-peak, 0.6); }
-  13.64%, 100% { r: 20px; opacity: 0; }
+  13.993%, 100% { r: 20px; opacity: 0; }
 }
 @keyframes archify-relay-comet-0 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  2.182% { opacity: var(--flow-peak, 0.9); }
-  22.011% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  24.921%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  2.239% { opacity: var(--flow-peak, 0.9); }
+  27.985% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  30.97%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-0 {
-  0%, 6.603% { opacity: 0; }
-  22.011% { opacity: var(--flow-peak, 0.3); }
-  38.379%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  0%, 8.396% { opacity: 0; }
+  27.985% { opacity: var(--flow-peak, 0.3); }
+  44.776%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-1 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  2.182% { opacity: var(--flow-peak, 0.9); }
-  26.104% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  29.014%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  2.239% { opacity: var(--flow-peak, 0.9); }
+  27.985% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  30.97%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-1 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  26.104% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  42.472%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  27.985% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  44.776%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-2 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.528% { opacity: var(--flow-peak, 0.9); }
-  7.639% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  10.549%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.567% { opacity: var(--flow-peak, 0.9); }
+  7.836% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  10.821%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-2 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  7.639% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  24.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  7.836% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  24.627%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-3 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  2.182% { opacity: var(--flow-peak, 0.9); }
-  15.459% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  18.369%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  2.239% { opacity: var(--flow-peak, 0.9); }
+  15.325% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  18.31%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-3 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  15.459% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  31.828%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  15.325% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  32.116%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-4 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.528% { opacity: var(--flow-peak, 0.9); }
-  7.639% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  10.549%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.567% { opacity: var(--flow-peak, 0.9); }
+  7.836% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  10.821%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-4 {
-  0%, 2.292% { opacity: 0; }
-  7.639% { opacity: var(--flow-peak, 0.3); }
-  24.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  0%, 2.351% { opacity: 0; }
+  7.836% { opacity: var(--flow-peak, 0.3); }
+  24.627%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-5 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.528% { opacity: var(--flow-peak, 0.9); }
-  7.639% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  10.549%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.567% { opacity: var(--flow-peak, 0.9); }
+  7.836% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  10.821%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-5 {
-  0%, 2.292% { opacity: 0; }
-  7.639% { opacity: var(--flow-peak, 0.3); }
-  24.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  0%, 2.351% { opacity: 0; }
+  7.836% { opacity: var(--flow-peak, 0.3); }
+  24.627%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-6 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.528% { opacity: var(--flow-peak, 0.9); }
-  7.639% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  10.549%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.567% { opacity: var(--flow-peak, 0.9); }
+  7.836% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  10.821%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-6 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  7.639% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  24.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  7.836% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  24.627%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-7 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.528% { opacity: var(--flow-peak, 0.9); }
-  7.639% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  10.549%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.567% { opacity: var(--flow-peak, 0.9); }
+  7.836% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  10.821%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-7 {
-  0%, 2.292% { opacity: 0; }
-  7.639% { opacity: var(--flow-peak, 0.3); }
-  24.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  0%, 2.351% { opacity: 0; }
+  7.836% { opacity: var(--flow-peak, 0.3); }
+  24.627%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-8 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.528% { opacity: var(--flow-peak, 0.9); }
-  7.639% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  10.549%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.567% { opacity: var(--flow-peak, 0.9); }
+  7.836% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  10.821%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-8 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  7.639% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  24.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  7.836% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  24.627%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-9 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.528% { opacity: var(--flow-peak, 0.9); }
-  7.639% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  10.549%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.567% { opacity: var(--flow-peak, 0.9); }
+  7.836% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  10.821%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-9 {
-  0%, 2.292% { opacity: 0; }
-  7.639% { opacity: var(--flow-peak, 0.3); }
-  24.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  0%, 2.351% { opacity: 0; }
+  7.836% { opacity: var(--flow-peak, 0.3); }
+  24.627%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-10 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.528% { opacity: var(--flow-peak, 0.9); }
-  7.639% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  10.549%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.567% { opacity: var(--flow-peak, 0.9); }
+  7.836% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  10.821%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-10 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  7.639% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  24.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  7.836% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  24.627%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-11 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.528% { opacity: var(--flow-peak, 0.9); }
-  7.639% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  10.549%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.567% { opacity: var(--flow-peak, 0.9); }
+  7.836% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  10.821%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-11 {
-  0%, 2.292% { opacity: 0; }
-  7.639% { opacity: var(--flow-peak, 0.3); }
-  24.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  0%, 2.351% { opacity: 0; }
+  7.836% { opacity: var(--flow-peak, 0.3); }
+  24.627%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-12 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  2.182% { opacity: var(--flow-peak, 0.9); }
-  11.332% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  14.242%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.567% { opacity: var(--flow-peak, 0.9); }
+  7.836% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  10.821%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-12 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  11.332% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  27.701%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  7.836% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  24.627%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-13 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.528% { opacity: var(--flow-peak, 0.9); }
-  7.639% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  10.549%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.567% { opacity: var(--flow-peak, 0.9); }
+  7.836% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  10.821%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-13 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  7.639% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  24.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  7.836% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  24.627%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-14 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  2.182% { opacity: var(--flow-peak, 0.9); }
-  11.592% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  14.502%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.567% { opacity: var(--flow-peak, 0.9); }
+  7.836% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  10.821%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-14 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  11.592% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  27.961%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  7.836% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  24.627%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-15 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.528% { opacity: var(--flow-peak, 0.9); }
-  7.639% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  10.549%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.567% { opacity: var(--flow-peak, 0.9); }
+  7.836% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  10.821%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-15 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  7.639% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  24.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  7.836% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  24.627%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-16 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.528% { opacity: var(--flow-peak, 0.9); }
-  7.639% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  10.549%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.567% { opacity: var(--flow-peak, 0.9); }
+  7.836% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  10.821%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-16 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  7.639% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  24.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  7.836% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  24.627%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-17 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.528% { opacity: var(--flow-peak, 0.9); }
-  7.639% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  10.549%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.567% { opacity: var(--flow-peak, 0.9); }
+  7.836% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  10.821%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-17 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  7.639% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  24.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  7.836% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  24.627%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-18 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.528% { opacity: var(--flow-peak, 0.9); }
-  7.639% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  10.549%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.567% { opacity: var(--flow-peak, 0.9); }
+  7.836% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  10.821%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-18 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  7.639% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  24.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  7.836% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  24.627%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-19 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.528% { opacity: var(--flow-peak, 0.9); }
-  7.639% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  10.549%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.567% { opacity: var(--flow-peak, 0.9); }
+  7.836% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  10.821%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-19 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  7.639% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  24.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  7.836% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  24.627%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-20 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.528% { opacity: var(--flow-peak, 0.9); }
-  7.639% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  10.549%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.567% { opacity: var(--flow-peak, 0.9); }
+  7.836% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  10.821%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-20 {
-  0%, 2.292% { opacity: 0; }
-  7.639% { opacity: var(--flow-peak, 0.3); }
-  24.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  0%, 2.351% { opacity: 0; }
+  7.836% { opacity: var(--flow-peak, 0.3); }
+  24.627%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-21 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  2.182% { opacity: var(--flow-peak, 0.9); }
-  11.56% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  14.47%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  2.239% { opacity: var(--flow-peak, 0.9); }
+  11.325% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  14.31%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-21 {
-  0%, 3.468% { opacity: 0; }
-  11.56% { opacity: var(--flow-peak, 0.3); }
-  27.928%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  0%, 3.398% { opacity: 0; }
+  11.325% { opacity: var(--flow-peak, 0.3); }
+  28.116%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-22 {
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.528% { opacity: var(--flow-peak, 0.9); }
-  7.639% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  10.549%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.567% { opacity: var(--flow-peak, 0.9); }
+  7.836% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  10.821%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-22 {
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  7.639% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  24.007%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  7.836% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  24.627%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-node-0 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
   0% { filter: var(--ambient-node-base-filter, none); }
-  2.182%, 7.639% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  21.825% { filter: var(--ambient-node-base-filter, none); }
+  2.239%, 7.836% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  22.388% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-1 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  22.011% { filter: var(--ambient-node-base-filter, none); }
-  24.193%, 29.649% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  43.835% { filter: var(--ambient-node-base-filter, none); }
+  27.985% { filter: var(--ambient-node-base-filter, none); }
+  30.224%, 35.821% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  50.373% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-2 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  26.104% { filter: var(--ambient-node-base-filter, none); }
-  28.286%, 33.742% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  47.928% { filter: var(--ambient-node-base-filter, none); }
+  27.985% { filter: var(--ambient-node-base-filter, none); }
+  30.224%, 35.821% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  50.373% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-3 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  35.389% { filter: var(--ambient-node-base-filter, none); }
-  37.572%, 43.028% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  57.214% { filter: var(--ambient-node-base-filter, none); }
+  41.176% { filter: var(--ambient-node-base-filter, none); }
+  43.415%, 49.012% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  63.564% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-4 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  31.468% { filter: var(--ambient-node-base-filter, none); }
-  33.651%, 39.107% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  53.293% { filter: var(--ambient-node-base-filter, none); }
+  37.687% { filter: var(--ambient-node-base-filter, none); }
+  39.925%, 45.522% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  60.075% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-5 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  35.561% { filter: var(--ambient-node-base-filter, none); }
-  37.744%, 43.2% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  57.386% { filter: var(--ambient-node-base-filter, none); }
+  37.687% { filter: var(--ambient-node-base-filter, none); }
+  39.925%, 45.522% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  60.075% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-6 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  38.327% { filter: var(--ambient-node-base-filter, none); }
-  40.51%, 45.966% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  60.152% { filter: var(--ambient-node-base-filter, none); }
+  47.388% { filter: var(--ambient-node-base-filter, none); }
+  49.627%, 55.224% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  69.776% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-7 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  48.712% { filter: var(--ambient-node-base-filter, none); }
-  50.895%, 56.351% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  70.537% { filter: var(--ambient-node-base-filter, none); }
+  34.728% { filter: var(--ambient-node-base-filter, none); }
+  36.967%, 42.564% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  57.116% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-8 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  58.169% { filter: var(--ambient-node-base-filter, none); }
-  60.352%, 65.808% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  79.994% { filter: var(--ambient-node-base-filter, none); }
+  57.09% { filter: var(--ambient-node-base-filter, none); }
+  59.328%, 64.925% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  79.478% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-9 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
   0% { filter: var(--ambient-node-base-filter, none); }
-  2.182%, 7.639% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  21.825% { filter: var(--ambient-node-base-filter, none); }
+  2.239%, 7.836% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  22.388% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-10 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  15.459% { filter: var(--ambient-node-base-filter, none); }
-  17.642%, 23.098% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  37.284% { filter: var(--ambient-node-base-filter, none); }
+  15.325% { filter: var(--ambient-node-base-filter, none); }
+  17.564%, 23.161% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  37.713% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-11 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  7.639% { filter: var(--ambient-node-base-filter, none); }
-  9.821%, 15.277% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  29.463% { filter: var(--ambient-node-base-filter, none); }
+  7.836% { filter: var(--ambient-node-base-filter, none); }
+  10.075%, 15.672% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  30.224% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-12 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  28.87% { filter: var(--ambient-node-base-filter, none); }
-  31.052%, 36.509% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  50.695% { filter: var(--ambient-node-base-filter, none); }
+  25.027% { filter: var(--ambient-node-base-filter, none); }
+  27.265%, 32.862% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  47.415% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-13 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
   0% { filter: var(--ambient-node-base-filter, none); }
-  2.182%, 7.639% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  21.825% { filter: var(--ambient-node-base-filter, none); }
+  2.239%, 7.836% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  22.388% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-14 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  7.639% { filter: var(--ambient-node-base-filter, none); }
-  9.821%, 15.277% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  29.463% { filter: var(--ambient-node-base-filter, none); }
+  7.836% { filter: var(--ambient-node-base-filter, none); }
+  10.075%, 15.672% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  30.224% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-15 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
   0% { filter: var(--ambient-node-base-filter, none); }
-  2.182%, 7.639% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  21.825% { filter: var(--ambient-node-base-filter, none); }
+  2.239%, 7.836% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  22.388% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-16 {
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  7.639% { filter: var(--ambient-node-base-filter, none); }
-  9.821%, 15.277% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  29.463% { filter: var(--ambient-node-base-filter, none); }
+  7.836% { filter: var(--ambient-node-base-filter, none); }
+  10.075%, 15.672% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  30.224% { filter: var(--ambient-node-base-filter, none); }
 }
 svg[data-node-ui] [data-node-id] &gt; rect:not(.c-mask) { stroke-width: 1.25px; }
 :is([data-theme="dark"] svg[data-node-ui], svg[data-node-ui][data-theme="dark"]) [data-node-id] &gt; rect:not(.c-mask).c-frontend { fill: color-mix(in srgb, var(--frontend-stroke) 13%, var(--mask)); stroke: color-mix(in srgb, var(--frontend-stroke) 72%, var(--mask)); }
@@ -938,7 +938,7 @@ svg[data-node-ui] g[data-edge-from] &gt; rect.c-mask:not(.c-pill) { rx: 7px; str
 svg[data-node-ui][data-preset="blueprint"] :is([data-graph-role="structural-frame-label-mask"], g[data-edge-from] &gt; rect.c-mask:not(.c-pill), .phase-chip) { rx: 2px; }
 svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-frame-label-mask"], g[data-edge-from] &gt; rect.c-mask:not(.c-pill), .phase-chip) { rx: 3px; }
 :root, svg { --bg: #f4f5f7; --grid: #e9edf2; --canvas-dot: #e2e7ec; --text: #111827; --text-muted: #5b6474; --text-dim: #9aa3b2; --text-faint: #6b7280; --text-heading: color-mix(in srgb, #5b6474 70%, #111827); --panel: #ffffff; --panel-border: #e5e7eb; --lane-fill: rgba(248, 250, 252, 0.65); --lane-stroke: #cbd5e1; --arrow: #64748b; --arrow-emphasis: #059669; --arrow-security: #b43b57; --arrow-dashed: #6d4fc2; --edge-label: #5b6474; --mask: #ffffff; --sigil-fill-mix: 11%; --sigil-stroke-mix: 88%; --frontend-fill: rgba(34, 211, 238, 0.15); --frontend-stroke: #0891b2; --backend-fill: rgba(52, 211, 153, 0.18); --backend-stroke: #059669; --database-fill: rgba(167, 139, 250, 0.2); --database-stroke: #7c3aed; --cloud-fill: rgba(251, 191, 36, 0.18); --cloud-stroke: #d97706; --security-fill: rgba(251, 113, 133, 0.15); --security-stroke: #e11d48; --messagebus-fill: rgba(251, 146, 60, 0.15); --messagebus-stroke: #ea580c; --external-fill: rgba(148, 163, 184, 0.18); --external-stroke: #64748b; --frontend-card-fill: color-mix(in srgb, #0891b2 6%, #ffffff); --backend-card-fill: color-mix(in srgb, #059669 6%, #ffffff); --database-card-fill: color-mix(in srgb, #7c3aed 5%, #ffffff); --cloud-card-fill: color-mix(in srgb, #d97706 5%, #ffffff); --security-card-fill: color-mix(in srgb, #e11d48 5%, #ffffff); --messagebus-card-fill: color-mix(in srgb, #ea580c 6%, #ffffff); --external-card-fill: color-mix(in srgb, #64748b 6%, #ffffff); --toolbar-bg: rgba(255, 255, 255, 0.92); --toolbar-border: #cbd5e1; --toolbar-text: #334155; --toolbar-hover: #ffffff; --toolbar-menu-bg: #ffffff; --reader-accent: #077f9c; --sketch-region-fill: ; --sketch-region-stroke: ; --sketch-sg-fill: ; --sketch-sg-stroke: ; --sketch-hachure-opacity: ; --sketch-hachure-fill-opacity: ; --sketch-hachure-extra-display: ; --sketch-hachure-extra-fill-opacity: ; --sketch-edge-width: ; --sketch-soft-shadow-color: ; --sketch-soft-shadow-opacity: ; --sketch-shadow: ; --sketch-ink: ; --archify-active-label-clip: ; --archify-read-pill: ; --flow-cycle: ; --flow-halo-peak: ; --flow-glow-peak: ; --flow-tail-peak: ; --flow-head-peak: ; --flow-wake-peak: ; --flow-ripple-peak: ; --flow-peak: ; }
-</style><rect x="0" y="0" width="696" height="1520" fill="#f4f5f7"/><metadata id="archify-software-notices">NOTICE
+</style><rect x="0" y="0" width="971" height="1363" fill="#f4f5f7"/><metadata id="archify-software-notices">NOTICE
 Archify
 Copyright (c) 2026 tt-a1i (Archify)
 Copyright (c) 2025 Cocoon AI
@@ -1321,15 +1321,16 @@ opened. The complete license is preserved in
 prd · 澄清与验收标准 — 产品团队可并行分析需求、存量影响和非功能要求。挑战者只看原件和项目依据，独立提问。产品负责人合并问题，半自动时可一并询问互不影响的问题。逐一核对 34 项，给每条承诺写验收标准。完整性评审发现漏项就退回补问，通过后写规格与原型，再交另一位独立评审者核对。
 entry · 需求确认 — 核验规格、评审、项目环境和适用的原型。全自动通过检查后继续，半自动等待用户确认。
 uxdesign · 体验设计 — 有正式稿时逐页保留已定视觉和交互，只补缺口。无稿的存量项目沿用原规范。新项目无稿时按任务和偏好研究、比较可操作方案。交付视觉前另派评审者核对，修改后复评。规则冲突退回产品团队。
-challenge · 方案独立评审 — 标准级和完整级方案可并行派发两份独立评审，按队列登记回执。收齐后集中修改，按原编号复核。
-plan · 规划与用例评审 — 质量团队提交策略和用例。独立评审者先列风险，再核对用例与红线范围。退回后由规划者修订，评审者复核修改与影响。
-impl · 实现与自审 — 编码前按验收条款预检切片。提交后对照 Git 差异和实际测试日志，补齐遗漏再交独立评审。
+tech · 技术方案 — 给每条验收要求指定主责片，列出保护项、前置依赖、共享状态与跨片联测。未覆盖的要求退回补齐。
+challenge · 方案独立评审 — 标准级和完整级可并行评审，按队列登记回执。工程逐片核实独立验证与回退。收齐意见后集中修改，切片或联测变化时双方复验。
+plan · 规划与用例评审 — 质量团队按原件设计完整路径。独立评审者先列风险，再核对条款、跨片联测与红线。漏项返回规划，修订后复验。
+impl · 实现与自审 — 编码前登记每片的验收要求和测试。参与片齐备后进行联测，最后在同一提交上复测，核对差异与日志。
 checks · 代码评审与提测 — 独立工程代码评审通过后，再核验命令、日志和自测。任一步打回，返回本轮实现或修复，提交新版本重走检查。
-verify · 独立验证 — 修复后先逐单复验。仅剩用例争议时退回规划和独立用例评审，再用原构建取证，不进入修复。
-fix · 缺陷修复 — 工程在新提交上重放缺陷反例，同时核对本次修订中改动文件关联的其他条款，再交独立评审和提测。
+verify · 独立验证 — 核对跨片时序和禁止结果。修复后逐单复验。仅剩用例争议时退回规划与独立评审，复用原构建取证。
+fix · 缺陷修复 — 先登记本轮修复测试。按原编号重放缺陷，核对文件关联条款和跨片联测。用新提交重走工程评审和提测。
 uxreview · 体验走查 — 实际构建交给未参与设计、评审或实现的首次体验者。盲测报告保存后再提供正式稿和逐页约定，核对还原情况。
 delivery · 质量交付验收 — 产品验收通过后，由未参与交付的质量评审者复核。证据不足时退回独立验证，核实实现缺陷后再修复。
-gate · 准出评估 — 逐条核对本构建的通过证据，性能条件须与需求一致。只能建议不放行时仍交付风险和经验候选。
+gate · 准出评估 — 核实本构建必验条款、性能测量条件与各项联测证据。只能建议不放行时仍交付风险和经验候选。
 e-ux-check · uxdesign → designcheck · 定稿前评审 — 有视觉任务时按来源评审。不能隔离须标明自检及局限。免交视觉稿时沿用交互自检。</desc>
         <!-- Definitions -->
         <defs>
@@ -1387,23 +1388,23 @@ e-ux-check · uxdesign → designcheck · 定稿前评审 — 有视觉任务时
         <rect width="100%" height="100%" fill="url(#grid)"/>
 
         <!-- Swimlanes -->
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-0" x="40" y="52" width="640" height="106" rx="10" class="c-lane" stroke-width="1"/>
-        <text x="54" y="74" class="t-heading" font-size="10" font-weight="600">01 / 需求与设计</text>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-0" x="16" y="52" width="919" height="106" rx="10" class="c-lane" stroke-width="1"/>
+        <text x="30" y="74" class="t-heading" font-size="10" font-weight="600">01 / 需求与设计</text>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-1" x="40" y="178" width="640" height="106" rx="10" class="c-lane" stroke-width="1"/>
-        <text x="54" y="200" class="t-heading" font-size="10" font-weight="600">02 / 方案与规划</text>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-1" x="16" y="178" width="919" height="106" rx="10" class="c-lane" stroke-width="1"/>
+        <text x="30" y="200" class="t-heading" font-size="10" font-weight="600">02 / 方案与规划</text>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-2" x="40" y="304" width="640" height="106" rx="10" class="c-lane" stroke-width="1"/>
-        <text x="54" y="326" class="t-heading" font-size="10" font-weight="600">03 / 编码与提测</text>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-2" x="16" y="304" width="919" height="106" rx="10" class="c-lane" stroke-width="1"/>
+        <text x="30" y="326" class="t-heading" font-size="10" font-weight="600">03 / 编码与提测</text>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-3" x="40" y="430" width="640" height="106" rx="10" class="c-lane" stroke-width="1"/>
-        <text x="54" y="452" class="t-heading" font-size="10" font-weight="600">04 / 验证与验收</text>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-3" x="16" y="430" width="919" height="106" rx="10" class="c-lane" stroke-width="1"/>
+        <text x="30" y="452" class="t-heading" font-size="10" font-weight="600">04 / 验证与验收</text>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-4" x="40" y="556" width="640" height="106" rx="10" class="c-lane" stroke-width="1"/>
-        <text x="54" y="578" class="t-heading" font-size="10" font-weight="600">05 / 复核与准出</text>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-4" x="16" y="556" width="919" height="106" rx="10" class="c-lane" stroke-width="1"/>
+        <text x="30" y="578" class="t-heading" font-size="10" font-weight="600">05 / 复核与准出</text>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-5" x="40" y="682" width="640" height="106" rx="10" class="c-lane" stroke-width="1"/>
-        <text x="54" y="704" class="t-heading" font-size="10" font-weight="600">06 / 交付与决定</text>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-5" x="16" y="682" width="919" height="106" rx="10" class="c-lane" stroke-width="1"/>
+        <text x="30" y="704" class="t-heading" font-size="10" font-weight="600">06 / 交付与决定</text>
 
         <!-- Phase headers -->
 
@@ -1412,326 +1413,326 @@ e-ux-check · uxdesign → designcheck · 定稿前评审 — 有视觉任务时
 
 
         <!-- Edge paths -->
-        <path data-edge-from="accept" data-edge-to="verify" data-edge-label="复核偏差" data-edge-key="0" data-edge-id="e-accept-back" data-edge-authored-index="18" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="618,524;618,552;351.6,552;351.6,516;335.6,516" d="M 618 524 L 618 544 Q 618 552 610 552 L 359.6 552 Q 351.6 552 351.6 544 L 351.6 520 Q 351.6 516 347.6 516 L 335.6 516" class="a-security" data-animate="edge" style="--step: 0;" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
-        <path data-edge-from="accept" data-edge-to="delivery" data-edge-label="验收通过" data-edge-key="1" data-edge-id="e-accept-delivery" data-edge-authored-index="17" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="642,524;642,624;335.6,624" d="M 642 524 L 642 612 Q 642 624 630 624 L 335.6 624" class="a-emphasis" data-animate="edge" style="--step: 1;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="capture" data-edge-to="release" data-edge-label="交付建议" data-edge-key="2" data-edge-id="e-capture-release" data-edge-authored-index="22" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="154,750;235.60000000000002,750" d="M 154 750 L 235.60000000000002 750" class="a-emphasis" data-animate="edge" style="--step: 2;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="challenge" data-edge-to="plan" data-edge-label="两项通过" data-edge-key="3" data-edge-id="e-ch-plan" data-edge-authored-index="8" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="398,246;160,246" d="M 398 246 L 160 246" class="a-emphasis" data-animate="edge" style="--step: 3;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="challenge" data-edge-to="tech" data-edge-label="需修改" data-edge-key="4" data-edge-id="e-ch-tech" data-edge-authored-index="7" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="506,238;564,238" d="M 506 238 L 564 238" class="a-security" data-animate="edge" style="--step: 4;" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
-        <path data-edge-from="designcheck" data-edge-to="uxdesign" data-edge-label="修改设计" data-edge-key="5" data-edge-id="e-check-ux" data-edge-authored-index="4" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="572,128;506,128" d="M 572 128 L 506 128" class="a-security" data-animate="edge" style="--step: 5;" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
-        <path data-edge-from="checks" data-edge-to="verify" data-edge-label="提测通过" data-edge-key="6" data-edge-id="e-checks-verify" data-edge-authored-index="11" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="281.6,398;281.6,464" d="M 281.6 398 L 281.6 464" class="a-emphasis" data-animate="edge" style="--step: 6;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="delivery" data-edge-to="verify" data-edge-label="补证复核" data-edge-key="7" data-edge-id="e-delivery-back" data-edge-authored-index="20" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="281.6,598;281.6,532" d="M 281.6 598 L 281.6 532" class="a-security" data-animate="edge" style="--step: 7;" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
-        <path data-edge-from="delivery" data-edge-to="gate" data-edge-label="复核通过" data-edge-key="8" data-edge-id="e-delivery-gate" data-edge-authored-index="19" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="227.60000000000002,624;154,624" d="M 227.60000000000002 624 L 154 624" class="a-emphasis" data-animate="edge" style="--step: 8;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="entry" data-edge-to="prd" data-edge-label="缺项退回" data-edge-key="9" data-edge-id="e-entry-prd" data-edge-authored-index="1" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="235.60000000000002,128;160,128" d="M 235.60000000000002 128 L 160 128" class="a-security" data-animate="edge" style="--step: 9;" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
-        <path data-edge-from="entry" data-edge-to="uxdesign" data-edge-label="门禁通过" data-edge-key="10" data-edge-id="e-entry-ux" data-edge-authored-index="2" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="327.6,120;398,120" d="M 327.6 120 L 398 120" class="a-emphasis" data-animate="edge" style="--step: 10;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="fix" data-edge-to="checks" data-edge-label="重新送审" data-edge-key="11" data-edge-id="e-fix-checks" data-edge-authored-index="13" data-composition-routing="workflow-v2-auto" data-edge-role="return" data-composition-points="394,372;337.6,372" d="M 394 372 L 337.6 372" class="a-dashed" data-animate="edge" style="--step: 11;" stroke-width="1.4" marker-start="url(#edge-port-dashed)" marker-end="url(#arrowhead-dashed)"/>
-        <path data-edge-from="gate" data-edge-to="capture" data-edge-label="汇总证据" data-edge-key="12" data-edge-id="e-gate-capture" data-edge-authored-index="21" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="104,650;104,672;38,672;38,750;54,750" d="M 104 650 L 104 664 Q 104 672 96 672 L 46 672 Q 38 672 38 680 L 38 746 Q 38 750 42 750 L 54 750" class="a-emphasis" data-animate="edge" style="--step: 12;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="impl" data-edge-to="checks" data-edge-label="送审" data-edge-key="13" data-edge-id="e-impl-checks" data-edge-authored-index="10" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="158,372;225.60000000000002,372" d="M 158 372 L 225.60000000000002 372" class="a-emphasis" data-animate="edge" style="--step: 12;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="plan" data-edge-to="impl" data-edge-label="用例通过" data-edge-key="14" data-edge-id="e-plan-impl" data-edge-authored-index="9" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="104,272;104,294;34,294;34,372;50,372" d="M 104 272 L 104 286 Q 104 294 96 294 L 42 294 Q 34 294 34 302 L 34 368 Q 34 372 38 372 L 50 372" class="a-emphasis" data-animate="edge" style="--step: 12;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="prd" data-edge-to="entry" data-edge-label="规格评审通过" data-edge-key="15" data-edge-id="e-prd-entry" data-edge-authored-index="0" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="160,112;235.60000000000002,112" d="M 160 112 L 235.60000000000002 112" class="a-emphasis" data-animate="edge" style="--step: 12;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="tech" data-edge-to="challenge" data-edge-label="提交方案" data-edge-key="16" data-edge-id="e-tech-ch" data-edge-authored-index="6" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="564,254;506,254" d="M 564 254 L 506 254" class="a-emphasis" data-animate="edge" style="--step: 12;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="uxdesign" data-edge-to="designcheck" data-edge-label="定稿前评审" data-edge-key="17" data-edge-detail="有视觉任务时按来源评审。不能隔离须标明自检及局限。免交视觉稿时沿用交互自检。" data-edge-id="e-ux-check" data-edge-authored-index="3" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="506,112;572,112" d="M 506 112 L 572 112" class="a-emphasis" data-animate="edge" style="--step: 12;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="designcheck" data-edge-to="tech" data-edge-label="交付设计" data-edge-key="18" data-edge-id="e-ux-tech" data-edge-authored-index="5" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="618,146;618,220" d="M 618 146 L 618 220" class="a-emphasis" data-animate="edge" style="--step: 12;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="uxreview" data-edge-to="accept" data-edge-label="走查通过" data-edge-key="19" data-edge-id="e-uxr-accept" data-edge-authored-index="16" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="502,498;568,498" d="M 502 498 L 568 498" class="a-emphasis" data-animate="edge" style="--step: 12;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="uxreview" data-edge-to="fix" data-edge-label="走查 P0" data-edge-key="20" data-edge-id="e-uxr-fix" data-edge-authored-index="15" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="452,472;452,398" d="M 452 472 L 452 398" class="a-security" data-animate="edge" style="--step: 12;" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
-        <path data-edge-from="verify" data-edge-to="fix" data-edge-label="阻塞缺陷" data-edge-key="21" data-edge-id="e-verify-fix" data-edge-authored-index="12" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="305.6,464;305.6,448;366.8,448;366.8,414;428,414;428,398" d="M 305.6 464 L 305.6 455.68 Q 305.6 448 313.28000000000003 448 L 358.8 448 Q 366.8 448 366.8 440 L 366.8 422 Q 366.8 414 374.8 414 L 424 414 Q 428 414 428 410 L 428 398" class="a-security" data-animate="edge" style="--step: 12;" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
-        <path data-edge-from="verify" data-edge-to="uxreview" data-edge-label="验证通过" data-edge-key="22" data-edge-id="e-verify-uxr" data-edge-authored-index="14" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="335.6,498;402,498" d="M 335.6 498 L 402 498" class="a-emphasis" data-animate="edge" style="--step: 12;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="accept" data-edge-to="verify" data-edge-label="复核偏差" data-edge-key="0" data-edge-id="e-accept-back" data-edge-authored-index="18" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="687,498;947,498;947,548;332.6,548;332.6,532" d="M 687 498 L 939 498 Q 947 498 947 506 L 947 540 Q 947 548 939 548 L 336.6 548 Q 332.6 548 332.6 544 L 332.6 532" class="a-security" data-animate="edge" style="--step: 0;" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
+        <path data-edge-from="accept" data-edge-to="delivery" data-edge-label="验收通过" data-edge-key="1" data-edge-id="e-accept-delivery" data-edge-authored-index="17" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="637,472;637,456;955,456;955,624;362.6,624" d="M 637 472 L 637 463.68 Q 637 456 644.68 456 L 947 456 Q 955 456 955 464 L 955 616 Q 955 624 947 624 L 362.6 624" class="a-emphasis" data-animate="edge" style="--step: 1;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="capture" data-edge-to="release" data-edge-label="交付建议" data-edge-key="2" data-edge-id="e-capture-release" data-edge-authored-index="22" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="181,750;262.6,750" d="M 181 750 L 262.6 750" class="a-emphasis" data-animate="edge" style="--step: 2;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="challenge" data-edge-to="plan" data-edge-label="两项通过" data-edge-key="3" data-edge-id="e-ch-plan" data-edge-authored-index="8" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="417,246;187,246" d="M 417 246 L 187 246" class="a-emphasis" data-animate="edge" style="--step: 3;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="challenge" data-edge-to="tech" data-edge-label="需修改" data-edge-key="4" data-edge-id="e-ch-tech" data-edge-authored-index="7" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="525,238;587,238" d="M 525 238 L 587 238" class="a-security" data-animate="edge" style="--step: 4;" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
+        <path data-edge-from="designcheck" data-edge-to="uxdesign" data-edge-label="修改设计" data-edge-key="5" data-edge-id="e-check-ux" data-edge-authored-index="4" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="591,128;525,128" d="M 591 128 L 525 128" class="a-security" data-animate="edge" style="--step: 5;" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
+        <path data-edge-from="checks" data-edge-to="verify" data-edge-label="提测通过" data-edge-key="6" data-edge-id="e-checks-verify" data-edge-authored-index="11" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="308.6,398;308.6,464" d="M 308.6 398 L 308.6 464" class="a-emphasis" data-animate="edge" style="--step: 6;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="delivery" data-edge-to="verify" data-edge-label="补证复核" data-edge-key="7" data-edge-id="e-delivery-back" data-edge-authored-index="20" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="308.6,598;308.6,532" d="M 308.6 598 L 308.6 532" class="a-security" data-animate="edge" style="--step: 7;" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
+        <path data-edge-from="delivery" data-edge-to="gate" data-edge-label="复核通过" data-edge-key="8" data-edge-id="e-delivery-gate" data-edge-authored-index="19" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="254.60000000000002,624;189,624" d="M 254.60000000000002 624 L 189 624" class="a-emphasis" data-animate="edge" style="--step: 8;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="entry" data-edge-to="prd" data-edge-label="缺项退回" data-edge-key="9" data-edge-id="e-entry-prd" data-edge-authored-index="1" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="262.6,128;187,128" d="M 262.6 128 L 187 128" class="a-security" data-animate="edge" style="--step: 9;" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
+        <path data-edge-from="entry" data-edge-to="uxdesign" data-edge-label="门禁通过" data-edge-key="10" data-edge-id="e-entry-ux" data-edge-authored-index="2" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="354.6,120;417,120" d="M 354.6 120 L 417 120" class="a-emphasis" data-animate="edge" style="--step: 10;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="fix" data-edge-to="checks" data-edge-label="重新送审" data-edge-key="11" data-edge-id="e-fix-checks" data-edge-authored-index="13" data-composition-routing="workflow-v2-auto" data-edge-role="return" data-composition-points="421,372;364.6,372" d="M 421 372 L 364.6 372" class="a-dashed" data-animate="edge" style="--step: 11;" stroke-width="1.4" marker-start="url(#edge-port-dashed)" marker-end="url(#arrowhead-dashed)"/>
+        <path data-edge-from="gate" data-edge-to="capture" data-edge-label="汇总证据" data-edge-key="12" data-edge-id="e-gate-capture" data-edge-authored-index="21" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="131,650;131,724" d="M 131 650 L 131 724" class="a-emphasis" data-animate="edge" style="--step: 12;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="impl" data-edge-to="checks" data-edge-label="送审" data-edge-key="13" data-edge-id="e-impl-checks" data-edge-authored-index="10" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="181,372;252.60000000000002,372" d="M 181 372 L 252.60000000000002 372" class="a-emphasis" data-animate="edge" style="--step: 12;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="plan" data-edge-to="impl" data-edge-label="用例通过" data-edge-key="14" data-edge-id="e-plan-impl" data-edge-authored-index="9" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="131,272;131,346" d="M 131 272 L 131 346" class="a-emphasis" data-animate="edge" style="--step: 12;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="prd" data-edge-to="entry" data-edge-label="规格评审通过" data-edge-key="15" data-edge-id="e-prd-entry" data-edge-authored-index="0" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="187,112;262.6,112" d="M 187 112 L 262.6 112" class="a-emphasis" data-animate="edge" style="--step: 12;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="tech" data-edge-to="challenge" data-edge-label="提交方案" data-edge-key="16" data-edge-id="e-tech-ch" data-edge-authored-index="6" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="587,254;525,254" d="M 587 254 L 525 254" class="a-emphasis" data-animate="edge" style="--step: 12;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="uxdesign" data-edge-to="designcheck" data-edge-label="定稿前评审" data-edge-key="17" data-edge-detail="有视觉任务时按来源评审。不能隔离须标明自检及局限。免交视觉稿时沿用交互自检。" data-edge-id="e-ux-check" data-edge-authored-index="3" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="525,112;591,112" d="M 525 112 L 591 112" class="a-emphasis" data-animate="edge" style="--step: 12;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="designcheck" data-edge-to="tech" data-edge-label="交付设计" data-edge-key="18" data-edge-id="e-ux-tech" data-edge-authored-index="5" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="637,146;637,220" d="M 637 146 L 637 220" class="a-emphasis" data-animate="edge" style="--step: 12;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="uxreview" data-edge-to="accept" data-edge-label="走查通过" data-edge-key="19" data-edge-id="e-uxr-accept" data-edge-authored-index="16" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="521,498;587,498" d="M 521 498 L 587 498" class="a-emphasis" data-animate="edge" style="--step: 12;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="uxreview" data-edge-to="fix" data-edge-label="走查 P0" data-edge-key="20" data-edge-id="e-uxr-fix" data-edge-authored-index="15" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="471,472;471,398" d="M 471 472 L 471 398" class="a-security" data-animate="edge" style="--step: 12;" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
+        <path data-edge-from="verify" data-edge-to="fix" data-edge-label="阻塞缺陷" data-edge-key="21" data-edge-id="e-verify-fix" data-edge-authored-index="12" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="332.6,464;332.6,448;389.8,448;389.8,414;447,414;447,398" d="M 332.6 464 L 332.6 455.68 Q 332.6 448 340.28000000000003 448 L 381.8 448 Q 389.8 448 389.8 440 L 389.8 422 Q 389.8 414 397.8 414 L 443 414 Q 447 414 447 410 L 447 398" class="a-security" data-animate="edge" style="--step: 12;" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
+        <path data-edge-from="verify" data-edge-to="uxreview" data-edge-label="验证通过" data-edge-key="22" data-edge-id="e-verify-uxr" data-edge-authored-index="14" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="362.6,498;421,498" d="M 362.6 498 L 421 498" class="a-emphasis" data-animate="edge" style="--step: 12;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
 
         <!-- Nodes -->
         <g id="node-prd" data-node-id="prd" data-node-detail="产品团队可并行分析需求、存量影响和非功能要求。挑战者只看原件和项目依据，独立提问。产品负责人合并问题，半自动时可一并询问互不影响的问题。逐一核对 34 项，给每条承诺写验收标准。完整性评审发现漏项就退回补问，通过后写规格与原型，再交另一位独立评审者核对。" data-node-label="澄清与验收标准" tabindex="0" role="button" aria-label="聚焦澄清与验收标准，并行分析，逐项核对, 需求与设计" aria-pressed="false" data-node-kind="external" data-node-sublabel="并行分析，逐项核对" data-node-context="需求与设计" data-node-card="" aria-description="产品团队可并行分析需求、存量影响和非功能要求。挑战者只看原件和项目依据，独立提问。产品负责人合并问题，半自动时可一并询问互不影响的问题。逐一核对 34 项，给每条承诺写验收标准。完整性评审发现漏项就退回补问，通过后写规格与原型，再交另一位独立评审者核对。">
           <title>澄清与验收标准 · 并行分析，逐项核对 · 需求与设计</title>
-          <rect x="48" y="94" width="112" height="52" rx="8" class="c-mask"/>
-          <rect x="48" y="94" width="112" height="52" rx="8" class="c-external" data-animate="node" style="--step: 0; --flow-node-name: archify-relay-node-16;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(57 114) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="75" y="94" width="112" height="52" rx="8" class="c-mask"/>
+          <rect x="75" y="94" width="112" height="52" rx="8" class="c-external" data-animate="node" style="--step: 0; --flow-node-name: archify-relay-node-16;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(84 114) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
             <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
           </g>
-          <text data-node-label="" x="77" y="115.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="77">澄清与验收标准</text>
-          <text x="77" y="132" class="t-muted" font-size="8" text-anchor="start" data-card-width="77">并行分析，逐项核对</text>
+          <text data-node-label="" x="104" y="115.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="77">澄清与验收标准</text>
+          <text x="104" y="132" class="t-muted" font-size="8" text-anchor="start" data-card-width="77">并行分析，逐项核对</text>
         </g>
 
         <g id="node-entry" data-node-id="entry" data-node-detail="核验规格、评审、项目环境和适用的原型。全自动通过检查后继续，半自动等待用户确认。" data-node-label="需求确认" tabindex="0" role="button" aria-label="聚焦需求确认，半自动由人确认, 需求与设计" aria-pressed="false" data-node-kind="security" data-node-sublabel="半自动由人确认" data-node-context="需求与设计" data-node-card="" aria-description="核验规格、评审、项目环境和适用的原型。全自动通过检查后继续，半自动等待用户确认。">
           <title>需求确认 · 半自动由人确认 · 需求与设计</title>
-          <rect x="235.60000000000002" y="94" width="92" height="52" rx="8" class="c-mask"/>
-          <rect x="235.60000000000002" y="94" width="92" height="52" rx="8" class="c-security" data-animate="node" style="--step: 1; --flow-node-name: archify-relay-node-15;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(244.60000000000002 114) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="262.6" y="94" width="92" height="52" rx="8" class="c-mask"/>
+          <rect x="262.6" y="94" width="92" height="52" rx="8" class="c-security" data-animate="node" style="--step: 1; --flow-node-name: archify-relay-node-15;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(271.6 114) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
-          <text data-node-label="" x="264.6" y="115.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="57">需求确认</text>
-          <text x="264.6" y="132" class="t-muted" font-size="8" text-anchor="start" data-card-width="57">半自动由人确认</text>
+          <text data-node-label="" x="291.6" y="115.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="57">需求确认</text>
+          <text x="291.6" y="132" class="t-muted" font-size="8" text-anchor="start" data-card-width="57">半自动由人确认</text>
         </g>
 
         <g id="node-uxdesign" data-node-id="uxdesign" data-node-detail="有正式稿时逐页保留已定视觉和交互，只补缺口。无稿的存量项目沿用原规范。新项目无稿时按任务和偏好研究、比较可操作方案。交付视觉前另派评审者核对，修改后复评。规则冲突退回产品团队。" data-node-label="体验设计" tabindex="0" role="button" aria-label="聚焦体验设计，自主选案或按稿补缺, 需求与设计" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="自主选案或按稿补缺" data-node-context="需求与设计" data-node-card="" aria-description="有正式稿时逐页保留已定视觉和交互，只补缺口。无稿的存量项目沿用原规范。新项目无稿时按任务和偏好研究、比较可操作方案。交付视觉前另派评审者核对，修改后复评。规则冲突退回产品团队。">
           <title>体验设计 · 自主选案或按稿补缺 · 需求与设计</title>
-          <rect x="398" y="94" width="108" height="52" rx="8" class="c-mask"/>
-          <rect x="398" y="94" width="108" height="52" rx="8" class="c-frontend" data-animate="node" style="--step: 2; --flow-node-name: archify-relay-node-14;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(407 114) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="417" y="94" width="108" height="52" rx="8" class="c-mask"/>
+          <rect x="417" y="94" width="108" height="52" rx="8" class="c-frontend" data-animate="node" style="--step: 2; --flow-node-name: archify-relay-node-14;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(426 114) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <rect x="2" y="3" width="12" height="10" rx="2"/>
             <path d="M2 6.5h12"/>
             <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" x="427" y="115.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="73">体验设计</text>
-          <text x="427" y="132" class="t-muted" font-size="8" text-anchor="start" data-card-width="73">自主选案或按稿补缺</text>
+          <text data-node-label="" x="446" y="115.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="73">体验设计</text>
+          <text x="446" y="132" class="t-muted" font-size="8" text-anchor="start" data-card-width="73">自主选案或按稿补缺</text>
         </g>
 
         <g id="node-designcheck" data-node-id="designcheck" data-node-label="设计确认" tabindex="0" role="button" aria-label="聚焦设计确认，半自动由人确认, 需求与设计" aria-pressed="false" data-node-kind="security" data-node-sublabel="半自动由人确认" data-node-context="需求与设计" data-node-card="">
           <title>设计确认 · 半自动由人确认 · 需求与设计</title>
-          <rect x="572" y="94" width="92" height="52" rx="8" class="c-mask"/>
-          <rect x="572" y="94" width="92" height="52" rx="8" class="c-security" data-animate="node" style="--step: 3; --flow-node-name: archify-relay-node-13;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(581 114) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="591" y="94" width="92" height="52" rx="8" class="c-mask"/>
+          <rect x="591" y="94" width="92" height="52" rx="8" class="c-security" data-animate="node" style="--step: 3; --flow-node-name: archify-relay-node-13;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(600 114) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
-          <text data-node-label="" x="601" y="115.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="57">设计确认</text>
-          <text x="601" y="132" class="t-muted" font-size="8" text-anchor="start" data-card-width="57">半自动由人确认</text>
+          <text data-node-label="" x="620" y="115.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="57">设计确认</text>
+          <text x="620" y="132" class="t-muted" font-size="8" text-anchor="start" data-card-width="57">半自动由人确认</text>
         </g>
 
-        <g id="node-plan" data-node-id="plan" data-node-detail="质量团队提交策略和用例。独立评审者先列风险，再核对用例与红线范围。退回后由规划者修订，评审者复核修改与影响。" data-node-label="规划与用例评审" tabindex="0" role="button" aria-label="聚焦规划与用例评审，质量先列风险再核对, 方案与规划" aria-pressed="false" data-node-kind="backend" data-node-sublabel="质量先列风险再核对" data-node-context="方案与规划" data-node-card="" aria-description="质量团队提交策略和用例。独立评审者先列风险，再核对用例与红线范围。退回后由规划者修订，评审者复核修改与影响。">
-          <title>规划与用例评审 · 质量先列风险再核对 · 方案与规划</title>
-          <rect x="48" y="220" width="112" height="52" rx="8" class="c-mask"/>
-          <rect x="48" y="220" width="112" height="52" rx="8" class="c-backend" data-animate="node" style="--step: 4; --flow-node-name: archify-relay-node-10;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(57 240) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+        <g id="node-plan" data-node-id="plan" data-node-detail="质量团队按原件设计完整路径。独立评审者先列风险，再核对条款、跨片联测与红线。漏项返回规划，修订后复验。" data-node-label="规划与用例评审" tabindex="0" role="button" aria-label="聚焦规划与用例评审，独立核实用例与联测, 方案与规划" aria-pressed="false" data-node-kind="backend" data-node-sublabel="独立核实用例与联测" data-node-context="方案与规划" data-node-card="" aria-description="质量团队按原件设计完整路径。独立评审者先列风险，再核对条款、跨片联测与红线。漏项返回规划，修订后复验。">
+          <title>规划与用例评审 · 独立核实用例与联测 · 方案与规划</title>
+          <rect x="75" y="220" width="112" height="52" rx="8" class="c-mask"/>
+          <rect x="75" y="220" width="112" height="52" rx="8" class="c-backend" data-animate="node" style="--step: 4; --flow-node-name: archify-relay-node-10;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(84 240) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" x="77" y="241.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="77">规划与用例评审</text>
-          <text x="77" y="258" class="t-muted" font-size="8" text-anchor="start" data-card-width="77">质量先列风险再核对</text>
+          <text data-node-label="" x="104" y="241.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="77">规划与用例评审</text>
+          <text x="104" y="258" class="t-muted" font-size="8" text-anchor="start" data-card-width="77">独立核实用例与联测</text>
         </g>
 
-        <g id="node-challenge" data-node-id="challenge" data-node-detail="标准级和完整级方案可并行派发两份独立评审，按队列登记回执。收齐后集中修改，按原编号复核。" data-node-label="方案独立评审" tabindex="0" role="button" aria-label="聚焦方案独立评审，工程评审与质量挑战, 方案与规划" aria-pressed="false" data-node-kind="security" data-node-sublabel="工程评审与质量挑战" data-node-context="方案与规划" data-node-card="" aria-description="标准级和完整级方案可并行派发两份独立评审，按队列登记回执。收齐后集中修改，按原编号复核。">
+        <g id="node-challenge" data-node-id="challenge" data-node-detail="标准级和完整级可并行评审，按队列登记回执。工程逐片核实独立验证与回退。收齐意见后集中修改，切片或联测变化时双方复验。" data-node-label="方案独立评审" tabindex="0" role="button" aria-label="聚焦方案独立评审，工程评审与质量挑战, 方案与规划" aria-pressed="false" data-node-kind="security" data-node-sublabel="工程评审与质量挑战" data-node-context="方案与规划" data-node-card="" aria-description="标准级和完整级可并行评审，按队列登记回执。工程逐片核实独立验证与回退。收齐意见后集中修改，切片或联测变化时双方复验。">
           <title>方案独立评审 · 工程评审与质量挑战 · 方案与规划</title>
-          <rect x="398" y="220" width="108" height="52" rx="8" class="c-mask"/>
-          <rect x="398" y="220" width="108" height="52" rx="8" class="c-security" data-animate="node" style="--step: 5; --flow-node-name: archify-relay-node-9;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(407 240) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="417" y="220" width="108" height="52" rx="8" class="c-mask"/>
+          <rect x="417" y="220" width="108" height="52" rx="8" class="c-security" data-animate="node" style="--step: 5; --flow-node-name: archify-relay-node-9;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(426 240) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
-          <text data-node-label="" x="427" y="241.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="73">方案独立评审</text>
-          <text x="427" y="258" class="t-muted" font-size="8" text-anchor="start" data-card-width="73">工程评审与质量挑战</text>
+          <text data-node-label="" x="446" y="241.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="73">方案独立评审</text>
+          <text x="446" y="258" class="t-muted" font-size="8" text-anchor="start" data-card-width="73">工程评审与质量挑战</text>
         </g>
 
-        <g id="node-tech" data-node-id="tech" data-node-label="技术方案" tabindex="0" role="button" aria-label="聚焦技术方案，工程定级并记录依据, 方案与规划" aria-pressed="false" data-node-kind="backend" data-node-sublabel="工程定级并记录依据" data-node-context="方案与规划" data-node-card="">
-          <title>技术方案 · 工程定级并记录依据 · 方案与规划</title>
-          <rect x="564" y="220" width="108" height="52" rx="8" class="c-mask"/>
-          <rect x="564" y="220" width="108" height="52" rx="8" class="c-backend" data-animate="node" style="--step: 6; --flow-node-name: archify-relay-node-11;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(573 240) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+        <g id="node-tech" data-node-id="tech" data-node-detail="给每条验收要求指定主责片，列出保护项、前置依赖、共享状态与跨片联测。未覆盖的要求退回补齐。" data-node-label="技术方案" tabindex="0" role="button" aria-label="聚焦技术方案，定级并按行为切片, 方案与规划" aria-pressed="false" data-node-kind="backend" data-node-sublabel="定级并按行为切片" data-node-context="方案与规划" data-node-card="" aria-description="给每条验收要求指定主责片，列出保护项、前置依赖、共享状态与跨片联测。未覆盖的要求退回补齐。">
+          <title>技术方案 · 定级并按行为切片 · 方案与规划</title>
+          <rect x="587" y="220" width="100" height="52" rx="8" class="c-mask"/>
+          <rect x="587" y="220" width="100" height="52" rx="8" class="c-backend" data-animate="node" style="--step: 6; --flow-node-name: archify-relay-node-11;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(596 240) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" x="593" y="241.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="73">技术方案</text>
-          <text x="593" y="258" class="t-muted" font-size="8" text-anchor="start" data-card-width="73">工程定级并记录依据</text>
+          <text data-node-label="" x="616" y="241.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="65">技术方案</text>
+          <text x="616" y="258" class="t-muted" font-size="8" text-anchor="start" data-card-width="65">定级并按行为切片</text>
         </g>
 
-        <g id="node-impl" data-node-id="impl" data-node-detail="编码前按验收条款预检切片。提交后对照 Git 差异和实际测试日志，补齐遗漏再交独立评审。" data-node-label="实现与自审" tabindex="0" role="button" aria-label="聚焦实现与自审，逐条核对改动与反例, 编码与提测" aria-pressed="false" data-node-kind="backend" data-node-sublabel="逐条核对改动与反例" data-node-context="编码与提测" data-node-card="" aria-description="编码前按验收条款预检切片。提交后对照 Git 差异和实际测试日志，补齐遗漏再交独立评审。">
-          <title>实现与自审 · 逐条核对改动与反例 · 编码与提测</title>
-          <rect x="50" y="346" width="108" height="52" rx="8" class="c-mask"/>
-          <rect x="50" y="346" width="108" height="52" rx="8" class="c-backend" data-animate="node" style="--step: 7; --flow-node-name: archify-relay-node-12;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(59 366) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+        <g id="node-impl" data-node-id="impl" data-node-detail="编码前登记每片的验收要求和测试。参与片齐备后进行联测，最后在同一提交上复测，核对差异与日志。" data-node-label="实现与自审" tabindex="0" role="button" aria-label="聚焦实现与自审，先登记再逐片实现, 编码与提测" aria-pressed="false" data-node-kind="backend" data-node-sublabel="先登记再逐片实现" data-node-context="编码与提测" data-node-card="" aria-description="编码前登记每片的验收要求和测试。参与片齐备后进行联测，最后在同一提交上复测，核对差异与日志。">
+          <title>实现与自审 · 先登记再逐片实现 · 编码与提测</title>
+          <rect x="81" y="346" width="100" height="52" rx="8" class="c-mask"/>
+          <rect x="81" y="346" width="100" height="52" rx="8" class="c-backend" data-animate="node" style="--step: 7; --flow-node-name: archify-relay-node-12;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(90 366) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" x="79" y="367.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="73">实现与自审</text>
-          <text x="79" y="384" class="t-muted" font-size="8" text-anchor="start" data-card-width="73">逐条核对改动与反例</text>
+          <text data-node-label="" x="110" y="367.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="65">实现与自审</text>
+          <text x="110" y="384" class="t-muted" font-size="8" text-anchor="start" data-card-width="65">先登记再逐片实现</text>
         </g>
 
         <g id="node-checks" data-node-id="checks" data-node-detail="独立工程代码评审通过后，再核验命令、日志和自测。任一步打回，返回本轮实现或修复，提交新版本重走检查。" data-node-label="代码评审与提测" tabindex="0" role="button" aria-label="聚焦代码评审与提测，独立工程评审后提测, 编码与提测" aria-pressed="false" data-node-kind="security" data-node-sublabel="独立工程评审后提测" data-node-context="编码与提测" data-node-card="" aria-description="独立工程代码评审通过后，再核验命令、日志和自测。任一步打回，返回本轮实现或修复，提交新版本重走检查。">
           <title>代码评审与提测 · 独立工程评审后提测 · 编码与提测</title>
-          <rect x="225.60000000000002" y="346" width="112" height="52" rx="8" class="c-mask"/>
-          <rect x="225.60000000000002" y="346" width="112" height="52" rx="8" class="c-security" data-animate="node" style="--step: 8; --flow-node-name: archify-relay-node-6;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(234.60000000000002 366) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="252.60000000000002" y="346" width="112" height="52" rx="8" class="c-mask"/>
+          <rect x="252.60000000000002" y="346" width="112" height="52" rx="8" class="c-security" data-animate="node" style="--step: 8; --flow-node-name: archify-relay-node-7;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(261.6 366) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
-          <text data-node-label="" x="254.60000000000002" y="367.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="77">代码评审与提测</text>
-          <text x="254.60000000000002" y="384" class="t-muted" font-size="8" text-anchor="start" data-card-width="77">独立工程评审后提测</text>
+          <text data-node-label="" x="281.6" y="367.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="77">代码评审与提测</text>
+          <text x="281.6" y="384" class="t-muted" font-size="8" text-anchor="start" data-card-width="77">独立工程评审后提测</text>
         </g>
 
-        <g id="node-fix" data-node-id="fix" data-node-detail="工程在新提交上重放缺陷反例，同时核对本次修订中改动文件关联的其他条款，再交独立评审和提测。" data-node-label="缺陷修复" tabindex="0" role="button" aria-label="聚焦缺陷修复，按原编号复测关联条款, 编码与提测" aria-pressed="false" data-node-kind="backend" data-node-sublabel="按原编号复测关联条款" data-node-context="编码与提测" data-node-card="" aria-description="工程在新提交上重放缺陷反例，同时核对本次修订中改动文件关联的其他条款，再交独立评审和提测。">
-          <title>缺陷修复 · 按原编号复测关联条款 · 编码与提测</title>
-          <rect x="394" y="346" width="116" height="52" rx="8" class="c-mask"/>
-          <rect x="394" y="346" width="116" height="52" rx="8" class="c-backend" data-animate="node" style="--step: 9; --flow-node-name: archify-relay-node-3;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(403 366) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+        <g id="node-fix" data-node-id="fix" data-node-detail="先登记本轮修复测试。按原编号重放缺陷，核对文件关联条款和跨片联测。用新提交重走工程评审和提测。" data-node-label="缺陷修复" tabindex="0" role="button" aria-label="聚焦缺陷修复，复测原条款和联测, 编码与提测" aria-pressed="false" data-node-kind="backend" data-node-sublabel="复测原条款和联测" data-node-context="编码与提测" data-node-card="" aria-description="先登记本轮修复测试。按原编号重放缺陷，核对文件关联条款和跨片联测。用新提交重走工程评审和提测。">
+          <title>缺陷修复 · 复测原条款和联测 · 编码与提测</title>
+          <rect x="421" y="346" width="100" height="52" rx="8" class="c-mask"/>
+          <rect x="421" y="346" width="100" height="52" rx="8" class="c-backend" data-animate="node" style="--step: 9; --flow-node-name: archify-relay-node-3;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(430 366) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" x="423" y="367.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="81">缺陷修复</text>
-          <text x="423" y="384" class="t-muted" font-size="8" text-anchor="start" data-card-width="81">按原编号复测关联条款</text>
+          <text data-node-label="" x="450" y="367.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="65">缺陷修复</text>
+          <text x="450" y="384" class="t-muted" font-size="8" text-anchor="start" data-card-width="65">复测原条款和联测</text>
         </g>
 
-        <g id="node-verify" data-node-id="verify" data-node-detail="修复后先逐单复验。仅剩用例争议时退回规划和独立用例评审，再用原构建取证，不进入修复。" data-node-label="独立验证" tabindex="0" role="button" aria-label="聚焦独立验证，质量审查与验收取证, 验证与验收" aria-pressed="false" data-node-kind="backend" data-node-sublabel="质量审查与验收取证" data-node-tag="隔离上下文" data-node-context="验证与验收" data-node-card="" aria-description="修复后先逐单复验。仅剩用例争议时退回规划和独立用例评审，再用原构建取证，不进入修复。">
-          <title>独立验证 · 质量审查与验收取证 · 验证与验收 · 隔离上下文</title>
-          <rect x="227.60000000000002" y="464" width="108" height="68" rx="8" class="c-mask"/>
-          <rect x="227.60000000000002" y="464" width="108" height="68" rx="8" class="c-backend" data-animate="node" style="--step: 10; --flow-node-name: archify-relay-node-1;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(236.60000000000002 492) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+        <g id="node-verify" data-node-id="verify" data-node-detail="核对跨片时序和禁止结果。修复后逐单复验。仅剩用例争议时退回规划与独立评审，复用原构建取证。" data-node-label="独立验证" tabindex="0" role="button" aria-label="聚焦独立验证，从原件验证整条路径, 验证与验收" aria-pressed="false" data-node-kind="backend" data-node-sublabel="从原件验证整条路径" data-node-tag="隔离上下文" data-node-context="验证与验收" data-node-card="" aria-description="核对跨片时序和禁止结果。修复后逐单复验。仅剩用例争议时退回规划与独立评审，复用原构建取证。">
+          <title>独立验证 · 从原件验证整条路径 · 验证与验收 · 隔离上下文</title>
+          <rect x="254.60000000000002" y="464" width="108" height="68" rx="8" class="c-mask"/>
+          <rect x="254.60000000000002" y="464" width="108" height="68" rx="8" class="c-backend" data-animate="node" style="--step: 10; --flow-node-name: archify-relay-node-1;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(263.6 492) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" x="256.6" y="486" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="73">独立验证</text>
-          <text x="256.6" y="502.5" class="t-muted" font-size="8" text-anchor="start" data-card-width="73">质量审查与验收取证</text>
-          <text x="256.6" y="516" class="t-backend" font-size="7" text-anchor="start" data-card-width="73">隔离上下文</text>
+          <text data-node-label="" x="283.6" y="486" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="73">独立验证</text>
+          <text x="283.6" y="502.5" class="t-muted" font-size="8" text-anchor="start" data-card-width="73">从原件验证整条路径</text>
+          <text x="283.6" y="516" class="t-backend" font-size="7" text-anchor="start" data-card-width="73">隔离上下文</text>
         </g>
 
         <g id="node-uxreview" data-node-id="uxreview" data-node-detail="实际构建交给未参与设计、评审或实现的首次体验者。盲测报告保存后再提供正式稿和逐页约定，核对还原情况。" data-node-label="体验走查" tabindex="0" role="button" aria-label="聚焦体验走查，先盲测再核对还原, 验证与验收" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="先盲测再核对还原" data-node-context="验证与验收" data-node-card="" aria-description="实际构建交给未参与设计、评审或实现的首次体验者。盲测报告保存后再提供正式稿和逐页约定，核对还原情况。">
           <title>体验走查 · 先盲测再核对还原 · 验证与验收</title>
-          <rect x="402" y="472" width="100" height="52" rx="8" class="c-mask"/>
-          <rect x="402" y="472" width="100" height="52" rx="8" class="c-frontend" data-animate="node" style="--step: 11; --flow-node-name: archify-relay-node-4;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(411 492) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="421" y="472" width="100" height="52" rx="8" class="c-mask"/>
+          <rect x="421" y="472" width="100" height="52" rx="8" class="c-frontend" data-animate="node" style="--step: 11; --flow-node-name: archify-relay-node-4;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(430 492) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <rect x="2" y="3" width="12" height="10" rx="2"/>
             <path d="M2 6.5h12"/>
             <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" x="431" y="493.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="65">体验走查</text>
-          <text x="431" y="510" class="t-muted" font-size="8" text-anchor="start" data-card-width="65">先盲测再核对还原</text>
+          <text data-node-label="" x="450" y="493.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="65">体验走查</text>
+          <text x="450" y="510" class="t-muted" font-size="8" text-anchor="start" data-card-width="65">先盲测再核对还原</text>
         </g>
 
         <g id="node-accept" data-node-id="accept" data-node-label="产品验收" tabindex="0" role="button" aria-label="聚焦产品验收，产品核对本次提交, 验证与验收" aria-pressed="false" data-node-kind="external" data-node-sublabel="产品核对本次提交" data-node-context="验证与验收" data-node-card="">
           <title>产品验收 · 产品核对本次提交 · 验证与验收</title>
-          <rect x="568" y="472" width="100" height="52" rx="8" class="c-mask"/>
-          <rect x="568" y="472" width="100" height="52" rx="8" class="c-external" data-animate="node" style="--step: 12; --flow-node-name: archify-relay-node-0;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(577 492) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="587" y="472" width="100" height="52" rx="8" class="c-mask"/>
+          <rect x="587" y="472" width="100" height="52" rx="8" class="c-external" data-animate="node" style="--step: 12; --flow-node-name: archify-relay-node-0;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(596 492) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
             <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
           </g>
-          <text data-node-label="" x="597" y="493.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="65">产品验收</text>
-          <text x="597" y="510" class="t-muted" font-size="8" text-anchor="start" data-card-width="65">产品核对本次提交</text>
+          <text data-node-label="" x="616" y="493.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="65">产品验收</text>
+          <text x="616" y="510" class="t-muted" font-size="8" text-anchor="start" data-card-width="65">产品核对本次提交</text>
         </g>
 
-        <g id="node-gate" data-node-id="gate" data-node-detail="逐条核对本构建的通过证据，性能条件须与需求一致。只能建议不放行时仍交付风险和经验候选。" data-node-label="准出评估" tabindex="0" role="button" aria-label="聚焦准出评估，必验项缺证不放行, 复核与准出" aria-pressed="false" data-node-kind="security" data-node-sublabel="必验项缺证不放行" data-node-context="复核与准出" data-node-card="" aria-description="逐条核对本构建的通过证据，性能条件须与需求一致。只能建议不放行时仍交付风险和经验候选。">
-          <title>准出评估 · 必验项缺证不放行 · 复核与准出</title>
-          <rect x="54" y="598" width="100" height="52" rx="8" class="c-mask"/>
-          <rect x="54" y="598" width="100" height="52" rx="8" class="c-security" data-animate="node" style="--step: 12; --flow-node-name: archify-relay-node-5;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(63 618) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+        <g id="node-gate" data-node-id="gate" data-node-detail="核实本构建必验条款、性能测量条件与各项联测证据。只能建议不放行时仍交付风险和经验候选。" data-node-label="准出评估" tabindex="0" role="button" aria-label="聚焦准出评估，必验与联测缺证不放行, 复核与准出" aria-pressed="false" data-node-kind="security" data-node-sublabel="必验与联测缺证不放行" data-node-context="复核与准出" data-node-card="" aria-description="核实本构建必验条款、性能测量条件与各项联测证据。只能建议不放行时仍交付风险和经验候选。">
+          <title>准出评估 · 必验与联测缺证不放行 · 复核与准出</title>
+          <rect x="73" y="598" width="116" height="52" rx="8" class="c-mask"/>
+          <rect x="73" y="598" width="116" height="52" rx="8" class="c-security" data-animate="node" style="--step: 12; --flow-node-name: archify-relay-node-5;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(82 618) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
-          <text data-node-label="" x="83" y="619.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="65">准出评估</text>
-          <text x="83" y="636" class="t-muted" font-size="8" text-anchor="start" data-card-width="65">必验项缺证不放行</text>
+          <text data-node-label="" x="102" y="619.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="81">准出评估</text>
+          <text x="102" y="636" class="t-muted" font-size="8" text-anchor="start" data-card-width="81">必验与联测缺证不放行</text>
         </g>
 
         <g id="node-delivery" data-node-id="delivery" data-node-detail="产品验收通过后，由未参与交付的质量评审者复核。证据不足时退回独立验证，核实实现缺陷后再修复。" data-node-label="质量交付验收" tabindex="0" role="button" aria-label="聚焦质量交付验收，独立复核证据和红线, 复核与准出" aria-pressed="false" data-node-kind="security" data-node-sublabel="独立复核证据和红线" data-node-context="复核与准出" data-node-card="" aria-description="产品验收通过后，由未参与交付的质量评审者复核。证据不足时退回独立验证，核实实现缺陷后再修复。">
           <title>质量交付验收 · 独立复核证据和红线 · 复核与准出</title>
-          <rect x="227.60000000000002" y="598" width="108" height="52" rx="8" class="c-mask"/>
-          <rect x="227.60000000000002" y="598" width="108" height="52" rx="8" class="c-security" data-animate="node" style="--step: 12; --flow-node-name: archify-relay-node-2;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(236.60000000000002 618) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="254.60000000000002" y="598" width="108" height="52" rx="8" class="c-mask"/>
+          <rect x="254.60000000000002" y="598" width="108" height="52" rx="8" class="c-security" data-animate="node" style="--step: 12; --flow-node-name: archify-relay-node-2;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(263.6 618) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
-          <text data-node-label="" x="256.6" y="619.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="73">质量交付验收</text>
-          <text x="256.6" y="636" class="t-muted" font-size="8" text-anchor="start" data-card-width="73">独立复核证据和红线</text>
+          <text data-node-label="" x="283.6" y="619.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="73">质量交付验收</text>
+          <text x="283.6" y="636" class="t-muted" font-size="8" text-anchor="start" data-card-width="73">独立复核证据和红线</text>
         </g>
 
         <g id="node-capture" data-node-id="capture" data-node-label="经验沉淀" tabindex="0" role="button" aria-label="聚焦经验沉淀，知识团队保存候选, 交付与决定" aria-pressed="false" data-node-kind="backend" data-node-sublabel="知识团队保存候选" data-node-context="交付与决定" data-node-card="">
           <title>经验沉淀 · 知识团队保存候选 · 交付与决定</title>
-          <rect x="54" y="724" width="100" height="52" rx="8" class="c-mask"/>
-          <rect x="54" y="724" width="100" height="52" rx="8" class="c-backend" data-animate="node" style="--step: 12; --flow-node-name: archify-relay-node-7;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(63 744) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="81" y="724" width="100" height="52" rx="8" class="c-mask"/>
+          <rect x="81" y="724" width="100" height="52" rx="8" class="c-backend" data-animate="node" style="--step: 12; --flow-node-name: archify-relay-node-6;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(90 744) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" x="83" y="745.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="65">经验沉淀</text>
-          <text x="83" y="762" class="t-muted" font-size="8" text-anchor="start" data-card-width="65">知识团队保存候选</text>
+          <text data-node-label="" x="110" y="745.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="65">经验沉淀</text>
+          <text x="110" y="762" class="t-muted" font-size="8" text-anchor="start" data-card-width="65">知识团队保存候选</text>
         </g>
 
         <g id="node-release" data-node-id="release" data-node-label="放行与入库" tabindex="0" role="button" aria-label="聚焦放行与入库，负责人分别决定, 交付与决定" aria-pressed="false" data-node-kind="external" data-node-sublabel="负责人分别决定" data-node-context="交付与决定" data-node-card="">
           <title>放行与入库 · 负责人分别决定 · 交付与决定</title>
-          <rect x="235.60000000000002" y="724" width="92" height="52" rx="8" class="c-mask"/>
-          <rect x="235.60000000000002" y="724" width="92" height="52" rx="8" class="c-external" data-animate="node" style="--step: 12; --flow-node-name: archify-relay-node-8;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(244.60000000000002 744) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="262.6" y="724" width="92" height="52" rx="8" class="c-mask"/>
+          <rect x="262.6" y="724" width="92" height="52" rx="8" class="c-external" data-animate="node" style="--step: 12; --flow-node-name: archify-relay-node-8;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(271.6 744) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
             <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
           </g>
-          <text data-node-label="" x="264.6" y="745.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="57">放行与入库</text>
-          <text x="264.6" y="762" class="t-muted" font-size="8" text-anchor="start" data-card-width="57">负责人分别决定</text>
+          <text data-node-label="" x="291.6" y="745.5" class="t-primary" font-size="11" font-weight="600" text-anchor="start" data-card-width="57">放行与入库</text>
+          <text x="291.6" y="762" class="t-muted" font-size="8" text-anchor="start" data-card-width="57">负责人分别决定</text>
         </g>
 
         <!-- Edge labels -->
         <g data-edge-from="accept" data-edge-to="verify" data-edge-label="复核偏差" data-edge-key="0" data-edge-id="e-accept-back" data-edge-authored-index="18">
-          <rect x="504.00000000000006" y="532" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
-          <text x="528.2" y="542" class="t-edge-security" font-size="8" text-anchor="middle">复核偏差</text>
+          <rect x="615.5999999999999" y="528" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
+          <text x="639.8" y="538" class="t-edge-security" font-size="8" text-anchor="middle">复核偏差</text>
         </g>
         <g data-edge-from="accept" data-edge-to="delivery" data-edge-label="验收通过" data-edge-key="1" data-edge-id="e-accept-delivery" data-edge-authored-index="17">
-          <rect x="464.6" y="604" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="488.8" y="614" class="t-edge-emphasis" font-size="8" text-anchor="middle">验收通过</text>
+          <rect x="634.5999999999999" y="604" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="658.8" y="614" class="t-edge-emphasis" font-size="8" text-anchor="middle">验收通过</text>
         </g>
         <g data-edge-from="capture" data-edge-to="release" data-edge-label="交付建议" data-edge-key="2" data-edge-id="e-capture-release" data-edge-authored-index="22">
-          <rect x="170.60000000000002" y="730" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="194.8" y="740" class="t-edge-emphasis" font-size="8" text-anchor="middle">交付建议</text>
+          <rect x="197.60000000000002" y="730" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="221.8" y="740" class="t-edge-emphasis" font-size="8" text-anchor="middle">交付建议</text>
         </g>
         <g data-edge-from="challenge" data-edge-to="plan" data-edge-label="两项通过" data-edge-key="3" data-edge-id="e-ch-plan" data-edge-authored-index="8">
-          <rect x="254.8" y="226" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="279" y="236" class="t-edge-emphasis" font-size="8" text-anchor="middle">两项通过</text>
+          <rect x="277.8" y="226" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="302" y="236" class="t-edge-emphasis" font-size="8" text-anchor="middle">两项通过</text>
         </g>
         <g data-edge-from="challenge" data-edge-to="tech" data-edge-label="需修改" data-edge-key="4" data-edge-id="e-ch-tech" data-edge-authored-index="7">
-          <rect x="515.6" y="218" width="38.8" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
-          <text x="535" y="228" class="t-edge-security" font-size="8" text-anchor="middle">需修改</text>
+          <rect x="536.6" y="218" width="38.8" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
+          <text x="556" y="228" class="t-edge-security" font-size="8" text-anchor="middle">需修改</text>
         </g>
         <g data-edge-from="designcheck" data-edge-to="uxdesign" data-edge-label="修改设计" data-edge-key="5" data-edge-id="e-check-ux" data-edge-authored-index="4">
-          <rect x="514.8" y="134" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
-          <text x="539" y="144" class="t-edge-security" font-size="8" text-anchor="middle">修改设计</text>
+          <rect x="533.8" y="134" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
+          <text x="558" y="144" class="t-edge-security" font-size="8" text-anchor="middle">修改设计</text>
         </g>
         <g data-edge-from="checks" data-edge-to="verify" data-edge-label="提测通过" data-edge-key="6" data-edge-id="e-checks-verify" data-edge-authored-index="11">
-          <rect x="257.40000000000003" y="421" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="281.6" y="431" class="t-edge-emphasis" font-size="8" text-anchor="middle">提测通过</text>
+          <rect x="284.40000000000003" y="421" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="308.6" y="431" class="t-edge-emphasis" font-size="8" text-anchor="middle">提测通过</text>
         </g>
         <g data-edge-from="delivery" data-edge-to="verify" data-edge-label="补证复核" data-edge-key="7" data-edge-id="e-delivery-back" data-edge-authored-index="20">
-          <rect x="257.40000000000003" y="555" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
-          <text x="281.6" y="565" class="t-edge-security" font-size="8" text-anchor="middle">补证复核</text>
+          <rect x="284.40000000000003" y="555" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
+          <text x="308.6" y="565" class="t-edge-security" font-size="8" text-anchor="middle">补证复核</text>
         </g>
         <g data-edge-from="delivery" data-edge-to="gate" data-edge-label="复核通过" data-edge-key="8" data-edge-id="e-delivery-gate" data-edge-authored-index="19">
-          <rect x="166.60000000000002" y="604" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="190.8" y="614" class="t-edge-emphasis" font-size="8" text-anchor="middle">复核通过</text>
+          <rect x="197.60000000000002" y="602" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="221.8" y="612" class="t-edge-emphasis" font-size="8" text-anchor="middle">复核通过</text>
         </g>
         <g data-edge-from="entry" data-edge-to="prd" data-edge-label="缺项退回" data-edge-key="9" data-edge-id="e-entry-prd" data-edge-authored-index="1">
-          <rect x="173.60000000000002" y="134" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
-          <text x="197.8" y="144" class="t-edge-security" font-size="8" text-anchor="middle">缺项退回</text>
+          <rect x="200.60000000000002" y="134" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
+          <text x="224.8" y="144" class="t-edge-security" font-size="8" text-anchor="middle">缺项退回</text>
         </g>
         <g data-edge-from="entry" data-edge-to="uxdesign" data-edge-label="门禁通过" data-edge-key="10" data-edge-id="e-entry-ux" data-edge-authored-index="2">
-          <rect x="338.6" y="100" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="362.8" y="110" class="t-edge-emphasis" font-size="8" text-anchor="middle">门禁通过</text>
+          <rect x="361.6" y="98" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="385.8" y="108" class="t-edge-emphasis" font-size="8" text-anchor="middle">门禁通过</text>
         </g>
         <g data-edge-from="fix" data-edge-to="checks" data-edge-label="重新送审" data-edge-key="11" data-edge-id="e-fix-checks" data-edge-authored-index="13">
-          <rect x="341.6" y="352" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-dashed"/>
-          <text x="365.8" y="362" class="t-edge-dashed" font-size="8" text-anchor="middle">重新送审</text>
+          <rect x="368.6" y="352" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-dashed"/>
+          <text x="392.8" y="362" class="t-edge-dashed" font-size="8" text-anchor="middle">重新送审</text>
         </g>
         <g data-edge-from="gate" data-edge-to="capture" data-edge-label="汇总证据" data-edge-key="12" data-edge-id="e-gate-capture" data-edge-authored-index="21">
-          <rect x="46.8" y="652" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="71" y="662" class="t-edge-emphasis" font-size="8" text-anchor="middle">汇总证据</text>
+          <rect x="106.8" y="677" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="131" y="687" class="t-edge-emphasis" font-size="8" text-anchor="middle">汇总证据</text>
         </g>
         <g data-edge-from="impl" data-edge-to="checks" data-edge-label="送审" data-edge-key="13" data-edge-id="e-impl-checks" data-edge-authored-index="10">
-          <rect x="176.8" y="352" width="30" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="191.8" y="362" class="t-edge-emphasis" font-size="8" text-anchor="middle">送审</text>
+          <rect x="201.8" y="352" width="30" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="216.8" y="362" class="t-edge-emphasis" font-size="8" text-anchor="middle">送审</text>
         </g>
         <g data-edge-from="plan" data-edge-to="impl" data-edge-label="用例通过" data-edge-key="14" data-edge-id="e-plan-impl" data-edge-authored-index="9">
-          <rect x="44.8" y="274" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="69" y="284" class="t-edge-emphasis" font-size="8" text-anchor="middle">用例通过</text>
+          <rect x="106.8" y="299" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="131" y="309" class="t-edge-emphasis" font-size="8" text-anchor="middle">用例通过</text>
         </g>
         <g data-edge-from="prd" data-edge-to="entry" data-edge-label="规格评审通过" data-edge-key="15" data-edge-id="e-prd-entry" data-edge-authored-index="0">
-          <rect x="164" y="90" width="67.6" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="197.8" y="100" class="t-edge-emphasis" font-size="8" text-anchor="middle">规格评审通过</text>
+          <rect x="191" y="90" width="67.6" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="224.8" y="100" class="t-edge-emphasis" font-size="8" text-anchor="middle">规格评审通过</text>
         </g>
         <g data-edge-from="tech" data-edge-to="challenge" data-edge-label="提交方案" data-edge-key="16" data-edge-id="e-tech-ch" data-edge-authored-index="6">
-          <rect x="510.8" y="262" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="535" y="272" class="t-edge-emphasis" font-size="8" text-anchor="middle">提交方案</text>
+          <rect x="531.8" y="262" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="556" y="272" class="t-edge-emphasis" font-size="8" text-anchor="middle">提交方案</text>
         </g>
         <g data-edge-from="uxdesign" data-edge-to="designcheck" data-edge-label="定稿前评审" data-edge-key="17" data-edge-detail="有视觉任务时按来源评审。不能隔离须标明自检及局限。免交视觉稿时沿用交互自检。" data-edge-id="e-ux-check" data-edge-authored-index="3">
-          <rect x="510" y="90" width="58" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="539" y="100" class="t-edge-emphasis" font-size="8" text-anchor="middle">定稿前评审</text>
+          <rect x="529" y="90" width="58" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="558" y="100" class="t-edge-emphasis" font-size="8" text-anchor="middle">定稿前评审</text>
         </g>
         <g data-edge-from="designcheck" data-edge-to="tech" data-edge-label="交付设计" data-edge-key="18" data-edge-id="e-ux-tech" data-edge-authored-index="5">
-          <rect x="593.8" y="173" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="618" y="183" class="t-edge-emphasis" font-size="8" text-anchor="middle">交付设计</text>
+          <rect x="612.8" y="173" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="637" y="183" class="t-edge-emphasis" font-size="8" text-anchor="middle">交付设计</text>
         </g>
         <g data-edge-from="uxreview" data-edge-to="accept" data-edge-label="走查通过" data-edge-key="19" data-edge-id="e-uxr-accept" data-edge-authored-index="16">
-          <rect x="510.8" y="476" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="535" y="486" class="t-edge-emphasis" font-size="8" text-anchor="middle">走查通过</text>
+          <rect x="529.8" y="476" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="554" y="486" class="t-edge-emphasis" font-size="8" text-anchor="middle">走查通过</text>
         </g>
         <g data-edge-from="uxreview" data-edge-to="fix" data-edge-label="走查 P0" data-edge-key="20" data-edge-id="e-uxr-fix" data-edge-authored-index="15">
-          <rect x="430.2" y="425" width="43.6" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
-          <text x="452" y="435" class="t-edge-security" font-size="8" text-anchor="middle">走查 P0</text>
+          <rect x="449.2" y="425" width="43.6" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
+          <text x="471" y="435" class="t-edge-security" font-size="8" text-anchor="middle">走查 P0</text>
         </g>
         <g data-edge-from="verify" data-edge-to="fix" data-edge-label="阻塞缺陷" data-edge-key="21" data-edge-id="e-verify-fix" data-edge-authored-index="12">
-          <rect x="312.00000000000006" y="428" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
-          <text x="336.20000000000005" y="438" class="t-edge-security" font-size="8" text-anchor="middle">阻塞缺陷</text>
+          <rect x="337.00000000000006" y="428" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-security"/>
+          <text x="361.20000000000005" y="438" class="t-edge-security" font-size="8" text-anchor="middle">阻塞缺陷</text>
         </g>
         <g data-edge-from="verify" data-edge-to="uxreview" data-edge-label="验证通过" data-edge-key="22" data-edge-id="e-verify-uxr" data-edge-authored-index="14">
-          <rect x="344.6" y="476" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="368.8" y="486" class="t-edge-emphasis" font-size="8" text-anchor="middle">验证通过</text>
+          <rect x="367.6" y="476" width="48.4" height="14" rx="7" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="391.8" y="486" class="t-edge-emphasis" font-size="8" text-anchor="middle">验证通过</text>
         </g>
 
         <!-- Legend -->
@@ -1754,4 +1755,4 @@ e-ux-check · uxdesign → designcheck · 定稿前评审 — 有视觉任务时
             <text x="320" y="832" class="t-muted" font-size="7.5" font-weight="500">外部系统</text>
           </g>
         </g>
-      <text x="16" y="895" style="white-space: pre; font-size: 13px; fill: var(--text);">1. e-ux-check · uxdesign → designcheck — 定稿前评审 — 有视觉任务时按来源评审。不能隔离须标明</text><text x="16" y="914" style="white-space: pre; font-size: 13px; fill: var(--text);">自检及局限。免交视觉稿时沿用交互自检。</text><text x="16" y="941" style="white-space: pre; font-size: 13px; fill: var(--text);">2. prd — 澄清与验收标准 — 产品团队可并行分析需求、存量影响和非功能要求。挑战者只看原件和项目依据，</text><text x="16" y="960" style="white-space: pre; font-size: 13px; fill: var(--text);">独立提问。产品负责人合并问题，半自动时可一并询问互不影响的问题。逐一核对 34 项，给每条承诺写验收标准</text><text x="16" y="979" style="white-space: pre; font-size: 13px; fill: var(--text);">。完整性评审发现漏项就退回补问，通过后写规格与原型，再交另一位独立评审者核对。</text><text x="16" y="1006" style="white-space: pre; font-size: 13px; fill: var(--text);">3. entry — 需求确认 — 核验规格、评审、项目环境和适用的原型。全自动通过检查后继续，半自动等待用户确</text><text x="16" y="1025" style="white-space: pre; font-size: 13px; fill: var(--text);">认。</text><text x="16" y="1052" style="white-space: pre; font-size: 13px; fill: var(--text);">4. uxdesign — 体验设计 — 有正式稿时逐页保留已定视觉和交互，只补缺口。无稿的存量项目沿用原规范。新</text><text x="16" y="1071" style="white-space: pre; font-size: 13px; fill: var(--text);">项目无稿时按任务和偏好研究、比较可操作方案。交付视觉前另派评审者核对，修改后复评。规则冲突退回产品团</text><text x="16" y="1090" style="white-space: pre; font-size: 13px; fill: var(--text);">队。</text><text x="16" y="1117" style="white-space: pre; font-size: 13px; fill: var(--text);">5. plan — 规划与用例评审 — 质量团队提交策略和用例。独立评审者先列风险，再核对用例与红线范围。退回</text><text x="16" y="1136" style="white-space: pre; font-size: 13px; fill: var(--text);">后由规划者修订，评审者复核修改与影响。</text><text x="16" y="1163" style="white-space: pre; font-size: 13px; fill: var(--text);">6. challenge — 方案独立评审 — 标准级和完整级方案可并行派发两份独立评审，按队列登记回执。收齐后集</text><text x="16" y="1182" style="white-space: pre; font-size: 13px; fill: var(--text);">中修改，按原编号复核。</text><text x="16" y="1209" style="white-space: pre; font-size: 13px; fill: var(--text);">7. impl — 实现与自审 — 编码前按验收条款预检切片。提交后对照 Git 差异和实际测试日志，补齐遗漏再交</text><text x="16" y="1228" style="white-space: pre; font-size: 13px; fill: var(--text);">独立评审。</text><text x="16" y="1255" style="white-space: pre; font-size: 13px; fill: var(--text);">8. checks — 代码评审与提测 — 独立工程代码评审通过后，再核验命令、日志和自测。任一步打回，返回本轮</text><text x="16" y="1274" style="white-space: pre; font-size: 13px; fill: var(--text);">实现或修复，提交新版本重走检查。</text><text x="16" y="1301" style="white-space: pre; font-size: 13px; fill: var(--text);">9. fix — 缺陷修复 — 工程在新提交上重放缺陷反例，同时核对本次修订中改动文件关联的其他条款，再交独立</text><text x="16" y="1320" style="white-space: pre; font-size: 13px; fill: var(--text);">评审和提测。</text><text x="16" y="1347" style="white-space: pre; font-size: 13px; fill: var(--text);">10. verify — 独立验证 — 修复后先逐单复验。仅剩用例争议时退回规划和独立用例评审，再用原构建取证，</text><text x="16" y="1366" style="white-space: pre; font-size: 13px; fill: var(--text);">不进入修复。</text><text x="16" y="1393" style="white-space: pre; font-size: 13px; fill: var(--text);">11. uxreview — 体验走查 — 实际构建交给未参与设计、评审或实现的首次体验者。盲测报告保存后再提供正</text><text x="16" y="1412" style="white-space: pre; font-size: 13px; fill: var(--text);">式稿和逐页约定，核对还原情况。</text><text x="16" y="1439" style="white-space: pre; font-size: 13px; fill: var(--text);">12. gate — 准出评估 — 逐条核对本构建的通过证据，性能条件须与需求一致。只能建议不放行时仍交付风险和</text><text x="16" y="1458" style="white-space: pre; font-size: 13px; fill: var(--text);">经验候选。</text><text x="16" y="1485" style="white-space: pre; font-size: 13px; fill: var(--text);">13. delivery — 质量交付验收 — 产品验收通过后，由未参与交付的质量评审者复核。证据不足时退回独立验</text><text x="16" y="1504" style="white-space: pre; font-size: 13px; fill: var(--text);">证，核实实现缺陷后再修复。</text></svg>
+      <text x="16" y="939" style="white-space: pre; font-size: 13px; fill: var(--text);">1. e-ux-check · uxdesign → designcheck — 定稿前评审 — 有视觉任务时按来源评审。不能隔离须标明自检及局限。免交视觉稿时沿用交互自检。</text><text x="16" y="966" style="white-space: pre; font-size: 13px; fill: var(--text);">2. prd — 澄清与验收标准 — 产品团队可并行分析需求、存量影响和非功能要求。挑战者只看原件和项目依据，独立提问。产品负责人合并问题，半自动时可一</text><text x="16" y="985" style="white-space: pre; font-size: 13px; fill: var(--text);">并询问互不影响的问题。逐一核对 34 项，给每条承诺写验收标准。完整性评审发现漏项就退回补问，通过后写规格与原型，再交另一位独立评审者核对。</text><text x="16" y="1012" style="white-space: pre; font-size: 13px; fill: var(--text);">3. entry — 需求确认 — 核验规格、评审、项目环境和适用的原型。全自动通过检查后继续，半自动等待用户确认。</text><text x="16" y="1039" style="white-space: pre; font-size: 13px; fill: var(--text);">4. uxdesign — 体验设计 — 有正式稿时逐页保留已定视觉和交互，只补缺口。无稿的存量项目沿用原规范。新项目无稿时按任务和偏好研究、比较可操作方案</text><text x="16" y="1058" style="white-space: pre; font-size: 13px; fill: var(--text);">。交付视觉前另派评审者核对，修改后复评。规则冲突退回产品团队。</text><text x="16" y="1085" style="white-space: pre; font-size: 13px; fill: var(--text);">5. plan — 规划与用例评审 — 质量团队按原件设计完整路径。独立评审者先列风险，再核对条款、跨片联测与红线。漏项返回规划，修订后复验。</text><text x="16" y="1112" style="white-space: pre; font-size: 13px; fill: var(--text);">6. challenge — 方案独立评审 — 标准级和完整级可并行评审，按队列登记回执。工程逐片核实独立验证与回退。收齐意见后集中修改，切片或联测变化时双</text><text x="16" y="1131" style="white-space: pre; font-size: 13px; fill: var(--text);">方复验。</text><text x="16" y="1158" style="white-space: pre; font-size: 13px; fill: var(--text);">7. tech — 技术方案 — 给每条验收要求指定主责片，列出保护项、前置依赖、共享状态与跨片联测。未覆盖的要求退回补齐。</text><text x="16" y="1185" style="white-space: pre; font-size: 13px; fill: var(--text);">8. impl — 实现与自审 — 编码前登记每片的验收要求和测试。参与片齐备后进行联测，最后在同一提交上复测，核对差异与日志。</text><text x="16" y="1212" style="white-space: pre; font-size: 13px; fill: var(--text);">9. checks — 代码评审与提测 — 独立工程代码评审通过后，再核验命令、日志和自测。任一步打回，返回本轮实现或修复，提交新版本重走检查。</text><text x="16" y="1239" style="white-space: pre; font-size: 13px; fill: var(--text);">10. fix — 缺陷修复 — 先登记本轮修复测试。按原编号重放缺陷，核对文件关联条款和跨片联测。用新提交重走工程评审和提测。</text><text x="16" y="1266" style="white-space: pre; font-size: 13px; fill: var(--text);">11. verify — 独立验证 — 核对跨片时序和禁止结果。修复后逐单复验。仅剩用例争议时退回规划与独立评审，复用原构建取证。</text><text x="16" y="1293" style="white-space: pre; font-size: 13px; fill: var(--text);">12. uxreview — 体验走查 — 实际构建交给未参与设计、评审或实现的首次体验者。盲测报告保存后再提供正式稿和逐页约定，核对还原情况。</text><text x="16" y="1320" style="white-space: pre; font-size: 13px; fill: var(--text);">13. gate — 准出评估 — 核实本构建必验条款、性能测量条件与各项联测证据。只能建议不放行时仍交付风险和经验候选。</text><text x="16" y="1347" style="white-space: pre; font-size: 13px; fill: var(--text);">14. delivery — 质量交付验收 — 产品验收通过后，由未参与交付的质量评审者复核。证据不足时退回独立验证，核实实现缺陷后再修复。</text></svg>

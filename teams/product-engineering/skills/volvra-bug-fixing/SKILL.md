@@ -13,6 +13,10 @@ description: 缺陷修复。从最小反例定位根因，在根因处做最小�
 
 收到 `decision_field=decision_updates` 时，按 `docs/design/technical-decisions.md` 在回执中逐项关联缺陷编号、根因证据、修复内容和返工情况。区分方案选择、编码、需求和环境问题。没有证据推翻原选择时，不把修复归因于技术决策。
 
+收到 `engineering.slices` 时，在采集测试前按[切片计划](../../../../docs/design/slice-plan.md)核对原条款、主责片、受影响的旧行为和联测。先用 `flow.py trace <需求编号> --plan <草稿文件>` 预检，再以 `--register` 登记本轮测试。独立 Bug 的首轮修复仍覆盖全部验收条款。
+
+草稿以 `fixes` 列出本批待修的 `id` 和行为测试名 `regression`，有依赖的缺陷写入 `blocked_fixes`。用缺陷对应的本版条款核对主责片和所有相关联测，即使修复只新增文件也要核对。其他片用于保护旧行为的测试先采集 `baseline`，再改代码。正式回执补齐根因、改动和前后证据。
+
 收到 `engineering.trace` 时，先用原缺陷条款和真实入口复现失败，将 `fixes.regression` 对到该条款的行为切片。独立 Bug 的同源变体和相邻路径分别验证，不能代替原反例。复查 `by_file` 和共享状态的其他读写方，尤其是旧回调、重启与失败回滚。按 `docs/design/engineering-trace.md` 预检新提交。
 
 复现与回归只用隔离样本。涉及红线时先停止可能扩大损害的操作，核对实际受影响的路径，保留脱敏证据。原决定被推翻或漏判红线时，先交总控执行 `revise tech`，不能用临时开关或扩大重试代替修订和验证。

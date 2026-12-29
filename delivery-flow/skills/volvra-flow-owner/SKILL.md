@@ -266,6 +266,7 @@ python delivery-flow/scripts/flow.py start <需求标识> [--routing <单项事�
 - 方案评审与挑战回执顶层照填 `design_attempt=review.design_attempt`。方案和用例的阻塞项写入 `blocking_issues`，作者按编号填 `repairs`，独立复验者按编号填 `resolved`。遗漏编号不能通过。
 - 派发 `engineering.tdd` 时，工程作者按 `docs/design/engineering-quality.md` 逐片用脚本记录测试，在实现或修复的通过回执填写 `tdd`。独立评审核对同一测试在实现前后及最终提交的表现。
 - 派发 `engineering.trace` 时，按 `docs/design/engineering-trace.md` 交接。工程作者先用 `trace --plan` 查漏，提交后用 `trace --check` 核对差异与测试。预检失败在原阶段补正，不占用返工次数。复盘用 `metrics` 的 `engineering.first_pass` 区分首评退回、后续新增和 QA 重开。
+- 派发 `engineering.slices` 时按[垂直切片与整体验收](../../../docs/design/slice-plan.md)执行。工程交 `slice_plan`，总控自动归档并派发。标准级和完整级由工程核对 `slice_review`，质量从原件独立核查漏项。新一轮实现或修复开始前在干净的开工提交上运行 `trace <编号> --register <草稿>`，按 `order` 逐片取证。`tested` 仅表示可以继续。首轮联测归属最后参与片，QA 独立验证整个需求。计划变化按影响范围复验，已确认方案通过 `revise tech` 修订。
 - `verdict` 为 `needs-human` 时，写明待决事项。尚无定级或提交时省略 `tech_grade` 或 `commit`，脚本暂停在当前阶段。
 - `isolation=true` 的阶段必须填 `isolated` 或 `degraded`。只在实际隔离了上下文和输入时填 `isolated`。降级时在产物顶部写明“未完全隔离上下文，可信度受限”，并将缺口交给准出评估。普通委派无需填写此字段。
 
