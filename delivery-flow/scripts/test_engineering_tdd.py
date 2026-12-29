@@ -4,10 +4,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from copy import deepcopy
 from pathlib import Path
+from unittest.mock import patch
 
 import engineering_quality as quality
 import engineering_tdd as tdd
+import flow
 
 HEAD = "1" * 40
 TEST = "test_keeping_recently_deleted"
@@ -65,6 +68,93 @@ class TddTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "TDD"):
             quality.independent(self.req, self.state, {"executor": "review", "isolation": "isolated",
                                                        "commit": HEAD, "verdict": "pass"})
+
+    def test_unindexed_failure_blocks_author_and_downstream_review(self):
+        runs = self.seed()
+        tdd._record(self.req, deepcopy(self.state), "verify", TEST, runs[0]["command"], HEAD, b"FAILED", 1)
+        with self.assertRaisesRegex(ValueError, "未登记"):
+            self.author()
+        self.eng["round"] = 1
+        with self.assertRaisesRegex(ValueError, "未登记"):
+            tdd.recheck(self.req, self.state)
+
+    def workflow(self):
+        rid = self.state["requirement_id"]
+        root = self.req / "project"
+        workflow = flow.Flow(root, flow.load_json(flow.DEFAULT_CONFIG), flow.GitOps(root))
+        workflow.save_state(rid, dict(self.state, history=[]))
+        subprocess.run(["git", "init", "--quiet", "-b", quality.target_branch(rid)], cwd=root, check=True)
+        return workflow, rid
+
+    def test_state_write_interruption_recovery_does_not_repeat_command(self):
+        workflow, rid = self.workflow()
+        calls = workflow.root / "calls"
+        command = [sys.executable, "-c", "open('calls','a').write('x');assert False"]
+        with patch.object(workflow, "save_state", side_effect=OSError("disk full")), self.assertRaises(OSError):
+            tdd.capture(workflow, rid, "red", TEST, command)
+        for _ in range(2):
+            with self.assertRaisesRegex(ValueError, "recover"):
+                tdd.capture(workflow, rid, "red", TEST, command)
+        tdd.recover(workflow, rid)
+        tdd.recover(workflow, rid)
+        self.assertEqual(calls.read_text(), "x")
+        runs = workflow.load_state(rid)["engineering"]["tdd_runs"]
+        self.assertEqual([(r["number"], r["exit_code"]) for r in runs], [(1, 1)])
+        self.assertIn("AssertionError", tdd._read(workflow.req_dir(rid), runs[0]))
+
+    def test_abort_during_tdd_cannot_be_overwritten_by_late_result(self):
+        workflow, rid = self.workflow()
+        run = subprocess.run
+        command = ["fake-runner"]
+
+        def execute(argv, **kwargs):
+            if argv != command:
+                return run(argv, **kwargs)
+            workflow.abort(rid, "取消")
+            return subprocess.CompletedProcess(argv, 0, TEST.encode())
+
+        with patch.object(subprocess, "run", side_effect=execute), self.assertRaisesRegex(ValueError, "变更"):
+            tdd.capture(workflow, rid, "baseline", TEST, command)
+        state = workflow.load_state(rid)
+        self.assertEqual(state["status"], "aborted")
+        self.assertFalse(state["engineering"].get("tdd_runs"))
+
+    def test_cli_pause_during_test_keeps_reservation_and_recovery_requires_rerun(self):
+        workflow, rid = self.workflow()
+        args = [sys.executable, "-B", tdd.__file__, rid]
+        pause = [sys.executable, "-B", flow.__file__, "pause", rid, "--reason", "stop"]
+        code = f"import subprocess; subprocess.run({pause!r},check=True);print({TEST!r})"
+        attempt = subprocess.run([*args, "baseline", TEST, "--", sys.executable, "-B", "-c", code],
+                                 cwd=workflow.root, capture_output=True, timeout=30)
+        self.assertEqual(attempt.returncode, 2, (attempt.stdout, attempt.stderr))
+        state = workflow.load_state(rid)
+        self.assertEqual(state["status"], "paused")
+        state.update(status="running", pause=None)
+        workflow.save_state(rid, state)
+        recovered = subprocess.run([*args, "recover"], cwd=workflow.root, capture_output=True, timeout=30)
+        self.assertEqual(recovered.returncode, 0, (recovered.stdout, recovered.stderr))
+        entry = json.loads(recovered.stdout)["recovered"]
+        self.assertTrue(entry["interrupted"])
+        state = workflow.load_state(rid)
+        with self.assertRaisesRegex(ValueError, "baseline"):
+            tdd._check_order(state, "verify", TEST, entry["command"])
+        retry = tdd.capture(workflow, rid, "baseline", TEST, [sys.executable, "-c", f"print('{TEST}')"])
+        self.assertEqual(retry["number"], 2)
+
+    def test_recover_rejects_altered_output_and_untrusted_legacy_log_is_not_a_pass(self):
+        workflow, rid = self.workflow()
+        snapshot = workflow.load_state(rid)
+        entry = tdd._record(workflow.req_dir(rid), snapshot, "baseline", TEST, ["run"], None, TEST.encode(), 0)
+        path = workflow.req_dir(rid) / entry["log"]
+        path.write_bytes(path.read_bytes() + b"changed")
+        with self.assertRaisesRegex(ValueError, "已改变"):
+            tdd.recover(workflow, rid)
+        self.assertFalse(workflow.load_state(rid)["engineering"].get("tdd_runs"))
+        entry.pop("capture_sha256")
+        path.write_bytes(tdd._header(entry) + TEST.encode())
+        self.assertTrue(tdd.recover(workflow, rid)["recovered"]["unverified"])
+        with self.assertRaisesRegex(ValueError, "baseline"):
+            tdd._check_order(workflow.load_state(rid), "verify", TEST, ["run"])
 
     def test_forbids_mismatch_duplicate_stale_and_failed_retry(self):
         runs = self.seed()

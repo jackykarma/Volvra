@@ -565,6 +565,58 @@ class FlowCase(unittest.TestCase):
 
 
 class FlowTest(FlowCase):
+    def test_complete_resend_binds_revision_attempt_and_original_bytes(self):
+        self.start()
+        initial = self.action()
+        stage = initial["stage"]
+        ticket = dict(revision=initial["revision"], attempt=initial["attempt"])
+        ok, errors, state = self.advance(stage, tech_grade="light")
+        self.assertTrue(ok, errors)
+        self.assertEqual(self.flow.complete(RID, stage, **ticket), (ok, errors, state))
+        for invalid in (dict(revision=0), dict(ticket, revision=1), dict(ticket, attempt=3)):
+            with self.assertRaises(flow.FlowError):
+                self.flow.complete(RID, stage, **invalid)
+        self.write(initial["receipt"], "{}")
+        with self.assertRaisesRegex(flow.FlowError, "已改变"):
+            self.flow.complete(RID, stage, **ticket)
+        self.assertEqual(self.state(), state)
+
+    def test_same_bad_json_stops_but_missing_and_retransmit_have_no_side_effects(self):
+        self.start()
+        for attempt in range(1, 4):
+            action = self.action()
+            stage = action["stage"]
+            before = self.state()
+            for _ in range(3):
+                self.assertFalse(self.flow.complete(RID, stage)[0])
+            self.assertEqual(self.state(), before)
+            self.write(action["receipt"], "{")
+            result = self.flow.complete(RID, stage, revision=0, attempt=attempt)
+            self.assertFalse(result[0])
+            self.assertEqual(self.flow.complete(RID, stage, revision=0, attempt=attempt), result)
+        state = self.state()
+        self.assertEqual((state["status"], state["pause"]["source"]), ("paused", "format"))
+        self.assertEqual(state["attempts"], {})
+        self.assertEqual(state["runs"][stage], 3)
+        self.flow.resume(RID, "")
+        self.assertTrue(self.advance(stage, tech_grade="light")[0])
+
+    def test_format_pause_cannot_reset_gate_or_business_budgets(self):
+        self.start()
+        stage = "tech-design"
+        state = self.state()
+        state["loops"][stage] = 1
+        self.flow.save_state(RID, state)
+        for _ in range(2):
+            self.assertFalse(self.advance(stage, tech_grade="light", owner="wrong")[0])
+        for _ in range(3):
+            self.write(self.action()["receipt"], "{")
+            self.assertFalse(self.flow.complete(RID, stage)[0])
+        self.assertEqual(self.action()["pause"]["source"], "format")
+        resumed = self.flow.resume(RID, "")
+        self.assertEqual((resumed["attempts"][stage], resumed["loops"][stage]), (2, 1))
+        self.assertFalse(self.advance(stage, tech_grade="light", owner="wrong")[0])
+        self.assertEqual(self.action()["pause"]["source"], "gate")
 
     def test_start_rejects_bad_requirement_id(self):
         with self.assertRaises(flow.FlowError):
@@ -798,18 +850,18 @@ class FlowTest(FlowCase):
         self.advance("tech-design", tech_grade="light")
         self.assertEqual(self.action()["stage"], "test-planning")
 
-    def test_missing_receipt_is_rejected_and_counted(self):
+    def test_missing_receipt_does_not_consume_an_attempt(self):
         self.start()
         ok, errors, state = self.flow.complete(RID, "tech-design")
         self.assertFalse(ok)
         self.assertTrue(any("缺少回执" in e for e in errors))
-        self.assertEqual(state["attempts"]["tech-design"], 1)
-        self.assertEqual(self.action()["attempt"], 2)
+        self.assertNotIn("tech-design", state["attempts"])
+        self.assertEqual(self.action()["attempt"], 1)
 
     def test_repeated_gate_failure_pauses_flow(self):
         self.start()
         for _ in range(3):
-            self.flow.complete(RID, "tech-design")
+            self.assertFalse(self.advance("tech-design", tech_grade="light", owner="wrong")[0])
         self.assertEqual(self.state()["status"], "paused")
 
     def test_conclusion_must_match_verdict(self):
@@ -1026,7 +1078,7 @@ class FlowTest(FlowCase):
 
     def test_metrics_count_gate_failures_and_first_pass_rate(self):
         self.start()
-        self.flow.complete(RID, "tech-design")
+        self.assertFalse(self.advance("tech-design", tech_grade="light", owner="wrong")[0])
         self.advance("tech-design", tech_grade="light")
         self.advance("test-planning")
         metrics = self.flow.metrics(RID)

@@ -21,6 +21,7 @@
 """
 
 import argparse
+import hashlib
 import json
 import re
 import shutil
@@ -535,6 +536,7 @@ class Flow:
             "motion_version": 1,
             "fidelity_version": 1,
             "path_checks_version": 1,
+            "visual_checks_version": 1,
             "evidence": {"version": 1, "runs": {}},
             "design_guards": {"version": 2},
             "review_cycle": {},
@@ -828,10 +830,12 @@ class Flow:
     def next_action(self, rid):
         state = self.load_state(rid)
         action = self.route(rid, state)
-        progress = self.progress(state, action)
+        # 只在这一次 next 内共享已核对摘要，下一次派发和正式门禁仍从磁盘读取。
+        snapshot = {}
+        progress = self.progress(state, action, snapshot=snapshot)
         action["progress"] = progress
         if change_scope.enabled(state) and (state.get("mode") == "auto" or state["stage"] == "verification"):
-            change_scope.recovery(self.req_dir(rid), state, action)
+            change_scope.recovery(self.req_dir(rid), state, action, snapshot=snapshot)
         path = self.flow_dir(rid) / "progress.md"
         with tempfile.TemporaryDirectory(dir=path.parent) as folder:
             pending = Path(folder) / path.name
@@ -839,14 +843,15 @@ class Flow:
             pending.replace(path)
         return action
 
-    def progress(self, state, action):
+    def progress(self, state, action, *, snapshot=None):
         stages = [s for s in self.stage_order(state["flags"]) if self.applicable(self.stages[s], state["flags"])]
         if state["stage"] == "bug-assessment" or "bug-assessment" in state["completed"]:
             stages.insert(1, "bug-assessment")
         if state["status"] == "no-change":
             stages = list(state["completed"])
         head = self.git.head_commit()
-        return flow_reporting.progress(self.req_dir(state["requirement_id"]), state, action, head, stages)
+        return flow_reporting.progress(self.req_dir(state["requirement_id"]), state, action, head, stages,
+                                       snapshot=snapshot)
 
     def route(self, rid, state, *, preview=False):
         action = self._route(rid, state, preview)
@@ -857,7 +862,7 @@ class Flow:
         running = {t["task_id"] for t in action.get("recovery", {}).get("running", [])}
         stale = [t for t in flow_support.in_flight(state) if t["task_id"] not in running]
         if stale and state["status"] == "paused":
-            action["cancel_support"] = [{k: t[k] for k in ("task_id", "step", "commit")} for t in stale]
+            action["cancel_support"] = [{k: t[k] for k in ("task_id", "step", "commit", "executor")} for t in stale]
         if state.get("mode") == "auto":
             recovery = action.get("recovery", {})
             if action.get("cancel_support") or action.get("knowledge_alert") or action["action"] in (
@@ -867,6 +872,8 @@ class Flow:
                 follow = "await-decision"
             elif action["action"] in ("prepare", "run-stage") or recovery.get("runnable"):
                 follow = "continue"
+            elif recovery.get("overdue"):
+                follow = "resolve"
             elif recovery.get("running"):
                 follow = "wait-for-results"
             else:
@@ -917,6 +924,8 @@ class Flow:
                 base["ui_fidelity"] = {"guide": page_fidelity.GUIDE, "intent": page_fidelity.INTENT}
                 if state.get("path_checks_version"):
                     base["ui_fidelity"]["path_checks_version"] = state["path_checks_version"]
+                if state.get("visual_checks_version"):
+                    base["ui_fidelity"]["visual_checks_version"] = state["visual_checks_version"]
             if "engineering" in state:
                 base.update(self.project_setup())
             if red_lines.active(state):
@@ -1093,7 +1102,7 @@ class Flow:
             if stage in ("test-planning", "test-case-review"):
                 action["feasibility"] = qa_evidence.feasibility(state)
             if state["flags"].get("quality_review") and "quality" in action:
-                quality_tasks.dispatch(self.req_dir(rid), action, state)
+                quality_tasks.dispatch(self.req_dir(rid), action, state, self.git)
             if stage in ("verification", "quality-review") and state.get("support"):
                 action["quality"]["support"] = flow_support.handoff(state)
         if red_lines.active(state):
@@ -1318,7 +1327,7 @@ class Flow:
         return {**result, "case_status": verdict, "report_pending": data is None}
 
     @serialized
-    def evidence_report(self, rid, recover=False):
+    def evidence_report(self, rid, recover=False, *, archive_loss=None):
         state = self.load_state(rid)
         if "evidence" not in state or not state.get("build_commit"):
             raise FlowError("当前需求还没有可查阅的取证构建")
@@ -1326,33 +1335,64 @@ class Flow:
         try:
             if recover:
                 qa_evidence.recover(req, state)
+            if archive_loss is not None:
+                qa_evidence.archive_loss(req, state, archive_loss, now_text())
             data = qa_evidence.manifest(req, state)
-            if state["evidence"].pop("report_pending", None) or recover:
+            if state["evidence"].pop("report_pending", None) or recover or archive_loss is not None:
                 self.save_state(rid, state)
             qa_evidence.export(req, data)
         except (ValueError, OSError) as exc:
             raise FlowError(str(exc)) from exc
         return data["cases"]
 
-    @serialized
     def engineering_check(self, rid, kind, environment, command):
-        state = self.load_state(rid)
-        if state["status"] != "running" or state["stage"] != "build-check" or "engineering" not in state:
-            raise FlowError("仅能在独立工程评审通过后的 build-check 阶段执行工程检查")
-        self.check_baselines(state)
-        self.check_handoff(state)
+        if kind not in engineering_evidence.REQUIRED + engineering_evidence.OPTIONAL:
+            raise FlowError("工程检查项无效")
+        req = self.req_dir(rid)
+
+        def before_execute():
+            # 检出副本可能耗时，启动项目命令前再次检查暂停、终止和修订。
+            with capture_pool.lock(writer, wait=30):
+                engineering_quality.current_execution(self, rid, state)
+
         try:
-            engineering_quality.check_current(state, self.git)
-            result = engineering_evidence.run(self.root, self.req_dir(rid), state, kind, environment, command)
+            with engineering_quality.execution(self, rid, kind) as writer:
+                with capture_pool.lock(writer, wait=30):
+                    state = self.load_state(rid)
+                    if state["status"] != "running" or state["stage"] != "build-check" or "engineering" not in state:
+                        raise FlowError("仅能在独立工程评审通过后的 build-check 阶段执行工程检查")
+                    self.check_baselines(state)
+                    self.check_handoff(state)
+                    engineering_quality.check_current(state, self.git)
+                    entry, env = engineering_evidence.reserve(self.root, req, state, kind, environment, command)
+                rel, checksum = engineering_evidence.execute(self.root, req, entry, env, before_execute)
+                with capture_pool.lock(writer, wait=30):
+                    latest = engineering_quality.current_execution(self, rid, state)
+                    engineering_quality.check_current(latest, self.git)
+                    plan = latest["engineering"]
+                    plan.setdefault("runs", {})[rel] = checksum
+                    plan["results"][kind] = entry
+                    self.save_state(rid, latest)
+                    return entry
         except ValueError as exc:
             raise FlowError(str(exc)) from exc
-        state["engineering"]["results"][kind] = result
-        self.save_state(rid, state)
-        return result
 
     @serialized
-    def complete(self, rid, stage):
+    def complete(self, rid, stage, *, revision=None, attempt=None):
         state = self.load_state(rid)
+        if (revision is None) != (attempt is None):
+            raise FlowError("请同时提供 --revision 和 --attempt")
+        if revision is not None:
+            if revision != state.get("revision", 0) or stage not in self.stages:
+                raise FlowError("修订号或阶段不符，请读取 next")
+            last = state.get("last_completion", {})
+            if (last.get("stage"), last.get("revision"), last.get("attempt")) == (stage, revision, attempt):
+                path = self.req_dir(rid) / self.receipt_rel(stage, attempt)
+                if not path.is_file() or qa_evidence.digest(path) != last["sha256"]:
+                    raise FlowError("已处理的回执缺失或已改变，不得覆盖，请核对 next")
+                return last["ok"], last["errors"], state
+            if attempt != state["runs"].get(stage, 0) + 1:
+                raise FlowError("回执轮次已过期或尚未派发，请读取 next")
         if state["status"] != "running":
             raise FlowError(f"当前状态为 {state['status']}，不能完成阶段")
         if stage != state["stage"]:
@@ -1369,17 +1409,23 @@ class Flow:
         receipt = None
         candidate = None
         malformed = False
+        raw = None
         if not path.is_file():
             errors = [f"缺少回执 {self.receipt_rel(stage, attempt)}"]
+            if receipt_protocol.structured(state) or revision is not None:
+                return False, errors, state
         else:
             try:
-                receipt = receipt_protocol.read_receipt(path)
+                raw = path.read_bytes()
+                receipt = receipt_protocol.parse(raw)
                 errors = (receipt_protocol.format_errors(self.req_dir(rid), cfg, receipt)
                           if receipt_protocol.structured(state) else [])
                 if not errors:
                     errors = review_cycle.report_errors(self.req_dir(rid), state, stage, receipt)
-            except (ValueError, OSError) as exc:
+            except (ValueError, OSError, RecursionError) as exc:
                 errors = [f"无法读取回执或报告：{exc}"]
+                if raw is None:
+                    return False, errors, state
             malformed = bool(errors) and receipt_protocol.structured(state)
             if not errors:
                 # 正式变更原子生效。QA 回执被拒时只保留已校验的新发现摘要，不能关单或放行。
@@ -1400,6 +1446,8 @@ class Flow:
                         review_cycle.validate(self.req_dir(rid), candidate, receipt)
                     except (OSError, ValueError) as exc:
                         errors = [f"工程质量校验失败：{exc}"]
+        completion = {"revision": state.get("revision", 0), "stage": stage, "attempt": attempt,
+                      "sha256": hashlib.sha256(raw or b"").hexdigest(), "ok": not errors, "errors": errors}
         if errors:
             if "engineering" in state and stage in engineering_quality.BRANCH_STAGES:
                 try:
@@ -1408,17 +1456,35 @@ class Flow:
                     # 切回后仍可使用原回执。即使回执缺失或另有错误，也不消耗重试次数。
                     return False, errors, state
             state["runs"][stage] = attempt
+            state["last_completion"] = completion
             if stage == "verification" and candidate:
                 findings = candidate.get("quality", {}).get("pending_findings")
                 if findings:
                     state["quality"].setdefault("pending_findings", {}).update(findings)
             if malformed:
-                self.append_history(state, {"stage": stage, "result": "format-error", "reasons": errors})
+                # 相同内容连续重交或反复换错法都要停止空转，独立于业务返工和门禁次数。
+                previous = state["history"][-1] if state["history"] else {}
+                if previous.get("stage") != stage or previous.get("result") != "format-error":
+                    previous = {}
+                fingerprint = completion["sha256"]
+                if isinstance(receipt, dict):
+                    fingerprint = change_scope.digest({k: v for k, v in receipt.items() if k != "attempt"})
+                same = previous.get("identical", 0) + 1 if previous.get("fingerprint") == fingerprint else 1
+                total = previous.get("consecutive", 0) + 1
+                self.append_history(state, {"stage": stage, "result": "format-error", "reasons": errors,
+                                            "fingerprint": fingerprint, "identical": same, "consecutive": total})
+                limit = self.config["max_gate_retries"] + 1
+                if same >= limit or total >= 2 * limit:
+                    state.update(status="paused", pause={
+                        "reason": f"连续 {total} 次回执格式错误，请核对格式与最近错误后恢复",
+                        "source": "format", "stage": stage, "needs_answer": False,
+                        "decisions": [], "since": now_text()})
                 self.save_state(rid, state)
                 return False, errors, state
             return self.reject(rid, state, stage, errors)
         if stage == "verification" and receipt["verdict"] != "needs-human" and "quality" in candidate:
             candidate["quality"].pop("pending_findings", None)
+        candidate["last_completion"] = completion
         return self.accept(rid, candidate, stage, cfg, receipt)
 
     def reject(self, rid, state, stage, errors):
@@ -1697,6 +1763,8 @@ class Flow:
                     if state["flags"].get("red_line_checks"):
                         red_line_review.review(req, state, receipt, evidence)
                 elif stage == "release-gate":
+                    if (evidence and evidence.get("archive_gaps") and codes.get(qa_evidence.RELEASE) == "pass"):
+                        raise ValueError("有已登记的旧计划附件缺失，不能建议无条件放行")
                     if any(state["quality"].get(k) for k in ("exceptions", "pending_findings", "red_line_gaps")):
                         raise ValueError("仍有未核实的失败用例或缺陷发现，不能放行")
                     if state["flags"].get("red_line_checks"):
@@ -1881,7 +1949,7 @@ class Flow:
             if state["status"] != "paused" or not task:
                 raise FlowError("只能撤销暂停期间已领取的专项任务")
             try:
-                flow_support.cancel(state, task, data.get("reason"), now_text())
+                flow_support.cancel(state, task, data.get("reason"), now_text(), confirmation=data)
             except ValueError as exc:
                 raise FlowError(str(exc)) from exc
             self.save_state(rid, state)
@@ -1977,7 +2045,7 @@ class Flow:
             }
         elif decision_text and human:
             state["decision"] = decision_text
-        if stage:
+        if stage and pause.get("source") != "format":
             state["attempts"][stage] = 0
             if review_cycle.enabled(state) and state["stage"] == "tech-design" and state["review_cycle"].get("design"):
                 # 普通暂停不能重置同一需求修订的返工次数。
@@ -2055,6 +2123,19 @@ class Flow:
         elif any(v is not None for v in (design_input, visual_source, style)):
             raise FlowError("修订时只有 ux 目标可以登记设计来源和风格")
         state["impact"] = self.impact(state, target, changes)
+        if updated and updated["ui_scope"] == "none" and state.get("ux_conditions", {}).get("items"):
+            # 新版不再派发走查，须在切换范围前逐项排除，避免旧条件无处复核或静默丢失。
+            review = updated["facts"].get("reassessment", {})
+            prior = {row["sha256"] for row in route["basis"]}
+            source = next((row for row in updated["basis"] if row["source"] == review.get("source")
+                           and row["sha256"] not in prior and row["origin"] == "task"), None)
+            items = state["ux_conditions"]["items"]
+            if (not source or review.get("revision") != state["revision"]
+                    or review.get("owner") != entry_protocol.prepare_action(state)["owner"]
+                    or not all(re.search(rf"(?<![\w-]){re.escape(key)}(?![\w-])", source["finding"], re.ASCII)
+                               for key in items)):
+                raise FlowError(f"移除界面前须在 reassessment 新依据的 finding 逐项说明不再适用的体验条件 {sorted(items)}")
+            state["impact"]["excluded_ux"] = {"previous": state.pop("ux_conditions"), "review": source}
         if upgrade := entry_protocol.expansion(state, self.git):
             if target != upgrade["target"] or (target == "requirements" and (not updated or not updated["level"] or
                     routing.LEVELS.index(updated["level"]) < routing.LEVELS.index(upgrade["suggested_level"]))):
@@ -2305,6 +2386,8 @@ def build_parser():
     complete = sub.add_parser("complete", help="校验当前阶段的回执和产物并推进")
     complete.add_argument("requirement")
     complete.add_argument("stage")
+    complete.add_argument("--revision", type=int, help="与 --attempt 一起指定派发修订号，支持安全重试")
+    complete.add_argument("--attempt", type=int, help="next 返回的本阶段轮次")
 
     page = sub.add_parser("page-check", help="预检当前工程提交的单页实测记录，不推进流程")
     page.add_argument("requirement")
@@ -2336,6 +2419,7 @@ def build_parser():
     report = sub.add_parser("evidence-report", help="校验原件并重建证据清单、判定表和离线报告")
     report.add_argument("requirement")
     report.add_argument("--recover", action="store_true", help="保留中断的原件并登记为未验证或失败")
+    report.add_argument("--archive-loss", type=Path, help="按独立重验记录登记已作废轮次的附件缺失")
 
     feedback = sub.add_parser("quality-feedback", help="登记已核实的上线反馈快照，保留历史，不改变放行决定")
     feedback.add_argument("requirement")
@@ -2467,13 +2551,15 @@ def dispatch(flow, args):
         print_json(result)
         return 0 if result["case_status"] == "passed" else 1
     if args.command == "evidence-report":
-        print_json({"cases": flow.evidence_report(rid, args.recover), "report": "quality/evidence/index.html"})
+        review = receipt_protocol.read_receipt(args.archive_loss) if args.archive_loss else None
+        print_json({"cases": flow.evidence_report(rid, args.recover, archive_loss=review),
+                    "report": "quality/evidence/index.html"})
         return 0
     if args.command == "quality-feedback":
         print_json(flow.feedback(rid, load_json(args.file)))
         return 0
     if args.command == "complete":
-        ok, errors, state = flow.complete(rid, args.stage)
+        ok, errors, state = flow.complete(rid, args.stage, revision=args.revision, attempt=args.attempt)
         print_json({"ok": ok, "errors": errors, "next": flow.next_action(rid)})
         return 0 if ok else 1
     if args.command == "pause":

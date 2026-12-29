@@ -3,6 +3,7 @@ import motion_checks
 from test_evidence_media import mp4
 from test_flow import ENGINEERING_PLAN, HAPPY, RID, FlowCase
 from test_modes import UX
+from test_flow import C1
 
 
 SPEC = "experience/motion-spec.md"
@@ -44,10 +45,44 @@ def plan(ids="M01、M02", tags="motion"):
     return files
 
 
+def observations(req, commit, revision=0):
+    video = f"flow/screens/{revision}/{commit}/ux-review/panel.mp4"
+    target = req / video
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(mp4(count=8, frames=8))
+    return {
+        "M01": dict(trigger="点筛选", start="面板在下边界外", end="面板完全展开",
+                    interrupt="展开 120ms 时关闭，原位反向", reduced="直接显示面板", recording=video),
+        "M02": dict(trigger="点关闭", start="面板完全展开", end="面板在下边界外",
+                    interrupt="关闭到一半重开，从当前位置返回", reduced="直接隐藏面板", recording=video)}
+
+
 class MotionTest(FlowCase):
     def setUp(self):
         super().setUp()
         self.write_prototype()
+
+    def test_motion_requires_actual_trigger_states_interrupt_reduced_and_recording(self):
+        state = self.flow.initial_state(RID, True)
+        state.update(stage="ux-review", build_commit=C1, visual_checks_version=1)
+        state["flags"]["motion_ids"] = ["M01", "M02"]
+        state["quality"]["delivery"] = {}
+        self.write(SPEC, DESIGN[SPEC])
+        self.write(REVIEW, WALK.format(commit=C1))
+        receipt = dict(verdict="pass", conclusions={REVIEW: "pass"}, motion_checks=observations(self.req, C1))
+        row = receipt["motion_checks"]["M01"]
+        for field, value in (("trigger", "点关闭"), ("start", ""), ("end", "通过"),
+                             ("interrupt", "未验证"), ("reduced", "不适用"), ("recording", "old.mp4")):
+            previous = row[field]
+            row[field] = value
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "M01"):
+                motion_checks.validate(self.req, state, receipt)
+            row[field] = previous
+        motion_checks.validate(self.req, state, receipt)
+        (self.req / row["recording"]).write_bytes(mp4())
+        state.update(stage="release-gate")
+        with self.assertRaisesRegex(ValueError, "录屏"):
+            motion_checks.validate(self.req, state, receipt)
 
     def accept(self, stage, **kwargs):
         ok, errors, _ = self.advance(stage, **kwargs)
@@ -216,7 +251,7 @@ class MotionTest(FlowCase):
         files = dict(HAPPY["ux-review"])
         files[REVIEW] += WALK
         self.reject("ux-review", "M02", files={**files, REVIEW: files[REVIEW].replace("M02", "M03")}, commit=commit)
-        self.accept("ux-review", files=files, commit=commit)
+        self.accept("ux-review", files=files, commit=commit, motion_checks=observations(self.req, commit))
         for stage in ("product-acceptance", "quality-review", "release-gate"):
             self.accept(stage, commit=commit)
         self.assertIn("| M02 | 通过 | TC-01 通过 | 通过 |", self.flow.report(RID))
@@ -240,7 +275,8 @@ class MotionTest(FlowCase):
         files = dict(HAPPY["ux-review"])
         files[REVIEW] = "验收结论：修复 P1 后建议发布" + WALK.replace("M02 | 通过", "M02 | 未验证")
         conclusions = {REVIEW: "conditional", "experience/usability-walkthrough-report.md": "pass"}
-        self.accept("ux-review", files=files, conclusions=conclusions, commit=commit)
+        self.accept("ux-review", files=files, conclusions=conclusions, commit=commit,
+                    motion_checks={"M01": observations(self.req, commit)["M01"]})
         self.assertIn("| M02 | 通过 | TC-01 通过 | 未验证 |", self.flow.report(RID))
         self.accept("product-acceptance", commit=commit)
         self.accept("quality-review", commit=commit)
@@ -248,5 +284,6 @@ class MotionTest(FlowCase):
         release = "quality/volvra-release-gate.md"
         report = HAPPY["release-gate"][release].replace("建议放行", "建议有条件放行")
         self.reject("release-gate", "M02", files={release: report}, conclusions={release: "conditional"}, commit=commit)
-        self.accept("release-gate", files={release: report + "\n- 动效走查未验证：M02，发布前补测关闭动作"},
+        self.accept("release-gate", files={release: report + "\n- 动效走查未验证：M02，发布前补测关闭动作"
+                                            "\n- 体验条件：UX-DESIGN 补测关闭动作后复核"},
                     conclusions={release: "conditional"}, commit=commit)

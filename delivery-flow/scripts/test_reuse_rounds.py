@@ -3,6 +3,8 @@ from copy import deepcopy
 import json
 
 import change_scope as scope
+import defect_tracking
+import flow
 import motion_checks
 import page_fidelity
 import qa_evidence as qa
@@ -41,6 +43,109 @@ class ReuseRoundsTest(FlowCase):
     def finish_round(self):
         self.record("TC-01", "failed")
         scope.remember(self.s, qa.manifest(self.req, self.s))
+
+    def replan(self, *, review=True, mapping=None):
+        self.s["completed"] = ["test-planning", "test-case-review"]
+        for case in self.cases:
+            self.record(case["id"], "failed" if case["id"] == "TC-03" else "passed")
+        scope.remember(self.s, qa.manifest(self.req, self.s))
+        self.s["quality"]["exceptions"] = {"TC-03": {"kind": "environment"}}
+        defect_tracking.after_failure(self.s)
+        scope.plan(self.s, {"impact_map": mapping or self.s["impact_map"]})
+        notes = {"TC-03": "错用独立样本，已恢复并复核"}
+        defect_tracking.check_replan(self.s, dict(verdict="pass", case_corrections=notes))
+        receipt = dict(verdict="pass", isolation="isolated", case_checks=notes)
+        if review:
+            receipt["case_retest"] = dict(affected=["TC-03"], basis="仅 TC-03 使用该独立样本")
+        defect_tracking.check_replan(self.s, receipt, review=True)
+        self.assertTrue(defect_tracking.approve_replan(self.s))
+        self.s["stage"] = "verification"
+
+    def test_independent_replan_reuses_only_unaffected_pass_and_revalidates_inputs(self):
+        self.replan()
+        delivery = self.dispatch()
+        self.assertEqual(delivery["inherit"], {"TC-02": C1})
+        self.assertEqual(delivery["test_batches"]["smoke"], ["TC-01"])
+        self.assertEqual(delivery["test_batches"]["regression"], ["TC-03"])
+        data = qa.manifest(self.req, self.s)
+        self.assertEqual(data["cases"][1]["status"], "passed")
+        self.assertTrue(data["runs"][1]["retained"])
+        self.write("flow/capture.json", '{"devices":"none"}')
+        self.assertEqual(self.dispatch()["inherit"], {})
+        self.assertEqual(qa.manifest(self.req, self.s)["cases"][1]["status"], "unverified")
+
+    def test_replan_shared_motion_never_reused(self):
+        self.cases[2].update(motion_ids=["M01"])
+        self.replan()
+        self.assertFalse(self.dispatch()["inherit"])
+
+    def test_changed_setup_invalidates_associated_page_and_bad_config_does_not_block_dispatch(self):
+        self.cases.append(dict(self.cases[1], id="TC-04"))
+        self.s["impact_map"]["modules"]["editor"]["cases"].append("TC-04")
+        self.replan()
+        self.assertEqual(set(self.dispatch()["inherit"]), {"TC-02", "TC-04"})
+        self.write("flow/capture.json", '{"cases":{"TC-02":{"recording_ms":3000}}}')
+        self.assertFalse(self.dispatch()["inherit"])
+        self.write("flow/capture.json", "{")
+        self.assertFalse(self.dispatch()["inherit"])
+
+    def test_recovered_result_is_not_an_archivable_attachment(self):
+        name = qa.run_path(0, C1, "TC-01", 1) + "/result.json"
+        self.write(qa.ROOT + "/" + name, '{"status":"failed"}')
+        qa.recover(self.req, self.s)
+        self.replan()
+        self.record("TC-01")
+        (self.req / qa.ROOT / name).unlink()
+        review = dict(revision=0, build=C1, executor="auditor", isolation="isolated", files=[name],
+                      reason="试图将旧执行摘要登记为附件")
+        with self.assertRaisesRegex(ValueError, "已作废"):
+            qa.archive_loss(self.req, self.s, review, "now")
+
+    def test_replan_p0_requires_new_evidence(self):
+        self.cases[1]["priority"] = "P0"
+        self.replan()
+        self.assertFalse(self.dispatch()["inherit"])
+
+    def test_replan_no_independent_scope_means_full_retest(self):
+        self.replan(review=False)
+        self.assertFalse(self.dispatch()["inherit"])
+
+    def test_replan_changed_dependency_map_means_full_retest(self):
+        mapping = deepcopy(self.s["impact_map"])
+        mapping["modules"]["editor"]["depends_on"] = ["sync"]
+        self.replan(mapping=mapping)
+        self.assertFalse(self.dispatch()["inherit"])
+
+    def test_superseded_loss_requires_independent_fresh_pass_and_original_digest(self):
+        self.replan()
+        old = qa.manifest(self.req, self.s)["runs"][0]["files"][0]
+        path = self.req / qa.ROOT / old["path"]
+        original = path.read_bytes()
+        path.unlink()
+        review = dict(revision=0, build=C1, executor="auditor", isolation="isolated", files=[old["path"]],
+                      reason="归档盘损坏，已核实独立重测与附件")
+        with self.assertRaisesRegex(ValueError, "重新实测"):
+            qa.archive_loss(self.req, self.s, review, "now")
+        self.record("TC-01")
+        self.record("TC-03")
+        self.flow.save_state(RID, self.s)
+        for invalid in (None, dict(review, isolation="degraded"), dict(review, build=C2), dict(review, executor="无"),
+                        dict(review, reason=""), dict(review, files=[old["path"].replace(".log", ".json")])):
+            with self.assertRaises(flow.FlowError):
+                self.flow.evidence_report(RID, archive_loss=invalid)
+        self.flow.evidence_report(RID, archive_loss=review)
+        data = qa.manifest(self.req, self.state())
+        self.assertEqual(data["archive_gaps"], ["TC-01"])
+        self.assertIn("旧计划附件缺失", qa.table(data))
+        path.write_bytes(b"damaged")
+        with self.assertRaisesRegex(ValueError, "原始证据"):
+            qa.manifest(self.req, self.state())
+        path.write_bytes(original)
+        self.assertNotIn("archive_gaps", qa.manifest(self.req, self.state()))
+        fresh = self.req / qa.ROOT / data["runs"][-1]["files"][0]["path"]
+        fresh.unlink()
+        with self.assertRaisesRegex(ValueError, "已作废"):
+            qa.archive_loss(self.req, self.state(), dict(review, files=[fresh.relative_to(self.req / qa.ROOT).as_posix()]), "now")
 
     def advance_build(self, build, *paths):
         scope.prepare_author(self.s, Diff(*paths), build)
@@ -182,6 +287,7 @@ class ReuseRoundsTest(FlowCase):
         self.s["baselines"] = {"ux": {"hashes": {}}}
         self.write(page_fidelity.INTENT, json.dumps(samples.INTENT))
         self.write(page_fidelity.CONTRACT, json.dumps({"P01": samples.SPEC}))
+        samples.baseline(self.req, self.s)
         self.cases[1].update(tags=["ui", "motion"], requires=["log", "screenshot", "recording"])
         clip = self.req / "motion.mp4"
         clip.write_bytes(mp4(count=2, frames=2))

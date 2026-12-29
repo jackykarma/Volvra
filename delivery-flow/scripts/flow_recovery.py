@@ -47,6 +47,7 @@ def recovery(state):
     conditions = {
         "loop": "先核对未决项。只有取得新证据或可执行的新修法才恢复，不重跑原方案。",
         "gate": "按最后一次门禁错误补正后恢复，沿用同一阶段。",
+        "format": "按回执模板核对格式和枚举，恢复后提交新一轮回执。",
         "dependency": "依赖解除或有新的独立修复范围后，记录依据再恢复。",
         "knowledge": "由负责人核实必需知识并记录处理决定。",
         "manual": "遵循暂停指令，确认恢复范围后继续。",
@@ -57,7 +58,7 @@ def recovery(state):
     ledger = state.get("quality", {})
     if ledger.get("blocked_fixes"):
         result["blocked_fixes"] = ledger["blocked_fixes"]
-    if source == "gate":
+    if source in ("gate", "format"):
         result["errors"] = state["history"][-1].get("reasons", [])
     if source == "loop" and stage in ("implementation", "fix"):
         result["owner"] = "volvra-dev-owner"

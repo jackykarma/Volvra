@@ -2,6 +2,7 @@
 import re
 from pathlib import Path
 
+from engineering_metrics import specific
 from flow_git import GitOps
 from qa_evidence import digest, local
 from quality_gates import meaningful
@@ -20,6 +21,15 @@ def round_id(state):
 
 def findings(state):
     return state.get("quality", {}).get("live", {}).get("findings", {})
+
+
+def handoffs(state, cycle, task):
+    return state["quality"].get("live", {}).get("handoffs", {}).get(cycle, {}).get(task, [])
+
+
+def owner(state, row):
+    transfers = handoffs(state, row["round"], row["task"])
+    return transfers[-1]["executor"] if transfers else row["executor"]
 
 
 def busy(state):
@@ -103,7 +113,7 @@ def _qa_workers(state, tasks, cycle, *, exclude=None):
     return workers
 
 
-def check_worker(state, tasks, cycle, task, executor):
+def check_worker(state, tasks, cycle, task, executor, *, replacing=False):
     if executor in _qa_workers(state, tasks, cycle, exclude=task):
         raise ValueError(f"{task} 与其他专项共用执行上下文，请换独立会话")
     eng = state.get("engineering", {})
@@ -117,14 +127,54 @@ def check_worker(state, tasks, cycle, task, executor):
         authors.add(plan.get("scope_reviewer"))
     authors.update(r["executor"] for r in eng.get("reviews", []))
     authors.update(r["executor"] for r in state.get("module_checks", []))
+    transfers = handoffs(state, cycle, task)
+    if not replacing and transfers and transfers[-1]["executor"] != executor:
+        raise ValueError("专项已交接，请由接管会话提交")
     for row in findings(state).values():
         authors.add(row.get("worker"))
         authors.update(record["worker"] for record in row.get("withdrawals", []))
-        if (row["round"] == cycle and row["task"] == task and row["status"] != "dismissed"
-                and row["executor"] != executor):
+        if (not replacing and row["round"] == cycle and row["task"] == task and row["status"] != "dismissed"
+                and owner(state, row) != executor):
             raise ValueError("请由原专项会话核对实时发现")
     if executor in authors:
         raise ValueError("实现和工程评审会话不能执行实时质量任务")
+
+
+def _handoff(req, state, tasks, task, cycle, data, executor, now):
+    """整项交接，原始发现和工程候选保持不变。"""
+    live = state["quality"].get("live", {})
+    steps = live.get("activity", {}).get(cycle, {}).get(task, [])
+    previous = _text(data, "previous_executor")
+    if (not steps or steps[-1]["status"] != "stopped" or steps[-1]["executor"] != previous
+            or tasks[task]["status"] == "done"):
+        raise ValueError("请先核实原会话已停止、登记 stopped，并检查是否已有有效回执")
+    plan = state["evidence"]["plan"]
+    used = _qa_workers(state, tasks, cycle)
+    used.update([plan.get("planner"), plan.get("scope_reviewer")])
+    used.update(state.get("engineering", {}).get("designers", []))
+    used.update(state.get("design_guards", {}).get("executors", {}).values())
+    used.update(r["executor"] for r in state.get("support", []))
+    delivery = state["quality"].get("delivery", {})
+    used.add(delivery.get("verification_executor"))
+    used.update(t.get("executor") for t in delivery.get("tasks", {}).values())
+    if data.get("isolation") != "isolated" or executor in used:
+        raise ValueError("接管须由新的独立会话复核")
+    check_worker(state, tasks, cycle, task, executor, replacing=True)
+    rows = {k: row for k, row in findings(state).items()
+            if row["round"] == cycle and row["task"] == task and row["status"] != "dismissed"}
+    transfers = handoffs(state, cycle, task)
+    if ((not rows and (not transfers or transfers[-1]["executor"] != previous))
+            or any(owner(state, row) != previous for row in rows.values())
+            or data.get("snapshots") != {k: row["sha256"] for k, row in rows.items()}):
+        raise ValueError("交接须核对当前执行者及本专项全部在办发现的编号和快照摘要")
+    if not specific(data.get("reason")) or not specific(data.get("review")):
+        raise ValueError("请说明交接依据 reason 及独立复核结果 review")
+    for key, row in rows.items():
+        _evidence(req, key, row)
+    record = {"previous_executor": previous, "executor": executor, "at": now, "isolation": "isolated",
+              "reason": data["reason"].strip(), "review": data["review"].strip(), "snapshots": data["snapshots"]}
+    live.setdefault("handoffs", {}).setdefault(cycle, {}).setdefault(task, []).append(record)
+    _activity(live, {"task": task, "status": "running"}, cycle, executor, now)
 
 
 def _qa_update(req, state, data, action, key, row, executor, cycle, now):
@@ -135,6 +185,9 @@ def _qa_update(req, state, data, action, key, row, executor, cycle, now):
     if (not item or item["status"] not in ("ready", "invalid", "done")
             or item.get("executor", executor) != executor):
         raise ValueError("请核对已派发的专项任务及执行者")
+    if action == "handoff":
+        _handoff(req, state, tasks, task, cycle, data, executor, now)
+        return
     check_worker(state, tasks, cycle, task, executor)
     live = state["quality"].setdefault("live", {})
     if action == "activity":
@@ -145,7 +198,7 @@ def _qa_update(req, state, data, action, key, row, executor, cycle, now):
         raise ValueError("请由领取本次任务的会话登记发现")
     if key in state["quality"]["defects"] or (row and (row["round"] != cycle or row["status"] != "reported")):
         raise ValueError("已确认或已有正式编号的发现不能覆盖，请按原单复验")
-    if row and (row["task"] != task or row["executor"] != executor):
+    if row and (row["task"] != task or owner(state, row) != executor):
         raise ValueError("请由原专项核对实时发现")
     if not row:
         if action not in ("report", "confirm"):
@@ -223,14 +276,15 @@ def submit(req, state, data, git, now):
     action = data.get("action")
     executor = _text(data, "executor")
     key = data.get("id")
-    if action != "activity" and (not isinstance(key, str) or not re.fullmatch(r"(?:BUG|D)-[0-9]+", key)):
+    per_task = action in ("activity", "handoff")
+    if not per_task and (not isinstance(key, str) or not re.fullmatch(r"(?:BUG|D)-[0-9]+", key)):
         raise ValueError("请填写有效缺陷编号 id")
-    row = findings(state).get(key) if action != "activity" else None
+    row = None if per_task else findings(state).get(key)
     if state["stage"] == "verification" and data.get("round") != round_id(state):
         raise ValueError("实时操作与当前验证轮次不一致")
     if action in ("claim", "candidate", "withdraw"):
         _repair(req, state, data, action, key, row, executor, git, now)
-    elif state["stage"] == "verification" and action in ("report", "confirm", "dismiss", "activity"):
+    elif state["stage"] == "verification" and action in ("report", "confirm", "dismiss", "activity", "handoff"):
         _qa_update(req, state, data, action, key, row, executor, data["round"], now)
     else:
         raise ValueError("检查实时操作 action 和验证轮次 round")
@@ -241,14 +295,29 @@ def dispatch(state, tasks):
     rows = {k: row for k, row in findings(state).items() if row["round"] == cycle}
     activity = state["quality"].get("live", {}).get("activity", {}).get(cycle, {})
     active = {key: entries[-1] for key, entries in activity.items() if entries
-              and tasks[key]["status"] == "ready" and entries[-1]["status"] in ("running", "waiting")}
+              and tasks[key]["status"] in ("ready", "invalid") and entries[-1]["status"] in ("running", "waiting")}
+    pending = {}
+    for key, row in rows.items():
+        task = row["task"]
+        steps = activity.get(task, [])
+        if (row["status"] != "dismissed" and tasks[task]["status"] in ("ready", "invalid")
+                and steps and steps[-1]["status"] == "stopped"):
+            transfer = pending.setdefault(task, {"task": task, "round": cycle, "previous_executor": owner(state, row),
+                                                 "action": "handoff", "isolation": "isolated", "snapshots": {}})
+            transfer["snapshots"][key] = row["sha256"]
+    # 接管人可能已经排除了所有发现，但专项仍未交回。保留同样的停止和换人审计。
+    for task, steps in activity.items():
+        if (steps and steps[-1]["status"] == "stopped" and handoffs(state, cycle, task)
+                and tasks[task]["status"] in ("ready", "invalid")):
+            pending.setdefault(task, {"task": task, "round": cycle, "previous_executor": steps[-1]["executor"],
+                                      "action": "handoff", "isolation": "isolated", "snapshots": {}})
     repairs = [{"id": key, "owner": "volvra-dev-owner", "execution": "subagent", "round": cycle,
                 "base": row["build"], "evidence": row["evidence"], "severity": row["severity"]}
                for key, row in rows.items() if row["status"] == "confirmed"]
     known = state["quality"]["defects"].keys() | rows.keys()
     missing = {key for t in tasks.values() for key in t.get("defects", [])} - known
     return {"round": cycle, "snapshots": f"quality/live/{cycle}/", "missing": sorted(missing), "in_flight": active,
-            "findings": rows, "paused_cases": sorted(paused_cases(state)),
+            "findings": rows, "paused_cases": sorted(paused_cases(state)), "handoff_ready": pending,
             "repairs": sorted(repairs, key=lambda r: r["severity"])}
 
 

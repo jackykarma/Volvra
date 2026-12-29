@@ -2,6 +2,7 @@
 import json
 import re
 
+import change_scope
 import defect_tracking as defects
 import live_quality
 import red_line_review
@@ -86,7 +87,7 @@ def executor(data):
     return identity.strip()
 
 
-def read_task(req, key, task, binding):
+def read_task(req, key, task, binding, required_defects=None, pending=None):
     path = local(req, task["receipt"])
     task["status"] = "ready"
     artifact = local(req, task["artifact"])
@@ -94,6 +95,8 @@ def read_task(req, key, task, binding):
         task["binding"] = dict(binding, sha256=digest(artifact))
     if not path.exists():
         return
+    if pending:
+        raise ValueError(f"仍有待核实的实时发现 {sorted(pending)}，须先确认或排除，再核对本专项回执")
     data = json.loads(path.read_text(encoding="utf-8-sig"))
     if not isinstance(data, dict) or "binding" not in task or any(
             data.get(k) != v for k, v in task["binding"].items()):
@@ -109,6 +112,8 @@ def read_task(req, key, task, binding):
             or any(not isinstance(i, str) or not re.fullmatch(defects.ID, i) for i in ids)
             or (result == "failed" and not ids and not exceptions)):
         raise ValueError("须填写有效 result，失败须关联缺陷编号或未决用例 exception_cases")
+    if required_defects and (result != "failed" or not required_defects.issubset(ids)):
+        raise ValueError("本专项的在办发现须逐项核实，并按原编号交失败回执")
     if key in ("formal", "regression", "exploration"):
         if binding["build"][:7] not in artifact.read_text(encoding="utf-8-sig"):
             raise ValueError("专项报告缺少当前构建号")
@@ -123,26 +128,76 @@ def read_task(req, key, task, binding):
 def board(req, state):
     cycle = live_quality.round_id(state)
     tasks = definitions(state)
+    required, owners, pending = {}, {}, {}
+    for bug, row in live_quality.findings(state).items():
+        if row["round"] == cycle and row["status"] != "dismissed":
+            required.setdefault(row["task"], set()).add(bug)
+            if row["status"] == "reported":
+                pending.setdefault(row["task"], set()).add(bug)
+            owners[row["task"]] = live_quality.owner(state, row)
     for key, task in tasks.items():
         if task["skip_reason"]:
             continue
-        task["receipt"] = f"flow/tasks/{cycle}/{key}.json"
+        transfers = live_quality.handoffs(state, cycle, key)
+        suffix = f".handoff-{len(transfers)}" if transfers else ""
+        task["receipt"] = f"flow/tasks/{cycle}/{key}{suffix}.json"
         parents = [tasks[p] for p in task["depends_on"]]
         if any(p["status"] != "done" for p in parents):
             continue
         binding = {"task": key, "round": cycle, "build": state["build_commit"],
                    "upstream": {p: tasks[p]["digest"] for p in task["depends_on"]}}
+        if transfers:
+            binding["executor"] = transfers[-1]["executor"]
+        elif key in owners:
+            binding["executor"] = owners[key]
         if "red_line" in task:
             binding["records"] = red_line_review.records(state, task)
         try:
-            read_task(req, key, task, binding)
+            read_task(req, key, task, binding, required.get(key), pending.get(key))
         except (ValueError, OSError) as exc:
             task.update(status="invalid", error=str(exc))
     return {"round": cycle, "tasks": tasks,
             "ready": [k for k, t in tasks.items() if t["status"] in ("ready", "invalid")]}
 
 
-def dispatch(req, action, state):
+def review_scope(state, git):
+    """QA 按上次正式审查的构建计算累计差异，不能只审工程最后一次返工。"""
+    build = state["build_commit"]
+    anchor = state.get("qa_anchor", {})
+    delivery = state["quality"].get("delivery", {})
+    prior = delivery.get("tasks", {}).get("review", {})
+    previous = anchor.get("build")
+    follow_up = (previous and previous != build and not delivery.get("degraded")
+                 and anchor.get("revision") == state["revision"]
+                 and anchor.get("plan") == state["evidence"]["plan"]["sha256"]
+                 and prior.get("binding", {}).get("build") == previous
+                 and prior.get("result") in ("passed", "failed"))
+    work = state.get("delivery_risk", {})
+    modules = state.get("impact_map", {}).get("modules", {})
+
+    def paths_since(base):
+        if base and work.get("build") == build:
+            for prefix in ("", "qa_", "requirement_"):
+                if work.get(prefix + "base") == base and prefix + "changed" in work:
+                    return work[prefix + "changed"]
+        return change_scope.changed(git, base, build)
+
+    reason = "本修订首轮，或缺少可沿用的独立审查基线"
+    if follow_up:
+        paths = paths_since(previous)
+        direct, touched, unknown = change_scope.affected(modules, paths or [])
+        if (paths and not unknown and not any(modules[name].get("risks") for name in touched)
+                and not any(change_scope.SYSTEM.search(p) or change_scope.SENSITIVE.search(p) for p in paths)
+                and not state["flags"].get("red_line_checks") and not state.get("engineering", {}).get("concurrency")):
+            return {"mode": "fix", "base": previous, "build": build, "changed": paths,
+                    "direct": sorted(direct), "indirect": sorted(touched - direct),
+                    "affected_paths": sorted({path for name in touched for path in modules[name]["paths"]})}
+        reason = "存在高风险或全局影响，或无法核实全部修复路径"
+    base = state.get("delivery_base")
+    return {"mode": "full", "base": base, "build": build, "changed": paths_since(base), "reason": reason}
+
+
+def dispatch(req, action, state, git=None):
     stage = action["stage"]
     q = action["quality"]
     if stage == "test-planning":
@@ -153,7 +208,12 @@ def dispatch(req, action, state):
         q.update(board(req, state))
         if state.get("delivery_version") == 6:
             q["live"] = live_quality.dispatch(state, q["tasks"])
-            q["ready"] = [key for key in q["ready"] if key not in q["live"]["in_flight"]]
+            q["ready"] = [key for key in q["ready"]
+                          if key not in q["live"]["in_flight"] and key not in q["live"]["handoff_ready"]]
+            review = q["tasks"]["review"]
+            review["review_scope"] = scope = review_scope(state, git)
+            review["scope"] = ("原反例、累计修复差异、调用方及共享数据读写路径" if scope["mode"] == "fix"
+                               else "本需求相对基线的全部实现变更及其受影响路径")
             for task in q["tasks"].values():
                 if isinstance(task["scope"], list):
                     task["paused_cases"] = sorted(set(task["scope"]) & set(q["live"]["paused_cases"]))
@@ -197,11 +257,16 @@ def finish(state, receipt, delivery, evidence):
         if row["round"] != delivery["round"] or row["status"] == "dismissed":
             continue
         task = delivery["tasks"][row["task"]]
-        if (task.get("executor") != row["executor"] or key not in task.get("defects", [])
+        if (task.get("executor") != live_quality.owner(state, row) or key not in task.get("defects", [])
                 or task.get("result") != "failed"):
-            raise ValueError(f"{key} 须由原专项在失败回执中确认")
+            raise ValueError(f"{key} 须由原专项或已接管的独立会话在失败回执中确认")
     delivery["verification_executor"] = executor(receipt)
     delivery["cases"] = {c["id"]: c["status"] for c in evidence["cases"]}
+    auditors = {r["executor"] for r in state["evidence"].get("archive_losses", [])
+                if (r["revision"], r["build"]) == (state["revision"], state["build_commit"])}
+    if delivery["verification_executor"] in auditors or any(
+            task.get("executor") in auditors for task in delivery["tasks"].values()):
+        raise ValueError("旧附件缺失复核者须独立于本构建的验证和专项执行会话")
     workers = set()
     for key, task in delivery["tasks"].items():
         if task["status"] == "skipped":
@@ -241,6 +306,8 @@ def finish(state, receipt, delivery, evidence):
 def review(req, state, receipt):
     delivery = state["quality"]["delivery"]
     authors = {t.get("executor") for t in delivery["tasks"].values()} | {delivery["verification_executor"]}
+    authors.update(r["previous_executor"] for key in delivery["tasks"]
+                   for r in live_quality.handoffs(state, delivery["round"], key))
     if receipt.get("isolation") != "isolated" or executor(receipt) in authors:
         raise ValueError("质量交付验收须独立执行")
     text = local(req, REVIEW).read_text(encoding="utf-8-sig")

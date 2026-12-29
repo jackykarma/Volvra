@@ -1,6 +1,7 @@
 """局部受阻时的独立检查。只写专项记录，不接受阶段回执，也不改变正式验收结论。"""
 import hashlib
 import json
+from datetime import datetime
 
 import defect_tracking
 import engineering_quality
@@ -13,6 +14,7 @@ from engineering_metrics import specific
 
 
 GUIDE = "docs/design/paused-work.md"
+CLAIM_TIMEOUT = 1800
 SKILLS = {
     "ux-walkthrough": "volvra-usability-walkthrough",
     "ui-fidelity": "volvra-ui-fidelity-testing",
@@ -112,10 +114,25 @@ def in_flight(state):
     return [item for item in last.values() if item["verdict"] == "running"]
 
 
-def cancel(state, item, reason, now):
+def _overdue(item, now):
+    try:
+        return (now - datetime.fromisoformat(item["at"])).total_seconds() >= CLAIM_TIMEOUT
+    except (TypeError, ValueError, KeyError):
+        return True  # 无法确定领取时间，要求先核实进程。
+
+
+def cancel(state, item, reason, now, *, confirmation=None):
     if not specific(reason):
         raise ValueError("撤销任务须说明原因")
-    state["support"].append({**item, "verdict": "cancelled", "reason": reason, "at": now})
+    record = {**item, "verdict": "cancelled", "reason": reason, "at": now}
+    if confirmation is not None:
+        if any(k in confirmation and confirmation[k] != item[k] for k in ("executor", "step", "revision", "commit")):
+            raise ValueError("撤销信息与原专项领取记录不符")
+        if _overdue(item, datetime.fromisoformat(now)):
+            if confirmation.get("stopped") is not True or confirmation.get("executor") != item["executor"]:
+                raise ValueError("请核对超时任务的原 executor，确认停止后填写 stopped=true 和撤销依据")
+            record["stopped"] = True
+    state["support"].append(record)
 
 
 def dispatch(req, state, recovery, head):
@@ -130,6 +147,7 @@ def dispatch(req, state, recovery, head):
             recovery.setdefault("gaps", []).append("候选提交尚未通过独立评审，不能作为专项检查构建")
             return
     recovery.update(scope=state["stage"], release_blocked=True, running=[])
+    now = datetime.now().astimezone()
     last = {r["task_id"]: r for r in state.get("support", [])}
     for step, scope, inputs, physical in _scopes(req, state, recovery):
         task = {"step": step, "revision": state["revision"], "commit": head, "baseline": baseline,
@@ -160,6 +178,12 @@ def dispatch(req, state, recovery, head):
                     report=f"flow/support/{key}/report.md", branch=engineering_quality.target_branch(state["requirement_id"]))
         if prior:
             recovery["running"].append({**task, "executor": prior["executor"]})
+            if _overdue(prior, now):
+                recovery.setdefault("overdue", []).append({
+                    "task_id": key, "step": step, "executor": prior["executor"], "claimed_at": prior.get("at"),
+                    "timeout_seconds": CLAIM_TIMEOUT,
+                    "action": "核对领取时间、进程和原件。确认已停止后凭原 executor、stopped=true 和原因撤销，"
+                              "有新依据再按 blocked_tasks 重派。禁止自动重跑。"})
         else:
             recovery["runnable"].append(task)
 

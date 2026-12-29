@@ -144,6 +144,7 @@ class ScopeTest(FlowCase):
     def test_incremental_screens_and_motion_recheck_original_digest(self):
         self.write(fidelity.INTENT, json.dumps(samples.INTENT))
         self.write(fidelity.CONTRACT, json.dumps({"P01": samples.SPEC}))
+        samples.baseline(self.req, self.s)
         checks = samples.checks(self.req, "implementation", C1, {
             "revision": 0, "fidelity": {"dimensions": fidelity.dimensions(self.s)}})
         fidelity.validate(self.req, self.s, {"verdict": "pass", "commit": C1, "page_checks": checks})
@@ -177,16 +178,22 @@ class ScopeTest(FlowCase):
             self.cases.reverse()
 
     def test_partial_motion_and_empty_self_check_table(self):
+        from test_motion import observations, DESIGN
         self.s["stage"] = "ux-review"
         self.s["flags"]["motion_ids"] = ["M01", "M02"]
         self.s["quality"]["delivery"] = {}
-        self.s["motion_bank"] = {"ux-review": {"M01": {"build": C1}}}
+        sample = observations(self.req, C1)["M01"]
+        sample["sha256"] = qa_evidence.digest(self.req / sample["recording"])
+        self.s["motion_bank"] = {"ux-review": {"M01": {"build": C1, "row": {"observation": sample}}}}
         self.s["build_commit"] = C2
         receipt = {"verdict": "pass", "conclusions": {motion_checks.REVIEW: "pass"}}
+        self.write(motion_checks.SPEC, DESIGN[motion_checks.SPEC])
+        receipt["motion_checks"] = {"M02": observations(self.req, C2)["M02"]}
         header = f"动效构建：{C2}\n## 动效验收\n|编号|判定|走查依据|\n|---|---|---|\n"
         self.write(motion_checks.REVIEW, header + "|M02|通过|返回时命中原缩略图|")
         motion_checks.validate(self.req, self.s, receipt)
         self.write(motion_checks.REVIEW, header)
+        receipt["motion_checks"] = {}
         motion_checks.validate(self.req, self.s, receipt)
         self.s["stage"] = "fix"
         self.s["motion_bank"]["author"] = self.s["motion_bank"]["ux-review"]

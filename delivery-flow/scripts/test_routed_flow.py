@@ -46,6 +46,26 @@ def facts(kind="requirement", ui="none", existing=True):
 
 
 class RoutedTest(FlowCase):
+    def test_product_no_change_ends_the_assessment_loop(self):
+        self.reproduce("expected-behavior")
+        original = self.state()["quality"]["reproduction_history"][0]
+        data = json.loads((self.req / next(iter(original["evidence"]))).read_text(encoding="utf-8"))
+        ok, errors, _ = self.advance("bug-assessment", assessment="no-change",
+                                     files={"bug-assessment.md": "expected-behavior 符合原约定 no-change"})
+        self.assertTrue(ok, errors)
+        self.assertNotIn("expected-behavior", self.action()["reproduction"]["outcomes"])
+        ok, errors, state = self.advance("bug-reproduce", executor="qa-recheck", reproduction=data,
+            files={"quality/reproduction.md": f"{C1} 4.1.1 expected-behavior"})
+        self.assertFalse(ok)
+        self.assertIn("no-change", str(errors))
+        self.assertEqual(state["stage"], "bug-reproduce")
+        data.update(outcome="no-product-defect", evidence=["quality/reproduction/final.json"])
+        self.write(data["evidence"][0], json.dumps(data))
+        ok, errors, state = self.advance("bug-reproduce", executor="independent", reproduction=data,
+            files={"quality/reproduction.md": f"{C1} 4.1.1 no-product-defect"})
+        self.assertTrue(ok, errors)
+        self.assertEqual(state["status"], "no-change")
+
     def setUp(self):
         super().setUp()
         self.flow = flow.Flow(self.root, flow.load_json(flow.DEFAULT_CONFIG), self.git)
@@ -266,6 +286,22 @@ class RoutedTest(FlowCase):
                          expected_revision=0)
         self.assertEqual(self.state()["delivery_base"], C1)
         self.assertEqual(self.state()["routing"]["baseline_commit"], C2)
+
+    def test_removing_ui_requires_explicit_resolution_of_existing_conditions(self):
+        self.flow.prepare(RID, routing_data=facts(ui="reuse"))
+        state = self.state()
+        state["ux_conditions"] = {"build": C1, "items": {"UX-32": {"condition": "横屏入口"}}}
+        self.flow.save_state(RID, state)
+        data = facts()
+        self.write("sources/recheck.md", "UX-32 属于本次已移除的导航入口，改动范围只含后台")
+        data["basis"].append(dict(source="sources/recheck.md", finding="UX-320 与后台无关"))
+        data["reassessment"] = dict(revision=0, owner="volvra-product-owner", source="sources/recheck.md")
+        with self.assertRaisesRegex(flow.FlowError, "UX-32"):
+            self.flow.revise(RID, "requirements", "删除入口", routing_data=data, expected_revision=0)
+        data["basis"][-1]["finding"] = "已移除横屏入口，UX-32 不再适用"
+        self.flow.revise(RID, "requirements", "删除入口", routing_data=data, expected_revision=0)
+        self.assertNotIn("ux_conditions", self.state())
+        self.assertIn("UX-32", self.state()["history"][-1]["excluded_ux"]["previous"]["items"])
 
     def test_only_reviewed_new_evidence_can_reduce_scope(self):
         self.flow.prepare(RID, routing_data=dict(facts(), shared=True))

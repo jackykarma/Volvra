@@ -2,6 +2,7 @@
 import re
 from collections import Counter
 
+import change_scope
 import flow_policy
 import live_quality
 from qa_evidence import digest, local
@@ -52,6 +53,8 @@ def dispatch(action, state):
         if ledger.get("recheck"):
             field = "case_checks" if stage == "test-case-review" else "case_corrections"
             task[field] = sorted(task["exceptions"])
+            if stage == "test-case-review" and state.get("impact_map"):
+                task["case_retest"] = "能排除共同原因时填写 affected 全部受影响编号和 basis 依据，否则整批重验"
         return
     if stage in ("implementation", "fix"):
         task["fix_ids"] = pending(bugs, "open", "reopened")
@@ -158,7 +161,10 @@ def after_failure(state):
         state["stage"] = "test-planning"
         plan = state["evidence"]["plan"]
         ledger["recheck"] = {"build": state["build_commit"], "previous_plan": plan["sha256"],
-                             "signatures": plan.get("signatures", {})}
+                             "signatures": plan.get("signatures", {}),
+                             "definitions": {c["id"]: change_scope.digest(c) for c in plan["cases"]},
+                             "impact_sha256": change_scope.digest(state.get("impact_map")),
+                             "anchor": state.get("qa_anchor", {})}
         ledger.pop("delivery", None)
         ledger.pop("verified", None)
         state["completed"] = [s for s in state["completed"] if s not in ("test-case-review", "verification", "ux-review")]
@@ -181,6 +187,14 @@ def check_replan(state, receipt, *, review=False):
     if review:
         if receipt.get("isolation") != "isolated" or recheck["build"] != state["build_commit"]:
             raise ValueError("原构建重验须独立复核用例修正")
+        if "case_retest" in receipt:
+            scope = receipt["case_retest"]
+            affected = scope.get("affected") if isinstance(scope, dict) else None
+            if (not isinstance(affected, list) or not all(isinstance(k, str) for k in affected)
+                    or not cases.keys() <= set(affected) <= {c["id"] for c in plan["cases"]}
+                    or not meaningful(scope.get("basis")) or scope["basis"].strip() == "无"):
+                raise ValueError("case_retest 须列全争议和受影响用例 affected，并以 basis 说明排除共因的依据")
+            recheck["case_retest"] = scope
     else:
         for key, item in cases.items():
             if item["kind"] in ("test-case", "requirement") and (
@@ -196,8 +210,13 @@ def approve_replan(state):
     if not recheck:
         return False
     evidence = state["evidence"]
+    reuse = change_scope.replan_candidates(state, recheck)
+    if reuse:
+        state["reuse"] = reuse
+    recheck["eligible"] = sorted(reuse.get("proofs", {}))
     # 仅通过独立评审后切换计划，旧原件仍逐份校验并保留在交付页。
     evidence["replan_after"] = len(evidence["runs"])
+    evidence["retained_runs"] = {rel: case for case, rel in reuse.get("proofs", {}).items()}
     ledger.setdefault("case_reviews", []).append({**recheck, "plan": evidence["plan"]["sha256"],
                                                    "revision": state["revision"]})
     return True

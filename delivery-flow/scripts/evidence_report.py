@@ -76,10 +76,13 @@ def _case(case, builds, active, first):
         clauses += " " + " ".join(f'<span>{escape(key)}</span>' for key in case["motion_ids"])
     required = "、".join(_KINDS[k] for k in case["requires"])
     fresh = [r for r in builds.get(active, []) if not r.get("superseded")]
-    older = [r for r in builds.get(active, []) if r.get("superseded")]
+    older = [r for r in builds.get(active, []) if r.get("superseded") and not r.get("retained")]
+    retained = [r for r in builds.get(active, []) if r.get("retained")]
     current = _column("当前构建", [(active, fresh)] if fresh else [])
     history = [(key, runs) for key, runs in reversed(list(builds.items())) if key != active]
     columns = "" if status == "history" else current
+    if retained:
+        columns += _column("独立复核后沿用的同构建记录", [(active, retained)])
     if older:
         columns += _column("同一构建的旧计划，不计入本轮", [(active, older)])
     if history:

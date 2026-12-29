@@ -3,6 +3,7 @@ import re
 import sys
 
 import document_history
+import evidence_media
 import change_scope
 from flow_git import FlowError, GitOps
 from quality_gates import fields, meaningful
@@ -32,7 +33,9 @@ def _combine(state, rows, ids, label, build, *, req=None):
         key = "author" if state["stage"] in change_scope.AUTHORS else state["stage"]
         bank = state.setdefault("motion_bank", {}).setdefault(key, {})
         for name, row in rows.items():
-            if row["判定"] == "通过":
+            missing_proof = (key == "ux-review" and state.get("visual_checks_version") == 1
+                             and "observation" not in row)
+            if row["判定"] == "通过" and not missing_proof:
                 bank[name] = {"build": build, "row": row}
             else:
                 bank.pop(name, None)
@@ -46,6 +49,8 @@ def dispatch(action, state):
         action["motion"] = {"guide": GUIDE, "spec": SPEC, "skip_skill": SKILL}
     elif ids:
         action["motion"] = {"guide": GUIDE, "spec": SPEC, "ids": ids}
+        if state.get("visual_checks_version") == 1 and action["stage"] == "ux-review":
+            action["motion"].update(visual_checks_version=1, receipt_field="motion_checks")
         if state.get("routing", {}).get("ui_scope") == "reuse" and SPEC not in action["inputs"]:
             action["inputs"].append(SPEC)
         if change_scope.enabled(state) and action["stage"] in (*change_scope.AUTHORS, "ux-review"):
@@ -177,6 +182,43 @@ def case_ids(case, body, tags, *, has_design):
     return ids
 
 
+def _observations(req, state, receipt, rows):
+    # qa_evidence 在解析用例时导入本模块，延迟到走查时取通用摘要函数。
+    from qa_evidence import digest
+    checks = receipt.get("motion_checks", {})
+    if not isinstance(checks, dict):
+        raise ValueError("motion_checks 须按动效编号填写")
+    expected = {key for key, row in rows.items() if row["判定"] == "通过"}
+    coverage(expected, checks, "走查实测 motion_checks")
+    design = _rows(_read(req, SPEC), "动效清单", DESIGN)
+    folder = f"flow/screens/{state['revision']}/{state['build_commit']}/ux-review/"
+    recordings = {}
+    for key, item in checks.items():
+        if key not in design or not isinstance(item, dict) or item.get("trigger") != design[key]["场景与触发条件"]:
+            raise ValueError(f"动效 {key} trigger 与动效清单不符")
+        for field in ("start", "end", "interrupt", "reduced", "recording"):
+            if not _specific(item.get(field)):
+                raise ValueError(f"动效 {key} 须具体记录 {field}")
+        name = item["recording"]
+        if not name.startswith(folder):
+            raise ValueError(f"动效 {key} 录屏须在 {folder}")
+        if name not in recordings:
+            try:
+                path = document_history.local(req, name)
+                evidence_media.check_media(path, min_frames=2)
+                recordings[name] = digest(path)
+            except (document_history.HistoryError, ValueError, OSError) as exc:
+                raise ValueError(f"动效 {key} 录屏不可用：{exc}") from exc
+        rows[key]["observation"] = dict(item, sha256=recordings[name])
+    for key, prior in _prior(state, "ux-review").items():
+        if key not in rows:
+            observed = prior.get("row", {}).get("observation")
+            if not observed:
+                raise ValueError(f"动效 {key} 缺少原录屏，须重新走查")
+            recordings[observed["recording"]] = observed["sha256"]
+    state["quality"]["delivery"]["motion_recordings"] = recordings
+
+
 def validate(req, state, receipt):
     if "motion_version" not in state or receipt["verdict"] == "needs-human":
         return
@@ -200,7 +242,8 @@ def validate(req, state, receipt):
             raise ValueError("动效验收须绑定当前完整构建号")
         rows = _rows(text, "动效验收", ("编号", "判定", "走查依据"),
                      allow_empty=set(ids) == _prior(state, stage).keys())
-        _combine(state, rows, ids, REVIEW, state["build_commit"])
+        if passed and state.get("visual_checks_version") == 1:
+            coverage(ids, set(_prior(state, stage)) | rows.keys(), REVIEW)
         gaps = [key for key, row in rows.items() if row["判定"] == "未验证"]
         failed = [key for key, row in rows.items() if row["判定"] == "未通过"]
         code = receipt["conclusions"][REVIEW]
@@ -208,9 +251,19 @@ def validate(req, state, receipt):
             raise ValueError(f"动效 {failed} 未通过，须打回修复")
         if gaps and code == "pass":
             raise ValueError(f"动效 {gaps} 未验证，不能报走查通过")
+        if passed and state.get("visual_checks_version") == 1:
+            _observations(req, state, receipt, rows)
+        _combine(state, rows, ids, REVIEW, state["build_commit"])
         if passed:
             state["quality"]["delivery"]["motion_unverified"] = gaps
     elif stage == "release-gate":
+        from qa_evidence import digest
+        for path, checksum in state["quality"]["delivery"].get("motion_recordings", {}).items():
+            try:
+                if digest(document_history.local(req, path)) != checksum:
+                    raise ValueError(f"动效录屏已变化，请重新走查 {path}")
+            except (document_history.HistoryError, OSError) as exc:
+                raise ValueError(f"动效录屏缺失 {path}") from exc
         gaps = state["quality"]["delivery"]["motion_unverified"]
         if gaps:
             name = "quality/volvra-release-gate.md"

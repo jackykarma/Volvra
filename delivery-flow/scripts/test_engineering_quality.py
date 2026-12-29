@@ -1,5 +1,7 @@
 """工程质量协议与回环。一般状态转换用内存 Git，取证和工作区检测使用真实 Git。"""
 import sys
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from unittest.mock import patch
 
 from test_flow import (C1, C2, DEFECT, ENGINEERING_PLAN, FIX, GUARDS, HAPPY, ISSUE, RID, FlowCase, flow, profile_text)
@@ -45,15 +47,84 @@ class EngineeringTest(FlowCase):
         self.accept("test-planning")
         self.accept("test-case-review")
 
-    def real_build(self, plan=ENGINEERING_PLAN):
+    def ready_for_checks(self, plan=ENGINEERING_PLAN):
         self.init_project()
         self.implement(plan)
         head = self.commit_implementation()
         self.accept("implementation", commit=head)
         self.accept("engineering-review", commit=head)
+        return head
+
+    def real_build(self, plan=ENGINEERING_PLAN):
+        head = self.ready_for_checks(plan)
         for kind, command in plan["commands"].items():
             self.flow.engineering_check(RID, kind, "PC", command)
         return head
+
+    def test_engineering_check_allows_pause_and_discards_result_even_after_resume(self):
+        self.ready_for_checks()
+        command = ENGINEERING_PLAN["commands"]["unit"]
+
+        def execute(*args):
+            self.flow.pause(RID, "暂停检查")
+            self.flow.resume(RID, "")
+            return 0
+
+        with patch.object(flow.engineering_evidence, "_execute", side_effect=execute):
+            with self.assertRaisesRegex(flow.FlowError, "变更"):
+                self.flow.engineering_check(RID, "unit", "PC", command)
+        state = self.state()
+        self.assertEqual(state["status"], "running")
+        self.assertFalse(state["engineering"]["results"])
+        self.assertEqual(state["history"][-1]["result"], "resumed")
+        with self.assertRaisesRegex(ValueError, "未登记"):
+            flow.engineering_evidence._latest(self.req, state, "unit")
+
+    def test_parallel_checks_merge_results_and_reject_duplicate(self):
+        self.ready_for_checks()
+        both = Barrier(2, timeout=10)
+
+        def check(kind):
+            return self.flow.engineering_check(RID, kind, "PC", ENGINEERING_PLAN["commands"][kind])
+
+        def execute(root, commit, env, command, log, before_execute):
+            before_execute()
+            if command == ENGINEERING_PLAN["commands"]["unit"]:
+                with self.assertRaisesRegex(flow.FlowError, "执行中"):
+                    check("unit")
+            both.wait()
+            return 0
+
+        with patch.object(flow.engineering_evidence, "_execute", side_effect=execute), ThreadPoolExecutor(2) as pool:
+            results = {entry["kind"]: entry for entry in pool.map(check, ("unit", "build"))}
+        eng = self.state()["engineering"]
+        self.assertEqual(eng["results"], results)
+        self.assertEqual(len(eng["runs"]), 2)
+
+    def test_abort_during_checkout_prevents_project_command_start(self):
+        self.ready_for_checks()
+        git = flow.engineering_evidence._git
+        command = ENGINEERING_PLAN["commands"]["build"]
+        program = flow.engineering_evidence.subprocess.run
+        calls = []
+
+        def checkout(*args):
+            result = git(*args)
+            if "checkout" in args:
+                self.flow.abort(RID, "终止提测")
+            return result
+
+        def execute(argv, **options):
+            if argv == command:
+                calls.append(argv)
+            return program(argv, **options)
+
+        with patch.object(flow.engineering_evidence, "_git", side_effect=checkout), \
+                patch("subprocess.run", side_effect=execute), self.assertRaisesRegex(flow.FlowError, "变更"):
+            self.flow.engineering_check(RID, "build", "PC", command)
+        self.assertEqual(calls, [])
+        self.assertEqual(self.state()["status"], "aborted")
+        self.assertFalse(self.state()["engineering"]["results"])
 
     def commit_sample(self):
         (self.root / "sample.py").write_text("value = 1\n", encoding="utf-8")
@@ -281,12 +352,15 @@ class EngineeringTest(FlowCase):
     def test_reject_reimplement_and_verify_original_finding(self):
         self.implement()
         self.accept("implementation")
+        self.assertEqual(self.action()["review"]["scope"]["coverage"], "requirement")
         self.accept("engineering-review", "fail", findings=[BLOCKER], files=with_issue(True), executor="first")
         self.assertIn(REVIEW, self.action()["inputs"])
         self.reject("implementation", "新提交")
         self.git.head = C2
         self.accept("implementation", commit=C2, measurements={"nesting": 0})
-        self.assertEqual(self.action()["review"], {"mode": "verify", "previous_commit": C1})
+        review = self.action()["review"]
+        self.assertEqual((review["mode"], review["previous_commit"]), ("verify", C1))
+        self.assertEqual(review["scope"]["coverage"], "requirement")
         self.assertEqual(tuple(self.action()["engineering"]["questions"]), ("复验范围",))
         self.reject("engineering-review", "隔离", commit=C2, executor="first")
         self.reject("engineering-review", "阻塞项", commit=C2, executor="second")
@@ -297,6 +371,43 @@ class EngineeringTest(FlowCase):
         self.assertEqual([r["commit"] for r in eng["trend"]], [C1, C2])
         self.assertEqual(eng["issues"]["ENG-01"]["resolution"]["commit"], C2)
         self.assertFalse(eng["blockers"])
+
+    def test_review_scope_uses_submitted_diff_without_qa_materials(self):
+        self.implement()
+        self.accept("implementation")
+        self.accept("engineering-review", "fail", findings=[BLOCKER], files=with_issue(True), executor="first")
+        self.git.head = C2
+        self.accept("implementation", commit=C2)
+        state = self.state()
+        state["delivery_risk"] = dict(level="cross-module", base=C1, build=C2, changed=["src/star.py"],
+                                      direct=["star"], modules=["gallery", "star"], checks=[],
+                                      requirement_base="a" * 40, requirement_changed=["src/old.py", "src/star.py"],
+                                      qa_changed=["qa/private.py"], cases=["TC-hidden"])
+        state["delta"] = {"full_reasons": [], "cases": ["TC-hidden"]}
+
+        def review_scope(work):
+            state["delivery_risk"] = work
+            self.flow.save_state(RID, state)
+            action = self.action()
+            self.assertNotIn("TC-hidden", str(action["review"]))
+            self.assertNotIn("qa/private.py", str(action["review"]))
+            self.assertFalse(any(path.startswith("quality/") for path in action["inputs"]))
+            return action["review"]["scope"]
+
+        work = state["delivery_risk"]
+        local = review_scope(work)
+        self.assertEqual(local["coverage"], "delta")
+        self.assertEqual((local["direct"], local["indirect"]), (["star"], ["gallery"]))
+        self.assertEqual((local["base"], local["changed"]), (C1, ["src/star.py"]))
+        for change in (dict(level="system"), dict(level="high-risk"), dict(unknown=["src/star.py"]),
+                       dict(checks=["star"]), dict(changed=None), dict(base=None)):
+            with self.subTest(change=change):
+                scope = review_scope(dict(work, **change))
+                self.assertEqual(scope["coverage"], "requirement")
+                self.assertEqual(scope["base"], "a" * 40)
+                self.assertIn("src/old.py", scope["changed"])
+        state["delta"]["full_reasons"] = ["全局模块"]
+        self.assertEqual(review_scope(work)["coverage"], "requirement")
 
     def test_build_gate_cannot_pass_on_report_alone_and_can_return(self):
         self.implement()

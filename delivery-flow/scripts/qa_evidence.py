@@ -44,6 +44,17 @@ def digest(path):
     return h.hexdigest()
 
 
+def _read_run(root, rel, checksum):
+    path = local(root, rel)
+    try:
+        raw = path.read_bytes()
+    except FileNotFoundError:
+        raise ValueError(f"执行记录缺失或已改变 {rel}") from None
+    if hashlib.sha256(raw).hexdigest() != checksum:
+        raise ValueError(f"执行记录缺失或已改变 {rel}")
+    return json.loads(raw)
+
+
 def local(root, rel):
     """拒绝目录穿越、符号链接和 Windows 目录联接。"""
     path = root.absolute()
@@ -465,7 +476,7 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
     return result
 
 
-def _verdict(statuses):
+def verdict(statuses):
     latest = statuses[-1] if statuses else "unverified"
     if "failed" in statuses:
         return "unstable" if latest == "passed" else "failed"
@@ -483,18 +494,76 @@ def preview(req, state, result):
             statuses = []
             for key, rel, checksum in change_scope.current_runs(state):
                 if case == key:
-                    path = local(req / ROOT, rel)
-                    if digest(path) != checksum:
-                        raise ValueError(f"执行记录缺失或已改变 {rel}")
-                    statuses.append(json.loads(path.read_text(encoding="utf-8"))["status"])
+                    statuses.append(_read_run(req / ROOT, rel, checksum)["status"])
             if not evidence.get("report_pending"):
                 note = "本批证据待汇总。运行 flow.py evidence-report 核对全部原件并刷新报告。"
                 _publish(req, (json.dumps({"report_pending": True}), '<meta charset="utf-8">' + note, note))
             evidence["report_pending"] = True
-            return _verdict(statuses), None
+            return verdict(statuses), None
     data = manifest(req, state, verify=False, check_inputs=True)
     evidence.pop("report_pending", None)
     return next(c["status"] for c in data["cases"] if c["id"] == case), data
+
+
+def _archivable(item):
+    return item["kind"] in EXTENSIONS and item["path"].rpartition("/")[2] not in ("result.json", "interrupted.json")
+
+
+def archive_loss(req, state, review, now):
+    """只登记已作废轮次确实丢失的附件。调用者须在完整核验通过后才保存状态。"""
+    if state["stage"] != "verification" or state["status"] != "running":
+        raise ValueError("只能在验证阶段独立复核旧计划附件缺失")
+    eng = state.get("engineering", {})
+    plan = state["evidence"].get("plan", {})
+    authors = set(eng.get("authors", [])) | set(eng.get("designers", [])) | set(eng.get("candidate_reviewers", []))
+    authors.update(("无", plan.get("planner"), plan.get("scope_reviewer")))
+    authors.update(r.get("executor") for r in eng.get("reviews", []) + state.get("module_checks", []))
+    authors.update(state.get("design_guards", {}).get("executors", {}).values())
+    quality = state.get("quality", {})
+    delivery = quality.get("delivery", {})
+    authors.add(delivery.get("verification_executor"))
+    authors.update(r.get("executor") for r in delivery.get("tasks", {}).values())
+    if state["flags"].get("quality_review"):
+        import quality_tasks
+        authors.update(r.get("executor") for r in quality_tasks.board(req, state)["tasks"].values())
+    for tasks in quality.get("live", {}).get("activity", {}).values():
+        authors.update(event["executor"] for steps in tasks.values() for event in steps)
+    if (not isinstance(review, dict) or review.get("isolation") != "isolated"
+            or not quality_gates.meaningful(review.get("executor")) or review["executor"].strip() in authors
+            or not quality_gates.meaningful(review.get("reason")) or review["reason"].strip() == "无"
+            or type(review.get("revision")) is not int
+            or (review.get("revision"), review.get("build")) != (state["revision"], state["build_commit"])):
+        raise ValueError("须由独立会话复核当前构建并填写 revision、build、isolation、executor 和无法恢复的 reason")
+    files = review.get("files")
+    if not isinstance(files, list) or not files or not all(isinstance(f, str) for f in files):
+        raise ValueError("files 须逐项列出旧计划缺失的附件路径")
+    data = manifest(req, state, verify=False, check_inputs=True)
+    fresh = {c["id"]: c["latest"] for c in data["cases"] if c["status"] == "passed" and c["attempts"]}
+    root = local(req, ROOT)
+    index = state["evidence"]["runs"]
+    approved = {}
+    for run in data["runs"]:
+        key = run["case"]
+        if not run.get("superseded") or key not in fresh or run.get("retained"):
+            continue
+        result = run["files"][-1]
+        folder = run_path(run["revision"], run["build"], key, run["run"])
+        for item in run["files"][:-1]:
+            name = item["path"]
+            if (name not in files or not _archivable(item)
+                    or name.rpartition("/")[0] != folder or result["path"].rpartition("/")[0] != folder):
+                continue
+            try:
+                local(root, name).stat()
+            except FileNotFoundError:
+                approved[name] = {"sha256": item["sha256"], "run": result["path"], "case": key,
+                                  "run_sha256": result["sha256"], "replacement": fresh[key],
+                                  "replacement_sha256": index[fresh[key]]}
+    if set(approved) != set(files):
+        raise ValueError("仅限已作废的旧计划附件，须确实缺失且同一用例已在当前计划重新实测通过")
+    state["evidence"].setdefault("archive_losses", []).append({
+        "revision": state["revision"], "build": state["build_commit"], "at": now,
+        "executor": review["executor"].strip(), "reason": review["reason"], "files": approved})
 
 
 def manifest(req, state, *, verify=True, check_inputs=False):
@@ -507,20 +576,23 @@ def manifest(req, state, *, verify=True, check_inputs=False):
             and revision > audit["revision"] and build and build != audit["build"]):
         gaps = audit.get("missing_files", {})
     runs = []
+    archive = {name: gap for review in state["evidence"].get("archive_losses", [])
+               for name, gap in review["files"].items()}
     current = {c["id"]: [] for c in cases}
     if verify and (pending := interrupted(root, state["evidence"]["runs"])):
         raise ValueError(f"发现未登记或中断的执行记录 {pending[0]}，请核实并用 evidence-report --recover 恢复")
     for position, (rel, checksum) in enumerate(state["evidence"]["runs"].items()):
-        path = local(root, rel)
-        if not path.is_file() or digest(path) != checksum:
-            raise ValueError(f"执行记录缺失或已改变 {rel}")
-        run = json.loads(path.read_text(encoding="utf-8"))
+        run = _read_run(root, rel, checksum)
+        obsolete = change_scope.superseded(state["evidence"], position)
         # 旧版核对只可解释当时缺失的附件，不能豁免执行摘要、已找回的原件或新缺口。
         historical = gaps and (run["revision"], run["build"]) == (audit["revision"], audit["build"])
-        if verify or historical:
+        if verify or historical or (obsolete and archive):
             missing = []
             for item in run["files"]:
                 gap = gaps.get(item["path"]) if historical else None
+                loss = archive.get(item["path"]) if obsolete and _archivable(item) else None
+                if loss and state["evidence"]["runs"].get(loss["replacement"]) == loss["replacement_sha256"]:
+                    gap = {k: loss[k] for k in ("sha256", "run", "run_sha256", "case")}
                 if not verify and not gap:
                     continue
                 file = local(root, item["path"])
@@ -539,7 +611,7 @@ def manifest(req, state, *, verify=True, check_inputs=False):
                 run["summary"] += "（历史附件缺失，已登记：" + "、".join(f["path"] for f in missing) + "）"
         run["files"].append({"kind": "result", "path": rel, "sha256": checksum})
         runs.append(run)
-        if position < state["evidence"].get("replan_after", 0):
+        if obsolete:
             run["superseded"] = True
         elif (run["revision"], run["build"]) == (revision, build):
             current[run["case"]].append(run)
@@ -548,14 +620,16 @@ def manifest(req, state, *, verify=True, check_inputs=False):
     sources, failed = {}, set()
     for run in runs:
         key = run["case"]
-        if (key in inherit and not run.get("superseded") and run["revision"] == revision
+        rel = run["files"][-1]["path"]
+        retained = state["evidence"].get("retained_runs", {}).get(rel) == key and inherit.get(key) == rel
+        if (key in inherit and (not run.get("superseded") or retained) and run["revision"] == revision
                 and run["build"] == change_scope.source_build(state, key)):
             sources[key] = run
             if run["status"] == "failed":
                 failed.add(key)
     for case in cases:
         attempts = current[case["id"]]
-        status = _verdict([run["status"] for run in attempts])
+        status = verdict([run["status"] for run in attempts])
         link = attempts[-1]["files"][-1]["path"] if attempts else None
         row = {**case, "status": status, "attempts": len(attempts), "latest": link}
         if not attempts and case["id"] in inherit:
@@ -566,11 +640,18 @@ def manifest(req, state, *, verify=True, check_inputs=False):
                     or prior["definition"] != case or prior["status"] != "passed" or prior.get("missing_files")):
                 raise ValueError(f"{case['id']} 继承证据与原构建不符")
             row.update(status="passed", latest=path, inherited_from=prior["build"])
+            if prior.get("superseded"):
+                prior["retained"] = True
         if attempts and attempts[-1]["run"] != len(attempts):
             row["latest_run"] = attempts[-1]["run"]
         rows.append(row)
-    return {"requirement_id": state["requirement_id"], "revision": revision,
+    data = {"requirement_id": state["requirement_id"], "revision": revision,
             "build": build, "cases": rows, "runs": runs}
+    lost = sorted({run["case"] for run in runs for item in run.get("missing_files", [])
+                   if item["path"] in archive})
+    if lost:
+        data["archive_gaps"] = lost
+    return data
 
 
 def table(data):
@@ -597,6 +678,8 @@ def table(data):
             column += f" {case.get('page_id', '—')} |"
         for ref in case["clauses"]:
             lines.append(f"| {ref} | {case['id']} |{column} {status} | [{source}](evidence/{case['latest']}) |")
+    if data.get("archive_gaps"):
+        lines.extend(["", "旧计划附件缺失，已独立核对重测记录，涉及 " + "、".join(data["archive_gaps"])])
     return "\n".join(lines) + "\n"
 
 

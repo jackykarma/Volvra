@@ -3,6 +3,7 @@ import json
 from unittest.mock import patch
 
 import change_scope
+import capture_pool
 import qa_evidence as qa
 from test_flow import C1, RID, FlowCase, flow
 from test_evidence_media import mp4
@@ -85,6 +86,21 @@ class BatchTest(FlowCase):
         self.assertIn("TC-03", self.schedule()[0]["ready"])
         (self.root / "probe.py").write_bytes(b"x = 2")
         self.assertNotIn("TC-03", self.schedule()[0]["ready"])
+
+    def test_common_environment_gap_blocks_only_affected_group(self):
+        flow.write_json(self.resources, {"cases": {"TC-04": {"setup": "upgrade"}}})
+        for reason in ("environment", "script", "fixture", "restore"):
+            result = None if reason == "restore" else dict(
+                status="unverified", recovery={"kind": reason, "action": "先核对共用条件"})
+            action = {"quality": {"live": {"paused_cases": ["TC-01"]}},
+                      "delivery": {"test_batches": {"risk": ["TC-02", "TC-03", "TC-04"]}}}
+            capture_pool.schedule(self.req, self.state(), action, {"TC-01": result})
+            report = action["delivery"]["capture"]
+            self.assertEqual(report["pilots"], ["TC-04"])
+            self.assertEqual(report["waiting"]["TC-01"], ["TC-02", "TC-03"])
+            blocked = report["blocked"]["TC-01"]
+            self.assertEqual(blocked["causes"]["TC-01"]["kind"], reason)
+            self.assertTrue(blocked["resume_when"])
 
     def test_invalid_media_blocks_imported_pass_without_losing_failures(self):
         (self.root / "clip.mp4").write_bytes(mp4(count=2, frames=2))

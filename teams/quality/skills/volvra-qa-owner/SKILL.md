@@ -49,13 +49,15 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 
 收到 `quality.live` 后，按上述文档登记各任务的执行、等待和停止时间。发现 P0 或阻塞 P1 时立即封存脱敏快照，交总控运行 `live-qa`。确认后暂停受影响路径，按用例编号保留既有证据和未验证原因。总控同步派发隔离修复，其他专项继续执行。汇总时核对 `quality.live.missing` 及原编号，候选代码不得改变当前构建的失败结论。正式复验检查原反例和关联影响。
 
+在办专项会话失联时，先核实进程已停止并登记 `stopped`。新隔离会话逐项复核 `quality.live.handoff_ready` 中本任务的原始快照，再交 `handoff`。只按新路径和新绑定提交回执，保留原编号、失败结论和停测范围。
+
 负责人提供已核实的上线反馈后，用 `flow.py quality-feedback` 记录并复盘。按 `teams/quality/eval/README.md` 复测受影响的专业能力，向知识团队提交脱敏的规则或用例改进建议。
 
 收到 `quality` 时先读 `docs/design/quality-gates.md`。按其中的格式评审用例、登记缺陷和复验。发现产品缺陷时交 `quality/defects.md`，回执 `blocking_issues` 只登记新单。收到 `quality.retest_ids` 时，逐单核对 `quality.defects` 中的原始构建、修复说明和回归用例，提交 `quality/retest.md`。准出核对所有未关闭问题和延期决定。用例评审与关单必须隔离，做不到时提交 `needs-human`。
 
 独立验证发现用例失败或不稳定，有依据表明原因在用例、环境、取证或需求时，`verification` 仍交 `fail`。汇总者在 `case_exceptions` 逐条填 `case`、`kind`、`owner`、`reason` 和 `next_step`，回执须为 `isolation=isolated`。`kind` 按原因选 `test-case`、`environment`、`evidence` 或 `requirement`。失败的专项任务可用 `"exception_cases": ["TC-01"]` 引用对应编号。保留原始失败，交责任方处理并复验，不能据此放行。尚未执行的用例按缺少的条件登记 `unverified`。
 
-原构建重新规划时，对照 `quality.case_corrections` 的编号逐项说明修正，独立评审按 `quality.case_checks` 逐项复核，各自把同名对象写入通过回执。原件保留，评审通过后整份新计划重新取证。未决红线须保留原编号并由专项独立复验。
+原构建重新规划时，对照 `quality.case_corrections` 的编号逐项说明修正，独立评审按 `quality.case_checks` 逐项复核，各自把同名对象写入通过回执。收到 `quality.case_retest` 且能排除共同原因时，评审者在回执的 `case_retest.affected` 列齐争议及受影响用例，在 `basis` 说明依据。否则整批重验。保留原件，评审通过后按 `delivery.test_batches` 重新取证。未决红线须保留原编号并由专项独立复验。
 
 收到 `quality.product_issues` 时，汇总者对照 `acceptance.md` 在原构建上逐一复核。新缺陷的来源写明产品问题编号。意见不一致时提交 `needs-human` 交负责人决定。独立审查和探索测试只接收各自的任务输入。若 `quality.degraded` 为真，准出报告写明“隔离降级”、影响及补测安排，不能直接建议放行。
 
@@ -67,7 +69,7 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 
 工程和各专项共用本需求的 `flow/capture.json` 和已登记设备。默认共用一台隔离模拟器，忙时排队，禁止按专项、缺陷或工作树新建 AVD。需同时验证互斥状态时才按[测试取证](../../../../docs/design/test-evidence.md)配置第二台。保留故障现场，确认原件已归档且没有待核验项后交还。
 
-按 `delivery.capture` 中的 `ready` 和 `owners` 派发，`qa` 由汇总者安排一名独立执行者。清洁安装、已授权和升级样本分组，先核对各组的 `pilots`。确认定位、读屏、回读、录屏和必要的帧时钟可用后重读 `next`。专项只采集 `pending_capture`，对 `shared_capture` 引用同一用例本次原件，各自判断。等待组遇到缺口时先做其他组，禁止自动重放写入。需要中途汇总时运行 `flow.py evidence-report`。
+按 `delivery.capture` 中的 `ready` 和 `owners` 派发，`qa` 由汇总者安排一名独立执行者。清洁安装、已授权和升级样本分组，先核对各组的 `pilots`。确认定位、读屏、回读、录屏和必要的帧时钟可用后重读 `next`。专项只采集 `pending_capture`，对 `shared_capture` 引用同一用例本次原件，各自判断。试跑停测或中断后，先核实替代编号不触发原路径。遇到共因时按 `blocked` 核对解除条件，先做其他组，禁止自动重放写入。需要中途汇总时运行 `flow.py evidence-report`。
 
 收到 `reconcile`、`ui-fidelity`、`qa-regression` 或 `qa-retest` 时遵循 `docs/design/paused-work.md`。只按任务范围交回专项结果，保留原始证据和正式报告。正式验证时由汇总者核对 `quality.support`，逐项复查发现与缺口，按本轮证据登记缺陷。不得把专项结论提前发给独立审查者。
 
@@ -76,6 +78,8 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 Android UI 验证先复用项目已有的等价自动化用例。缺少合适用例时，按 `docs/design/test-evidence.md` 的 Android UI 章节准备等价本地步骤，默认使用 `flow.py evidence --ui-plan <计划>` 自动选机。需固定设备时指定 `--android <序列号>`。Artemis 可选时，模型不可用就自动改用 UI Automator，再按条件使用 ADB。不得反复索要密钥、用工具切换掩盖失败或跳过必需工具。未能执行时保留原因，转人工验证。
 
 新需求进入验证前，总控按 `docs/design/engineering-quality.md` 核对提测提交和工程检查记录。各验证任务、缺陷复验、汇总和质量交付验收必须与编码者、工程代码评审者隔离。QA 独立审查只读任务派发的输入，先按规格和实际代码推导风险，不能沿用工程自审或工程独审的判断。涉及并发时用可控顺序覆盖交错写入、取消和恢复，按不变量风险决定是否安排形式化验证。
+
+独立代码审查按 `quality.tasks.review.review_scope` 执行。同一修订首轮检查相对需求基线的完整改动，集中列出阻塞项。收到 `fix` 时核对原反例、累计修复差异及受影响的调用方和共享数据读写方。范围不明或出现新风险就扩大审查。规划与评审逐项核对 P0 用例所保护的用户结果和定级依据。普通用例不默认标 P0，必测项不得为缩短工期降级。
 
 - 规划时在 `quality/test-cases.md` 中按条款登记用例和取证类型。不同设备和条件要分别判定时分开编号。
 - 验证时用 `flow.py evidence` 逐次执行或归档。保留失败和重试，环境不具备时登记 `unverified` 和具体原因。缺陷复现、修复前后对照也要保留原始记录。按派发的 `evidence.reports` 交齐专项报告。

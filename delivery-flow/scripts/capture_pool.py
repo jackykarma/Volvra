@@ -208,7 +208,7 @@ def schedule(req, state, action, results):
             scopes[name] = set(task["scope"])
             task.update(pending_capture=[], shared_capture={})
     todo = [key for batch in delivery["test_batches"].values() for key in batch]
-    out = {"ready": [], "pilots": [], "waiting": {}, "issues": {}, "owners": {}}
+    out = {"ready": [], "pilots": [], "waiting": {}, "issues": {}, "owners": {}, "blocked": {}}
     delivery["capture"] = out
     if not todo:
         return
@@ -222,9 +222,10 @@ def schedule(req, state, action, results):
     out.update(budget(root, config), emulator_limit=config.get("emulator_limit", 1))
     cases = {c["id"]: c for c in state["evidence"]["plan"]["cases"]}
     items = config.get("cases", {})
+    paused = set(action["quality"].get("live", {}).get("paused_cases", []))
     groups, proven, blocked, cache, checked = {}, set(), {}, {}, set()
     for key in [*results, *todo]:
-        if key not in cases:
+        if key not in cases or key in paused and key not in results:
             continue
         rule = flow_policy.restriction(state, key)
         if rule == "defer" or rule == "physical-only" and config.get("devices") in ("emulator", "none"):
@@ -239,21 +240,34 @@ def schedule(req, state, action, results):
                      tuple(item.get("scripts", [])), bool(item.get("ui_plan")), item.get("recording_ms", 0))
             if key in results:
                 result = results[key]
-                if result and result["status"] == "passed":
+                if result is None:
+                    blocked.setdefault(group, {})[key] = {
+                        "kind": "restore", "action": "先恢复原始记录并核对现场，禁止自动重放。"}
+                elif result["status"] == "passed" and key not in paused:
                     if result.get("capture_signature") == signature(root, config, key, cache):
                         proven.add(group)
-                elif not result or result["status"] == "unverified":
-                    blocked[group] = key
+                elif result["status"] == "unverified":
+                    # 已封存的单条中断或确认停测不能证明环境可用，也不能阻止其他独立编号试跑。
+                    recovery = result.get("recovery") or {}
+                    if recovery.get("kind") in ("environment", "script", "fixture"):
+                        blocked.setdefault(group, {})[key] = recovery
+                    elif key not in paused and result.get("source") != "interrupted":
+                        blocked.setdefault(group, {})[key] = {
+                            "kind": "unverified", "action": "核对共用环境和缺失原件，确认可执行后补齐试跑证据。"}
             else:
                 groups.setdefault(group, []).append(key)
         except (ValueError, OSError, TypeError) as exc:
             out["issues"][key] = str(exc)
     ready = set()
     for group, members in groups.items():
-        if group in proven:
+        if group in blocked:
+            blockers = blocked[group]
+            pilot = next(iter(blockers))
+            out["waiting"][pilot] = members
+            out["blocked"][pilot] = {"cases": members, "causes": blockers,
+                                     "resume_when": "核对同组阻塞原因和已执行操作，解除共因并核实试跑原件后再派发。"}
+        elif group in proven:
             ready.update(members)
-        elif group in blocked:
-            out["waiting"][blocked[group]] = members
         else:
             pilot, *others = members
             ready.add(pilot)

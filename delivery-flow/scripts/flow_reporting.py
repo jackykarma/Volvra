@@ -46,7 +46,7 @@ def _metadata(req, relative, checksum=None):
     limit = 512 * 1024
     try:
         path = qa_evidence.local(req, relative)
-        if not path.is_file() or path.stat().st_size > limit:
+        if path.stat().st_size > limit:
             return {}
         with path.open("rb") as stream:
             raw = stream.read(limit + 1)
@@ -90,41 +90,52 @@ def _planned_cases(req, state, revision):
     return None
 
 
-def _coverage(req, state, revision, build, current, policies):
+def _coverage(req, state, revision, build, current, policies, *, snapshot=None, inherited_cases=None):
     evidence = state.get("evidence", {})
     planned = _planned_cases(req, state, revision)
     prefix = f"r{revision}/build-{build}/"
-    latest = {}
     physical = {p["scope"] for p in policies if p["rule"] == "physical-only"}
     devices = {}
-    failures, damaged = set(), set()
+    statuses, damaged = {}, set()
     count = unreadable = 0
+    folder = None
     for n, (rel, sha) in enumerate(evidence.get("runs", {}).items()):
-        if n < evidence.get("replan_after", 0) or not rel.startswith(prefix):
+        if not rel.startswith(prefix) or change_scope.superseded(evidence, n):
             continue
-        match = re.fullmatch(r"(TC-[0-9]+)/run-[0-9]+/result\.json", rel[len(prefix):])
+        match = re.fullmatch(r"(TC-[0-9]+)/run-[0-9]+/(?:result|interrupted)\.json", rel[len(prefix):])
         if not match or (planned is not None and match[1] not in planned):
             continue
         case = match[1]
-        run = _metadata(req, f"{qa_evidence.ROOT}/{rel}", sha)
+        try:
+            if folder is None:
+                folder = qa_evidence.local(req, f"{qa_evidence.ROOT}/{prefix[:-1]}")
+            run = _metadata(folder, rel[len(prefix):], sha)
+        except (OSError, ValueError):
+            run = {}
+        if snapshot is not None:
+            snapshot[rel] = None
         if (run.get("case") != case or run.get("revision") != revision or run.get("build") != build
                 or run.get("status") not in STATUSES):
             unreadable += 1
             damaged.add(case)
             continue
         count += 1
-        latest[case] = run["status"]
+        if snapshot is not None:
+            snapshot[rel] = {k: run[k] for k in ("status", "source", "recovery", "capture_signature")
+                             if k in run}
+        statuses.setdefault(case, []).append(run["status"])
         if physical:
             devices[case] = {k: run.get(k) for k in ("case", "build", "revision", "device_kind")}
-        if run["status"] == "failed":
-            failures.add(case)
-    # 与 qa_evidence.manifest 一致，同一版失败后重试通过仍是不稳定。
-    for case in failures:
-        latest[case] = "unstable" if latest[case] == "passed" else "failed"
+    latest = {case: qa_evidence.verdict(values) for case, values in statuses.items()}
+    for case in damaged:
+        if latest.get(case) == "passed":
+            latest[case] = "unverified"
     counts = Counter(latest.values())
     inherited = set()
     if current and planned:
-        inherited = (change_scope.inherited(state, req).keys() & planned) - latest.keys() - damaged
+        if inherited_cases is None:
+            inherited_cases = change_scope.inherited(state, req)
+        inherited = (inherited_cases.keys() & planned) - latest.keys() - damaged
     missing = len(planned - latest.keys() - inherited) if planned is not None else None
     gaps = []
     if current and physical:
@@ -228,11 +239,14 @@ def _next(state, action, recovery, runnable, running):
                                 "审阅准出建议，决定是否放行" if kind == "awaiting-decision" else "答复暂停事项")
     if runnable:
         return "volvra-flow-owner", False, "派发可独立执行的任务"
+    if recovery.get("overdue"):
+        return "volvra-flow-owner", False, "专项超过 30 分钟未交回，核对进程和最近证据，确认停止后按 task_id 撤销"
     if running:
         return owner, False, "等专项结果提交后复核缺口"
     if kind == "paused":
         return owner, False, {"loop": "核对返工原因和新证据，满足恢复条件后再继续",
                               "gate": "补正最近一次门禁错误后恢复",
+                              "format": "核对回执格式和枚举后恢复",
                               "dependency": "核对受阻依赖，确认可以独立修复的范围"}.get(
                                   recovery.get("source"), "核对暂停原因和恢复条件")
     if kind == "prepare" and action.get("project_setup"):
@@ -342,7 +356,7 @@ def _runtime(state, action, coverage, now):
             "recovery": recover}
 
 
-def progress(req, state, action, head, stages):
+def progress(req, state, action, head, stages, *, snapshot=None):
     """交付快照仅投递汇总和已知操作，不复制回执正文、受限用例、执行人或授权原文。"""
     ledger = state.get("quality", {})
     revision, build = _baseline(state)
@@ -371,7 +385,8 @@ def progress(req, state, action, head, stages):
                         "current": current and (revision, build) == (verified["revision"], verified["build"]),
                         **{key: verified.get(key, 0) for key in STATUSES}}
     policies = [{"scope": p["scope"], "rule": p["rule"]} for p in action.get("test_policies", [])]
-    coverage = _coverage(req, state, revision, build, current, policies)
+    coverage = _coverage(req, state, revision, build, current, policies, snapshot=snapshot,
+                         inherited_cases=action.get("delivery", {}).get("inherit"))
     defects = _defects(req, state, recovery)
     blockers = _blockers(state, defects, coverage, verification, policies)
     runtime = _runtime(state, action, coverage, datetime.now().astimezone()) if state.get("delivery_version") == 6 else {}

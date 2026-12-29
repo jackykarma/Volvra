@@ -13,19 +13,42 @@ PAGE = {"source": "prd.md", "quote": "超过保留期的照片进入清理", "cl
 INTENT = {"pages": {"P01": PAGE}, "assumptions": {"Q1": {"impact": "detail", "reason": "沿用原保留期"}}}
 SPEC = {"controls": PAGE["controls"], "facts": PAGE["facts"], "anchor": "已删除页",
         "interaction": "点照片查看详情", "forbidden": "提前清除", "layout": "双列", "visual": "浅色底栏",
+        "profile": {"theme": "浅色", "font": "系统默认 100%", "sample": "删除记录 A"},
+        "bounds": {"恢复": [10, 70, 60, 18], "清理": [90, 70, 60, 18]},
         "reference": "experience/references/deleted.png"}
 
 
-def screen(req, path, shade, width=160, height=96):
+def screen(req, path, shade, width=160, height=96, *, selected=False):
     target = req / path
     target.parent.mkdir(parents=True, exist_ok=True)
-    rows = (b"\0" + bytes([11, 24, shade]) * width) * height
+    # 浅色双列图库及工具栏。每轮时钟略有不同，选择照片后高亮缩略图并启用恢复按钮。
+    rows = bytearray((b"\0" + bytes([241, 245, 250]) * width) * height)
+    def rect(x, y, w, h, color):
+        for j in range(y, min(height, y + h)):
+            n = max(0, min(w, width - x))
+            offset = (3 * width + 1) * j + 3 * x + 1
+            rows[offset:offset + n * 3] = bytes(color) * n
+    rect(10, 5, 49, 5, [28, 36, 55])
+    rect(130, 5, 20, 5, [64, 86, shade])
+    for x, color in ((10, [85, 143, 177]), (90, [198, 146, 89])):
+        rect(x, 16, 60, 44, [28, 69, 120] if selected and x == 10 else [226, 228, 230])
+        rect(x + 3, 19, 54, 38, color)
+        rect(x + 10, 24, 10, 8, [240, 242, 188])
+        rect(x + 3, 46, 54, 11, [64, 93, 89])
+        rect(x, 70, 60, 18, [26, 91, 185] if selected and x == 10 else [190, 199, 210])
+        rect(x + 15, 76, 30, 6, [255, 255, 255])
     target.write_bytes(png(zlib.compress(rows), width, height))
     return target
 
 
+def baseline(req, state):
+    path = screen(req, SPEC["reference"], 8)
+    state["flags"]["page_refs"] = [SPEC["reference"]]
+    state["baselines"]["ux"]["hashes"][SPEC["reference"]] = fidelity.qa_evidence.digest(path)
+
+
 def qa_screens(req):
-    return [screen(req, "before.png", 33), screen(req, "after.png", 34)]
+    return [screen(req, "before.png", 33), screen(req, "after.png", 34, selected=True)]
 
 
 def stage_files(req, stage, action, files):
@@ -48,6 +71,9 @@ def checks(req, stage, commit, action):
                         "counterexample": "清理前一天的照片", "check": "按删除日期核对", "journey": PAGE["journey"]}}
     row = {key: PAGE[key] for key in ("entry", "data", "state", "journey", "controls", "facts", "initial", "steps")}
     row.update(build=commit, environment="emulator", location="Trash.open", case="TC-01",
+               bounds=SPEC["bounds"], profile=SPEC["profile"],
+               capture={"window": "com.example.gallery/Deleted", "method": "accessibility",
+                        "landmarks": ["Gallery.trash", "Deleted.grid"]},
                checks={key: {"result": "pass", "observation": f"{key} 已核对两类删除记录与控件"}
                        for key in action["fidelity"]["dimensions"]})
     if stage == "verification":
@@ -61,5 +87,5 @@ def checks(req, stage, commit, action):
         row.update(screen=f"{folder}/deleted.png", after_screen=f"{folder}/selected.png")
         shade = 97 if stage == "ux-review" else 82
         screen(req, row["screen"], shade)
-        screen(req, row["after_screen"], shade + 1)
+        screen(req, row["after_screen"], shade + 1, selected=True)
     return {"P01": row}

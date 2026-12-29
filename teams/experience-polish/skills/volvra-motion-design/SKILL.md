@@ -5,6 +5,8 @@ description: 动效设计。设计克制且服务于状态变化与空间连续�
 
 # 动效设计
 
+按 `docs/design/motion.md` 为每个编号写清可复现的触发条件、可见首尾状态、中途打断的预期和减弱模式下的表现，便于走查时逐项复核录屏。
+
 动效设计要解决的核心问题是：防止为炫技添加冗长或无意义的动画干扰高频操作，确保每一个动效都服务于明确的状态变化或空间关系，并在用户开启“减少动态效果”时提供无障碍替代方案。
 
 合格标准见 `teams/experience-polish/standards/motion-and-feedback-standard.md`，判定依据见 `teams/experience-polish/deepthinking/02-what-makes-good-interaction.md`。

@@ -101,14 +101,19 @@ def _git(cwd, env, *args):
     return result.stdout.decode().strip()
 
 
-def _execute(root, commit, env, command, log):
+def _execute(root, commit, env, command, log, before_execute=None):
     # 独立对象库和索引，避免检查脚本污染开发目录或共享引用。
     with tempfile.TemporaryDirectory(prefix="volvra-") as temporary:
         checkout = Path(temporary) / "project"
         hooks = f"core.hooksPath={temporary}/disabled-hooks"
         _git(root, env, "-c", hooks, "clone", "--local", "--no-hardlinks", "--no-checkout", "--quiet",
              "--", str(root.resolve()), str(checkout))
-        _git(checkout, env, "-c", hooks, "checkout", "--quiet", "--detach", commit)
+        # 大项目并行写入检出文件。小项目省去派生进程，仍为每项独立复制对象库与索引。
+        workers = min(4, os.cpu_count() or 1)
+        _git(checkout, env, "-c", hooks, "-c", f"checkout.workers={workers}",
+             "-c", "checkout.thresholdForParallelism=1000", "checkout", "--quiet", "--detach", commit)
+        if before_execute:
+            before_execute()
         # Windows 查找可执行文件时不使用 cwd。项目里的相对路径要指向副本。
         if os.name == "nt" and os.path.dirname(command[0]) and not os.path.isabs(command[0]):
             command = [str(checkout / command[0]), *command[1:]]
@@ -140,8 +145,8 @@ def _history(req, state, kind):
     return folder, paths, latest
 
 
-def run(root: Path, req: Path, state: dict, kind: str, environment: str, command: list[str]) -> dict:
-    """只执行调用方显式给出并与方案相符的命令。失败也留档，由调用方保存状态后返回非零。"""
+def reserve(root, req, state, kind, environment, command):
+    """只预留与方案相符的命令。独占目录从创建起就阻止门禁沿用旧结果。"""
     plan = _plan(state)
     if kind not in plan["checks"] or command != plan["commands"][kind]:
         raise ValueError("请显式传入与工程检查计划一致的检查项和命令")
@@ -162,12 +167,25 @@ def run(root: Path, req: Path, state: dict, kind: str, environment: str, command
     entry = {"kind": kind, "revision": state["revision"], "round": plan["round"], "commit": commit,
              "command": command, "environment": environment, "log": f"{rel}/execution.log",
              "time": datetime.now().astimezone().isoformat(timespec="seconds")}
+    return entry, env
+
+
+def run(root: Path, req: Path, state: dict, kind: str, environment: str, command: list[str]) -> dict:
+    entry, env = reserve(root, req, state, kind, environment, command)
+    result, checksum = execute(root, req, entry, env)
+    state["engineering"].setdefault("runs", {})[result] = checksum
+    return entry
+
+
+def execute(root, req, entry, env, before_execute=None):
+    """只写已预留的原件，调用方在写锁内核对当前轮次后合并索引。"""
+    kind = entry["kind"]
     path = local(req, entry["log"])
     with path.open("xb", buffering=0) as log:
         log.write((json.dumps(entry, ensure_ascii=False) + "\n").encode())
         entry.update(exit_code=None, status="failed")
         try:
-            entry["exit_code"] = _execute(root, commit, env, command, log)
+            entry["exit_code"] = _execute(root, entry["commit"], env, entry["command"], log, before_execute)
             if entry["exit_code"] == 0:
                 if _empty_suite(path, kind):
                     entry["error"] = f"{kind} 没有实际通过的用例，请核查测试发现、跳过和预期失败记录"
@@ -180,11 +198,10 @@ def run(root: Path, req: Path, state: dict, kind: str, environment: str, command
             log.write(f"\n[volvra] {exc}\n".encode(errors="replace"))
         log.write(f"\n[volvra] 退出码 {entry['exit_code']}\n".encode())
     entry["sha256"] = digest(path)
-    result = f"{rel}/result.json"
+    result = entry["log"].removesuffix("execution.log") + "result.json"
     with local(req, result).open("x", encoding="utf-8") as out:
         json.dump(entry, out, ensure_ascii=False, indent=2)
-    plan.setdefault("runs", {})[result] = digest(local(req, result))
-    return entry
+    return result, digest(local(req, result))
 
 
 def _read_entry(req, rel, expected_digest):

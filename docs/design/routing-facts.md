@@ -122,6 +122,8 @@ python $flow revise $rid requirements --routing revised.json --revision 0 --reas
 
 缩小检查范围时，原负责团队要另交排除依据。例如产品独立复核发现资源没有共享调用方，将新记录保存到 `sources/recheck.md`，在 `basis` 增加该来源和结论，并附 `"reassessment": {"revision": 0, "owner": "volvra-product-owner", "source": "sources/recheck.md"}`。修订号须对应本轮。未确认的 Bug 由 `volvra-qa-owner` 复核。尚有打回项或正式缺陷不能靠缩小范围减免，已登记红线不得删除。
 
+改为 `ui_scope=none` 后不再派发体验走查。若旧版仍有体验条件，即使分级不变也要先复核。用 `reassessment` 指向新增的复核依据，在对应的 `basis[].finding` 中逐项写明编号和不再适用的原因。脚本把旧条件和复核依据一起保存在本次修订历史的 `excluded_ux` 中。
+
 ## 只读匹配与拆分
 
 - 明确属于在途任务时，可只传 `{"candidate_id":"REQ-20261229-settings-help-1"}`。返回 `continue` 后核对 `next` 和原暂停原因。多个候选用 `candidate_ids`，结果为 `investigate` 时先查版本和范围。已结束的历史任务需同时提供新事项的事实，历史编号将保留在 `related`。

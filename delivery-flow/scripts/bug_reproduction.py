@@ -33,6 +33,9 @@ def dispatch(req, state, action):
     if stage == "bug-reproduce":
         info.update(outcomes=[*PASS, "inconclusive"], fields=list(DETAILS),
                     evidence_dir="quality/reproduction/", restrictions=flow_policy.effective(state))
+        if qa.get("assessment") == "no-change":
+            info["outcomes"].remove("expected-behavior")
+            info["recheck"] = "产品已复核无需改动。独立核实偏差或终局结论，仍有分歧用 needs-human。"
     elif stage == "bug-assessment":
         latest = qa["reproduction_history"][-1]
         info.update(assessment=["requirement", "no-change"], clause_ids=latest["clause_ids"],
@@ -117,6 +120,8 @@ def _investigate(req, state, receipt, git, now):
         raise ValueError("原版复现须独立执行并提交 reproduction，不能当作修复构建或正式缺陷")
     who = executor(receipt)
     outcome = data.get("outcome")
+    if outcome == "expected-behavior" and qa.get("assessment") == "no-change":
+        raise ValueError("产品已复核 no-change，不得再次退回同一调查。请核实终局结论或用 needs-human 说明分歧")
     if "reproduction" in qa:
         raise ValueError("已有确认缺陷，不得覆盖原版失败")
     entry = dict(outcome=outcome, executor=who, revision=state["revision"], attempt=receipt["attempt"], at=now)

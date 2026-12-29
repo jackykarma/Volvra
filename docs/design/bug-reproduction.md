@@ -50,6 +50,8 @@
 | 现有行为符合约定，需产品复核用户期望 | `pass` 和 `expected-behavior`。产品在 `bug-assessment.md` 引用该结论和原约定，回执顶层填写 `assessment`。选 `requirement` 时由总控按当前修订号重新分流，选 `no-change` 时交回 QA 核实 |
 | 目标版本已有修复，或核实仅为环境等问题 | `pass` 和 `already-fixed` 或 `no-product-defect`。提交核验依据。没有未决问题时以 `no-change` 结束调查，不登记修复、关单或准出建议 |
 
+产品给出 `assessment=no-change` 后，QA 仍须独立核实。确有偏差交 `confirmed`，已排除偏差交 `already-fixed` 或 `no-product-defect`。证据不足交 `inconclusive` 并说明补证办法。意见仍不一致时交 `needs-human`。不能再以 `expected-behavior` 发起相同复核。
+
 后三种 `pass` 结论都按目标版本的现行承诺填写 `expected`。实际结果须与该承诺相符，不填 `severity`。未能复现的偶发问题仍需调查。若有事项需负责人决定，或本轮发现必需知识有误，请用 `needs-human` 暂停。核实后才能按 `no-change` 结束调查。
 
 ## 从原版反例到正式缺陷

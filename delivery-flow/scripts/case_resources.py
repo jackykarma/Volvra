@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 
 import capture_pool
+import change_scope
 import case_store
 import qa_evidence
 
@@ -132,7 +133,7 @@ def observations(req, state):
     prefix = f"r{state['revision']}/build-{state['build_commit']}/"
     result = {}
     for position, (path, checksum) in enumerate(evidence["runs"].items()):
-        if (position < evidence.get("replan_after", 0) or not path.startswith(prefix)
+        if (change_scope.superseded(evidence, position) or not path.startswith(prefix)
                 or not path.endswith("/result.json")):
             continue
         try:

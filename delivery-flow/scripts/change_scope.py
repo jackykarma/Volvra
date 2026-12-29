@@ -144,9 +144,6 @@ def calculate(state, git, base, head):
     paths = changed(git, base, head)
     modules = mapping.get("modules", {})
     direct, touched, unknown = affected(modules, paths or [])
-    cases = state["evidence"]["plan"]["cases"]
-    pages = set(state["flags"].get("page_ids", {}))
-    motion = set(state["flags"].get("motion_ids", []))
     reasons = []
     if not modules:
         reasons.append("尚无已评审的依赖表")
@@ -158,6 +155,18 @@ def calculate(state, git, base, head):
         reasons.append("全局组件、工程配置或敏感路径发生变化")
     if any("global" in modules[m].get("risks", []) for m in touched):
         reasons.append("变更涉及全局模块")
+    safe_cases, safe_pages, safe_motion = _unaffected(state, touched, reasons)
+    return {"base": base, "build": head, "revision": state["revision"],
+            "direct": sorted(direct), "indirect": sorted(touched - direct), "full_reasons": reasons,
+            "pages": sorted(safe_pages), "motion": sorted(safe_motion), "cases": sorted(safe_cases)}
+
+
+def _unaffected(state, touched, reasons, *, candidates=None):
+    mapping = state.get("impact_map", {})
+    modules = mapping.get("modules", {})
+    cases = state["evidence"]["plan"]["cases"]
+    pages = set(state["flags"].get("page_ids", {}))
+    motion = set(state["flags"].get("motion_ids", []))
     critical = {m for m, item in modules.items() if item.get("risks")}
 
     def excluded(key, all_items):
@@ -168,6 +177,8 @@ def calculate(state, git, base, head):
     safe_pages = excluded("pages", pages)
     safe_motion = excluded("motion", motion)
     safe_cases = excluded("cases", {c["id"] for c in cases})
+    if candidates is not None:
+        safe_cases.intersection_update(candidates)
     safe_cases.difference_update(mapping.get("smoke", []))
     safe_cases.difference_update(state.get("regression_cases", []))
     qa = state.get("quality", {})
@@ -192,9 +203,7 @@ def calculate(state, git, base, head):
                 safe_motion.difference_update(c.get("motion_ids", []))
         if size == len(safe_cases) + len(safe_pages) + len(safe_motion):
             break
-    return {"base": base, "build": head, "revision": state["revision"],
-            "direct": sorted(direct), "indirect": sorted(touched - direct), "full_reasons": reasons,
-            "pages": sorted(safe_pages), "motion": sorted(safe_motion), "cases": sorted(safe_cases)}
+    return safe_cases, safe_pages, safe_motion
 
 
 def digest(value):
@@ -205,7 +214,7 @@ def remember(state, evidence):
     if not enabled(state):
         return
     # 正式验证已核对本轮全部原件。每条通过项指回真实执行，不能把中间构建当成实测来源。
-    runs = {r["files"][-1]["path"]: r for r in evidence["runs"] if not r.get("superseded")}
+    runs = {r["files"][-1]["path"]: r for r in evidence["runs"]}
     passed = {c["id"]: c["latest"] for c in evidence["cases"]
               if c["status"] == "passed" and (c["attempts"] or c.get("inherited_from"))}
     state["qa_anchor"] = {"build": state["build_commit"], "revision": state["revision"],
@@ -213,6 +222,39 @@ def remember(state, evidence):
                           "passed": passed,
                           "sources": {k: runs[path]["build"] for k, path in passed.items()},
                           "signatures": {k: runs[path].get("capture_signature") for k, path in passed.items()}}
+
+
+def replan_candidates(state, recheck):
+    """只允许隔离评审明确界定的局部重测。环境或依赖不明时保留完整验证。"""
+    import live_quality
+    anchor = recheck.pop("anchor", {})
+    definitions = recheck.pop("definitions", {})
+    review = recheck.get("case_retest")
+    plan = state["evidence"]["plan"]
+    mapping = state.get("impact_map")
+    build = state["build_commit"]
+    if (not enabled(state) or not review or not mapping or digest(mapping) != recheck.get("impact_sha256")
+            or anchor.get("build") != build or anchor.get("revision") != state["revision"]
+            or anchor.get("plan") != recheck["previous_plan"]
+            or {c["id"] for c in plan["cases"]} != definitions.keys()):
+        return {}
+    excluded = set(review["affected"]) | live_quality.retest_cases(state)
+    previous = recheck["signatures"]
+    current = plan.get("signatures", {})
+    keep = set()
+    for case in plan["cases"]:
+        key = case["id"]
+        if (key in excluded or digest(case) != definitions[key]
+                or key not in anchor["passed"] or anchor["sources"].get(key) != build
+                or not anchor["signatures"].get(key)):
+            continue
+        if plan["sha256"] == anchor["plan"] or (previous.get(key) and previous[key] == current.get(key)):
+            keep.add(key)
+    keep, _, _ = _unaffected(state, set(), [], candidates=keep)
+    return {"build": build, "revision": state["revision"], "source": build,
+            "cases": sorted(keep), "plan": plan["sha256"], "sources": {k: build for k in keep},
+            "signatures": {k: anchor["signatures"][k] for k in keep},
+            "proofs": {k: anchor["passed"][k] for k in keep}}
 
 
 def reuse_cases(state, git, head):
@@ -259,8 +301,12 @@ def inherited(state, req=None, *, verify=True):
         import capture_pool
         import qa_evidence
         cache = {}
-        path = qa_evidence.local(req, "flow/capture.json")
-        config = capture_pool.load(path) if path.exists() else {}
+        try:
+            path = qa_evidence.local(req, "flow/capture.json")
+            config = capture_pool.load(path) if path.exists() else {}
+        except (OSError, ValueError):
+            # 无法核对条件时撤销继承，schedule 会说明配置错误，其他专项仍可继续。
+            return {}
         for key in reuse["proofs"].keys() - excluded:
             try:
                 current = capture_pool.signature(req.parents[1], config, key, cache)
@@ -268,8 +314,11 @@ def inherited(state, req=None, *, verify=True):
                 current = None
             if not current or current != reuse.get("signatures", {}).get(key):
                 excluded.add(key)
-    return {k: v for k, v in reuse["proofs"].items()
-            if k not in excluded and not flow_policy.restriction(state, k)}
+    candidates = {k for k in reuse["proofs"].keys() - excluded if not flow_policy.restriction(state, k)}
+    if len(candidates) < len(reuse["proofs"]):
+        # 签名或用户限制变化后再次检查同一入口及共享动效，不能保留关联项的旧结论。
+        candidates, _, _ = _unaffected(state, set(), [], candidates=candidates)
+    return {k: v for k, v in reuse["proofs"].items() if k in candidates}
 
 
 def module_work(state, git, head):
@@ -376,6 +425,14 @@ def prepare_author(state, git, head):
         for key in list(bank):
             if key not in delta["motion"]:
                 del bank[key]
+    bases = {work["base"]: work["changed"]}
+    for name, base in (("requirement", state.get("delivery_base")),
+                       ("qa", state.get("qa_anchor", {}).get("build"))):
+        if base:
+            if base not in bases:
+                bases[base] = changed(git, base, head)
+            work[name + "_base"] = base
+            work[name + "_changed"] = bases[base]
     state["delivery_risk"] = work
     return work
 
@@ -449,13 +506,23 @@ def dispatch(state, action, git, req=None):
                          else "feature" if c.get("page_id") or c.get("motion_ids") else "regression")
                 queue[group].append(key)
         info["test_batches"] = queue
+        info["verification_scope"] = {
+            "planned": len(plan_data["cases"]), "recorded": len(recorded),
+            "inherited": len(reuse), "pending": sum(map(len, queue.values())),
+            "p0": sum(c.get("priority") == "P0" for c in plan_data["cases"]),
+            "full_reasons": state.get("delta", {}).get("full_reasons", []),
+        }
+
+
+def superseded(evidence, index):
+    return index < evidence.get("replan_after", 0)
 
 
 def current_runs(state):
     evidence = state.get("evidence", {})
     prefix = f"r{state['revision']}/build-{state['build_commit']}/"
     for index, (rel, checksum) in enumerate(evidence.get("runs", {}).items()):
-        if rel.startswith(prefix) and index >= evidence.get("replan_after", 0):
+        if rel.startswith(prefix) and not superseded(evidence, index):
             key = rel[len(prefix):].partition("/")[0]
             yield key, rel, checksum
 
@@ -464,7 +531,7 @@ def recorded_cases(state):
     return {key: (rel, checksum) for key, rel, checksum in current_runs(state)}
 
 
-def recovery(req, state, action):
+def recovery(req, state, action, *, snapshot=None):
     """调度者只自动补正可逆步骤。保留失败，不重放写入、不跨越人工暂停。"""
     if action["action"] != "run-stage" or action.get("knowledge_alert"):
         return
@@ -482,10 +549,13 @@ def recovery(req, state, action):
         if case in results and results[case] is None:
             continue
         try:
-            path = qa_evidence.local(req / qa_evidence.ROOT, rel)
-            if qa_evidence.digest(path) != checksum:
+            if snapshot is not None and rel in snapshot:
+                result = snapshot[rel]
+            else:
+                raw = qa_evidence.local(req, f"{qa_evidence.ROOT}/{rel}").read_bytes()
+                result = json.loads(raw) if hashlib.sha256(raw).hexdigest() == checksum else None
+            if not isinstance(result, dict) or not result.get("status"):
                 raise ValueError("原件变化")
-            result = json.loads(path.read_text(encoding="utf-8"))
         except (ValueError, OSError):
             actions[case] = {"kind": "restore", "action": "核对原始记录，勿执行产品操作"}
             results[case] = None

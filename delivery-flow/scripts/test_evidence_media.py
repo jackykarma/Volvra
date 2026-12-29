@@ -5,7 +5,7 @@ import zlib
 from pathlib import Path
 from struct import pack
 
-from evidence_media import check_media
+from evidence_media import check_media, _png_rgb, _unfilter
 
 
 def png(pixels, width=1, height=1):
@@ -76,6 +76,18 @@ class MediaTest(unittest.TestCase):
         self.check("PNG", good)
         self.reject("png", good[:-1] + bytes([good[-1] ^ 1]), png(b"not deflated"),
                     png(compressed[:-1]), png(zlib.compress(bytes(3))), png(zlib.compress(b"\x05xxx")), good + b"junk")
+
+    def test_standard_library_reconstructs_filters_and_wrapped_channels(self):
+        prior = bytes([25, 30, 40, 50, 60, 70])
+        actual = bytes([15, 50, 20, 31, 90, 98])
+        for method, predictors in enumerate((
+                [0]*6, [0, 0, 0, 15, 50, 20], list(prior), [12, 15, 20, 32, 55, 45],
+                [25, 30, 40, 50, 60, 40])):
+            row = bytearray((v-p) % 256 for v, p in zip(actual, predictors))
+            _unfilter(row, prior, 3, method)
+            self.assertEqual(row, actual, method)
+        same = png(zlib.compress(bytes(1) + actual + bytes([2]) + bytes(6)), 2, 2)
+        self.assertEqual(_png_rgb(same, 2, 2), actual * 2)
 
     def test_jpeg_needs_frame_dimensions_before_scan(self):
         head = b"\xff\xd8\xff\xdb\0C\0" + b"\x01" * 64

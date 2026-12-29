@@ -1,6 +1,7 @@
 """同一版方案收齐两方意见，再集中修订。复验只交接原阻塞项和受影响的决定。"""
 import re
 
+import change_scope
 import red_lines
 from engineering_metrics import specific
 
@@ -29,6 +30,31 @@ def previous_commit(state):
         return next((r["commit"] for r in reversed(state["engineering"]["reviews"])
                      if r.get("revision") == state["revision"]), None)
     return None
+
+
+def _engineering_scope(state, previous):
+    """使用作者过门禁时已绑定的提交差异，不交接 QA 用例、取证或构建基线。"""
+    work = state.get("delivery_risk", {})
+    build = state["build_commit"]
+    if work.get("build") != build:
+        work = {}
+    full = (not previous or work.get("base") != previous or not work.get("changed") or not work.get("direct")
+            or work.get("level") not in ("small", "local", "cross-module")
+            or work.get("unknown") or work.get("checks") or state.get("delta", {}).get("full_reasons"))
+    if full:
+        base = work.get("requirement_base") or state.get("delivery_base")
+        paths = work.get("requirement_changed")
+        direct, modules, _ = change_scope.affected(state.get("impact_map", {}).get("modules", {}), paths or [])
+        instruction = "核对原阻塞项和本需求累计改动的完整影响。差异不明时核对整版提交，不能仅看最后一次修复。"
+        if not previous:
+            instruction = "首轮核对本需求累计改动、直接和间接影响及验收约束。差异不明时核对整版提交。"
+    else:
+        base, paths = previous, work["changed"]
+        direct, modules = set(work["direct"]), set(work["modules"])
+        instruction = "核对原阻塞项、改动路径、直接和间接受影响的模块，逐项在复验范围写明依据。"
+    return {"coverage": "requirement" if full else "delta", "base": base, "build": build,
+            "changed": [p for p in paths if not p.startswith(("workspace/", ".volvra/"))] if paths else None,
+            "direct": sorted(direct), "indirect": sorted(modules - direct), "instruction": instruction}
 
 
 def reset(state):
@@ -212,6 +238,8 @@ def dispatch(action, state):
     elif stage == "engineering-review":
         previous = previous_commit(state)
         action["review"] = {"mode": "full"}
+        if change_scope.enabled(state):
+            action["review"]["scope"] = _engineering_scope(state, previous)
         if previous:
             action["review"].update(mode="verify", previous_commit=previous)
             action["inputs"].append("engineering/engineering-review.md")

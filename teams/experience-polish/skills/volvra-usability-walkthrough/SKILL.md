@@ -5,6 +5,8 @@ description: 可用性走查（独立盲测）。隔离设计与实现上下文�
 
 # 可用性走查
 
+首次盲测前不接收旧问题、设计稿或路径提示。报告中每个 P1 保留稳定的唯一编号，例如 `UX-32`。报告保存后，由体验 Owner 汇总 `blocking_issues`，按 `docs/design/page-fidelity.md` 对照上轮条件安排复验。
+
 可用性走查要解决的核心问题是：防止“知道答案的视角”失真（知识的诅咒）。作者、设计师和研发都知道入口在哪、按钮什么意思，只有隔离上下文、**只给目标不给路径**的首次使用者盲测，才能暴露出真实用户的卡点。
 
 合格标准见 `teams/experience-polish/standards/blind-walkthrough-standard.md`，判定依据见 `teams/experience-polish/deepthinking/06-blind-walkthrough-and-boundary.md`。

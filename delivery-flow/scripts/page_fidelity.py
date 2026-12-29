@@ -9,6 +9,7 @@ import flow_policy
 import product_records
 import qa_evidence
 import receipt_protocol
+import visual_checks
 from quality_gates import meaningful
 
 
@@ -22,11 +23,17 @@ DIMENSIONS = ("function", "interaction", "layout", "visual")
 OBSERVE = ("implementation", "fix", "verification", "ux-review")
 TRACE = ("tech-design", "test-case-review", "engineering-review", "product-acceptance")
 MIN_SCREEN_SIDE = 32
+UX_REPORTS = {"experience/volvra-design-fidelity-review.md": "UX-DESIGN",
+              "experience/usability-walkthrough-report.md": "UX-USABILITY"}
 
 
 def _path_checks(state):
     # 尚未 prepare 的 preflight 也按新需求检查。已建需求以建单时的版本为准。
     return not state or state.get("path_checks_version") == 1
+
+
+def _visual(state):
+    return _path_checks(state) and state.get("visual_checks_version") == 1
 
 
 def _intent_steps(key, page):
@@ -181,6 +188,9 @@ def _bank_key(stage):
 def _prior(state, stage, req=None):
     if not change_scope.enabled(state):
         return {}
+    if stage == "ux-review" and state.get("ux_conditions", {}).get("items"):
+        # 发布条件可能跨页面，不能用当时附条件通过的截图替新一轮走查。
+        return {}
     prior = state.get("page_bank", {}).get(_bank_key(stage), {})
     if stage == "verification":
         allowed = change_scope.inherited(state, req)
@@ -202,6 +212,9 @@ def _prior(state, stage, req=None):
 
 
 def dispatch(action, state, req=None):
+    if state.get("ux_conditions", {}).get("items") and action["stage"] in (
+            "ux-review", "product-acceptance", "quality-review", "release-gate", "fix"):
+        action["ux_conditions"] = state["ux_conditions"]
     pages = state["flags"].get("page_ids")
     if not pages:
         return
@@ -209,6 +222,8 @@ def dispatch(action, state, req=None):
                           "dimensions": list(dimensions(state)), "stage": action["stage"]}
     if _path_checks(state):
         action["fidelity"]["path_checks_version"] = state["path_checks_version"]
+        if state.get("visual_checks_version") == 1:
+            action["fidelity"]["visual_checks_version"] = 1
     if action["stage"] in OBSERVE + TRACE:
         action["fidelity"]["receipt_field"] = "page_checks"
         if change_scope.enabled(state):
@@ -239,15 +254,23 @@ def dimensions(state):
     return DIMENSIONS[:2] if state["flags"]["visual_source"] == "skip" else DIMENSIONS
 
 
-def _screenshot(req, name, folder, state):
+def _screenshot(req, name, folder, state, *, pixels=False):
     if not name.startswith(folder + "/"):
         raise ValueError(f"截图须在 {folder}/ 下")
     path = _local(req, name)
+    if pixels:
+        return visual_checks.picture(path)
     if _path_checks(state):
         evidence_media.check_media(path, min_image_side=MIN_SCREEN_SIDE)
     else:
         qa_evidence.check_file(path, "screenshot")
     return qa_evidence.digest(path)
+
+
+def _reference(req, key, spec, state, folder, name):
+    image = _screenshot(req, name, folder, state, pixels=_visual(state))
+    if _visual(state):
+        visual_checks.design(key, spec, image[:2])
 
 
 def _contracts(req, state):
@@ -280,12 +303,17 @@ def reuse(req, state, files):
         if source not in sources:
             raise ValueError(f"{key} 须引用已归档的旧界面或分流时核实的存量规格")
         if source.startswith("sources/") and source.lower().endswith((".png", ".jpg", ".jpeg")):
-            _screenshot(req, source, "sources", state)
+            if "reference" not in row:
+                _reference(req, key, row, state, "sources", source)
+            else:
+                _screenshot(req, source, "sources", state)
             refs.add(source)
         if "reference" in row:
             ref = _text(row, "reference", key)
-            _screenshot(req, ref, "experience/references", state)
+            _reference(req, key, row, state, "experience/references", ref)
             refs.add(ref)
+        elif _visual(state) and source not in refs:
+            raise ValueError(f"{key} 请附旧版实际窗口对照图 reference")
         if "motion_ids" in row:
             _ordered(row, "motion_ids", key, empty=True)
             if len(set(row["motion_ids"])) != len(row["motion_ids"]):
@@ -309,7 +337,7 @@ def _design(req, state, receipt):
             _text(row, "layout", key)
             _text(row, "visual", key)
             ref = _text(row, "reference", key)
-            _screenshot(req, ref, "experience/references", state)
+            _reference(req, key, row, state, "experience/references", ref)
             if ref not in receipt["artifacts"]:
                 raise ValueError(f"{key} 须在 artifacts 中列出渲染后的对照图 {ref}")
             refs.append(ref)
@@ -329,7 +357,7 @@ def _trace(key, row, page, spec, stage):
         raise ValueError(f"{key} 核心路径与原始需求不符")
 
 
-def _screens(req, state, stage, key, row, page, build, run):
+def _screens(req, state, stage, key, row, page, build, run, *, spec=None, metrics=None, prior=None):
     screen = _text(row, "screen", key)
     images = [screen]
     if _path_checks(state):
@@ -348,17 +376,39 @@ def _screens(req, state, stage, key, row, page, build, run):
         allowed = {f"{folder}/{f['path']}" for f in run["files"] if f["kind"] == "screenshot"}
         if not set(images) <= allowed:
             raise ValueError(f"{key} 截图未绑定本次用例的最新执行记录")
-    hashes = {path: _screenshot(req, path, folder, state) for path in images}
+    if not _visual(state):
+        hashes = {path: _screenshot(req, path, folder, state) for path in images}
+    else:
+        if any(not path.startswith(folder + "/") for path in images):
+            raise ValueError(f"{key} 截图须在 {folder}/ 下")
+        hashes = {path: qa_evidence.digest(_local(req, path)) for path in images}
     kind = "requirements" if state.get("routing", {}).get("ui_scope") == "reuse" else "ux"
     refs = {state["baselines"][kind]["hashes"][ref] for ref in state["flags"]["page_refs"]}
     if refs.intersection(hashes.values()):
         raise ValueError(f"{key} 不能用设计对照图冒充运行截图")
     if len(images) > 1 and page["steps"][-1]["after"] != page["initial"] and len(set(hashes.values())) == 1:
         raise ValueError(f"{key} 初始状态与操作结果不同，不能用同一张截图证明两种状态")
+    if _visual(state):
+        if prior and "visual_metrics" in prior:
+            # 继承记录的摘要在 validate 中逐张复核；同一页约定内无需反复解码。
+            metrics.update(prior["visual_metrics"])
+            return hashes
+        reference = None
+        actual = _screenshot(req, screen, folder, state, pixels=True)
+        after = _screenshot(req, images[1], folder, state, pixels=True) if len(images) > 1 else None
+        if "visual" in dimensions(state):
+            spec = spec or _read(req, CONTRACT)[key]
+            ref = spec.get("reference", spec.get("source"))
+            if ref not in state["flags"]["page_refs"]:
+                raise ValueError(f"{key} 缺少已封存的设计对照图")
+            reference = visual_checks.picture(_local(req, ref))
+        measured = visual_checks.measure(key, row, spec, actual, reference, after)
+        if metrics is not None:
+            metrics.update(measured)
     return hashes
 
 
-def _observed(req, state, stage, key, row, page, spec, evidence, build):
+def _observed(req, state, stage, key, row, page, spec, evidence, build, *, metrics=None, prior=None):
     expected_build = build
     if stage == "verification" and change_scope.enabled(state):
         source = next((c.get("inherited_from") for c in evidence["cases"]
@@ -394,7 +444,7 @@ def _observed(req, state, stage, key, row, page, spec, evidence, build):
         run = next(r for r in evidence["runs"] if r["files"][-1]["path"] == result["latest"])
         if run.get("device_kind") and run["device_kind"] != row["environment"]:
             raise ValueError(f"{key} 页面环境与取证设备不符")
-    return _screens(req, state, stage, key, row, page, build, run)
+    return _screens(req, state, stage, key, row, page, build, run, spec=spec, metrics=metrics, prior=prior)
 
 
 def check_page(req, state, key, row, build):
@@ -405,8 +455,11 @@ def check_page(req, state, key, row, build):
         raise ValueError(f"未派发页面 {key}")
     page = _read(req, INTENT)["pages"][key]
     spec = _read(req, CONTRACT)[key]
-    images = _observed(req, state, stage, key, _object(row, key), page, spec, None, build)
+    metrics = {}
+    images = _observed(req, state, stage, key, _object(row, key), page, spec, None, build, metrics=metrics)
     result = {"ok": True, "page": key, "build": build, "screenshot_sha256": images[row["screen"]]}
+    if metrics:
+        result["visual_metrics"] = metrics
     if len(images) > 1:
         result["after_screen_sha256"] = images[row["after_screen"]]
     return result
@@ -447,8 +500,80 @@ def _recheck(req, state, stage, rows, build):
             item.update(verified_build=build, case=rows[matched[0]]["case"])
 
 
+def _review_conditions(req, state, receipt):
+    build = state["build_commit"]
+    prior = state.get("ux_conditions", {}).get("items", {})
+    items, reports = {}, {}
+    for path, key in UX_REPORTS.items():
+        reports[path] = _local(req, path).read_text(encoding="utf-8-sig")
+        if receipt["conclusions"][path] == "conditional":
+            items[key] = {"source": path, "condition": "修复 P1 后建议发布"}
+    seen = set(UX_REPORTS.values())
+    for issue in receipt["blocking_issues"]:
+        if issue.get("severity") != "P1":
+            continue
+        key = _text(issue, "id", "体验 P1")
+        path = _text(issue, "source", key)
+        if (not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", key) or key in seen or path not in reports
+                or type(issue.get("open")) is not bool or type(issue.get("blocks_release")) is not bool):
+            raise ValueError(f"{key} 体验 P1 须有唯一编号、来源报告和明确的 open、blocks_release")
+        seen.add(key)
+        match = re.search(rf"^.*(?<![\w-]){re.escape(key)}(?![\w-]).*$", reports[path], re.M | re.ASCII)
+        if not match:
+            raise ValueError(f"体验报告 {path} 缺少 {key}")
+        if issue["open"]:
+            items[key] = {"source": path, "condition": match.group().strip(), "severity": "P1"}
+    for text in reports.values():
+        for line in text.splitlines():
+            if re.search(r"\bP1\b", line, re.ASCII):
+                missing = set(re.findall(r"(?<![\w-])(?!TC-)[A-Za-z][A-Za-z0-9_-]*-[0-9]+(?![\w-])",
+                                         line, re.ASCII)) - seen
+                if missing:
+                    raise ValueError(f"体验报告中的 P1 {sorted(missing)} 须列入 blocking_issues")
+    # 重新验证会替换 quality.delivery。保留上次尚未处置的条件，不能靠换构建或改结论消单。
+    for key, item in items.items():
+        item["first_build"] = prior.get(key, {}).get("first_build", build)
+    if receipt["verdict"] == "fail":
+        state["ux_conditions"] = {"build": build, "items": {**prior, **items}, "retests": {}}
+        return
+    retests = receipt.get("ux_retests", {})
+    _keys(retests, prior.keys() - items.keys(), "体验条件复验 ux_retests")
+    for key, row in retests.items():
+        evidence = _text(row, "evidence", key)
+        source = reports[prior[key]["source"]]
+        if (row.get("build") != build or not any(evidence in line and
+                re.search(rf"(?<![\w-]){re.escape(key)}(?![\w-])", line, re.ASCII) for line in source.splitlines())):
+            raise ValueError(f"{key} 须绑定本构建，原来源报告须在同一行写明编号与复验依据")
+    state["ux_conditions"] = {"build": build, "items": items, "retests": retests}
+
+
+def _release_conditions(req, state, receipt):
+    record = state.get("ux_conditions")
+    if not record or not record["items"]:
+        return
+    if record["build"] != state["build_commit"]:
+        raise ValueError("体验条件尚未在当前构建复核")
+    keys = record["items"].keys()
+    name = qa_evidence.RELEASE
+    if receipt["conclusions"][name] == "pass":
+        raise ValueError(f"仍有体验条件 {sorted(keys)}，不能建议无条件放行")
+    text = _local(req, name).read_text(encoding="utf-8-sig")
+    notes = re.findall(r"^-[ \t]*体验条件[：:][ \t]*(\S+)[ \t]+(.+)$", text, re.M)
+    if sorted(k for k, _ in notes) != sorted(keys):
+        raise ValueError(f"准出报告须逐项披露体验条件 {sorted(keys)}，每项单列编号和处置")
+    for key, note in notes:
+        _text({"处置": note}, "处置", key)
+
+
 def validate(req, state, receipt, evidence=None):
     flags, stage = state["flags"], state["stage"]
+    # 复验范围按派发时的旧条件确定，本轮新增或解除条件只能影响下次派发。
+    prior = _prior(state, stage, req) if stage == "ux-review" else None
+    if state.get("visual_checks_version") == 1 and receipt["verdict"] != "needs-human":
+        if stage == "release-gate":
+            _release_conditions(req, state, receipt)
+        elif stage == "ux-review" and "conclusions" in receipt:
+            _review_conditions(req, state, receipt)
     if receipt["verdict"] != "pass":
         return
     if not flags.get("page_ids"):
@@ -465,7 +590,8 @@ def validate(req, state, receipt, evidence=None):
         return
     pages, specs = _read(req, INTENT)["pages"], _read(req, CONTRACT)
     rows = receipt.get("page_checks")
-    prior = _prior(state, stage, req)
+    if prior is None:
+        prior = _prior(state, stage, req)
     supplied = _object(rows, f"{stage} page_checks")
     inherited = {key: item for key, item in prior.items() if key not in supplied}
     rows = {**{key: item["row"] for key, item in inherited.items()}, **supplied}
@@ -479,8 +605,12 @@ def validate(req, state, receipt, evidence=None):
         else:
             original = inherited[key]["build"] if key in inherited else build
             source_stage = inherited[key]["stage"] if key in inherited else stage
-            images = _observed(req, state, source_stage, key, row, pages[key], specs[key], evidence, original)
+            metrics = {}
+            images = _observed(req, state, source_stage, key, row, pages[key], specs[key], evidence, original,
+                               metrics=metrics, prior=inherited.get(key))
             proof = {"sha256": images[row["screen"]]}
+            if metrics:
+                proof["visual_metrics"] = metrics
             if len(images) > 1:
                 proof["after_sha256"] = images[row["after_screen"]]
             if key in inherited and not proof.items() <= inherited[key].items():
@@ -498,6 +628,8 @@ def validate(req, state, receipt, evidence=None):
         records.pop("ux-review", None)
         records.pop("product-acceptance", None)
     records[stage] = {"build": build, "screens": hashes, "rows": rows}
+    if _visual(state) and proofs:
+        records[stage]["visual_metrics"] = {k: p["visual_metrics"] for k, p in proofs.items()}
     if change_scope.enabled(state) and stage in ("implementation", "fix", "engineering-review",
                                                   "verification", "ux-review", "product-acceptance"):
         bank = {key: {"row": row, **proofs.get(key, {}), "stage": inherited.get(key, {}).get("stage", stage),

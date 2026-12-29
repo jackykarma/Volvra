@@ -6,7 +6,7 @@
 | --- | --- |
 | `continue` | 继续准备、执行当前阶段或派发可独立完成的工作，不等用户再说“继续” |
 | `wait-for-results` | 接收已领取任务的结果，提交后重读 `next`，不重复派发 |
-| `resolve` | 处理失效任务、知识变动或基线差异。有旧账核对时先核对，再按原门禁处理修订 |
+| `resolve` | 核实超时或失效任务，处理知识变动或基线差异。有旧账核对时先核对，再按原门禁处理修订 |
 | `await-decision` | 只交人处理确实待答的事项或最终准出建议 |
 | `blocked` | 先核对解除条件和新依据。能恢复就按原规则恢复，否则列出缺口、责任方和解除条件 |
 | `done` | 停止调度，保留终止记录 |
@@ -65,3 +65,19 @@ python delivery-flow/scripts/flow.py support <需求标识> --file <专项回执
 2. 完成后把逐项依据写在任务指定的 `report`，原始材料保存在同一专项目录。沿用领取字段，再次用 `support` 提交。将 `verdict` 改为 `checked`、`findings` 或 `blocked`，写明 `summary`。按任务的 `scope` 分列已核对的 `checked` 和未覆盖的 `gaps`，不得遗漏或重复。没有任何可核对项时填 `blocked`。已核对 `physical_only` 项必须填 `device_kind=physical` 并在报告中留真机依据。
 3. 主流程仍暂停。每次收到结果先读返回的新队列。遇到会话中断或 `cancel_support`，确认执行已停止，用 `task_id`、`verdict=cancelled` 及 `reason` 撤销领取。出现新的可用证据或环境时，用 `blocked_tasks` 中的 `step`、`task_id`、`verdict=retry` 和 `reason` 重派。不能无依据重试。
 4. 恢复正式流程后，质量汇总者按 `quality.support` 的路径和摘要核对发现、版本和未覆盖项。新缺陷按正式回执登记，变更过的功能在正式构建上重测。不得用专项报告代替验收回执、独立复验或准出评审。
+
+### 超时核对
+
+领取满 30 分钟没有交回，或领取时间无法核实时，`recovery.overdue` 列出待核实的专项。还有可派任务时先继续其他工作，否则 `continuation` 返回 `resolve`。超时不会自动撤销、重派或重放操作。原会话仍在执行时可以继续交回结果。
+
+总控核对进程、设备和最新原件。确认执行已停止后，按原 `task_id` 和 `executor` 提交撤销，注明核实依据。撤销保留领取历史和原始材料。
+
+```json
+{"task_id":"<原任务编号>","verdict":"cancelled","executor":"qa-01","stopped":true,"reason":"已核实原进程退出，设备已交还，原始回读已归档"}
+```
+
+只有取得新依据后才用 `blocked_tasks` 中的原编号重派。重读 `next`，另派独立会话领取新编号，报告写入新路径。旧编号的迟到结果不再受理。
+
+```json
+{"step":"qa-regression","task_id":"<原任务编号>","verdict":"retry","reason":"已核对原始回读，未执行的步骤可在恢复后的隔离设备继续"}
+```

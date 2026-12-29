@@ -36,6 +36,190 @@ class FidelityTest(FlowCase):
         self.accept("test-planning")
         self.accept("test-case-review")
 
+    def test_unresolved_ux_conditions_survive_builds_and_require_release_notes(self):
+        design = "experience/volvra-design-fidelity-review.md"
+        usability = "experience/usability-walkthrough-report.md"
+        release = "quality/volvra-release-gate.md"
+        state = dict(stage="ux-review", flags={}, build_commit=C1, visual_checks_version=1)
+        self.write(design, "修复 P1 后建议发布")
+        self.write(usability, "UX-32 横屏时导航费时")
+        issue = dict(id="UX-32", severity="P1", open=True, blocks_release=False, source=usability)
+        review = dict(verdict="pass", conclusions={design: "conditional", usability: "conditional"},
+                      blocking_issues=[issue])
+        fidelity.validate(self.req, state, review)
+        action = dict(stage="product-acceptance", inputs=[])
+        fidelity.dispatch(action, state)
+        self.assertEqual(set(action["ux_conditions"]["items"]), {"UX-32", "UX-DESIGN", "UX-USABILITY"})
+        state["stage"] = "release-gate"
+        receipt = dict(verdict="pass", conclusions={release: "conditional"})
+        self.write(release, "UX-32\n- 体验条件：UX-320 修复")
+        with self.assertRaisesRegex(ValueError, "UX-32"):
+            fidelity.validate(self.req, state, receipt)
+        self.write(release, "\n".join(f"- 体验条件：{key} 发布前复测横屏入口" for key in action["ux_conditions"]["items"]))
+        with self.assertRaisesRegex(ValueError, "无条件"):
+            fidelity.validate(self.req, state, dict(receipt, conclusions={release: "pass"}))
+        fidelity.validate(self.req, state, receipt)
+        state.update(build_commit=C2)
+        with self.assertRaisesRegex(ValueError, "构建"):
+            fidelity.validate(self.req, state, receipt)
+        state["stage"] = "ux-review"
+        clean = dict(verdict="pass", conclusions={design: "pass", usability: "pass"}, blocking_issues=[])
+        with self.assertRaisesRegex(ValueError, "复验"):
+            fidelity.validate(self.req, state, clean)
+        evidence = "横屏能直接返回，录屏 00:12"
+        self.write(design, "UX-DESIGN " + evidence)
+        self.write(usability, "UX-USABILITY UX-32 " + evidence)
+        clean["ux_retests"] = {key: dict(build=C2, evidence=evidence) for key in action["ux_conditions"]["items"]}
+        clean["ux_retests"]["UX-32"]["build"] = C1
+        with self.assertRaisesRegex(ValueError, "UX-32"):
+            fidelity.validate(self.req, state, clean)
+        clean["ux_retests"]["UX-32"]["build"] = C2
+        fidelity.validate(self.req, state, clean)
+        self.assertFalse(state["ux_conditions"]["items"])
+
+    def test_visual_baseline_geometry_and_real_window(self):
+        self.plan()
+        state = self.state()
+        state["visual_checks_version"] = 1
+        row = samples.checks(self.req, "implementation", C1, self.action())["P01"]
+        def check():
+            return fidelity.check_page(self.req, state, "P01", row, C1)
+        result = check()
+        self.assertGreater(result["visual_metrics"]["changed_pixels"], 0)
+        for field, wrong in (("bounds", {"恢复": [40, 10, 10, 10]}), ("capture", {}),
+                             ("profile", {"theme": "深色"})):
+            saved = row.get(field)
+            row[field] = wrong
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, field):
+                check()
+            row[field] = saved
+        row["bounds"] = dict(row["bounds"], 恢复=[10, 10, 60, 18])
+        with self.assertRaisesRegex(ValueError, "恢复"):
+            check()
+
+    def test_flat_or_invisible_change_and_shifted_design_fail(self):
+        self.plan()
+        state = self.state()
+        state["visual_checks_version"] = 1
+        row = samples.checks(self.req, "implementation", C1, self.action())["P01"]
+        def check():
+            return fidelity.check_page(self.req, state, "P01", row, C1)
+        import zlib
+        # 复现审计中的纯色图，前后只改蓝色通道一个单位。
+        for index, field in enumerate(("screen", "after_screen")):
+            content = (b"\0" + bytes([11, 24, 82 + index]) * 160) * 96
+            (self.req / row[field]).write_bytes(samples.png(zlib.compress(content), 160, 96))
+        with self.assertRaisesRegex(ValueError, "纯色"):
+            check()
+        samples.screen(self.req, row["screen"], 82)
+        samples.screen(self.req, row["after_screen"], 84, selected=False)
+        with self.assertRaisesRegex(ValueError, "可见"):
+            check()
+        samples.screen(self.req, row["screen"], 82, selected=True)
+        with self.assertRaisesRegex(ValueError, "差异"):
+            check()
+
+    def test_two_bad_pixels_cannot_make_a_plain_window_valid(self):
+        import zlib
+        content = bytearray((b"\0" + bytes([160, 160, 160]) * 160) * 96)
+        content[1] = content[-3] = 0
+        image = self.req / "defective.png"
+        image.write_bytes(samples.png(zlib.compress(content), 160, 96))
+        with self.assertRaisesRegex(ValueError, "纯色"):
+            fidelity.visual_checks.picture(image)
+
+    def test_masked_clock_cannot_prove_action_or_hide_control(self):
+        visual = fidelity.visual_checks
+        row = samples.checks(self.req, "implementation", C1, {
+            "revision": 0, "fidelity": {"dimensions": fidelity.DIMENSIONS}})["P01"]
+        first = visual.picture(self.req / row["screen"])
+        clock = visual.picture(samples.screen(self.req, "clock.png", 195))
+        spec = dict(samples.SPEC, masks=[[130, 5, 20, 5]])
+        with self.assertRaisesRegex(ValueError, "可见"):
+            visual.measure("P01", row, spec, first, clock, clock)
+        valid = visual.measure("P01", row, spec, first, clock, visual.picture(self.req / row["after_screen"]))
+        self.assertEqual(valid["diff_ratio"], 0)
+        for mask in ([[0, 0, 160, 60]], [[9, 70, 5, 5]], [[0, 0, 0, 4]], [[160, 5, 20, 10]]):
+            with self.subTest(mask=mask), self.assertRaises(ValueError):
+                visual.design("P01", dict(spec, masks=mask), first[:2])
+        with self.assertRaisesRegex(ValueError, "尺寸"):
+            visual.measure("P01", row, spec, first, (161, 96, clock[2]), None)
+        with self.assertRaisesRegex(ValueError, "末图"):
+            visual.measure("P01", row, spec, first, clock, (161, 96, clock[2]))
+        same = dict(row, steps=[dict(after=row["initial"])])
+        with self.assertRaisesRegex(ValueError, "末图"):
+            visual.measure("P01", same, spec, first, clock, (32, 32, bytes(32 * 32 * 3)))
+        for size in (["invalid"], [True, 32], [31, 48], [10000, 10000]):
+            with self.assertRaisesRegex(ValueError, "after_size"):
+                visual.design("P01", dict(spec, after_size=size), first[:2])
+
+    def test_silent_p1_cannot_disappear_from_receipt_or_inherit_old_review(self):
+        design, usability = fidelity.UX_REPORTS
+        state = self.flow.initial_state(RID, True)
+        state.update(stage="ux-review", build_commit=C1, visual_checks_version=1)
+        self.write(design, "UX-32 | P1 | 控件挡住导航入口")
+        self.write(usability, "可发布")
+        review = dict(verdict="pass", conclusions={design: "pass", usability: "pass"}, blocking_issues=[])
+        with self.assertRaisesRegex(ValueError, "UX-32"):
+            fidelity.validate(self.req, state, review)
+        issue = dict(id="UX-32", severity="P1", open=True, blocks_release=False, source=design)
+        fidelity.validate(self.req, state, dict(review, blocking_issues=[issue]))
+        state["page_bank"] = {"ux-review": {"P01": {"build": C1}}}
+        state["build_commit"] = C2
+        self.assertFalse(fidelity._prior(state, "ux-review"))
+
+    def test_failed_review_preserves_open_items_including_non_ux_prefix(self):
+        design, usability = fidelity.UX_REPORTS
+        state = self.flow.initial_state(RID, True)
+        state.update(stage="ux-review", build_commit=C1)
+        self.write(design, "P1 | NAV-032 | 横屏无法返回")
+        self.write(usability, "可发布")
+        review = dict(verdict="fail", conclusions={design: "fail", usability: "pass"}, blocking_issues=[])
+        with self.assertRaisesRegex(ValueError, "NAV-032"):
+            fidelity.validate(self.req, state, review)
+        review["blocking_issues"] = [dict(id="NAV-032", severity="P1", open=True, blocks_release=True, source=design)]
+        fidelity.validate(self.req, state, review)
+        self.assertIn("NAV-032", state["ux_conditions"]["items"])
+        self.write(design, "仅描述本轮其他问题")
+        fidelity.validate(self.req, state, dict(review, blocking_issues=[]))
+        self.assertIn("NAV-032", state["ux_conditions"]["items"])
+
+    def test_ux_scope_is_frozen_before_new_conditions_or_closure(self):
+        self.plan()
+        state = self.state()
+        state.update(stage="ux-review", build_commit=C1)
+        design, usability = fidelity.UX_REPORTS
+        self.write(design, "符合设计")
+        self.write(usability, "可发布")
+        action = dict(stage="ux-review", revision=0, inputs=[])
+        fidelity.dispatch(action, state, self.req)
+        review = dict(verdict="pass", conclusions={design: "pass", usability: "pass"}, blocking_issues=[],
+                      page_checks=samples.checks(self.req, "ux-review", C1, action))
+        fidelity.validate(self.req, state, review)
+        state["build_commit"] = C2
+        fidelity.dispatch(action, state, self.req)
+        self.assertEqual(action["fidelity"]["required_pages"], [])
+        self.write(usability, "修复 P1 后建议发布")
+        fidelity.validate(self.req, state, dict(review, page_checks={}, conclusions={design: "pass", usability: "conditional"}))
+        fidelity.dispatch(action, state, self.req)
+        self.assertEqual(action["fidelity"]["required_pages"], ["P01"])
+        self.write(usability, "UX-USABILITY 横屏入口已复验")
+        with self.assertRaisesRegex(ValueError, "P01"):
+            fidelity.validate(self.req, deepcopy(state), dict(review, page_checks={},
+                ux_retests={"UX-USABILITY": dict(build=C2, evidence="横屏入口已复验")}))
+
+    def test_control_diff_rejects_local_change_despite_similar_page(self):
+        visual = fidelity.visual_checks
+        row = samples.checks(self.req, "implementation", C1, {
+            "revision": 0, "fidelity": {"dimensions": fidelity.DIMENSIONS}})["P01"]
+        first = visual.picture(self.req / row["screen"])
+        pixels = bytearray(first[2])
+        for y in range(70, 88):
+            start = 3 * (y * 160 + 10)
+            pixels[start:start+180] = bytes(180)
+        with self.assertRaisesRegex(ValueError, "恢复.*差异"):
+            visual.measure("P01", row, samples.SPEC, first, (160, 96, bytes(pixels)), None)
+
     def test_entry_sources_and_independent_review(self):
         self.flow.prepare(RID, auto=True)
         self.assertEqual(self.action()["ui_fidelity"]["intent"], fidelity.INTENT)
@@ -212,7 +396,7 @@ class FidelityTest(FlowCase):
         self.intent(data)
         self.start(ui=True)
         state = self.state()
-        spec = dict(samples.SPEC, source=fidelity.DESIGN, controls=[])
+        spec = dict(samples.SPEC, source=fidelity.DESIGN, controls=[], bounds={})
         self.write(fidelity.CONTRACT, json.dumps({"P01": spec}))
         samples.screen(self.req, spec["reference"], 8)
         fidelity.validate(self.req, state, {"verdict": "pass", "artifacts": [spec["reference"]]})
@@ -220,7 +404,7 @@ class FidelityTest(FlowCase):
         state["evidence"]["plan"] = {"cases": []}
         state["stage"] = "implementation"
         row = samples.checks(self.req, "implementation", C1, self.action())["P01"]
-        row.update(controls=[], steps=[])
+        row.update(controls=[], steps=[], bounds={})
         row.pop("after_screen")
         result = fidelity.check_page(self.req, state, "P01", row, C1)
         self.assertNotIn("after_screen_sha256", result)

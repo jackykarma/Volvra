@@ -23,7 +23,11 @@ def _unique(pairs):
 
 
 def read_receipt(path):
-    return json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=_unique)
+    return parse(path.read_bytes())
+
+
+def parse(raw):
+    return json.loads(raw.decode("utf-8-sig"), object_pairs_hook=_unique)
 
 
 def options(cfg):

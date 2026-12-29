@@ -252,6 +252,7 @@ class ReusedPageFlowTest(FlowCase):
                     controls=["使用帮助"], facts={"标题": "使用帮助"})
         spec = dict(source="settings.py", anchor="设置页帮助入口", interaction="点击进入帮助",
                     forbidden="改变点击去向", controls=page["controls"], facts=page["facts"],
+                    bounds={"使用帮助": [10, 70, 60, 18]}, profile=SPEC["profile"],
                     difference="只替换标题", reference="experience/references/help.png")
         self.write("change.md", CHANGE)
         self.write(SOURCE, page["quote"])

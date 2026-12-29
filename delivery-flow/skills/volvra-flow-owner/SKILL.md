@@ -39,6 +39,7 @@ description: 在主会话处理一句话、问题报告、需求材料或已有�
 - 先用 `qa_evidence.py --plan <用例文件> --resources <配置文件>` 预检，再按 `delivery.capture.ready` 和 `owners` 派发。清洁安装和升级前样本分别试跑，核实定位、读屏、回读、录屏及所需帧时钟。试跑后重读 `next`。受阻组保留原件，其余组继续。汇总前核对 `evidence.report_pending`，需要时运行 `flow.py evidence-report`。
 - 任务状态变化、发现、确认和领取修复时运行 `flow.py live-qa <需求标识> --file <JSON>`，格式见[质量交接](../../../docs/design/quality-delivery.md)。每次先调度 `quality.live.repairs`，工程以隔离工作树开始修复，QA 原分支继续不受影响的用例。暂停项只归档已有证据或登记未验证，禁止在旧构建继续触发。不得自动合并或发布。
 - `quality.recovery_queue` 和 `recovery_steps` 给出异常类别和建议操作。自动核对脚本、素材、环境和原件，能安全恢复时补齐并只重排受影响的操作。重复失败须换修法或补新证据，已写入的操作先回读，不能盲目重放。仅在缺少授权、实际资源或必须由人决定时请求介入。
+- 实时专项失联时先核实原进程已停，再按 `quality.live.handoff_ready` 交给新隔离会话。暂停期的 `recovery.overdue` 只提示超时，撤销须核对原执行者和停止依据。TDD 有未登记日志时核实命令及副作用，用 `engineering_tdd.py <需求标识> recover` 补登记。旧计划附件丢失按[测试取证](../../../docs/design/test-evidence.md)重测和独立登记，准出时保留缺失说明。
 
 ## 定位与边界
 
@@ -112,7 +113,7 @@ python delivery-flow/scripts/flow.py start <需求标识> [--routing <单项事�
 
 1. 运行 `python delivery-flow/scripts/flow.py next <需求标识>`。只有 `run-stage` 才执行阶段。有 `target_branch` 时一并交给执行者。收到 `branch-required` 时先按 `reason` 核对并恢复分支，重跑 `next`，核对提交后再沿用原轮次。
 2. 若有 `knowledge`，原样执行 `knowledge.command` 生成上下文包。命令失败时按下文暂停。不要改版本、领域或自行挑选知识。仅质量任务可读受限内容，调度时只传文件路径。发现新模块后在 `knowledge.scope` 指定的文件里补充模块、符号或路径，重跑原命令。`missing_required` 非空时停止派发，先补齐必需依据。
-3. 按下文的执行方式完成阶段。无论由谁执行，收到回执后都要运行 `python delivery-flow/scripts/flow.py complete <需求标识> <阶段名>`。请求人工决定的回执也要提交。
+3. 收到阶段回执后运行 `python delivery-flow/scripts/flow.py complete <需求标识> <阶段名> --revision <revision> --attempt <attempt>`，两项取自本次派发。请求人工决定的回执也要提交。响应中断先查 `next`。只重试相同轮次和原文件，不重复执行产品操作。
 4. 每交回一项结果都检查 `next.progress`、`continuation` 和可执行工作。门禁报错且仍为 `run-stage` 时，原样传递 `errors`，按新的 `attempt`、`receipt` 和 `execution` 补齐。命令本身失败且没有 `next` 时，先排除原因再查状态。
 5. 全自动模式按[暂停与独立工作](../../../docs/design/paused-work.md)持续调度。`continue` 直接执行已授权的工作，`wait-for-results` 收齐在办结果，`resolve` 先处理失效任务和基线差异。单项完成时不要以建议下一步结束。只有需求交付结束、用户要求停止、确需人决定或没有可继续的工作时才停。每个阶段结束或暂停时简报当前提交、正式验收范围、缺口、受阻原因及接下来正在执行的工作，附 `flow/progress.md`。
 
@@ -128,7 +129,7 @@ python delivery-flow/scripts/flow.py start <需求标识> [--routing <单项事�
 
 按[原版复现与复验](../../../docs/design/bug-reproduction.md)交接。Bug 不打需求等级，QA 判严重度，工程按 `routing.minimum_tech_grade` 及实际风险定方案。P0 至少标准，红线须完整方案。
 
-1. `bug-reproduce` 由隔离 QA 在原版提交核实原始反例，保存报告和独立原件。`inconclusive` 补条件再复现，不能派修。`expected-behavior` 进入 `bug-assessment`，由产品复核承诺。要改变行为时按 `revision-required` 重判为需求，否则交 QA 核验。`no-change` 只报告核验版本、依据及调查结论，不生成修复提交或准出建议。
+1. `bug-reproduce` 由隔离 QA 在原版提交核实原始反例，保存报告和独立原件。`inconclusive` 补条件再复现，不能派修。`expected-behavior` 进入 `bug-assessment`，由产品复核承诺。要改变行为时按 `revision-required` 重判为需求。产品判断无需改变行为时，QA 复核偏差或给出终局结论，仍有分歧用 `needs-human`，不得再退回同一调查。以 `no-change` 结束的调查只报告版本、依据及结论。
 2. 只有 `confirmed` 才进入技术设计。工程查根因和同源位置。QA 规划原始反例、同源变体和相邻行为，交 `quality/defects.md`。独立用例评审通过后核对 `quality.fix_ids`，第一轮编码执行 `fix`。关单后因体验或技术问题返工，仅在派发 `reproduction.followup_base` 时交 `fixes=[]`，提交相对该基线的实际改动并重新验证。
 3. 工程按 `volvra-bug-fixing` 留存失败和修复证据。独立工程评审、提测检查和 QA 复验均须通过。复验失败重开原单，用最近真实失败构建作对照。原版失败、工程自测和当版独立验收分别留档，按 `bug.md` 验收恢复目标。
 

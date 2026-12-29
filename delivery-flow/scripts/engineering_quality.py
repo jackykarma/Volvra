@@ -1,6 +1,8 @@
 """工程阶段的派发、评审、返工与提测准入。只更新通过所有门禁后才保存的候选状态。"""
 import re
+from contextlib import contextmanager
 
+import capture_pool
 import engineering_evidence as evidence
 import engineering_metrics as metrics
 import engineering_tdd as tdd
@@ -228,6 +230,35 @@ def checked_head(state, git):
 def check_current(state, git):
     if state["build_commit"] != checked_head(state, git):
         raise ValueError("HEAD 已变化，请恢复提测提交或修订后重新实现、评审和提测")
+
+
+@contextmanager
+def execution(workflow, rid, task):
+    """同一工作区的 TDD 串行。独立副本按检查项互斥，写锁仅用于预留和合并。"""
+    workflow.check_id(rid)
+    req = workflow.req_dir(rid)
+    lease = local(req, f"flow/leases/engineering-{task}.lock")
+    writer = local(req, "flow/.writer.lock")
+    try:
+        with capture_pool.lock(lease):
+            yield writer
+    except capture_pool.Busy as exc:
+        raise ValueError(f"工程任务 {task} 执行中或状态正在更新，请先核对本轮记录") from exc
+
+
+def current_execution(workflow, rid, state):
+    """重新读取并保留并行任务的写入。暂停后立即恢复也要拒绝原任务的结果。"""
+    latest = workflow.load_state(rid)
+    eng = latest.get("engineering", {})
+    changes = latest.get("history", [])[len(state.get("history", [])):]
+    if (any(latest.get(k) != state.get(k) for k in ("revision", "stage", "status", "build_commit"))
+            or any(eng.get(k) != state["engineering"].get(k)
+                   for k in ("round", "tdd_version", "tdd_runs", "commands", "checks"))
+            or any(event.get("result") in ("paused", "resumed", "aborted") for event in changes)):
+        raise ValueError("工程任务执行期间流程状态、提交或计划已变更，请核对原件")
+    workflow.check_baselines(latest)
+    workflow.check_handoff(latest)
+    return latest
 
 
 def validate(req, state, receipt, git):

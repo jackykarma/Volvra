@@ -11,6 +11,8 @@ description: 设计还原走查。对照设计稿、交互稿与 Design Token �
 
 收到 `fidelity.path_checks_version=1` 时，在同一次走查中记录 `initial` 和 `steps`。首次操作前留 `screen`，末步后留 `after_screen`。无操作步骤时只留首图。
 
+收到 `fidelity.visual_checks_version=1` 时，独立测量主控件 `bounds`，记录 `capture` 的窗口标识、定位方法和每步入口依据。有对照图时核对 `profile` 和动态遮罩，逐项确认像素差异是否影响设计。收到 `motion.receipt_field` 时按 `docs/design/motion.md` 对每项通过的动效提交 `motion_checks` 和走查录屏，复看触发、首尾状态、打断与减弱效果。
+
 设计还原走查要解决的核心问题是：防止只比对“默认数据的静态截图”而陷入 1px 扯皮，却漏掉状态缺失、反馈延迟、Token 硬编码、动效生硬和极端内容崩坏等真正伤体验的动态偏差。
 
 合格标准见 `teams/experience-polish/standards/visual-fidelity-standard.md`、`interaction-state-standard.md` 和 `motion-and-feedback-standard.md`；判定依据见 `teams/experience-polish/deepthinking/05-design-fidelity.md`。

@@ -101,6 +101,42 @@ class SupportTest(FlowCase):
         self.git.head = C1
         self.assertEqual(len(self.tasks()), 3)
 
+    def test_overdue_claims_require_audited_cancellation_and_explicit_retry(self):
+        tasks = self.tasks()
+        with patch("flow.now_text", return_value="2001-01-01T00:00:00+08:00"):
+            claims = [self.claim(t) for t in tasks.values()]
+        before = self.state()["support"]
+        for _ in range(2):
+            action = self.action()
+            self.assertEqual(action["continuation"], "resolve")
+            self.assertEqual(len(action["recovery"]["overdue"]), len(claims))
+            self.assertEqual(len(action["recovery"]["running"]), len(claims))
+            self.assertFalse(action["recovery"]["runnable"])
+            self.assertNotIn("session-", str(action["progress"]))
+        self.assertEqual(before, self.state()["support"])
+        claim = claims[0]
+        cancel = dict(claim, verdict="cancelled", reason="已核对原进程退出及原始材料")
+        for invalid in (cancel, dict(cancel, stopped=True, executor="different"),
+                        dict(cancel, stopped=True, commit=C1), dict(cancel, stopped=True, reason="")):
+            with self.assertRaises(flow.FlowError):
+                self.flow.support(RID, invalid)
+        retry = dict(step=claim["step"], task_id=claim["task_id"], verdict="retry", reason="现场已核实，设备可用")
+        with self.assertRaises(flow.FlowError):
+            self.flow.support(RID, retry)
+        self.flow.support(RID, dict(cancel, stopped=True))
+        self.assertTrue(self.state()["support"][-1]["stopped"])
+        self.assertNotIn(claim["step"], self.tasks())
+        self.flow.support(RID, retry)
+        replacement = self.tasks()[claim["step"]]
+        self.assertNotEqual(replacement["task_id"], claim["task_id"])
+        self.assertNotEqual(replacement["report"], tasks[claim["step"]]["report"])
+        with self.assertRaises(flow.FlowError):
+            self.claim(replacement, claim["executor"])
+        self.claim(replacement, "new-session")
+        with self.assertRaises(flow.FlowError):
+            self.flow.support(RID, dict(claim, verdict="checked"))
+        self.assertEqual(len(self.action()["recovery"]["overdue"]), len(claims) - 1)
+
     def test_knowledge_manual_decision_semi_drift_and_branch_do_not_dispatch(self):
         state = self.state()
         for change in ({"manual": True}, {"needs_answer": True}, {"source": "knowledge"}, {"source": "gate"}):

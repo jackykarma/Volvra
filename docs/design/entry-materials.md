@@ -129,6 +129,8 @@ QA 在 `bug.md` 保存脱敏报告。把报告中的现象和已证实的结果�
     "source": "sources/design/settings.png",
     "anchor": "设置页底部帮助入口",
     "difference": "帮助改为使用帮助，入口位置不变",
+    "profile": {"theme": "浅色", "font": "系统默认 100%", "sample": "本机设置"},
+    "bounds": {"使用帮助": [40, 720, 320, 96]},
     "controls": ["使用帮助"],
     "facts": {"标题": "使用帮助"},
     "interaction": "点击后进入原帮助页",
@@ -137,6 +139,6 @@ QA 在 `bug.md` 保存脱敏报告。把报告中的现象和已证实的结果�
 }
 ```
 
-页面契约的 `source` 也可引用已归档的旧稿、已确认条款或分流时核实的项目文件。另附对照图时，用 `reference` 指向 `experience/references/` 下的图片。涉及既有动效时，在相应页面加 `"motion_ids": ["M01"]`，并按[动效清单](motion.md)填写 `experience/motion-spec.md`，确保编号一致。
+页面契约的 `source` 也可引用已归档的旧稿、已确认条款或分流时核实的项目文件。另附对照图时，用 `reference` 指向 `experience/references/` 下的图片。收到 `ui_fidelity.visual_checks_version=1` 后，若 `source` 不是已归档的窗口截图，必须另附对照图。按[页面验收](page-fidelity.md)记录实测条件和控件位置。涉及既有动效时，在相应页面加 `"motion_ids": ["M01"]`，并按[动效清单](motion.md)填写 `experience/motion-spec.md`，确保编号一致。
 
 启动后，复用界面的原件、原意清单、页面契约和适用的动效清单随需求一起保存。原件或契约变化须修订需求。工程、QA 和体验团队按[页面验收](page-fidelity.md)在本轮构建取证，逐项核对功能、交互、布局和视觉。旧图仅供对照。产品按本次入口材料和原始路径验收。

@@ -33,6 +33,11 @@
 
 每次读 `next`，`quality.round` 标识修订、构建和验证轮次。`quality.tasks` 按编号列出技能、触发条件、范围、输入、依赖、接收方、产物、隔离要求和验收标准。`quality.ready` 列出可执行和需纠正的编号。`waiting` 等上游，`skipped` 附跳过依据，`invalid` 看 `error`，`done` 仅表示已交付。`result` 才说明验证结果。
 
+代码审查者先从规格独立列出风险，再核对 `quality.tasks.review.review_scope`。报告注明 `base`、`build` 和实际检查过的路径。
+
+- `full` 覆盖本需求相对基线的全部实现改动及其影响。同一修订首轮集中列齐阻塞问题。没有可靠基线、差异不明、涉及全局改动或高风险时也按此范围审查。若 `changed` 为 `null`，先查清提交关系，不能据此认定没有变化。
+- `fix` 从上次独立审查的构建算起，核对原反例、累计修复差异和受影响路径。沿 `direct`、`indirect` 和 `affected_paths` 检查调用方及共享数据读写方。发现漏项就扩大检查范围，不能只看工程最后一次提交。代码审查范围不减免用例、红线专项或缺陷复验。
+
 1. 总控将每个可执行任务分别交给新会话。只发本任务的输入，独立审查与探索不得提前接触汇总结论。缺陷由执行者提供原始材料，质量 Owner 按 `volvra-defect-reporting` 统一分配编号、去重并登记，避免并发改写同一份缺陷单。
 2. 执行者写 `artifact`。形式化验证、回归和探索报告须注明当前构建。总控再读 `next`，把这个任务的 `binding` 原样交还执行者。它包含 `task`、`round`、`build`、`sha256` 及 `upstream`，无需手算摘要。
 3. 把 `binding` 的所有字段放在回执顶层，再加下列字段，将 JSON 写入任务指定的 `receipt`。`executor` 用本次实际派发的会话标识，避免记录个人姓名。`summary` 写事实或无法核实的原因。`result` 取 `passed`、`failed`、`unverified`。实现问题须列出阻塞单。独立测试确认的用例歧义等问题按[缺陷追踪规则](quality-gates.md)在专项回执的 `exception_cases` 列出本任务范围内的用例编号，并由汇总者逐项提交 `case_exceptions`。未修的原单沿用已有编号。
@@ -61,6 +66,34 @@
 ```
 
 `status` 取 `running`、`waiting`、`stopped` 或 `done`。等待或停止时写 `reason`，`resource` 按情况填 `device`、`fixture`、`upstream` 或 `other`。同一会话再次提交当前状态会更新最近活动时间。`done` 不代替专项回执。主会话在 `progress.runtime` 查看各任务的执行和等待用时、返工次数以及按本轮速度估算的剩余首次取证时间。并行用时有重叠，不能相加。30 分钟未更新状态时，按 `recovery` 核对进程和最近原件。先确认原任务已经停下，再重新分配。
+
+### 会话中断后的交接
+
+原执行者能恢复时，由原会话核对断点并补交。原会话失联且已有在办发现时，总控先确认进程停止、设备和样本状态可控，再用原执行者标识登记 `activity` 的 `stopped`，在 `reason` 中说明核实依据。超时本身不能证明任务已停。
+
+新隔离会话先独立核查本专项的原始材料和当前构建，再逐项核对 `quality.live.handoff_ready.<任务编号>` 列出的全部快照。不能确认时保留现场并说明缺口。核实后通过 `live-qa` 一次交接整个专项。
+
+```json
+{
+  "action": "handoff",
+  "round": "<本轮标识>",
+  "task": "review",
+  "previous_executor": "qa-review",
+  "executor": "qa-review-2",
+  "isolation": "isolated",
+  "reason": "已核实原会话退出，原始回读和设备日志均已封存",
+  "snapshots": {"BUG-01": "<原快照的 SHA-256>"},
+  "review": "已核对当前构建的过期条件和回读记录，确认 BUG-01 中未到期的原件被删除"
+}
+```
+
+脚本核对轮次、执行者和快照摘要，保留原发现人、编号、停测范围及工程候选，在 `state.json` 的 `quality.live.handoffs` 中记录交接。接管后任务进入 `running`。重读 `next`，按新 `receipt` 和 `binding` 交回结果。原回执路径不再参与验收。已确认缺陷仍须按原编号交失败回执，未核实的发现继续逐项核实。
+
+有发现只登记了 `report` 时，提前提交的回执不能结束专项。原执行者或接管人先确认或排除，再按当前派发核对回执。若接管人排除了所有发现后也已停止，专项仍未完成，按相同步骤再次交接。此时 `snapshots` 为空对象，上一任的回执仍不能替代本轮结果。
+
+### 试跑受阻
+
+已确认停测的用例，或按 `evidence-report --recover` 封存为未验证的中断用例，均不自动重跑。总控按 `delivery.capture.pilots` 改派同组另一条待测用例，执行前确认它不经过停测路径，也不会重复写入。其他同组用例等试跑通过。设备、脚本、样本有共同问题或无法核实原件时，查 `delivery.capture.blocked` 中的受阻编号、原因和解除条件，先执行其他组。恢复环境后只补安全可执行的步骤，保留原始失败和未验证记录。
 
 ### 登记与核实
 

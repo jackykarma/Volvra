@@ -1,8 +1,10 @@
-"""检查截图和录屏容器的结构及样本，不解码 JPEG 或视频帧。"""
+"""检查截图和录屏容器。页面验收另读实际像素，视频只核对样本。"""
 import mmap
 import struct
 import zlib
 from pathlib import Path
+
+PIXEL_LIMIT = 16_777_216
 
 
 def _uint(data):
@@ -11,7 +13,7 @@ def _uint(data):
     return int.from_bytes(data, "big")
 
 
-def _png(data):
+def _png(data, pixel_limit=None):
     if data[:8] != b"\x89PNG\r\n\x1a\n":
         return False
     stream = zlib.decompressobj()
@@ -26,6 +28,8 @@ def _png(data):
             if key != b"IHDR" or size != 13:
                 return False
             w, h, depth, color, compression, filtering, interlace = struct.unpack(">IIBBBBB", chunk)
+            if pixel_limit and w * h > pixel_limit:
+                return False
             channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[color]
             depths = {0: (1, 2, 4, 8, 16), 3: (1, 2, 4, 8)}.get(color, (8, 16))
             if not w or not h or compression or filtering or interlace > 1 or depth not in depths:
@@ -55,6 +59,86 @@ def _png(data):
             return False
         pos = end + 4
     return False
+
+
+def _unfilter(row, prior, stride, method):
+    """按 PNG 行过滤器复原通道，兼容没有 Pillow 的宿主。"""
+    if not method:
+        return
+    for i, value in enumerate(row):
+        left = row[i-stride] if i >= stride else 0
+        up = prior[i]
+        if method == 1:
+            predict = left
+        elif method == 2:
+            predict = up
+        elif method == 3:
+            predict = (left + up) // 2
+        else:
+            corner = prior[i-stride] if i >= stride else 0
+            a, b, c = abs(up-corner), abs(left-corner), abs(left+up-2*corner)
+            predict = left if a <= b and a <= c else up if b <= c else corner
+        row[i] = (value + predict) & 255
+
+
+def _png_rgb(data, width, height):
+    depth, color, interlace = data[24], data[25], data[28]
+    if depth != 8 or interlace or color not in (2, 6):
+        raise ValueError("请导出非交错 8 位 RGB/RGBA PNG，或使用有 Pillow 的 Python 环境")
+    pos, stream = 8, bytearray()
+    while pos < len(data):
+        size, kind = struct.unpack_from(">I4s", data, pos)
+        if kind == b"IDAT":
+            stream.extend(data[pos+8:pos+8+size])
+        if kind == b"tRNS":
+            raise ValueError("带透明色表的截图请转为 RGBA PNG")
+        if kind == b"acTL":
+            raise ValueError("须提供单帧截图")
+        pos += 12 + size
+    channels = 3 if color == 2 else 4
+    stride = width * channels
+    raw = zlib.decompress(stream)
+    prior, pixels = bytearray(stride), bytearray()
+    for i in range(0, len(raw), stride + 1):
+        row = bytearray(raw[i+1:i+1+stride])
+        _unfilter(row, prior, channels, raw[i])
+        prior = row
+        if channels == 3:
+            pixels.extend(row)
+        else:
+            rgb = bytearray(width * 3)
+            for c in range(3):
+                rgb[c::3] = row[c::4]
+            for x, alpha in enumerate(row[3::4]):
+                if alpha < 255:
+                    for c in range(3*x, 3*x+3):
+                        rgb[c] = 255 - ((255 - rgb[c]) * alpha + 127) // 255
+            pixels.extend(rgb)
+    return bytes(pixels)
+
+
+def read_rgb(path, *, min_image_side=32):
+    """返回 (宽, 高, 可见 RGB 字节)。只接受已核对结构和解压尺寸的单帧画面。"""
+    width, height = check_media(path, min_image_side=min_image_side, pixel_limit=PIXEL_LIMIT)
+    try:
+        from PIL import Image
+    except ImportError:
+        if path.suffix.lower() != ".png":
+            raise ValueError(f"{path.name} 需要 Pillow 解码，请改用非交错 8 位 RGB/RGBA PNG")
+        return width, height, _png_rgb(path.read_bytes(), width, height)
+    try:
+        with Image.open(path) as image:
+            if image.size != (width, height) or getattr(image, "is_animated", False):
+                raise ValueError(f"{path.name} 须为尺寸确定的单帧画面")
+            if "A" in image.getbands() or "transparency" in image.info:
+                rgba = image.convert("RGBA")
+                rgb = Image.new("RGB", image.size, "white")
+                rgb.paste(rgba, mask=rgba.getchannel("A"))
+            else:
+                rgb = image.convert("RGB")
+            return width, height, rgb.tobytes()
+    except (OSError, Image.DecompressionBombError) as exc:
+        raise ValueError(f"{path.name} 无法解码画面") from exc
 
 
 def _jpeg(data):
@@ -258,14 +342,15 @@ def _webm(data):
     return (len(times), (max(times) - min(times)) * scale // 1_000_000) if times else False
 
 
-def check_media(path: Path, *, min_frames=1, min_ms=0, min_image_side=0) -> None:
+def check_media(path: Path, *, min_frames=1, min_ms=0, min_image_side=0, pixel_limit=None):
     """按扩展名检查结构，大文件只映射只读视图。"""
     validators = {".png": _png, ".jpg": _jpeg, ".jpeg": _jpeg, ".mp4": _mp4, ".webm": _webm}
     suffix = path.suffix.lower()
     if suffix in validators and path.stat().st_size:
         with path.open("rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as data:
             try:
-                info = validators[suffix](memoryview(data))
+                info = (_png(memoryview(data), pixel_limit) if suffix == ".png"
+                        else validators[suffix](memoryview(data)))
             except (IndexError, KeyError, ValueError, struct.error, zlib.error):
                 info = False
             if info:
@@ -275,6 +360,10 @@ def check_media(path: Path, *, min_frames=1, min_ms=0, min_image_side=0) -> None
                     if min(info) < min_image_side:
                         raise ValueError(f"{path.name} 仅有 {info[0]}×{info[1]} 像素，"
                                          f"页面截图的宽和高均须至少 {min_image_side} 像素")
+                    if pixel_limit:
+                        if info[0] * info[1] > pixel_limit:
+                            raise ValueError(f"{path.name} 截图超过 {pixel_limit} 像素")
+                        return info
                 else:
                     if min_image_side:
                         raise ValueError(f"{path.name} 须为 PNG 或 JPEG 截图")

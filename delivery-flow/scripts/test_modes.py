@@ -168,7 +168,8 @@ class ModeTest(FlowCase):
         self.flow.start(RID, True, True)
         self.flow.resume(RID, "确认", confirm="requirements")
         for _ in range(3):
-            self.flow.complete(RID, "ux-design")
+            self.assertFalse(self.advance("ux-design", files=UX, owner="wrong")[0])
+        self.assertEqual(self.action()["pause"]["source"], "gate")
         self.assertIsNone(self.action()["pause"].get("kind"))
         self.flow.resume(RID, "已准备好稿件")
         self.assertTrue(self.advance("ux-design", files=UX)[0])
