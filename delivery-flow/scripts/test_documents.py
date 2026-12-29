@@ -1,4 +1,5 @@
 """文档修订、入口与历史恢复。每个用例都在独立临时工程里运行。"""
+import entry_spec
 from test_flow import C1, C2, DEFECT, FIX, HAPPY, ISSUE, PRD, RETEST, REVIEW_OK, RID, FlowCase, flow
 from test_modes import UX
 
@@ -7,6 +8,20 @@ class DocumentTest(FlowCase):
     def setUp(self):
         super().setUp()
         (self.req / "volvra-prd-review.md").rename(self.req / "prd-review.md")
+
+    def test_product_sources_keep_design_only_for_reused_ui(self):
+        original = "sources/original/request.md"
+        design = "sources/design/screen.png"
+        for path in (original, design, "sources/reference.jpg", "sources/reference/style.png",
+                     "sources/.draft/input.md", "sources/original/.notes"):
+            self.write(path, "材料")
+        self.write("sources/empty.txt", "")
+        self.assertEqual(flow.product_sources(self.req), [original])
+        for ui in ("none", "design", "reuse"):
+            state = {"routing": {"entry_profile": "change", "ui_scope": ui}}
+            paths = entry_spec.paths(self.req, state, {"ui_artifacts": []})
+            expected = [design, original] if ui == "reuse" else [original]
+            self.assertEqual([path for path in paths if path.startswith("sources/")], expected)
 
     def test_deleted_content_is_not_a_retired_clause(self):
         self.write("prd.md", PRD.replace("- 4.1.2 未超期的照片保留",

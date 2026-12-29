@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 import case_resources as resources
 import qa_evidence
-from test_flow import isolate_host
+from test_fixtures import isolate_host
 
 
 class ResourceTest(unittest.TestCase):

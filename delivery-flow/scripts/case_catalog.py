@@ -10,7 +10,7 @@ import case_resources
 import case_store as store
 import change_scope
 import document_history
-import entry_spec
+import product_records
 from flow_git import GitOps
 
 DESIGN = ("product-intent.json", "experience/page-contracts.json", "experience/interaction-spec.md",
@@ -20,7 +20,7 @@ DESIGN = ("product-intent.json", "experience/page-contracts.json", "experience/i
 def _materials(req, state):
     if "routing" not in state:
         return ["prd.md", *DESIGN]
-    files = [entry_spec.path(state)]
+    files = [product_records.primary_path(state)]
     ui = state["routing"]["ui_scope"]
     if ui == "design":
         files.extend(DESIGN)
@@ -177,9 +177,8 @@ def sync(root, directory, *, dry_run=False, exclude=None):
 
 
 def status(root, operation, dry_run):
-    import case_library
     root = root.resolve()
-    directory = case_library._directory(root)
+    directory = store.cache_directory(root)
     if directory is None:
         raise ValueError("请在项目 Git 仓库根目录管理测试资产")
     if operation == "sync":
@@ -203,8 +202,7 @@ def _validation(data, assets, changes):
 
 
 def plan(root, state, receipt):
-    import case_library
-    assets = case_library.metadata(receipt.get("case_assets", {}), state["evidence"]["plan"])
+    assets = case_resources.metadata(receipt.get("case_assets", {}), state["evidence"]["plan"])
     tests = {}
     for module in state.get("impact_map", {}).get("modules", {}).values():
         for path in module.get("test_paths", []):
@@ -215,7 +213,7 @@ def plan(root, state, receipt):
     changes = receipt.get("case_changes", [])
     state.pop("case_change_review", None)
     if changes != [] or any("asset_id" in v for v in assets.values()):
-        if not case_library._directory(root):
+        if not store.cache_directory(root):
             raise ValueError("项目用例变更需要 Git 仓库")
         if any(v.get("restricted") and "asset_id" in v for v in assets.values()):
             raise ValueError("受限用例不能覆盖共享资产")
@@ -248,7 +246,6 @@ def _events(data, doc, links, runs, *, update_baseline=True):
 
 
 def update(req, state, doc, directory):
-    import case_library
     root = req.parents[1].resolve()
     label = life.source(doc)
     warnings = []
@@ -262,12 +259,12 @@ def update(req, state, doc, directory):
             if entry:
                 doc["withdrawn_plan"] = entry["plan_sha256"]
             elif cache_path.is_file():
-                previous = case_library._read(cache_path)
-                if previous.pop("digest", None) == case_library._hash(previous) and life.source(previous) == label:
+                previous = store.read_json(cache_path)
+                if previous.pop("digest", None) == store.cache_digest(previous) and life.source(previous) == label:
                     doc["withdrawn_plan"] = previous["plan_sha256"]
         if not doc["cases"] and not entry and not state.get("case_change_review", {}).get("changes"):
             if cache_path.exists():
-                case_library._write(cache_path, {**doc, "impact_map": {}})
+                store.write_cache(cache_path, {**doc, "impact_map": {}})
                 warnings.append(f"{label} 已撤回本地缓存，请核对其他副本及已提交历史。")
             state.setdefault("warnings", []).extend(warnings)
             return
@@ -300,19 +297,18 @@ def update(req, state, doc, directory):
         cache = deepcopy(doc)
         if cache["impact_map"] and not cache["impact_map"].get("smoke"):
             cache["impact_map"] = {}
-        case_library._write(cache_path, cache)
+        store.write_cache(cache_path, cache)
     if warnings:
         state.setdefault("warnings", []).extend(warnings)
 
 
 def recommend(req, state, git, stage, directory):
-    import case_library
     root = req.parents[1].resolve()
     rid = state["requirement_id"]
     data, report = sync(root, directory, exclude=rid)
     if not data["active"]:
         return {"mode": "empty", "groups": [], "warnings": report["warnings"]}
-    paths = case_library._change_paths(req, state, git, stage)
+    paths = change_scope.change_paths(req, state, git, stage)
     modules = deepcopy(data["modules"])
     for key, module in state.get("impact_map", {}).get("modules", {}).items():
         merged = modules.setdefault(key, {})
@@ -346,8 +342,8 @@ def recommend(req, state, git, stage, directory):
         if label not in groups:
             path = directory / f"{label}.json"
             if path.exists():
-                doc = case_library._read(path)
-                if (doc.pop("digest", None) != case_library._hash(doc)
+                doc = store.read_json(path)
+                if (doc.pop("digest", None) != store.cache_digest(doc)
                         or life.source(doc) != label
                         or doc["plan_sha256"] != data["index"]["sources"][label]["plan_sha256"]):
                     raise ValueError("用例库摘要不符")

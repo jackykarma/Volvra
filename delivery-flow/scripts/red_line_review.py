@@ -1,9 +1,8 @@
 """红线范围、专项交付与独立复核。事实判断由隔离的审查者完成。"""
 import re
 
-import change_scope
 import red_lines
-from qa_evidence import RELEASE, local, run_path
+from evidence_files import RELEASE, local, run_path, superseded
 from quality_gates import fields, meaningful
 
 
@@ -101,7 +100,7 @@ def records(state, task):
     for case in task["scope"]:
         prefix = run_path(state["revision"], state["build_commit"], case, 1).rsplit("/", 1)[0] + "/"
         result[case] = {p: h for n, (p, h) in enumerate(runs.items())
-                        if not change_scope.superseded(state["evidence"], n) and p.startswith(prefix)}
+                        if not superseded(state["evidence"], n) and p.startswith(prefix)}
     return result
 
 

@@ -4,7 +4,7 @@ from contextlib import ExitStack
 from threading import Barrier
 from unittest.mock import patch, Mock
 
-import android_ui
+import android_device
 import capture_pool as pool
 import qa_evidence as qa
 from test_evidence_media import mp4
@@ -15,8 +15,8 @@ class CapturePoolTest(FlowCase):
     def setUp(self):
         super().setUp()
         self.locks = ExitStack()
-        self.locks.enter_context(patch("emulator_pool.REGISTRY", self.root / "registry.json"))
-        self.locks.enter_context(patch.object(pool.tempfile, "gettempdir", return_value=str(self.root)))
+        self.locks.enter_context(patch("device_leases.REGISTRY", self.root / "registry.json"))
+        self.locks.enter_context(patch("device_leases.tempfile.gettempdir", return_value=str(self.root)))
         self.write(qa.PLAN, "".join(
             f"### TC-0{i} 记录\n- 追溯：4.1.1\n- 取证：data\n" for i in range(1, 4)))
         path = self.req / qa.PLAN
@@ -109,7 +109,7 @@ class CapturePoolTest(FlowCase):
                 patch.object(pool.shutil, "disk_usage", return_value=Mock(free=6400 << 20)):
             self.assertEqual(pool.budget(self.root, {})["workers"], 2)
             self.assertEqual(pool.budget(self.root, {"workers": 1})["workers"], 1)
-        with patch("project_tools.find_external", return_value="fake"), patch.object(android_ui, "_adb") as adb:
+        with patch("project_tools.find_external", return_value="fake"), patch.object(android_device, "run_adb") as adb:
             flow.write_json(self.resources, {"devices": "none"})
             result = self.execute(package="org.test")
             self.assertEqual(result["status"], "unverified")
@@ -127,10 +127,10 @@ class CapturePoolTest(FlowCase):
             if "dumpsys" in args:
                 return b" mCurrentFocus=orgWindow{abc org.test/Main}"
             return b"0"
-        with patch.object(android_ui, "_adb", fake), patch("project_tools.find_external", return_value="fake"), \
-                patch.object(pool.tempfile, "gettempdir", return_value=str(self.root)), \
+        with patch.object(android_device, "run_adb", fake), patch("project_tools.find_external", return_value="fake"), \
+                patch("device_leases.tempfile.gettempdir", return_value=str(self.root)), \
                 patch.object(pool, "budget", return_value={"workers": 3, "host_workers": 4}):
-            a, b, c = ({"device": android_ui.Device(self.root, "auto", "org.test")} for _ in range(3))
+            a, b, c = ({"device": android_device.Device(self.root, "auto", "org.test")} for _ in range(3))
             with pool.workers(self.root, self.req, {}, "TC-01", a):
                 self.assertEqual(a["android"], "phone-1")
                 with pool.workers(self.root, self.req, {}, "TC-02", b):
@@ -168,7 +168,7 @@ class CapturePoolTest(FlowCase):
         state = self.state()
         state["intake"] = [{"key": "emulator", "decision": "仅限模拟器"}]
         self.flow.save_state(RID, state)
-        with patch("project_tools.find_external", return_value="fake"), patch.object(android_ui, "_adb") as adb:
+        with patch("project_tools.find_external", return_value="fake"), patch.object(android_device, "run_adb") as adb:
             with self.assertRaisesRegex(flow.FlowError, "已有设备约定"):
                 self.execute(package="org.test")
             adb.assert_not_called()

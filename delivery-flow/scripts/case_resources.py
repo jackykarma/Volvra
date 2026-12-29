@@ -6,9 +6,8 @@ from pathlib import Path
 import re
 
 import capture_pool
-import change_scope
 import case_store
-import qa_evidence
+import evidence_files
 
 KINDS = ("scripts", "fixtures")
 INTERPRETER = re.compile(r"(?:python(?:\d+(?:\.\d+)?)?|py|node|nodejs|sh|bash|zsh|ruby|perl)(?:\.exe)?", re.I)
@@ -32,8 +31,33 @@ def validate(item):
             raise ValueError(f"{kind} 须为不重复的项目相对路径列表")
 
 
+def metadata(data, plan):
+    if not isinstance(data, dict):
+        raise ValueError("case_assets 应按用例编号提供信息")
+    extras = {}
+    for name, item in data.items():
+        if not isinstance(item, dict) or set(item) - {"features", "scripts", "environment", "fixtures",
+                                                     "asset_id", "restricted"}:
+            raise ValueError("用例资产包含未知字段")
+        validate(item)
+        if type(item.get("restricted", False)) is not bool:
+            raise ValueError("restricted 必须是布尔值")
+        if "asset_id" in item and (not isinstance(item["asset_id"], str)
+                                   or not re.fullmatch(r"QA-[0-9a-f]{20}", item["asset_id"])):
+            raise ValueError("asset_id 必须是项目用例的永久编号")
+        features = item.get("features", [])
+        if not isinstance(features, list) or not all(isinstance(v, str) and v.strip() for v in features):
+            raise ValueError("功能须为非空字符串列表")
+        if not isinstance(item.get("environment", ""), str):
+            raise ValueError("用例环境须为文字说明")
+        extras[name] = item
+    if extras.keys() - {c["id"] for c in plan.get("cases", [])}:
+        raise ValueError("用例资产包含规划外的编号")
+    return extras
+
+
 def _digest(root, name):
-    return qa_evidence.digest(case_store.local(root, name))
+    return evidence_files.digest(case_store.local(root, name))
 
 
 def _scan_one(root, kind, name):
@@ -86,14 +110,14 @@ def confirmed(root, script, directory, code, timed_out):
         if code is None:
             return timed_out
         marker = re.compile(rb"\[volvra [^\]]+\] " + f"退出码 {code}".encode() + rb"\r?\n")
-        with qa_evidence.local(directory, "execution.log").open("rb") as log:
+        with evidence_files.local(directory, "execution.log").open("rb") as log:
             return any(marker.fullmatch(line) for line in log)
     except (ValueError, OSError, RuntimeError):
         return False
 
 
 def _verified_run(root, path, checksum, plan, assets):
-    record = qa_evidence.local(root, path)
+    record = evidence_files.local(root, path)
     if not record.is_file() or record.stat().st_nlink != 1:
         return None
     raw = record.read_bytes()
@@ -101,7 +125,7 @@ def _verified_run(root, path, checksum, plan, assets):
         return None
     run = json.loads(raw)
     case = run["case"]
-    rel = qa_evidence.run_path(run["revision"], run["build"], case, run["run"])
+    rel = evidence_files.run_path(run["revision"], run["build"], case, run["run"])
     if (path != f"{rel}/result.json" or run["source"] != "command" or run["definition"] != plan[case]
             or "script_run" not in run):
         return None
@@ -126,15 +150,13 @@ def observations(req, state):
             or not any(item.get("scripts") for item in assets.values())):
         return {}
     try:
-        plan = {case["id"]: case for case in qa_evidence.check_plan(req, state)}
-        root = qa_evidence.local(req, qa_evidence.ROOT)
+        plan = {case["id"]: case for case in evidence_files.check_plan(req, state)}
+        root = evidence_files.local(req, evidence_files.ROOT)
     except (ValueError, OSError, KeyError, TypeError, RuntimeError):
         return {}
-    prefix = f"r{state['revision']}/build-{state['build_commit']}/"
     result = {}
-    for position, (path, checksum) in enumerate(evidence["runs"].items()):
-        if (change_scope.superseded(evidence, position) or not path.startswith(prefix)
-                or not path.endswith("/result.json")):
+    for _, path, checksum in evidence_files.current_runs(state):
+        if not path.endswith("/result.json"):
             continue
         try:
             entry = _verified_run(root, path, checksum, plan, assets)

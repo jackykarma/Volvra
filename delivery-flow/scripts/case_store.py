@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import tempfile
 from contextlib import contextmanager
@@ -13,6 +14,42 @@ FILES = {"active": "cases/active.json", "retired": "deprecated/cases.json",
          "modules": "modules/index.json", "scripts": "scripts/index.json",
          "fixtures": "fixtures/index.json", "index": "index.json"}
 MANAGED = tuple(f"{ROOT}/{name}" for name in FILES.values())
+
+
+def cache_directory(root):
+    # 使用同一个本地仓库的工作树共享目录，独立于工程文件、知识条目和提测提交。
+    if not (root / ".git").exists():
+        return None
+    result = subprocess.run(["git", "rev-parse", "--show-toplevel", "--git-common-dir"],
+                            cwd=root, encoding="utf-8", capture_output=True, timeout=10)
+    paths = result.stdout.splitlines()
+    if result.returncode or len(paths) != 2 or Path(paths[0]).resolve() != root.resolve():
+        raise ValueError("无法定位当前工程的本地用例库")
+    common = (root / paths[1]).resolve()
+    directory = common / "volvra" / "cases-v6"
+    if not common.is_dir() or directory.resolve() != directory:
+        raise ValueError("用例库目录无效")
+    return directory
+
+
+def cache_digest(data):
+    """沿用 6.0 兼容缓存的 JSON 编码，与项目索引的 checksum 分开。"""
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+
+
+def write_cache(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data["digest"] = cache_digest(data)
+    with tempfile.TemporaryDirectory(dir=path.parent) as folder:
+        new = Path(folder) / "cases.json"
+        new.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+        new.replace(path)
+
+
+def read_json(path):
+    if path.resolve() != path or not path.is_file() or path.stat().st_nlink != 1:
+        raise ValueError("用例库不读取链接")
+    return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
 def checksum(obj):

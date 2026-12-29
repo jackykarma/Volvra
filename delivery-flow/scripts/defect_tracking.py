@@ -5,12 +5,12 @@ from collections import Counter
 import change_scope
 import flow_policy
 import live_quality
-from qa_evidence import digest, local
+from evidence_files import digest, local
 from quality_gates import fields, meaningful, specific
+from quality_state import DEFECT_ID as ID, pending
 
 REPORT = "quality/defects.md"
 RETEST = "quality/retest.md"
-ID = r"(?:BUG|D)-[0-9]+"
 DISCOVERY = ("构建", "级别", "定级理由", "关联用例", "版本与环境", "前置条件与数据构造", "复现步骤",
              "实际结果", "期望结果", "证据", "复现率与触发条件", "影响面", "来源")
 CHECKS = ("原始反例", "变体", "相邻行为回归", "各来源确认")
@@ -19,10 +19,6 @@ FIX_FIELDS = ("root_cause", "change", "regression", "before", "after")
 EXCEPTION_KINDS = ("test-case", "environment", "evidence", "requirement")
 LABELS = {"open": "待修复", "pending-retest": "待复验", "reopened": "重新打开",
           "closed": "已关闭", "deferred": "已延期", "suggestion": "建议"}
-
-
-def pending(defects, *statuses):
-    return sorted(key for key, bug in defects.items() if bug["status"] in statuses)
 
 
 def metrics(state):

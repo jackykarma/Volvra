@@ -9,7 +9,7 @@
 ```powershell
 python delivery-flow/scripts/structure_check.py complexity --root delivery-flow/scripts --exclude 'test_*.py'
 python delivery-flow/scripts/structure_check.py duplication --root delivery-flow/scripts --exclude 'test_*.py'
-python delivery-flow/scripts/structure_check.py architecture --root delivery-flow/scripts --exclude 'test_*.py' --forbid engineering_metrics:flow --limit forbidden_imports=0
+python delivery-flow/scripts/structure_check.py architecture --root delivery-flow/scripts --limit cyclic_modules=0
 ```
 
 `--root` 指向工作区内的 Python 导入根目录。例如源码用 `from app.model import load`，文件为 `src/app/model.py`，就指定 `--root src`。脚本递归扫描 `.py`，跳过 `.git` 和 `__pycache__`。每个 `--exclude` 按 `Path.match` 匹配相对目录或文件名。排除目录时跳过整棵子树。先核对排除项，避免漏掉会影响本次改动的模块。
@@ -22,6 +22,21 @@ python delivery-flow/scripts/structure_check.py architecture --root delivery-flo
 | `architecture` | `forbidden_imports` | 按源模块与目标模块去重，统计命中任一 `--forbid 源包:目标包` 的直接依赖。模块名及其子模块都匹配。可重复指定规则。未指定规则时该值为 0，不能据此认定分层合规。 |
 
 架构检查包含条件分支和函数内的导入。遇到 `from pkg import sub`，扫描范围内若存在 `pkg.sub`，就记录对它的依赖，否则按导入 `pkg` 的成员处理。动态导入、包初始化的隐式依赖和范围外的环可能漏检。发现环后要沿代码确认导入时机与实际影响。
+
+## 总控脚本的依赖边界
+
+总控、取证命令和门禁都要核对同一批记录。如果门禁为了读取记录而导入命令入口，入口又加载总控，就会形成循环。下面这些模块让各入口共用判定规则，同时保留原有命令、回执字段和文件路径。
+
+| 调用方 | 共用的模块与职责 |
+| --- | --- |
+| 工程取证、切片登记与提测检查 | `engineering_tdd.py` 负责运行命令和恢复登记。`tdd_records.py` 读写日志，核对执行顺序、摘要和回执。门禁复查日志时不会启动命令。 |
+| 证据采集、范围判断与补测 | `evidence_files.py` 校验路径和原件，筛选本轮记录，按执行顺序判定结果。补测和报告读取同一份记录。 |
+| 专项派发与实时缺陷处理 | `quality_state.py` 查询轮次、交接和缺陷。`quality_board.py` 根据计划、状态和回执计算任务依赖。上游回执无效时，下游继续等待。 |
+| 设备调度与模拟器管理 | `android_device.py` 负责设备探测和 ADB 操作。`device_leases.py` 负责锁、设备归属和现场保留。选机和实际调用前都要核对可用性。 |
+| 用例归档与推荐 | `case_import.py` 生成快照，`case_resources.py` 核对资源，`case_store.py` 读写缓存。目录更新和推荐无需回调归档入口。 |
+| 派发预算与暂停期间的专项检查 | `flow_policy.py` 统一判断暂停时能否派发专项。预算检查无需加载派发逻辑。 |
+
+[流程测试](../../delivery-flow/scripts/test_structure_check.py)对整个 `delivery-flow/scripts/` 运行上面的架构命令，测试文件也在范围内。测试共用的设备隔离和 TDD 样例放在 `test_fixtures.py`。出现循环时，按日志列出的模块检查相互导入的代码，把共用规则移到职责对应的模块，再运行 `python -m unittest discover -s delivery-flow/scripts`。
 
 ## 接入提测检查
 

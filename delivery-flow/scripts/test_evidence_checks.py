@@ -78,7 +78,7 @@ class FeasibilityTest(unittest.TestCase):
         self.assertNotIn("不允许试采", json.dumps(result, ensure_ascii=False))
 
     def test_offline_plan_deduplicates_files_and_preserves_formal_gate(self):
-        with tempfile.TemporaryDirectory() as tmp, patch("android_ui.Device") as device:
+        with tempfile.TemporaryDirectory() as tmp, patch("android_device.Device") as device:
             path = Path(tmp) / "cases.md"
             tags = ("data,interaction,motion", "ui,api", "device", "data")
             path.write_text("".join(f"### TC-{i} 用例\n- 追溯：4.1.1\n- 取证：{tag}\n"
@@ -105,7 +105,7 @@ class FeasibilityTest(unittest.TestCase):
         self.assertEqual(cases, [{"id": "TC-01", "tags": ["interaction", "data"]}])
 
     def test_probe_uses_target_package_without_device_questions(self):
-        with patch("capture_pool.probe"), patch("android_ui.Device") as device, \
+        with patch("capture_pool.probe"), patch("android_device.Device") as device, \
                 patch("qa_evidence.probe_capture", return_value={}) as probe, \
                 redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             with self.assertRaises(SystemExit):
@@ -118,7 +118,7 @@ class FeasibilityTest(unittest.TestCase):
             self.assertTrue(probe.call_args.args[1])
 
     def test_screenshot_only_never_starts_recording(self):
-        with patch("capture_pool.probe"), patch("android_ui.Device"), \
+        with patch("capture_pool.probe"), patch("android_device.Device"), \
                 patch("qa_evidence.probe_capture", return_value={}) as probe:
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(qa.main(["--android", "test", "--package", "example.test",

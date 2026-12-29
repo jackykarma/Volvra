@@ -18,6 +18,7 @@
 
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -31,14 +32,6 @@ SKILL = "---\nname: {name}\ndescription: 演示技能\n---\n\n# {name}\n"
 
 
 class OwnerSkillCase(unittest.TestCase):
-    def test_evaluation_inputs_are_not_given_to_agents(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            repo = Path(tmp)
-            (repo / "eval").mkdir()
-            (repo / "eval/answers.json").write_text("{}")
-            ip.materialize(repo, repo / "installed", ["eval/answers.json"])
-            self.assertFalse((repo / "installed/eval").exists())
-
     def test_flow_and_team_owners_are_skills_only(self):
         config = ip.load_json(ip.ROOT / "delivery-flow/stages.json")
         owners = {stage["owner"] for stage in config["stages"].values()}
@@ -124,6 +117,7 @@ class OwnerSkillCase(unittest.TestCase):
                         self.assertRegex(header, r"(?m)^description: \S")
                         self.assertIn(ip.NOTE_MARKER, body)
                         self.assertIn("`delivery-flow/`", body)
+                        self.assertNotIn("`templates/`", body)
 
 
 class InstallCase(unittest.TestCase):
@@ -194,6 +188,26 @@ class InstallCase(unittest.TestCase):
         self.assertFalse((self.home / ".cursor/agents").exists())
         self.assertNotIn("agents", ip.load_json(dst / ip.CURSOR_MANIFEST))
 
+    def test_install_excludes_repository_runs_but_keeps_team_resources(self):
+        excluded = ("eval/answers.json", "workspace/archive/quality/P02/public/task.md",
+                    "teams/demo/skills/demo-b/.gitkeep",
+                    "workspace/demo/quality/evidence/results.md")
+        resources = ("teams/quality/eval/README.md", "teams/demo/skills/demo-b/eval/evals.json",
+                     "teams/knowledge-data/templates/profile.md")
+        for rel in (*excluded, *resources):
+            self.write(rel, "样例")
+        files = self.files + [*excluded, *resources]
+        cursor = ip.install_cursor(self.root, self.home, files)
+        codex = ip.install_codex(self.root, self.home, files)
+        for location in (cursor["dir"], codex["dir"], codex["cache"]):
+            with self.subTest(location=location):
+                plugin = Path(location)
+                self.assertFalse((plugin / "eval").exists())
+                self.assertFalse((plugin / "workspace").exists())
+                self.assertFalse(any(plugin.rglob(".gitkeep")))
+                for rel in (*resources, "skills/demo-b/eval/evals.json"):
+                    self.assertTrue((plugin / rel).is_file(), rel)
+
     def test_upgrade_retires_only_previous_installer_entries(self):
         for host, suffix, install in (("cursor", ".md", ip.install_cursor), ("codex", ".toml", ip.install_codex)):
             with self.subTest(host=host):
@@ -232,6 +246,46 @@ class InstallCase(unittest.TestCase):
         stale.write_text("旧文件", encoding="utf-8")
         ip.install_cursor(self.root, self.home, self.files)
         self.assertFalse(stale.exists())
+
+    def test_import_check_reports_syntax_error_in_shared_dependency(self):
+        entry = "delivery-flow/scripts/flow.py"
+        helper = "delivery-flow/scripts/helper.py"
+        self.write(entry, "import helper")
+        self.write(helper, "def broken(")
+        with self.assertRaisesRegex(ip.InstallError, "helper.py"):
+            ip.check_flow_imports(self.root, [entry, helper])
+
+    def test_cli_rejects_untracked_flow_imports_before_replacing_hosts(self):
+        self.write("delivery-flow/scripts/flow.py", "import os.path, planning as plan\nfrom approval import check\n")
+        self.write("delivery-flow/scripts/planning.py", "from records import read\nraise RuntimeError('不应执行模块')")
+        self.write("delivery-flow/scripts/records.py", "def read(): pass")
+        self.write("delivery-flow/scripts/scratch.py", "未被引用的本地草稿")
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        subprocess.run(["git", "add", "-f", "--", *self.files, "delivery-flow/scripts/flow.py"],
+                       cwd=self.root, check=True, capture_output=True)
+        previous = [Path(install(self.root, self.home, self.files)["dir"]) / "previous.txt"
+                    for install in (ip.install_cursor, ip.install_codex)]
+        for marker in previous:
+            marker.write_text("旧版", encoding="utf-8")
+        cmd = [sys.executable, "-B", ip.__file__, "--root", self.root, "--home", self.home]
+        result = subprocess.run(cmd, capture_output=True, encoding="utf-8")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        for name in ("planning.py", "approval.py"):
+            self.assertIn(name, result.stdout)
+        self.assertNotIn("scratch.py", result.stdout)
+        self.assertTrue(all(marker.is_file() for marker in previous))
+        self.write("delivery-flow/scripts/approval.py", "def check(): pass")
+        subprocess.run(["git", "add", "-f", "--", "delivery-flow/scripts/planning.py",
+                        "delivery-flow/scripts/approval.py"], cwd=self.root, check=True, capture_output=True)
+        result = subprocess.run(cmd, capture_output=True, encoding="utf-8")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("records.py", result.stdout)
+        self.assertTrue(all(marker.is_file() for marker in previous))
+        subprocess.run(["git", "add", "-f", "--", "delivery-flow/scripts/records.py"],
+                       cwd=self.root, check=True, capture_output=True)
+        result = subprocess.run(cmd, capture_output=True, encoding="utf-8")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse(any(marker.exists() for marker in previous))
 
     def test_codex_install_flattens_skills_and_writes_manifest(self):
         old_cache = self.home / ".codex/plugins/cache/volvra-local/volvra/0.0.1"

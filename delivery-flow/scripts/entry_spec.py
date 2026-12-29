@@ -7,12 +7,14 @@ import page_fidelity
 import product_records
 import quality_gates
 import receipt_protocol
-import red_lines
 import requirement_coverage
 import requirement_plan
+from product_records import primary_path as path, read_material
+from red_lines import entry_rules as rules
 
 
-PRIMARY = {"change": "change.md", "brief": "prd.md", "full": "prd.md", "defect": "bug.md"}
+REFERENCE_PREFIXES = ("sources/reference/", "sources/reference.")
+UX_SOURCE_PREFIXES = ("sources/design/", *REFERENCE_PREFIXES)
 FIELDS = {
     "change": ("来源", "旧值", "新值", "范围", "不变项", "风险排除", "撤回方法"),
     "brief": ("状态", "目标", "范围", "规则", "异常", "不变项", "风险"),
@@ -20,23 +22,14 @@ FIELDS = {
 }
 
 
-def path(state):
-    if "routing" not in state:
-        return "prd.md"
-    profile = state["routing"]["entry_profile"]
-    if profile not in PRIMARY:
-        raise ValueError(f"未知入口格式 {profile}")
-    return PRIMARY[profile]
-
-
-def _sources(req, ui):
-    """正式稿由新设计单独封存。复用界面则在需求快照中保留旧稿。"""
+def product_sources(req, ui="none"):
+    """风格参考只交体验设计。复用界面时，需求快照还要保留旧稿。"""
+    excluded = REFERENCE_PREFIXES if ui == "reuse" else UX_SOURCE_PREFIXES
     sources = []
     for file in (req / "sources").rglob("*"):
         rel = file.relative_to(req).as_posix()
-        if (not file.is_file() or any(part.startswith(".") for part in rel.split("/"))
-                or rel.startswith(("sources/reference/", "sources/reference."))
-                or (ui != "reuse" and rel.startswith("sources/design/"))):
+        if (not file.is_file() or rel.startswith(excluded)
+                or any(part.startswith(".") for part in rel.split("/"))):
             continue
         if document_history.local(req, rel).stat().st_size:
             sources.append(rel)
@@ -48,7 +41,7 @@ def paths(req, state, entry):
     ui = route["ui_scope"]
     files = (product_records.paths(req, entry) if route["entry_profile"] in ("brief", "full")
              else [path(state)])
-    files.extend(_sources(req, ui))
+    files.extend(product_sources(req, ui))
     if requirement_coverage.enabled(route):
         files.extend(requirement_coverage.FILES)
         if base := state.get("flags", {}).get("coverage_base"):
@@ -64,16 +57,6 @@ def paths(req, state, entry):
         if flags.get("motion_ids"):
             files.append(motion_checks.SPEC)
     return list(dict.fromkeys(files))
-
-
-def _read(req, name):
-    try:
-        text = document_history.local(req, name).read_text(encoding="utf-8-sig")
-    except (OSError, document_history.HistoryError) as exc:
-        raise ValueError(f"缺少或无法读取 {name}，请检查文件及路径") from exc
-    if not text.strip():
-        raise ValueError(f"{name} 为空")
-    return text
 
 
 def _clauses(text, profile, *, covered=False):
@@ -108,31 +91,14 @@ def _clauses(text, profile, *, covered=False):
 
 def clauses(req, state):
     route = state["routing"]
-    return _clauses(_read(req, path(state)), route["entry_profile"], covered=requirement_coverage.enabled(route))
-
-
-def _rules(text, route):
-    actual = red_lines.prd_rules(text, PRIMARY[route["entry_profile"]])
-    expected = set(route["red_lines"])
-    if actual != expected:
-        raise ValueError(f"入口材料适用红线 {sorted(actual)} 与分流 {sorted(expected)} 不一致，请复核并修订")
-    # 单独声明和“适用红线”行末附注都沿用存量写法。其他段落引用知识库不代表适用。
-    notes = re.findall(r"(?:^[ \t]*(?:[-*+][ \t]*)?|[；;][ \t]*)项目红线(?:[：:]|[ \t]+)(.*)$",
-                       text.replace("**", ""), re.M)
-    project = set(re.findall(r"KB-[a-z]+-\d{4}(?!\d)", "\n".join(notes)))
-    if project != set(route["project_red_lines"]):
-        raise ValueError("入口材料的项目红线与分流不一致，请在「项目红线」逐项注明知识库编号并复核分流")
-    return sorted(actual)
-
-
-def rules(req, state):
-    return _rules(_read(req, path(state)), state["routing"])
+    return _clauses(read_material(req, path(state)), route["entry_profile"],
+                    covered=requirement_coverage.enabled(route))
 
 
 def _brief_review(req, git, state, entry, files, text):
     rule = entry["prd_review"]
     file = rule["file"] if rule["file"] in files else product_records.ALIASES[rule["file"]]
-    review = _read(req, file)
+    review = read_material(req, file)
     errors = product_records.check(req, git, state, files, text, review)
     if errors:
         raise ValueError("、".join(errors))
@@ -161,11 +127,12 @@ def _pages(req, git, state, entry, flags, text, ids, review, files):
     else:
         if ui == "design":
             for name in entry["ui_artifacts"]:
-                _read(req, name)
+                read_material(req, name)
         assumptions = []
         if profile == "full":
             name = product_records.REVIEW
-            review = product_records.latest_review(_read(req, name if name in files else product_records.ALIASES[name]))
+            review_path = name if name in files else product_records.ALIASES[name]
+            review = product_records.latest_review(read_material(req, review_path))
             assumptions = product_records.table_column(product_records.section_text(text, "8"), "当前假设")
         sources = [name for name in files if name.startswith("sources/") and not name.startswith("sources/design/")]
         if not sources and profile in ("change", "defect"):
@@ -184,7 +151,7 @@ def _pages(req, git, state, entry, flags, text, ids, review, files):
 def coverage(req, state, *, verified=None):
     route = state["routing"]
     return requirement_coverage.inspect(req, route, state.get("entry_revision", 0),
-                                        _sources(req, route["ui_scope"]), verified=verified)
+                                        product_sources(req, route["ui_scope"]), verified=verified)
 
 
 def check(req, git, state, entry, auto, flags, *, validated=None, details=None):
@@ -203,9 +170,9 @@ def check(req, git, state, entry, auto, flags, *, validated=None, details=None):
             if validated is not None:
                 validated.update(criteria=checked, hashes=hashes, dependencies=task.get("dependencies", {}))
         name = path(state)
-        text = _read(req, name)
+        text = read_material(req, name)
         ids = _clauses(text, profile, covered=requirement_coverage.enabled(route))
-        _rules(text, route)
+        rules(req, state, text=text)
         files = paths(req, state, entry)
         review = None
         if profile != "full":

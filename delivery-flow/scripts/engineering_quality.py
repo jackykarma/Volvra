@@ -7,17 +7,17 @@ import change_scope
 import defect_tracking
 import engineering_evidence as evidence
 import engineering_metrics as metrics
-import engineering_tdd as tdd
+import tdd_records as tdd
 import engineering_trace as trace
 import engineering_slices as slices
 import slice_plan
 import review_cycle
-from qa_evidence import local
-from quality_gates import fields
+from change_scope import AUTHORS
+from evidence_files import local
+from quality_gates import checked, fields, specific
 
 
 GUIDE = "docs/design/engineering-quality.md"
-AUTHORS = ("implementation", "fix")
 GATES = ("engineering-review", "build-check")
 BUILD_GATES = ("verification", "quality-review", "release-gate")
 BRANCH_STAGES = (*AUTHORS, *GATES, *BUILD_GATES)
@@ -104,29 +104,19 @@ def _conclusion(data, key, passed, failed, verdict):
         raise ValueError(f"{key}“{value}”与回执 {verdict} 不一致或不属于规定值")
 
 
-def checked(value):
-    """通过依据不能同时声明未检查。失败报告仍可如实写明未执行项。"""
-    # “撤权后未执行写入”可以是正确的观察，只对检查本身的执行状态作判断。
-    return metrics.specific(value) and not re.search(
-        r"(?:未|没有|无法|待)(?:实际|进行|完成|做)?(?:核查|核对|检查|评审|复验|实测|验证|自测|测试)"
-        r"|(?:^|[\s，,。；;：:]|流程|路径|场景|检查|自测|测试|用例|回归|冒烟)"
-        r"(?:尚|仍|暂|都|均)?(?:未|没有|无法|待)(?:实际|完成)?(?:执行|运行)"
-        r"|\bnot (?:checked|reviewed|run|executed|tested|verified)\b", value, re.I)
-
-
 def design(req, state, receipt):
     if slice_plan.enabled(state):
         state["engineering"]["slice_plan"] = slice_plan.build(state, receipt.get("slice_plan"))
     if trace.enabled(state):
         trace.check_design(state, receipt["technical_decisions"])
     plan = receipt.get("engineering_plan")
-    if not isinstance(plan, dict) or not metrics.specific(plan.get("standard")):
+    if not isinstance(plan, dict) or not specific(plan.get("standard")):
         raise ValueError("engineering_plan.standard 需给出项目编码约定及度量口径")
     evidence.validate_commands(plan.get("commands"))
     commands = plan["commands"]
     excluded = plan.get("exemptions", {})
     if (not isinstance(excluded, dict) or set(excluded) != set(evidence.EXEMPTIBLE) - commands.keys()
-            or not all(metrics.specific(reason) for reason in excluded.values())):
+            or not all(specific(reason) for reason in excluded.values())):
         raise ValueError("复杂度、重复和架构检查须配置命令，未接入项逐一说明原因和替代检查")
     metrics.check_limits(plan)
     concurrent = plan.get("concurrency")
@@ -136,7 +126,7 @@ def design(req, state, receipt):
     if concurrent:
         labels += ("共享状态", "原子边界", "取消与恢复")
     data, _ = _report(req, DESIGN, labels)
-    if not all(map(metrics.specific, data.values())):
+    if not all(map(specific, data.values())):
         raise ValueError("代码设计须逐项给出依据，不适用时写明理由")
     scope = receipt["design_guards"]["scope"]
     fresh = {k for k in plan["baseline"] if k.startswith("new.")}
@@ -153,7 +143,7 @@ def design(req, state, receipt):
 
 def executor(receipt):
     value = receipt.get("executor")
-    if not metrics.specific(value):
+    if not specific(value):
         raise ValueError("须填写实际执行会话 executor")
     return value.strip()
 
@@ -163,7 +153,7 @@ def reviewers(eng):
 
 
 def preview_trace(req, state, draft, *, head=None, git=None):
-    if state["stage"] not in change_scope.AUTHORS or state["status"] != "running":
+    if state["stage"] not in AUTHORS or state["status"] != "running":
         raise ValueError("只在实现或修复阶段预检切片")
     if not isinstance(draft, dict):
         raise ValueError("请用含 tdd 数组的 JSON 对象预检")
@@ -209,12 +199,12 @@ def author(req, state, receipt):
         raise ValueError("重新实现或修复须产生新提交，不能复用已评审构建")
     simplified, _ = _report(req, SIMPLIFY, ("结论", "改动", "验证"), commit)
     if simplified["结论"] not in ("已简化", "无需简化") or not all(
-            metrics.specific(simplified[k]) for k in ("改动", "验证")):
+            specific(simplified[k]) for k in ("改动", "验证")):
         raise ValueError("简化报告须说明改动或保留理由、验证依据及结论")
     labels = ("结论", "并发验证") if eng["concurrency"] else ("结论",)
     data, _ = _report(req, SELF, labels, commit)
     _conclusion(data, "结论", "可合入", "不可合入", receipt["verdict"])
-    if eng["concurrency"] and not metrics.specific(data["并发验证"]):
+    if eng["concurrency"] and not specific(data["并发验证"]):
         raise ValueError("需提供可复现的并发验证证据")
     if receipt["verdict"] == "pass" and "tdd_version" in eng:
         if trace.enabled(state):
@@ -241,7 +231,7 @@ def independent(req, state, receipt):
     questions = ("复验范围",) if review_cycle.previous_commit(state) else QUESTIONS
     data, text = _report(req, REVIEW, ("评审结论", *questions), receipt["commit"])
     _conclusion(data, "评审结论", "通过", "需修改", receipt["verdict"])
-    valid = checked if receipt["verdict"] == "pass" else metrics.specific
+    valid = checked if receipt["verdict"] == "pass" else specific
     for key in questions:
         if not valid(data[key]):
             raise ValueError(f"工程评审须写明「{key}」的判断依据，未核查不能通过")

@@ -7,7 +7,7 @@ import case_library
 import case_lifecycle
 import case_store
 import knowledge_flow
-from test_flow import FlowCase, RID, flow
+from test_flow import FlowCase, RID
 
 
 class LifecycleTest(FlowCase):
@@ -196,7 +196,7 @@ class LifecycleTest(FlowCase):
         self.assertFalse(data["active"])
         self.assertNotIn("首次公开正文", str(data))
         self.assertEqual(case_catalog.status(sibling, "sync", False)["current"], 0)
-        cache = case_library._directory(self.root) / (state["requirement_id"] + "-r0.json")
+        cache = case_store.cache_directory(self.root) / (state["requirement_id"] + "-r0.json")
         self.assertNotIn("首次公开正文", Path(cache).read_text(encoding="utf-8"))
         self.assertIn("撤回", str(state["warnings"]))
 
@@ -236,12 +236,12 @@ class LifecycleTest(FlowCase):
         path.write_bytes((self.req / "quality/test-cases.md").read_bytes())
         state["case_assets"] = {"TC-01": {"restricted": True}}
         case_library.archive(req, state, "test-case-review", {"verdict": "pass"})
-        cache = case_library._directory(self.root) / (state["requirement_id"] + "-r0.json")
+        cache = case_store.cache_directory(self.root) / (state["requirement_id"] + "-r0.json")
         self.assertNotIn("将撤回正文", cache.read_text(encoding="utf-8"))
-        other = case_library._read(cache)
+        other = case_store.read_json(cache)
         other.pop("digest")
         other["plan_sha256"] = other["withdrawn_plan"] = "f" * 64
-        case_library._write(cache, other)
+        case_store.write_cache(cache, other)
         result = case_catalog.status(self.root, "sync", False)
         self.assertIn("撤回摘要冲突", str(result["warnings"]))
         self.assertIn(key, case_store.load(self.root)["active"])

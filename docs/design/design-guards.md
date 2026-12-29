@@ -14,7 +14,7 @@
 
 `preflight` 和 `start` 在确认前检查“适用红线”一行。空值、重复声明、重复编号和未知内容会报出行号。已确认的 PRD 可沿用 `- 适用红线：R01、R02；项目红线 KB-architecture-0002、KB-architecture-0003`。分号后的“项目红线”只接受 `KB-<领域>-<四位序号>` 格式的引用。
 
-启用[入口分流](flow-routing.md)的任务会分别核对两组编号。入口材料须与分流依据的 `risk_review.applicable`、`risk_review.project` 一致。只在“判断”段引用知识库编号，脚本不会把它算作项目红线。编号不一致时先核实范围并修订相应材料。
+启用[入口分流](flow-routing.md)后，[product_records.py](../../delivery-flow/scripts/product_records.py) 按入口类型定位和读取材料。[red_lines.py](../../delivery-flow/scripts/red_lines.py) 在入口校验和技术方案复核时，分别对照 `risk_review.applicable` 和 `risk_review.project` 核对全局红线和项目红线。复核时重新读取原件。只在“判断”段引用的知识库编号不计入项目红线。编号不一致时先核实范围并修订相应材料。
 
 技术方案必须覆盖入口材料中的全局红线，可补充新发现的风险。`design_guards.red_lines` 只填全局编号和保护决策的对应关系。工程在技术决策的依据中引用项目红线，独立评审核对相应的保护措施和验收条款。
 

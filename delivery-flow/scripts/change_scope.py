@@ -4,7 +4,12 @@ import json
 import re
 from pathlib import PurePosixPath
 
+import capture_pool
+import case_store
+import evidence_files
 import flow_policy
+import quality_gates
+import quality_state
 
 GUIDE = "docs/design/incremental-delivery.md"
 AUTHORS = ("implementation", "fix")
@@ -74,6 +79,17 @@ def changed(git, base, head):
     if not base or not head or not hasattr(git, "changed_files"):
         return None
     return git.changed_files(base, head)
+
+
+def change_paths(req, state, git, stage):
+    """规划期取预计路径，验证期只用已提交的差异。"""
+    if stage == "verification":
+        return changed(git, state.get("delivery_base"), state.get("build_commit")) or []
+    path = req / "context/test-planning.scope.json"
+    if not path.exists():
+        return []
+    paths = case_store.read_json(path).get("paths", [])
+    return paths if isinstance(paths, list) and all(isinstance(p, str) and p for p in paths) else []
 
 
 def affected(modules, paths, *, roots=()):
@@ -288,7 +304,6 @@ def remember(state, evidence):
 
 def replan_candidates(state, recheck):
     """只允许隔离评审明确界定的局部重测。环境或依赖不明时保留完整验证。"""
-    import live_quality
     anchor = recheck.pop("anchor", {})
     definitions = recheck.pop("definitions", {})
     review = recheck.get("case_retest")
@@ -300,7 +315,7 @@ def replan_candidates(state, recheck):
             or anchor.get("plan") != recheck["previous_plan"]
             or {c["id"] for c in plan["cases"]} != definitions.keys()):
         return {}
-    excluded = set(review["affected"]) | live_quality.retest_cases(state)
+    excluded = set(review["affected"]) | quality_state.retest_cases(state)
     previous = recheck["signatures"]
     current = plan.get("signatures", {})
     keep = set()
@@ -320,7 +335,6 @@ def replan_candidates(state, recheck):
 
 
 def reuse_cases(state, git, head, *, delta=None):
-    import live_quality
     anchor = state.get("qa_anchor")
     if (not anchor or anchor["revision"] != state["revision"]
             or anchor["plan"] != state["evidence"]["plan"]["sha256"]):
@@ -328,7 +342,7 @@ def reuse_cases(state, git, head, *, delta=None):
     base = state["build_commit"]
     delta = delta or calculate(state, git, base, head)
     keep = set(delta["cases"]) & anchor["passed"].keys()
-    keep -= live_quality.retest_cases(state)
+    keep -= quality_state.retest_cases(state)
     if base != anchor["build"]:
         # 工程评审可能连续打回，上一候选已失效的记录不能因为净差异缩小而恢复。
         prior = inherited(state)
@@ -362,16 +376,13 @@ def inherited(state, req=None, *, verify=True):
             or reuse["build"] != state.get("build_commit")
             or reuse["plan"] != state["evidence"]["plan"]["sha256"]):
         return {}
-    import live_quality
-    excluded = live_quality.retest_cases(state) | recorded_cases(state).keys()
+    excluded = quality_state.retest_cases(state) | recorded_cases(state).keys()
     excluded.update(state.get("quality", {}).get("exceptions", {}))
     excluded.update(state.get("regression_cases", []))
     if req and verify:
-        import capture_pool
-        import qa_evidence
         cache = {}
         try:
-            path = qa_evidence.local(req, "flow/capture.json")
+            path = evidence_files.local(req, "flow/capture.json")
             config = capture_pool.load(path) if path.exists() else {}
         except (OSError, ValueError):
             # 无法核对条件时撤销继承，schedule 会说明配置错误，其他专项仍可继续。
@@ -448,8 +459,7 @@ def checkpoint(req, state, data, git, head):
             for key in ("executor", "author", "test", "counterexample", "observation")):
         raise ValueError("请记录模块作者、独立检查人、测试、反例、实测结果和判定")
     if data["verdict"] == "pass" and state.get("path_checks_version") == 1:
-        import engineering_quality
-        if not engineering_quality.checked(data["observation"]):
+        if not quality_gates.checked(data["observation"]):
             raise ValueError("分片评审通过须写明反例的实测结果")
     eng = state["engineering"]
     data = {**data, "executor": data["executor"].strip(), "author": data["author"].strip()}
@@ -512,8 +522,7 @@ def validate(state, git, receipt):
     stage = state["stage"]
     executor = str(receipt.get("executor", "")).strip()
     if stage == "test-case-review":
-        import qa_evidence
-        qa_evidence.check_api_cases(state, state["evidence"]["plan"]["cases"])
+        quality_gates.check_api_cases(state, state["evidence"]["plan"]["cases"])
         if state.get("impact_map") and receipt.get("impact_sha256") != digest(state["impact_map"]):
             raise ValueError("独立评审须确认当前模块依赖和冒烟集，填写 impact_sha256")
     elif stage in AUTHORS:
@@ -537,7 +546,6 @@ def validate(state, git, receipt):
 
 def mapping_review(state, req):
     """在评审前暴露可能导致整版复验的映射，预测路径不能替代提交差异。"""
-    import case_library
     modules = state["impact_map"]["modules"]
     pages = set(state["flags"].get("page_ids", {}))
     safe_cases, safe_pages, safe_motion = _unaffected(state, set(), [])
@@ -548,7 +556,7 @@ def mapping_review(state, req):
         "undirected_data": sorted({key for mod in modules.values() for key in mod.get("data", [])}),
     }
     try:
-        paths = case_library._change_paths(req, state, None, "test-planning") if req else []
+        paths = change_paths(req, state, None, "test-planning") if req else []
     except (ValueError, OSError, AttributeError):
         paths = []
     if not paths:
@@ -562,7 +570,6 @@ def mapping_review(state, req):
 
 def _verification_reasons(state, pending):
     """仅向 QA 解释本轮派发。必测或原件失效不扩大工程评审的 Git 差异范围。"""
-    import live_quality
     delta = state.get("delta", {})
     modules = state.get("impact_map", {}).get("modules", {})
     reuse = state.get("reuse", {})
@@ -576,7 +583,7 @@ def _verification_reasons(state, pending):
     groups["依赖或共享数据"] = cases_of(delta.get("indirect", []))
     groups["高风险模块"] = cases_of(m for m in modules if modules[m].get("risks"))
     groups["未归属用例"] = pending - cases_of(modules)
-    groups["待核实发现"] = live_quality.retest_cases(state) - groups["未关闭缺陷"]
+    groups["待核实发现"] = quality_state.retest_cases(state) - groups["未关闭缺陷"]
     full = delta.get("full_reasons", [])
     candidates = set(delta.get("cases", []))
     prior = state.get("qa_anchor", {}).get("passed", {})
@@ -630,8 +637,7 @@ def dispatch(state, action, git, req=None):
         info["modules"] = {k: {f: v for f, v in m.items() if f not in ("cases",)}
                            for k, m in state.get("impact_map", {}).get("modules", {}).items()}
     if stage == "verification" and plan_data:
-        import live_quality
-        paused = live_quality.paused_cases(state)
+        paused = quality_state.paused_cases(state)
         recorded = recorded_cases(state)
         reuse = {k: v for k, v in inherited(state, req).items() if k not in recorded}
         info["inherit"] = {k: source_build(state, k) for k in reuse}
@@ -652,21 +658,8 @@ def dispatch(state, action, git, req=None):
         }
 
 
-def superseded(evidence, index):
-    return index < evidence.get("replan_after", 0)
-
-
-def current_runs(state):
-    evidence = state.get("evidence", {})
-    prefix = f"r{state['revision']}/build-{state['build_commit']}/"
-    for index, (rel, checksum) in enumerate(evidence.get("runs", {}).items()):
-        if rel.startswith(prefix) and not superseded(evidence, index):
-            key = rel[len(prefix):].partition("/")[0]
-            yield key, rel, checksum
-
-
 def recorded_cases(state):
-    return {key: (rel, checksum) for key, rel, checksum in current_runs(state)}
+    return {key: (rel, checksum) for key, rel, checksum in evidence_files.current_runs(state)}
 
 
 def recovery(req, state, action, *, snapshot=None):
@@ -678,19 +671,17 @@ def recovery(req, state, action, *, snapshot=None):
         action["recovery_steps"] = steps
     if state["stage"] != "verification" or "quality" not in action or "test_batches" not in action["delivery"]:
         return
-    import qa_evidence
     quality = action["quality"]
     live = quality.get("live", {})
-    import capture_pool
     actions, results, failures = {}, {}, {}
-    for case, rel, checksum in current_runs(state):
+    for case, rel, checksum in evidence_files.current_runs(state):
         if case in results and results[case] is None:
             continue
         try:
             if snapshot is not None and rel in snapshot:
                 result = snapshot[rel]
             else:
-                raw = qa_evidence.local(req, f"{qa_evidence.ROOT}/{rel}").read_bytes()
+                raw = evidence_files.local(req, f"{evidence_files.ROOT}/{rel}").read_bytes()
                 result = json.loads(raw) if hashlib.sha256(raw).hexdigest() == checksum else None
             if not isinstance(result, dict) or not result.get("status"):
                 raise ValueError("原件变化")

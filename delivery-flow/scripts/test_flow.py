@@ -32,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import flow  # noqa: E402
 import test_page_samples  # noqa: E402
+from test_fixtures import TEST, isolate_host, seed_tdd  # noqa: E402
 from test_technical_decisions import DECISION, UPDATE  # noqa: E402
 
 RID = "REQ-20261225-trash-auto-cleanup-1024"
@@ -301,14 +302,6 @@ class FakeGit:
         self.branches.append(name)
 
 
-def isolate_host(test, folder):
-    """每个临时项目独占模拟资源，避免并行测试读取用户登记表或占用实际任务名额。"""
-    for patcher in (mock.patch("emulator_pool.REGISTRY", folder / "registry.json"),
-                    mock.patch("capture_pool._memory_mib", return_value=(8192, None))):
-        patcher.start()
-        test.addCleanup(patcher.stop)
-
-
 class FlowCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -450,7 +443,6 @@ class FlowCase(unittest.TestCase):
                                  rollback="撤回本片提交并复测旧入口")], integrations=[])
 
     def register_sample(self, path, counterexample, fixes=()):
-        from test_engineering_tdd import TEST
         state = self.state()
         refs = state["entry_clauses"]
         points = {ref: sorted(flow.slice_plan.required_points(state, ref)) for ref in refs}
@@ -467,7 +459,6 @@ class FlowCase(unittest.TestCase):
             receipt.setdefault("conclusions", {r["file"]: default for r in choices})
         if (state.get("engineering", {}).get("tdd_version") and stage in ("implementation", "fix")
                 and receipt["verdict"] == "pass" and "tdd" not in receipt):
-            from test_engineering_tdd import seed_tdd
             seed_tdd(self.req, state, receipt)
             if state.get("entry_clauses"):
                 base = state.get("build_commit") or state["delivery_base"]

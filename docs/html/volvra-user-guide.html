@@ -719,6 +719,8 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
 
           <h3 id="platforms">接入你的宿主</h3>
           <p>在 Volvra 仓库根目录执行 <code>python scripts/install_plugin.py</code>，同时安装到 Cursor 和 Codex。只安装一个宿主时，用下方对应的命令。安装器按 Git 跟踪清单收集文件，先检查总控、团队 Owner 和初始化资源，再把技能汇总到各自的插件目录。</p>
+          <p>对照评测和历史样例保存在源码仓库根目录的 <code>eval/</code> 和 <code>workspace/</code>，不随插件安装。查看当前需求的交付记录，请打开目标项目的 <code>workspace/</code>。</p>
+          <p>如果安装命令提示总控依赖缺失或未纳入 Git 跟踪，旧版插件仍可用。请按提示核对文件路径，包括 <code>flow.py</code> 间接引用的脚本。补齐同一版本的源码并确认 Git 已跟踪这些文件后，再重新安装。</p>
 
           <div class="tabs">
             <div class="tablist" role="tablist" aria-label="安装与升级">

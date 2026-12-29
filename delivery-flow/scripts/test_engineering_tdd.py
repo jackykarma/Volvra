@@ -1,4 +1,4 @@
-"""工程作者按切片留证。流程测试复用 seed_tdd，不启动外部工具。"""
+"""工程作者按切片留证。"""
 import json
 import subprocess
 import sys
@@ -10,25 +10,9 @@ from unittest.mock import patch
 
 import engineering_quality as quality
 import engineering_tdd as tdd
+import tdd_records as records
 import flow
-from test_flow import isolate_host
-
-HEAD = "1" * 40
-TEST = "test_keeping_recently_deleted"
-FAILURE = "AssertionError: 29 != 30"
-
-
-def seed_tdd(req, state, receipt):
-    tests = {fix["regression"] for fix in receipt.get("fixes", []) if isinstance(fix, dict)
-             and isinstance(fix.get("regression"), str)} or {TEST}
-    slices = []
-    for test in sorted(tests):
-        slices.append({"behavior": "保留未到期的照片", "test": test, "failure": FAILURE})
-        for phase in ("red", "green", "verify"):
-            output = f"{test} ... {FAILURE if phase == 'red' else 'ok'}\n".encode()
-            tdd._record(req, state, phase, test, ["python", "-m", "unittest", "-v", test],
-                        receipt.get("commit", HEAD), output, int(phase == "red"))
-    receipt.setdefault("tdd", slices)
+from test_fixtures import FAILURE, HEAD, TEST, isolate_host, seed_tdd
 
 
 class TddTests(unittest.TestCase):
@@ -73,12 +57,12 @@ class TddTests(unittest.TestCase):
 
     def test_unindexed_failure_blocks_author_and_downstream_review(self):
         runs = self.seed()
-        tdd._record(self.req, deepcopy(self.state), "verify", TEST, runs[0]["command"], HEAD, b"FAILED", 1)
+        records.record(self.req, deepcopy(self.state), "verify", TEST, runs[0]["command"], HEAD, b"FAILED", 1)
         with self.assertRaisesRegex(ValueError, "未登记"):
             self.author()
         self.eng["round"] = 1
         with self.assertRaisesRegex(ValueError, "未登记"):
-            tdd.recheck(self.req, self.state)
+            records.recheck(self.req, self.state)
 
     def workflow(self):
         rid = self.state["requirement_id"]
@@ -102,7 +86,7 @@ class TddTests(unittest.TestCase):
         self.assertEqual(calls.read_text(), "x")
         runs = workflow.load_state(rid)["engineering"]["tdd_runs"]
         self.assertEqual([(r["number"], r["exit_code"]) for r in runs], [(1, 1)])
-        self.assertIn("AssertionError", tdd._read(workflow.req_dir(rid), runs[0]))
+        self.assertIn("AssertionError", records.read(workflow.req_dir(rid), runs[0]))
 
     def test_low_memory_does_not_start_tdd_or_block_log_recovery(self):
         workflow, rid = self.workflow()
@@ -147,24 +131,24 @@ class TddTests(unittest.TestCase):
         self.assertTrue(entry["interrupted"])
         state = workflow.load_state(rid)
         with self.assertRaisesRegex(ValueError, "baseline"):
-            tdd._check_order(state, "verify", TEST, entry["command"])
+            records.check_order(state, "verify", TEST, entry["command"])
         retry = tdd.capture(workflow, rid, "baseline", TEST, [sys.executable, "-c", f"print('{TEST}')"])
         self.assertEqual(retry["number"], 2)
 
     def test_recover_rejects_altered_output_and_untrusted_legacy_log_is_not_a_pass(self):
         workflow, rid = self.workflow()
         snapshot = workflow.load_state(rid)
-        entry = tdd._record(workflow.req_dir(rid), snapshot, "baseline", TEST, ["run"], None, TEST.encode(), 0)
+        entry = records.record(workflow.req_dir(rid), snapshot, "baseline", TEST, ["run"], None, TEST.encode(), 0)
         path = workflow.req_dir(rid) / entry["log"]
         path.write_bytes(path.read_bytes() + b"changed")
         with self.assertRaisesRegex(ValueError, "已改变"):
             tdd.recover(workflow, rid)
         self.assertFalse(workflow.load_state(rid)["engineering"].get("tdd_runs"))
         entry.pop("capture_sha256")
-        path.write_bytes(tdd._header(entry) + TEST.encode())
+        path.write_bytes(records._header(entry) + TEST.encode())
         self.assertTrue(tdd.recover(workflow, rid)["recovered"]["unverified"])
         with self.assertRaisesRegex(ValueError, "baseline"):
-            tdd._check_order(workflow.load_state(rid), "verify", TEST, ["run"])
+            records.check_order(workflow.load_state(rid), "verify", TEST, ["run"])
 
     def test_forbids_mismatch_duplicate_stale_and_failed_retry(self):
         runs = self.seed()
@@ -182,7 +166,7 @@ class TddTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "TDD"):
             self.author()
         self.receipt["tdd"].pop()
-        tdd._record(self.req, self.state, "verify", TEST, runs[0]["command"], HEAD, TEST.encode(), 1)
+        records.record(self.req, self.state, "verify", TEST, runs[0]["command"], HEAD, TEST.encode(), 1)
         with self.assertRaisesRegex(ValueError, "TDD"):
             self.author()
 
@@ -193,11 +177,11 @@ class TddTests(unittest.TestCase):
             self.author()
         self.receipt["tdd"][0]["failure"] = FAILURE
         for output in [b"", b"all green", f"{TEST} ... skipped".encode()]:
-            tdd._record(self.req, self.state, "verify", TEST, runs[0]["command"], HEAD, output, 0)
+            records.record(self.req, self.state, "verify", TEST, runs[0]["command"], HEAD, output, 0)
             with self.assertRaisesRegex(ValueError, "TDD"):
                 self.author()
         output = f"{TEST} ... ok\n1 passed, 0 skipped, ignored: 0".encode()
-        tdd._record(self.req, self.state, "verify", TEST, runs[0]["command"], HEAD, output, 0)
+        records.record(self.req, self.state, "verify", TEST, runs[0]["command"], HEAD, output, 0)
         self.author()
 
     def test_unrelated_failure_cannot_turn_passing_target_red(self):
@@ -217,30 +201,30 @@ class TddTests(unittest.TestCase):
         output = run("test_target", "test_unrelated")
         self.assertIn(FAILURE, output)
         with self.assertRaisesRegex(ValueError, "TDD"):
-            tdd._check_output("test_target", output, "red", {"failure": FAILURE})
+            records.check_output("test_target", output, "red", {"failure": FAILURE})
         with self.assertRaisesRegex(ValueError, "TDD"):
-            tdd._check_output("test_setup_error", run("test_setup_error"), "red",
+            records.check_output("test_setup_error", run("test_setup_error"), "red",
                               {"failure": "FileNotFoundError: fixture missing"})
-        tdd._check_output("test_unrelated", run("test_unrelated"), "red", {"failure": FAILURE})
+        records.check_output("test_unrelated", run("test_unrelated"), "red", {"failure": FAILURE})
 
     def test_target_failure_in_other_runners(self):
         for output in ["test_x.py::test_target PASSED\nFAILED test_x.py::other - " + FAILURE,
                        "test_target ... ok\nother ... FAIL\n" + FAILURE,
                        "test_target\nImportError: No module named suite"]:
             with self.subTest(output=output), self.assertRaisesRegex(ValueError, "TDD"):
-                tdd._check_output("test_target", output, "red", {"failure": output.splitlines()[-1]})
+                records.check_output("test_target", output, "red", {"failure": output.splitlines()[-1]})
         for output in ["FAILED test_x.py::test_target - expected 30",
                        "=== RUN   test_target\n    days.go:5: expected 30\n--- FAIL: test_target (0.00s)",
                        "test test_target ... FAILED\nexpected 30"]:
-            tdd._check_output("test_target", output, "red", {"failure": "expected 30"})
+            records.check_output("test_target", output, "red", {"failure": "expected 30"})
 
     def test_disabled_in_assertion_is_not_a_runner_skip(self):
         failure = "AssertionError: Disabled sharing action clipped or styled as primary"
         output = f"reviewShareFooter ... FAIL\njava.lang.{failure}\n"
-        tdd._check_output("reviewShareFooter", output, "red", {"failure": failure})
+        records.check_output("reviewShareFooter", output, "red", {"failure": failure})
         for status in ("... skipped", "IGNORED", "1 disabled", "disabled: 1"):
             with self.subTest(status=status), self.assertRaisesRegex(ValueError, "跳过测试"):
-                tdd._check_output("reviewShareFooter", output + status, "red", {"failure": failure})
+                records.check_output("reviewShareFooter", output + status, "red", {"failure": failure})
 
     def test_expected_failure_is_not_a_green_test(self):
         for output in [
@@ -253,20 +237,20 @@ class TddTests(unittest.TestCase):
                 "test_target\nNo tests found"]:
             for phase in ("green", "verify", "baseline", "alternative"):
                 with self.subTest(output=output, phase=phase), self.assertRaisesRegex(ValueError, "TDD"):
-                    tdd._check_output("test_target", output, phase, {})
-        tdd._check_output("test_target", "test_target ... ok\n1 passed, 0 xfailed, 0 xpassed", "verify", {})
-        tdd._check_output("test_target", "test_target PASSED\n1 passed, 4 deselected", "verify", {})
-        tdd._check_output("test_target", "test_target ... ok\nOK (expected failures=0)", "green", {})
+                    records.check_output("test_target", output, phase, {})
+        records.check_output("test_target", "test_target ... ok\n1 passed, 0 xfailed, 0 xpassed", "verify", {})
+        records.check_output("test_target", "test_target PASSED\n1 passed, 4 deselected", "verify", {})
+        records.check_output("test_target", "test_target ... ok\nOK (expected failures=0)", "green", {})
 
     def test_archived_expected_failure_cannot_approve_implementation(self):
         runs = self.seed()
         output = f"{TEST} ... expected failure\nRan 1 test in 0.001s\nOK (expected failures=1)"
-        tdd._record(self.req, self.state, "verify", TEST, runs[0]["command"], HEAD, output.encode(), 0)
+        records.record(self.req, self.state, "verify", TEST, runs[0]["command"], HEAD, output.encode(), 0)
         with self.assertRaisesRegex(ValueError, "TDD"):
             self.author()
 
     def test_zero_pass_count_is_valid_for_a_real_red_test(self):
-        tdd._check_output(TEST, f"{TEST} ... FAIL\n{FAILURE}\n0 passed, 1 failed\n", "red", {"failure": FAILURE})
+        records.check_output(TEST, f"{TEST} ... FAIL\n{FAILURE}\n0 passed, 1 failed\n", "red", {"failure": FAILURE})
 
     def test_fix_needs_the_regression_test(self):
         self.receipt["stage"] = self.state["stage"] = "fix"
@@ -278,34 +262,34 @@ class TddTests(unittest.TestCase):
         self.author()
 
     def test_unstarted_typo_is_auditable_but_not_a_required_slice(self):
-        attempt = tdd._record(self.req, self.state, "red", "test_typo", ["missing-runner"],
+        attempt = records.record(self.req, self.state, "red", "test_typo", ["missing-runner"],
                               None, b"not found", None)
         self.seed()
         self.author()
         self.assertIn(attempt, self.eng["tdd_runs"])
-        self.assertIn("not found", tdd._read(self.req, attempt))
+        self.assertIn("not found", records.read(self.req, attempt))
 
     def test_unstarted_retry_cannot_erase_an_executed_slice(self):
         runs = self.seed()
-        tdd._record(self.req, self.state, "verify", TEST, runs[0]["command"], HEAD, b"not found", None)
+        records.record(self.req, self.state, "verify", TEST, runs[0]["command"], HEAD, b"not found", None)
         with self.assertRaisesRegex(ValueError, "TDD"):
             self.author()
-        tdd._record(self.req, self.state, "red", "other_case", ["runner"], None, b"other_case failed", 1)
-        tdd._record(self.req, self.state, "red", "other_case", ["missing-runner"], None, b"not found", None)
-        tdd._record(self.req, self.state, "verify", TEST, runs[0]["command"], HEAD, TEST.encode(), 0)
+        records.record(self.req, self.state, "red", "other_case", ["runner"], None, b"other_case failed", 1)
+        records.record(self.req, self.state, "red", "other_case", ["missing-runner"], None, b"not found", None)
+        records.record(self.req, self.state, "verify", TEST, runs[0]["command"], HEAD, TEST.encode(), 0)
         with self.assertRaisesRegex(ValueError, "other_case"):
             self.author()
 
     def test_timed_out_command_started_so_cannot_be_omitted(self):
         self.seed()
-        tdd._record(self.req, self.state, "red", "timeout_case", ["runner"], None, b"timeout", None, timed_out=True)
+        records.record(self.req, self.state, "red", "timeout_case", ["runner"], None, b"timeout", None, timed_out=True)
         with self.assertRaisesRegex(ValueError, "timeout_case"):
             self.author()
 
     def test_refactor_uses_passing_baseline(self):
         self.receipt["tdd"] = [{"behavior": "抽取保留期计算，边界不变", "test": TEST, "kind": "refactor"}]
         for phase in ["baseline", "verify"]:
-            tdd._record(self.req, self.state, phase, TEST, ["run"], HEAD, TEST.encode(), 0)
+            records.record(self.req, self.state, phase, TEST, ["run"], HEAD, TEST.encode(), 0)
         self.author()
 
     def test_exception_requires_narrow_scope_reason_and_real_alternative(self):
@@ -313,7 +297,7 @@ class TddTests(unittest.TestCase):
         self.receipt["tdd"] = [item]
         with self.assertRaisesRegex(ValueError, "TDD"):
             self.author()
-        tdd._record(self.req, self.state, "alternative", item["test"], ["snap"], HEAD, b"snapshot_title ok", 0)
+        records.record(self.req, self.state, "alternative", item["test"], ["snap"], HEAD, b"snapshot_title ok", 0)
         with self.assertRaisesRegex(ValueError, "TDD"):
             self.author()
         item.update(reason="仅字体变化，用快照对比", kind="business")
@@ -359,8 +343,8 @@ class TddTests(unittest.TestCase):
         original = source.read_text(encoding="utf8")
         source.write_text(original.replace("    def ", "    @unittest.expectedFailure\n    def "), encoding="utf8")
         self.assertIn("预期失败", str(capture("green", 2)["errors"]))
-        records = json.loads(state_file.read_text(encoding="utf8"))["engineering"]["tdd_runs"]
-        self.assertIn("expected failure", tdd._read(state_file.parents[1], records[-1]))
+        runs = json.loads(state_file.read_text(encoding="utf8"))["engineering"]["tdd_runs"]
+        self.assertIn("expected failure", records.read(state_file.parents[1], runs[-1]))
         source.write_text(original, encoding="utf8")
         (root / "days.py").write_text("keep = 30\n", encoding="utf8")
         capture("green", 0)
@@ -372,4 +356,4 @@ class TddTests(unittest.TestCase):
         final = capture("verify", 0)
         self.assertEqual(final["commit"], command("git", "rev-parse", "HEAD"))
         self.receipt.update(commit=final["commit"], tdd=[{"behavior": "保留 30 天", "test": TEST, "failure": FAILURE}])
-        tdd.validate(state_file.parents[1], json.loads(state_file.read_text(encoding="utf8")), self.receipt)
+        records.validate(state_file.parents[1], json.loads(state_file.read_text(encoding="utf8")), self.receipt)

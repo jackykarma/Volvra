@@ -3,6 +3,7 @@ import json
 import re
 from pathlib import Path
 
+import product_records
 from quality_gates import meaningful
 
 
@@ -141,6 +142,25 @@ def prd_rules(text, source="PRD"):
     return rules
 
 
+def entry_rules(req, state, *, text=None):
+    """入口校验沿用本次读取的原件，技术方案复核时重新读盘。"""
+    route = state["routing"]
+    name = product_records.primary_path(state)
+    if text is None:
+        text = product_records.read_material(req, name)
+    actual = prd_rules(text, name)
+    expected = set(route["red_lines"])
+    if actual != expected:
+        raise ValueError(f"入口材料适用红线 {sorted(actual)} 与分流 {sorted(expected)} 不一致，请复核并修订")
+    # 单独声明和“适用红线”行末附注都沿用存量写法。其他段落引用知识库不代表适用。
+    notes = re.findall(r"(?:^[ \t]*(?:[-*+][ \t]*)?|[；;][ \t]*)项目红线(?:[：:]|[ \t]+)(.*)$",
+                       text.replace("**", ""), re.M)
+    project = set(re.findall(r"KB-[a-z]+-\d{4}(?!\d)", "\n".join(notes)))
+    if project != set(route["project_red_lines"]):
+        raise ValueError("入口材料的项目红线与分流不一致，请在「项目红线」逐项注明知识库编号并复核分流")
+    return sorted(actual)
+
+
 def check_design(req, state, receipt):
     if receipt["tech_grade"] == "light" and state["flags"].get("tech_review"):
         raise ValueError("标准或完整方案被打回后须重新独立评审，不可改报 light")
@@ -166,9 +186,7 @@ def check_design(req, state, receipt):
         if not isinstance(decision, str) or decision not in decisions:
             raise ValueError(f"{rule} 缺少有效保护决策")
     if "routing" in state:
-        # entry_spec 解析所有入口时也复用本模块的全局红线语法。
-        import entry_spec
-        required = set(entry_spec.rules(req, state))
+        required = set(entry_rules(req, state))
     else:
         required = prd_rules((req / "prd.md").read_text(encoding="utf-8-sig"))
     missing = required - rules.keys()

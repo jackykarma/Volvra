@@ -9,7 +9,7 @@ from pathlib import Path
 
 import capture_pool
 import receipt_protocol
-from qa_evidence import digest, local
+from evidence_files import digest, local
 
 ROOT = "engineering/evidence"
 REQUIRED = ("build", "static", "unit", "regression")

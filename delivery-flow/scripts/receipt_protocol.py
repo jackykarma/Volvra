@@ -2,7 +2,7 @@
 import json
 import re
 
-from qa_evidence import RELEASE
+from evidence_files import RELEASE
 
 VERSION = 2
 VERDICTS = ("pass", "fail", "needs-human")

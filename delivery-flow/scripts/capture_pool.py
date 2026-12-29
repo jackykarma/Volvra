@@ -6,55 +6,21 @@ from pathlib import Path
 import re
 import shutil
 import sys
-import tempfile
-import time
 from contextlib import ExitStack, contextmanager
 from types import SimpleNamespace
 
-import android_ui
+import android_device
+import device_leases
+import evidence_files
+import flow_policy
+from device_leases import Busy, device_lock, lock
 from evidence_media import check_media
-
-
-class Busy(ValueError):
-    """任务未开始，可安全等待，不自动重放已经执行的命令。"""
-
-
-@contextmanager
-def lock(path, *, wait=0):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    deadline = time.monotonic() + wait
-    with path.open("a+b") as file:
-        while True:
-            try:
-                if sys.platform == "win32":
-                    import msvcrt
-                    file.seek(0)
-                    msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
-                else:
-                    import fcntl
-                    fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except OSError as exc:
-                if time.monotonic() >= deadline:
-                    raise Busy("资源在用，请稍后重试。已产生原件时先用 evidence-report --recover 核对") from exc
-                time.sleep(0.05)
-        yield
 
 
 def case_lock(req, case):
     if not re.fullmatch(r"TC-\d+", case):
         raise ValueError("取证须指定有效用例")
     return lock(req / "flow" / "leases" / f"{case}.lock")
-
-
-@contextmanager
-def device_lock(serial):
-    import emulator_pool
-    key = hashlib.sha256(serial.encode()).hexdigest()
-    # 与旧版临时锁互斥。另用用户目录防止工作树指定不同的 TMP。
-    with lock(Path(tempfile.gettempdir()) / "volvra-device-locks" / key), \
-            lock(emulator_pool.REGISTRY.parent / "locks" / key):
-        yield
 
 
 def _memory_mib():
@@ -98,11 +64,10 @@ def capacity():
 @contextmanager
 def host_worker(limits):
     """同一用户的工程与取证共用名额。只锁定分配过程，进程退出时名额自动释放。"""
-    import emulator_pool
     slots = limits["host_workers"]
     if not slots:
         raise Busy(limits["resource_issue"])
-    folder = emulator_pool.REGISTRY.parent / "locks"
+    folder = device_leases.REGISTRY.parent / "locks"
     with ExitStack() as worker:
         with lock(folder / "admission.lock", wait=5):
             # 余量缩小时仍需计入原来占用高编号的任务。
@@ -144,7 +109,7 @@ def load(path):
     if "serials" in config:
         ids = config["serials"]
         if not isinstance(ids, list) or not ids or not all(
-                isinstance(v, str) and android_ui.SERIAL.fullmatch(v) and v != "auto" for v in ids):
+                isinstance(v, str) and android_device.SERIAL.fullmatch(v) and v != "auto" for v in ids):
             raise ValueError("serials 须为有效的设备白名单")
     limit = config.get("emulator_limit", 1)
     reason = config.get("parallel_reason", "")
@@ -224,7 +189,7 @@ def preflight(root, item, command=None, *, checked=None):
     if "ui_plan" in item:
         path = _file(root, item["ui_plan"], "UI 计划")
         try:
-            plan = android_ui.validate(json.loads(path.read_text(encoding="utf-8-sig")))
+            plan = android_device.validate(json.loads(path.read_text(encoding="utf-8-sig")))
         except ValueError as exc:
             raise ValueError(f"UI 计划无效，{exc}") from exc
         if not isinstance(plan.get("package"), str) or not re.fullmatch(
@@ -269,17 +234,14 @@ def _blocker(result, paused):
 
 def _isolated(result, cause, item):
     """只有导入预检或明确尚未发出操作的故障可按依赖隔离。"""
-    import retest_conditions
     kind = cause["kind"]
     declared = (kind == "fixture" and item.get("fixtures")
                 or kind == "script" and (item.get("scripts") or item.get("ui_plan")))
-    return declared and (result.get("source") == "import" or retest_conditions.unstarted(result))
+    return declared and (result.get("source") == "import" or evidence_files.unstarted(result))
 
 
 def schedule(req, state, action, results):
     """同环境先派一条实际用例。共用同一次取证，保留各专项独立核对范围。"""
-    import flow_policy
-    import qa_evidence
     delivery = action["delivery"]
     tasks = action["quality"].get("tasks", {})
     scopes = {}
@@ -294,7 +256,7 @@ def schedule(req, state, action, results):
     if not todo:
         return
     try:
-        path = qa_evidence.local(req, "flow/capture.json")
+        path = evidence_files.local(req, "flow/capture.json")
         config = load(path) if path.exists() else {}
     except (ValueError, OSError) as exc:
         out["issues"]["capture.json"] = str(exc)
@@ -374,7 +336,6 @@ def schedule(req, state, action, results):
 
 
 def _reserve_device(stack, root, req, device, config, *, touch=True):
-    import emulator_pool
     kind = config.get("devices", "auto")
     serials = config.get("serials")
     if kind == "none" or device.physical_only and kind == "emulator":
@@ -389,8 +350,8 @@ def _reserve_device(stack, root, req, device, config, *, touch=True):
     occupied = set()
     while True:
         try:
-            serial, selected = android_ui.select_device(root, device.package, serials=serials,
-                                                        kind=kind, exclude=occupied)
+            serial, selected = android_device.select_device(
+                root, device.package, serials=serials, kind=kind, exclude=occupied)
         except ValueError as exc:
             if occupied:
                 raise Busy("匹配的测试设备在用，请等待交接后再派发") from exc
@@ -409,7 +370,7 @@ def _reserve_device(stack, root, req, device, config, *, touch=True):
                             continue
                     else:
                         raise Busy("模拟器名额在用")
-                    emulator_pool.check(root, req, serial, touch=touch)
+                    device_leases.check_emulator(root, req, serial, touch=touch)
                 stack.enter_context(candidate.pop_all())
             break
         except Busy:
@@ -486,6 +447,7 @@ def classify(errors, status, code, restriction):
             return {"kind": kind, "action": action}
     return {"kind": "evidence", "action": "按本次日志补齐原件。不能确认已完成的操作不得自动重放。"}
 
+
 def signature(root, config, case, cache=None):
     """绑定影响断言的环境和素材。并发数不改变用例语义。"""
     item = config.get("cases", {}).get(case, {})
@@ -502,10 +464,6 @@ def signature(root, config, case, cache=None):
     for name in names:
         path = _file(root, name)
         if path not in cache:
-            with path.open("rb") as stream:
-                h = hashlib.sha256()
-                for block in iter(lambda: stream.read(1024 * 1024), b""):
-                    h.update(block)
-                cache[path] = h.hexdigest()
+            cache[path] = evidence_files.digest(path)
         inputs["files"][name] = cache[path]
     return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()

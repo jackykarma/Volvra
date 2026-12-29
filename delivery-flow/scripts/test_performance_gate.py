@@ -10,7 +10,7 @@ import entry_protocol
 import performance_gate
 import qa_evidence
 import routing
-from test_flow import isolate_host
+from test_fixtures import isolate_host
 from test_routing import facts
 
 

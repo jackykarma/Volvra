@@ -3,7 +3,7 @@ import re
 
 import change_scope
 import red_lines
-from engineering_metrics import specific
+from quality_gates import specific
 
 
 DESIGN = red_lines.REVIEWS

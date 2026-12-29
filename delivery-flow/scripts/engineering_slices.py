@@ -3,8 +3,8 @@ import json
 from collections import defaultdict
 
 import change_scope
-import engineering_tdd
 import slice_plan
+import tdd_records
 
 
 PATH = "engineering/slice-plan.json"
@@ -95,7 +95,7 @@ def validate(state, items, required, *, planning):
     first = not any(t["revision"] == state["revision"] for t in state["engineering"]["trend"])
     covered, seen, tested = defaultdict(set), set(), set()
     for item in items:
-        engineering_tdd.phases(item)
+        tdd_records.phases(item)
         sid, ids = _references(item, rows, links, consumers, first)
         seen.add(sid)
         tested.update(ids)
@@ -183,7 +183,7 @@ def before_capture(state, test, phase):
     tests = _registered(state)["tests"]
     if test not in tests:
         raise ValueError(f"{test} 尚未登记，请用 trace --register 补充测试计划")
-    if phase not in engineering_tdd.phases(tests[test]):
+    if phase not in tdd_records.phases(tests[test]):
         raise ValueError(f"{test} 不能用 {phase} 替代已登记的测试步骤")
     if phase == "verify" or phase == "baseline" and tests[test]["kind"] == "regression":
         return

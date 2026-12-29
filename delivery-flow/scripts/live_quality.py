@@ -1,12 +1,14 @@
 """验证期间按构建登记发现，提前修复只交候选，不改变正式构建或关单。"""
 import re
-import flow_budget
 from pathlib import Path
 
-from engineering_metrics import specific
+import flow_budget
+import red_line_review
 from flow_git import GitOps
-from qa_evidence import digest, local
-from quality_gates import meaningful
+from evidence_files import digest, local
+from quality_board import board
+from quality_gates import meaningful, specific
+from quality_state import findings, handoffs, owner, paused_cases, retest_cases, round_id
 
 
 def register(sub):
@@ -15,44 +17,10 @@ def register(sub):
     cmd.add_argument("--file", type=Path, required=True, help="本轮操作 JSON")
 
 
-def round_id(state):
-    number = 1 + sum(e["stage"] == "verification" and e["result"] in ("pass", "fail") for e in state["history"])
-    return f"r{state['revision']}-{state['build_commit']}-{number}"
-
-
-def findings(state):
-    return state.get("quality", {}).get("live", {}).get("findings", {})
-
-
-def handoffs(state, cycle, task):
-    return state["quality"].get("live", {}).get("handoffs", {}).get(cycle, {}).get(task, [])
-
-
-def owner(state, row):
-    transfers = handoffs(state, row["round"], row["task"])
-    return transfers[-1]["executor"] if transfers else row["executor"]
-
-
 def busy(state):
     return any(item["status"] in ("reported", "working", "confirmed", "candidate")
                and (key not in state["quality"]["defects"] or item["status"] == "working")
                for key, item in findings(state).items())
-
-
-def paused_cases(state):
-    if state["stage"] != "verification" or not findings(state):
-        return set()
-    current = round_id(state)
-    return {case for row in findings(state).values() if row["round"] == current
-            and row["status"] in ("confirmed", "working", "candidate") for case in row["cases"]}
-
-
-def retest_cases(state):
-    defects = state.get("quality", {}).get("defects", {})
-    pending = [bug for bug in defects.values() if bug["status"] in ("open", "reopened", "pending-retest")]
-    pending.extend(item for key, item in findings(state).items()
-                   if key not in defects and item["status"] != "dismissed")
-    return {case for row in pending for case in row["cases"]}
 
 
 def check_case(state, case, status, executes):
@@ -121,7 +89,6 @@ def check_worker(state, tasks, cycle, task, executor, *, replacing=False):
     authors = set(eng.get("authors", [])) | set(eng.get("candidate_reviewers", []))
     plan = state.get("evidence", {}).get("plan", {})
     if "red_line" in tasks.get(task, {}):
-        import red_line_review
         authors.update(red_line_review.authors(state))
         authors.update([plan.get("planner"), plan.get("scope_reviewer")])
     if task == "acceptance":
@@ -179,7 +146,6 @@ def _handoff(req, state, tasks, task, cycle, data, executor, now):
 
 
 def _qa_update(req, state, data, action, key, row, executor, cycle, now):
-    from quality_tasks import board
     task = _text(data, "task")
     tasks = board(req, state)["tasks"]
     item = tasks.get(task)
@@ -237,7 +203,6 @@ def _repair(req, state, data, action, key, row, executor, git, now):
         raise ValueError("只能领取或交回当前提测构建的已确认阻塞单")
     _evidence(req, key, row)
     if action == "claim":
-        from quality_tasks import board
         if state["stage"] != "verification" or row["status"] != "confirmed":
             raise ValueError("只能在验证期间领取未派发的提前修复")
         eng = state.get("engineering", {})

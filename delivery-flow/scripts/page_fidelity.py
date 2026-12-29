@@ -7,7 +7,7 @@ import change_scope
 import evidence_media
 import flow_policy
 import product_records
-import qa_evidence
+import evidence_files
 import receipt_protocol
 import ux_design
 import visual_checks
@@ -205,7 +205,7 @@ def _prior(state, stage, req=None):
             source = change_scope.source_build(state, case)
             if item.get("build", source) != source:
                 continue
-            folder = qa_evidence.ROOT + "/" + allowed[case].rsplit("/", 1)[0]
+            folder = evidence_files.ROOT + "/" + allowed[case].rsplit("/", 1)[0]
             if all(row[name].rsplit("/", 1)[0] == folder for name in ("screen", "after_screen") if name in row):
                 matched[key] = item
         return matched
@@ -278,8 +278,8 @@ def _screenshot(req, name, folder, state, *, pixels=False):
     if _path_checks(state):
         evidence_media.check_media(path, min_image_side=MIN_SCREEN_SIDE)
     else:
-        qa_evidence.check_file(path, "screenshot")
-    return qa_evidence.digest(path)
+        evidence_files.check_file(path, "screenshot")
+    return evidence_files.digest(path)
 
 
 def _reference(req, key, spec, state, folder, name):
@@ -398,7 +398,7 @@ def _screens(req, state, stage, key, row, page, build, run, *, spec=None, metric
     else:
         if any(not path.startswith(folder + "/") for path in images):
             raise ValueError(f"{key} 截图须在 {folder}/ 下")
-        hashes = {path: qa_evidence.digest(_local(req, path)) for path in images}
+        hashes = {path: evidence_files.digest(_local(req, path)) for path in images}
     kind = "requirements" if state.get("routing", {}).get("ui_scope") == "reuse" else "ux"
     refs = {state["baselines"][kind]["hashes"][ref] for ref in state["flags"]["page_refs"]}
     if refs.intersection(hashes.values()):
@@ -507,7 +507,7 @@ def _recheck(req, state, stage, rows, build, gaps=()):
     if stage not in ("implementation", "fix", "verification"):
         return
     for key, item in pending(state).items():
-        if qa_evidence.digest(_local(req, item["report"])) != item["sha256"]:
+        if evidence_files.digest(_local(req, item["report"])) != item["sha256"]:
             raise ValueError(f"{key} 原始专项报告已变化")
         if stage == "verification" and item["page"] in gaps:
             continue
@@ -573,7 +573,7 @@ def _release_conditions(req, state, receipt):
     if record["build"] != state["build_commit"]:
         raise ValueError("体验条件尚未在当前构建复核")
     keys = record["items"].keys()
-    name = qa_evidence.RELEASE
+    name = evidence_files.RELEASE
     if receipt["conclusions"][name] == "pass":
         raise ValueError(f"仍有体验条件 {sorted(keys)}，不能建议无条件放行")
     text = _local(req, name).read_text(encoding="utf-8-sig")
@@ -686,7 +686,7 @@ def release(req, state):
         if record.get("unverified_pages"):
             raise ValueError("仍有未验证页面，不能建议放行")
         for path, checksum in record["screens"].items():
-            if qa_evidence.digest(_local(req, path)) != checksum:
+            if evidence_files.digest(_local(req, path)) != checksum:
                 raise ValueError(f"页面证据变动 {path}，须重新核对")
 
 

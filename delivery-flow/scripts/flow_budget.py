@@ -4,6 +4,7 @@ import hashlib
 import json
 
 from flow_git import FlowError
+from flow_policy import support_eligible
 
 
 IDLE = 30 * 60
@@ -31,9 +32,8 @@ def _active(state):
     if state["status"] != "paused":
         return state["status"] in ("preparing", "running")
     # 主阶段暂停时，仍允许推进的自动独立工作也占用预算。
-    import flow_support
-    return flow_support.eligible(state, {"source": state["pause"].get("source"),
-                                         "needs_answer": bool(state["pause"].get("needs_answer"))})
+    return support_eligible(state, {"source": state["pause"].get("source"),
+                                    "needs_answer": bool(state["pause"].get("needs_answer"))})
 
 
 def record(state, now):

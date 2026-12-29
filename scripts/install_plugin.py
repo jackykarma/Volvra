@@ -18,6 +18,7 @@
 """
 
 import argparse
+import ast
 import json
 import os
 import shutil
@@ -42,15 +43,15 @@ INIT_RESOURCES = (
     "delivery-flow/scripts/survey_html.py", "delivery-flow/scripts/evidence_media.py",
 )
 LEGACY_ROLES = ("flow", "product", "ux", "dev", "qa", "data")
-ALIAS_DIRS = {".codebuddy", ".workbuddy"}
-SKIP_NAMES = {".git", "__pycache__", ".pytest_cache"}
+SKIP_ROOT_DIRS = {".codebuddy", ".workbuddy", "eval", "workspace"}
+SKIP_NAMES = {".git", ".gitkeep", "__pycache__", ".pytest_cache"}
 NOTE_MARKER = "插件安装说明："
 LEGACY_NOTE = (
     "> " + NOTE_MARKER + "本文件中以 `teams/`、`.agents/`、`templates/`、`scripts/`、`docs/` 开头的相对路径，"
     "均以插件目录 `{root}` 为根解析；`workspace/` 和 `.volvra/` 仍指当前项目。"
 )
 NOTE = (
-    "> " + NOTE_MARKER + "以 `teams/`、`delivery-flow/`、`.agents/`、`templates/`、`scripts/`、`docs/` 开头的路径"
+    "> " + NOTE_MARKER + "以 `teams/`、`delivery-flow/`、`.agents/`、`scripts/`、`docs/` 开头的路径"
     "相对于插件目录 `{root}`。`workspace/` 和 `.volvra/` 仍指当前项目。"
 )
 
@@ -63,6 +64,44 @@ def tracked_files(root):
     """返回 Git 跟踪的相对路径，复制时读取工作区中的文件。"""
     result = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, check=True)
     return [p for p in result.stdout.decode("utf-8").split("\0") if p]
+
+
+def top_level_imports(path):
+    """总控脚本的顶层依赖限于标准库和同目录模块。安装时不执行工作区代码。"""
+    try:
+        tree = ast.parse(path.read_bytes(), filename=str(path))
+    except SyntaxError as exc:
+        raise InstallError(f"无法解析总控脚本 {path.name}：{exc}") from exc
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            yield from (alias.name.partition(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            yield node.module.partition(".")[0]
+
+
+def check_flow_imports(root, files):
+    """沿 flow.py 的顶层导入逐个核对 Git 清单和工作区。"""
+    entry = Path("delivery-flow/scripts/flow.py")
+    tracked = set(files)
+    if entry.as_posix() not in tracked or not (root / entry).is_file():
+        raise InstallError(f"缺少总控入口 {entry.as_posix()}，请检查 Git 跟踪的文件")
+    pending = [entry]
+    seen = {entry}
+    missing = []
+    while pending:
+        for name in top_level_imports(root / pending.pop()):
+            if name in sys.stdlib_module_names:
+                continue
+            rel = entry.with_name(f"{name}.py")
+            if rel in seen:
+                continue
+            seen.add(rel)
+            if rel.as_posix() not in tracked or not (root / rel).is_file():
+                missing.append(rel.as_posix())
+            else:
+                pending.append(rel)
+    if missing:
+        raise InstallError("总控依赖缺失或未纳入 Git 跟踪：" + "、".join(sorted(missing)))
 
 
 def remove_tree(path):
@@ -81,13 +120,13 @@ def remove_tree(path):
 
 
 def materialize(root, dst, files):
-    """复制插件文件，跳过宿主别名目录和缓存，其他符号链接展开为实体内容。"""
+    """排除仓库根目录的评测和工作记录，保留团队技能引用的同名资源目录。"""
     root, dst = Path(root), Path(dst)
     remove_tree(dst)
     dst.mkdir(parents=True)
     for rel in files:
         parts = Path(rel).parts
-        if parts[0] == "eval" or parts[0] in ALIAS_DIRS or SKIP_NAMES.intersection(parts):
+        if parts[0] in SKIP_ROOT_DIRS or SKIP_NAMES.intersection(parts):
             continue
         src, target = root / rel, dst / rel
         if src.is_symlink() and not src.exists():
@@ -304,6 +343,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         files = tracked_files(args.root)
+        check_flow_imports(args.root, files)
         result = {"version": read_version(args.root)}
         if args.target in ("all", "cursor"):
             result["cursor"] = install_cursor(args.root, args.home, files)

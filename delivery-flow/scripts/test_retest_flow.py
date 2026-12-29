@@ -193,7 +193,7 @@ class RetestFlowTest(FlowCase):
 
     def test_target_app_must_be_foreground_before_requeue(self):
         with patch("project_tools.find_external", return_value="adb"), \
-                patch("android_ui.select_device", side_effect=ValueError("应用不在前台")), \
+                patch("android_device.select_device", side_effect=ValueError("应用不在前台")), \
                 patch("qa_evidence.capture") as capture:
             self.flow.record_evidence(RID, "TC-02", build=C1, environment="测试设备",
                                       summary="核查索引", package="org.test", command=["check"])
@@ -210,7 +210,7 @@ class RetestFlowTest(FlowCase):
         with self.assertRaisesRegex(flow.FlowError, "设备"):
             self.flow.record_evidence(RID, "TC-02", **args, status="passed", **self.sample_evidence())
         with patch("project_tools.find_external", return_value="adb"), \
-                patch("android_ui.select_device", side_effect=ValueError("仅有模拟器")) as choose, \
+                patch("android_device.select_device", side_effect=ValueError("仅有模拟器")) as choose, \
                 patch("qa_evidence.capture") as capture:
             result = self.flow.record_evidence(RID, "TC-02", **args, package="org.test", command=["check"])
             self.assertEqual(choose.call_args.kwargs["kind"], "physical")
@@ -218,9 +218,9 @@ class RetestFlowTest(FlowCase):
             capture.assert_not_called()
 
     def test_interruption_after_start_keeps_shared_environment_protection(self):
-        with patch("capture_pool.tempfile.gettempdir", return_value=str(self.root)), \
+        with patch("device_leases.tempfile.gettempdir", return_value=str(self.root)), \
                 patch("project_tools.find_external", return_value="adb"), \
-                patch("android_ui.select_device", return_value=("phone", "physical")), \
+                patch("android_device.select_device", return_value=("phone", "physical")), \
                 patch("qa_evidence.capture", side_effect=ValueError("ADB 断开")):
             result = self.flow.record_evidence(RID, "TC-02", build=C1, environment="隔离测试环境",
                                                summary="重启清理", package="org.test", command=["check"])
@@ -270,7 +270,7 @@ class RetestFlowTest(FlowCase):
             self.flow.resume_retests(RID)
             self.assertEqual(self.action()["delivery"]["capture"]["ready"], ["TC-02"])
             with patch("project_tools.find_external", return_value="adb"), \
-                    patch("android_ui.select_device", side_effect=ValueError("设备已离线")), \
+                    patch("android_device.select_device", side_effect=ValueError("设备已离线")), \
                     patch("qa_evidence.capture") as capture:
                 row = self.flow.record_evidence(RID, "TC-02", build=C1, environment="模拟设备",
                                                 summary=f"第 {index+1} 次尝试", package="org.test",
@@ -373,7 +373,7 @@ class RetestFlowTest(FlowCase):
 
     def test_manual_confirmation_rechecks_earlier_device_and_package_after_rebuilding_ledger(self):
         with patch("project_tools.find_external", return_value="adb"), \
-                patch("android_ui.select_device", side_effect=ValueError("设备离线")):
+                patch("android_device.select_device", side_effect=ValueError("设备离线")):
             self.flow.record_evidence(RID, "TC-02", build=C1, environment="真机",
                                       summary="等前台应用", package="org.test", command=["check"])
         self.flow.record_evidence(RID, "TC-02", build=C1, environment="真机",
@@ -467,9 +467,9 @@ class RetestFlowTest(FlowCase):
             (folder / "readback.json").write_bytes(b'{"expected":[2],"actual":[2]}')
             return 0
 
-        with patch("capture_pool.tempfile.gettempdir", return_value=str(self.root)), \
+        with patch("device_leases.tempfile.gettempdir", return_value=str(self.root)), \
                 patch("project_tools.find_external", return_value="adb"), \
-                patch("android_ui.select_device", return_value=("test-phone", "physical")), \
+                patch("android_device.select_device", return_value=("test-phone", "physical")), \
                 patch("qa_evidence.capture", capture):
             result = self.flow.record_evidence(RID, "TC-02", build=C1, environment="测试真机",
                                                summary="开机清理后核对索引", package="org.test", command=["check"])

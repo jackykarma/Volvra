@@ -5,12 +5,12 @@ from datetime import datetime
 
 import defect_tracking
 import engineering_quality
-import entry_spec
 import flow_policy
 import flow_recovery
 import page_fidelity
+import product_records
 import qa_evidence
-from engineering_metrics import specific
+from quality_gates import specific
 
 
 GUIDE = "docs/design/paused-work.md"
@@ -21,15 +21,6 @@ SKILLS = {
     "qa-regression": "volvra-regression-testing",
     "qa-retest": "volvra-defect-retest",
 }
-
-
-def eligible(state, recovery):
-    if (state.get("mode") != "auto" or state["status"] != "paused" or recovery["needs_answer"]
-            or "quality" not in state
-            or state["quality"].get("pending_findings")):
-        return False
-    return ((recovery["source"] == "loop" and state["stage"] in ("tech-design", "implementation", "fix"))
-            or (recovery["source"] == "dependency" and state["stage"] == "fix"))
 
 
 def case_plan(req, state):
@@ -98,13 +89,13 @@ def _scopes(req, state, recovery):
                 yield "ui-fidelity", scope, inputs, sorted(phones_only.intersection(scope))
     cases = {case["id"] for case in plan}
     if cases - excluded:
-        inputs = [entry_spec.path(state), qa_evidence.PLAN]
+        inputs = [product_records.primary_path(state), qa_evidence.PLAN]
         yield "qa-regression", sorted(cases - excluded), inputs, sorted(physical & cases - excluded)
     active = defect_tracking.pending(bugs, "open", "reopened", "pending-retest")
     # 混合用例不能整条运行。允许单独复现另一张缺陷的独立反例，用户延期的用例仍整条排除。
     retest = [key for key in active if key not in held and not deferred.intersection(bugs[key]["cases"])]
     if retest:
-        inputs = [entry_spec.path(state), defect_tracking.REPORT] + ([qa_evidence.PLAN] if cases else [])
+        inputs = [product_records.primary_path(state), defect_tracking.REPORT] + ([qa_evidence.PLAN] if cases else [])
         yield "qa-retest", retest, inputs, [key for key in retest
                                            if key in phones or physical.intersection(bugs[key]["cases"])]
 

@@ -1,16 +1,63 @@
-"""只读核对历史工作区与 6.0 本机用例库，返回可导入的定义。"""
+"""从已评审的规划生成快照，只读核对历史工作区和 6.0 兼容缓存。"""
+import hashlib
 import json
 import re
 
+import case_lifecycle
+import case_store
 import change_scope
+from case_resources import metadata
+from evidence_files import PLAN
 
 
 STAGES = ("release-gate", "verification", "test-case-review")
-PLAN = "quality/test-cases.md"
 FIELDS = ("schema", "requirement_id", "revision", "stage", "plan_sha256", "base", "build", "impact_map")
 LIST_FIELDS = ("clauses", "tags", "requires", "red_lines", "decisions", "motion_ids")
 ASSETS = ("features", "environment", "scripts", "fixtures", "restricted")
 INVALID = (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError, RuntimeError, OverflowError)
+
+
+def snapshot(req, state, stage):
+    plan = state["evidence"]["plan"]
+    path = req / PLAN
+    if path.resolve() != path or not path.is_file() or path.stat().st_nlink != 1:
+        raise ValueError("用例路径无法核实")
+    text = path.read_bytes()
+    if hashlib.sha256(text).hexdigest() != plan["sha256"]:
+        raise ValueError("已评审用例已更改")
+    sections = re.split(r"^###\s+(?=TC-)", text.decode("utf-8-sig"), flags=re.M)[1:]
+    bodies = {part.split()[0]: "### " + re.split(r"^#{1,3}\s", part, maxsplit=1, flags=re.M)[0].strip()
+              for part in sections}
+    if len(sections) != len(bodies) or len(bodies) != len(plan["cases"]):
+        raise ValueError("用例编号重复或与规划数量不一致")
+    bugs = state.get("quality", {}).get("defects", {})
+    cases = {}
+    for case in plan["cases"]:
+        key = case["id"]
+        related = {name: {"severity": b["severity"], "status": b["status"]}
+                   for name, b in bugs.items() if key in b.get("cases", [])}
+        for name, info in related.items():
+            if bugs[name].get("history"):
+                info["sequence"] = len(bugs[name]["history"])
+            if info["status"] == "closed":
+                guard = next((event["regression"] for event in reversed(bugs[name].get("history", []))
+                              if event.get("regression")), None)
+                if guard and case_lifecycle.shareable(guard):
+                    info["regression"] = guard
+        if key not in bodies:
+            raise ValueError("用例正文与编号不一致")
+        definition = {k: case[k] for k in ("id", "title", "clauses", "tags", "priority", "red_lines",
+                                            "requires", "decisions", "page_id", "motion_ids") if k in case}
+        cases[key] = {**definition, "body": bodies[key], "features": [case["title"]], "defects": related,
+                      "scripts": [], "environment": "", **state.get("case_assets", {}).get(key, {}),
+                      "signature": plan.get("signatures", {}).get(key)}
+    rid = state["requirement_id"]
+    revision = state["revision"]
+    if not re.fullmatch(r"[a-zA-Z0-9-]+", rid) or type(revision) is not int:
+        raise ValueError("用例来源无效")
+    return {"schema": 1, "requirement_id": rid, "revision": revision, "stage": stage,
+            "plan_sha256": plan["sha256"], "base": state.get("delivery_base"), "build": state.get("build_commit"),
+            "impact_map": state.get("impact_map", {}), "cases": cases}
 
 
 class _Rejected(ValueError):
@@ -81,8 +128,6 @@ def _definition(key, row):
 
 
 def _clean(doc):
-    from case_library import metadata
-
     if type(doc["schema"]) is not int or doc["schema"] != 1 or doc["stage"] not in STAGES:
         raise _Rejected("用例库版本或归档阶段无效")
     if not re.fullmatch(r"[0-9a-f]{64}", doc["plan_sha256"]):
@@ -119,8 +164,6 @@ def _known(existing, key, checksum):
 
 
 def _workspace(req, existing, exclude, updates):
-    from case_library import _read, metadata, snapshot
-
     if req.name == exclude or not re.fullmatch(r"[A-Za-z0-9-]+", req.name):
         return None
     path = req / "flow/state.json"
@@ -130,7 +173,7 @@ def _workspace(req, existing, exclude, updates):
         if (req / PLAN).exists():
             raise _Rejected("缺少流程状态")
         return None
-    state = _read(path)
+    state = case_store.read_json(path)
     key = _source(state)
     if key[0] != req.name:
         raise _Rejected("需求编号与目录不符")
@@ -156,12 +199,10 @@ def _workspace(req, existing, exclude, updates):
 
 
 def _cache(path, existing, exclude, updates):
-    from case_library import _hash, _read
-
     if path.suffix != ".json" or path.stem.rpartition("-r")[0] == exclude:
         return None
-    doc = _read(path)
-    if doc.pop("digest", None) != _hash(doc):
+    doc = case_store.read_json(path)
+    if doc.pop("digest", None) != case_store.cache_digest(doc):
         raise _Rejected("旧用例库摘要不符")
     key = _source(doc)
     if path.name != f"{key[0]}-r{key[1]}.json":

@@ -1,9 +1,10 @@
 """根据未执行记录与当前授权检查补测条件。只读选机和预检，不执行用例。"""
 import capture_pool
+import case_resources
 import flow_policy
+from evidence_files import DEVICES, unstarted
 
-CHOICES = ("physical", "emulator", "device", "resources", "manual")
-DEVICES = ("physical", "emulator", "device")
+CHOICES = (*DEVICES, "resources", "manual")
 
 
 def _target(state, case, requested=None):
@@ -25,7 +26,6 @@ def _target(state, case, requested=None):
 
 
 def _resources(root, state, case, item):
-    import case_resources
     asset = state.get("case_assets", {}).get(case["id"], {})
     if case.get("performance") and not asset.get("scripts"):
         return "缺少已登记的性能测量脚本"
@@ -70,20 +70,6 @@ def preflight_failure(req, state, case, item, device):
     if device:
         return _target(state, case, "device")
     return "resources"
-
-
-def unstarted(run):
-    """只有无附件的导入、明确在操作前停止的命令，才可考虑再次派发。"""
-    ui = run.get("android_ui")
-    if ui is not None and (not isinstance(ui, dict) or ui.get("backend") != "manual"
-                           or ui.get("completed_steps") != 0):
-        return False
-    if (run.get("status") != "unverified" or run.get("source") not in ("import", "command")
-            or run.get("exit_code") is not None or run.get("script_run") or run.get("device") or run.get("device_kind")
-            or not isinstance(run.get("files"), list)
-            or any(not isinstance(f, dict) or f.get("kind") != "result" for f in run["files"])):
-        return False
-    return run["source"] == "import" or run.get("wait_for") in (*DEVICES, "resources")
 
 
 def condition(state, case, run):

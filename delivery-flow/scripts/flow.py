@@ -35,9 +35,10 @@ from pathlib import Path
 
 import routing
 import entry_spec
+from entry_spec import product_sources
 import bug_reproduction
 import entry_protocol
-from product_records import prd_clause_ids, section_text, table_column, split_row
+from product_records import prd_clause_ids, section_text, table_column
 import receipt_protocol
 from receipt_protocol import evaluate_conclusion
 import defect_tracking
@@ -75,6 +76,7 @@ import quality_feedback
 import retest_conditions
 import retest_ledger
 import technical_decisions
+import tdd_records
 import red_lines
 import red_line_review
 import review_cycle
@@ -185,14 +187,6 @@ def revise_design(req, state, design_input, visual_source, style):
         style = current["style"]
     design, source = design_plan(current["project"], supplied, style, visual_source, state["mode"] == "auto")
     flags.update(design=design, visual_source=source)
-
-
-def product_sources(req):
-    """原始需求随规格封存。正式稿单独管理，风格参考只交体验设计。"""
-    return [p for p in material_paths(req, "sources")
-            if not p.startswith(("sources/design/", "sources/reference/", "sources/reference."))
-            and not any(part.startswith(".") for part in p.split("/"))
-            and document_history.local(req, p).stat().st_size]
 
 
 def fingerprint(path):
@@ -1072,7 +1066,7 @@ class Flow:
                 # 变更上游材料不应锁死旧账核对。仅开放历史核对，不接受候选提交和专项检查。
                 if state["status"] == "paused" and "knowledge_alert" not in base:
                     recovery = flow_recovery.recovery(state)
-                    if flow_support.eligible(state, recovery):
+                    if flow_policy.support_eligible(state, recovery):
                         audit = flow_reconcile.task(self.req_dir(rid), state)
                         if audit:
                             audit["owner_skill"] = str(owner_skill_path(audit["owner"]))
@@ -1092,7 +1086,7 @@ class Flow:
                 recovery["page_findings"] = page_fidelity.pending(state)
             if "knowledge_alert" in base:
                 recovery.update(scope="requirement", runnable=[], resume_when="先核对知识变更影响。")
-            elif flow_support.eligible(state, recovery):
+            elif flow_policy.support_eligible(state, recovery):
                 try:
                     self.check_handoff(state)
                     head = engineering_quality.checked_head(state, self.git) if "engineering" in state else None
@@ -1204,7 +1198,7 @@ class Flow:
                 action["design"] = state["flags"]["design"]
         if stage == "ux-design" and "documents" in state:
             for path in material_paths(self.req_dir(rid), "sources"):
-                if path.startswith(("sources/design/", "sources/reference/", "sources/reference.")):
+                if path.startswith(entry_spec.UX_SOURCE_PREFIXES):
                     inputs.append(path)
         elif stage == "product-acceptance" and "documents" in state:
             confirmed = state["baselines"]["requirements"]["hashes"]
@@ -1511,7 +1505,7 @@ class Flow:
         req = self.req_dir(rid)
         result = engineering_quality.preview_trace(req, state, draft)
         engineering_quality.check_branch(rid, self.git)
-        engineering_quality.tdd.check_index(req, state, state["engineering"]["round"] + 1)
+        tdd_records.check_index(req, state, state["engineering"]["round"] + 1)
         registration = engineering_slices.register(state, draft["tdd"])
         if not engineering_slices.registered(state):
             head = engineering_quality.checked_head(state, self.git)
@@ -1766,7 +1760,7 @@ class Flow:
                         state["completed"] = [s for s in state["completed"] if s not in ("tech-design", "tech-review")]
                     if state["stage"] == "fix":
                         state["completed"] = [s for s in state["completed"] if s not in ("verification", "ux-review")]
-                    if "engineering" in state and state["stage"] in engineering_quality.AUTHORS:
+                    if "engineering" in state and state["stage"] in change_scope.AUTHORS:
                         state["completed"] = [s for s in state["completed"]
                                               if s not in (*engineering_quality.GATES, state["stage"])]
                         if stage in engineering_quality.GATES:
@@ -2159,7 +2153,7 @@ class Flow:
             flow_budget.guard(state, now_text())
         action = self.route(rid, state, collecting=True)
         recovery = action.get("recovery", {})
-        if not recovery or action.get("knowledge_alert") or not flow_support.eligible(state, recovery):
+        if not recovery or action.get("knowledge_alert") or not flow_policy.support_eligible(state, recovery):
             raise FlowError("当前没有可登记的独立检查或历史核对任务")
         if action.get("cancel_support"):
             raise FlowError("请先核对并撤销已失效的专项领取记录")
@@ -2221,7 +2215,7 @@ class Flow:
         pause = state["pause"] or {}
         if flow_support.in_flight(state):
             raise FlowError("仍有专项检查在执行，请收齐结果或说明原因撤销任务后恢复")
-        if flow_support.eligible(state, flow_recovery.recovery(state)):
+        if flow_policy.support_eligible(state, flow_recovery.recovery(state)):
             audit = flow_reconcile.task(self.req_dir(rid), state)
             if audit and not audit.get("retry_only"):
                 raise FlowError("请先登记旧版验证失败的核对结果，保留阻塞范围后再恢复")
@@ -2307,7 +2301,7 @@ class Flow:
         if state["pause"] and not state["pause"].get("kind"):
             recovery = flow_recovery.recovery(state)
             if not (target in ("requirements", "ux") and recovery["source"] == "loop"
-                    and flow_support.eligible(state, recovery)):
+                    and flow_policy.support_eligible(state, recovery)):
                 raise FlowError("请先处理当前异常或授权暂停")
             if flow_support.in_flight(state):
                 raise FlowError("请先收齐或撤销在办专项，避免把旧版结果交到新版本")

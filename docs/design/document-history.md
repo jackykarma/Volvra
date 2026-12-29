@@ -38,7 +38,9 @@ python delivery-flow/scripts/flow.py restore $rid 1 --path prd.md --output ../ex
 
 `id` 是文档历史的记录编号。`revision` 是整个需求的修订号，初值为 0。`attempt` 是阶段执行次数。仅修改设计时，需求基线仍可指向更早的记录。有固定确认的半自动流程以 `flow/state.json` 中 `confirmations` 指向的记录和答复为准。入口通过只代表材料通过检查，不能代替用户确认。
 
-入口通过时，脚本把非空的需求原件纳入需求基线。产品验收收到这批原件、已登记的原意清单和澄清记录，以及已有的 `flow/decisions.md`。后补的需求原件须经需求修订才能纳入验收。替换或删除已登记的原件会触发需求修订提示。
+新旧入口都由 [entry_spec.py](../../delivery-flow/scripts/entry_spec.py) 筛选 `sources/` 下的需求原件。空文件、以点开头的文件或目录、`sources/reference/` 和 `sources/reference.*` 下的风格参考都不进入需求基线。只有复用界面时，需求基线才纳入 `sources/design/` 下的旧稿。新设计的正式稿单独封存。
+
+产品验收收到已纳入基线的原件、已登记的原意清单和澄清记录，以及已有的 `flow/decisions.md`。后补的需求原件须经需求修订才能纳入验收。替换或删除已登记的原件会触发需求修订提示。
 
 启用[逐页验收](page-fidelity.md)时，新增原件也会触发需求修订。各阶段收到获准使用的原始依据，可从条款直接核对实现。隔离盲测仍只接收任务所需的信息，完成后再交对照材料。
 

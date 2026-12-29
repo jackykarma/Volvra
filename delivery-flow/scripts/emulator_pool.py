@@ -1,76 +1,26 @@
 """登记已有专用 Android 模拟器。仅显式命令可保存或恢复快照。"""
 import argparse
-from datetime import datetime
 import json
 from pathlib import Path
 import re
 import sys
 import uuid
 
-import android_ui
+import android_device
 import capture_pool
-import project_tools
+import device_leases as leases
+import evidence_files
 
-REGISTRY = Path.home() / ".volvra" / "emulators.json"
 SNAPSHOTS = ("empty", "authorized", "upgrade")
-
-
-def _now():
-    return datetime.now().astimezone().isoformat(timespec="seconds")
-
-
-def _read():
-    return json.loads(REGISTRY.read_text(encoding="utf-8")) if REGISTRY.exists() else {}
-
-
-def _write(rows):
-    pending = REGISTRY.with_suffix(".tmp")
-    pending.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
-    pending.replace(REGISTRY)
-
-
-def _console(root, serial, name=None):
-    adb = project_tools.find_external(root, "adb")
-    if not adb:
-        raise ValueError("找不到可信的 ADB")
-    command = [adb, "-s", serial]
-    lines = android_ui._adb(command, "emu", "avd", "name").decode("utf-8").strip().splitlines()
-    if len(lines) != 2 or lines[1] != "OK" or not lines[0] or name and lines[0] != name:
-        raise ValueError("模拟器名称与登记不符，请核对端口及 AVD")
-    return command, lines[0]
-
-
-def check(root, req, serial, *, touch=False):
-    """选机时只读。取得设备租约后重查，拒绝旁路、串用或覆盖故障现场。"""
-    if not REGISTRY.is_file():
-        return
-    with capture_pool.lock(REGISTRY.with_suffix(".lock"), wait=5):
-        rows = _read()
-        owner = str(req.resolve()) if req else None
-        own = [s for s, r in rows.items() if r.get("owner") == owner and owner]
-        row = rows.get(serial, {})
-        if ((own and serial not in own) or row.get("owner") and row["owner"] != owner
-                or row.get("hold")):
-            raise capture_pool.Busy("模拟器已分配或保留现场")
-        if row.get("owner"):
-            _console(root, serial, row["avd"])
-            if touch:
-                row["last_used"] = _now()
-                _write(rows)
-        elif any(r.get("owner") for r in rows.values()):
-            _, name = _console(root, serial)
-            if any(r.get("owner") and r["avd"] == name for r in rows.values()):
-                raise capture_pool.Busy("已有登记的 AVD 改用了其他端口，请先核对归属")
 
 
 def _idle(req, idle):
     if not idle:
         raise ValueError("请先核实设备空闲，且无在途写入、待核验现场或未归档证据，再传 --idle")
-    import qa_evidence
     state = req / "flow/state.json"
     if state.exists():
         runs = json.loads(state.read_text(encoding="utf-8-sig")).get("evidence", {}).get("runs", {})
-        if qa_evidence.interrupted(req / qa_evidence.ROOT, runs):
+        if evidence_files.interrupted(req / evidence_files.ROOT, runs):
             raise ValueError("存在在途或中断取证，请先核对原件")
 
 
@@ -97,7 +47,7 @@ def preflight(resources, serial, avd, memory_mib):
     req, policy = _target(resources, serial, avd)
     if memory_mib <= 0:
         raise ValueError("--memory-mib 须为正整数")
-    rows = _read()
+    rows = leases.read_registry()
     row = rows.get(serial, {})
     if row.get("hold"):
         raise ValueError("模拟器正在保留现场，不能重启")
@@ -116,8 +66,8 @@ def preflight(resources, serial, avd, memory_mib):
 
 def update(resources, action, serial, avd, *, purpose="", reason="", idle=False, snapshot=None):
     req, policy = _target(resources, serial, avd)
-    with capture_pool.device_lock(serial), capture_pool.lock(REGISTRY.with_suffix(".lock"), wait=5):
-        rows = _read()
+    with leases.device_lock(serial), leases.lock(leases.REGISTRY.with_suffix(".lock"), wait=5):
+        rows = leases.read_registry()
         row = rows.get(serial, {})
         if action == "bind":
             if not purpose.strip():
@@ -140,7 +90,7 @@ def update(resources, action, serial, avd, *, purpose="", reason="", idle=False,
             row.update(previous_owner=row["owner"], owner=None, serial=serial)
             del rows[serial]
         elif action == "bind":
-            _console(req.parents[1], serial, avd)
+            leases.console(req.parents[1], serial, avd)
             previous = next((k for k, r in rows.items() if k.startswith("released/")
                              and r["previous_owner"] == str(req) and r["avd"] == avd), None)
             row = rows.pop(previous) if previous else {"avd": avd, "snapshots": {}}
@@ -155,21 +105,21 @@ def update(resources, action, serial, avd, *, purpose="", reason="", idle=False,
             if action == "restore" and snapshot not in tags:
                 raise ValueError("当前登记没有该快照")
             tag = tags.get(snapshot) or f"volvra_{snapshot}_{uuid.uuid4().hex}"
-            command, _ = _console(req.parents[1], serial, avd)
+            command, _ = leases.console(req.parents[1], serial, avd)
             op = "save" if action == "save" else "load"
-            row.update(hold="快照操作待核实", pending_snapshot={"op": op, "tag": tag}, last_used=_now())
-            _write(rows)
-            output = android_ui._adb(command, "emu", "avd", "snapshot", op, tag)
+            row.update(hold="快照操作待核实", pending_snapshot={"op": op, "tag": tag}, last_used=leases.now())
+            leases.write_registry(rows)
+            output = android_device.run_adb(command, "emu", "avd", "snapshot", op, tag)
             if output.strip().splitlines()[-1:] != [b"OK"] or b"KO:" in output:
                 raise ValueError("快照操作未确认完成，请核对设备，不自动重试")
             del row["pending_snapshot"], row["hold"]
             tags[snapshot] = tag
         else:
             raise ValueError("未知操作")
-        row.update(last_used=_now(), last_action=action)
+        row.update(last_used=leases.now(), last_action=action)
         key = f"released/{uuid.uuid4().hex}" if action == "release" else serial
         rows[key] = row
-        _write(rows)
+        leases.write_registry(rows)
         return row
 
 
@@ -188,7 +138,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.action == "list":
-            data = _read()
+            data = leases.read_registry()
         elif args.action == "capacity":
             data = capture_pool.capacity()
         elif not args.resources or not args.resources.is_file() or args.resources.name != "capture.json" \

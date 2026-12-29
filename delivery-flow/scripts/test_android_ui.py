@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 import zlib
 
+import android_device
 import android_ui as ui
 from project_init import wizard
 from test_evidence_media import png
@@ -92,14 +93,14 @@ class DeviceChoiceTest(unittest.TestCase):
         self.assertEqual(self.calls.count(["adb", "devices"]), 1)
 
     def test_failed_connection_check_skips_unavailable_phone(self):
-        original = ui._adb
+        original = android_device.run_adb
 
         def check(command, *args):
             if command[-1] == "phone" and args == ("get-state",):
                 raise ValueError("设备断开")
             return original(command, *args)
 
-        with patch.object(ui, "_adb", side_effect=check):
+        with patch.object(android_device, "run_adb", side_effect=check):
             self.assertEqual(ui.select_device(Path.cwd()), (SERIAL, "emulator"))
 
     def test_no_online_device(self):
@@ -126,7 +127,7 @@ class AndroidTest(unittest.TestCase):
         self.model_failed = False
         self.start_patch("project_tools.find_external", return_value="adb")
         self.start_patch("subprocess.run", side_effect=self.run_command)
-        self.start_patch("android_ui.time.sleep")
+        self.start_patch("android_device.time.sleep")
 
     def start_patch(self, name, **kwargs):
         item = patch(name, **kwargs)
@@ -280,8 +281,8 @@ class AndroidTest(unittest.TestCase):
 class AndroidEvidenceTest(FlowCase):
     def setUp(self):
         super().setUp()
-        for mock in (patch("emulator_pool.REGISTRY", self.root / "registry.json"),
-                     patch("capture_pool.tempfile.gettempdir", return_value=str(self.root))):
+        for mock in (patch("device_leases.REGISTRY", self.root / "registry.json"),
+                     patch("device_leases.tempfile.gettempdir", return_value=str(self.root))):
             mock.start()
             self.addCleanup(mock.stop)
         self.write_profile(profile_text().replace("Artemis", "Android SDK"))
@@ -295,7 +296,7 @@ class AndroidEvidenceTest(FlowCase):
 
     def record(self, script):
         with patch("project_tools.find_external", return_value="adb"), patch.object(ui.Device, "connect"), \
-                patch.object(ui, "select_device", return_value=(SERIAL, "emulator")), \
+                patch.object(android_device, "select_device", return_value=(SERIAL, "emulator")), \
                 patch.object(ui.Device, "guard"), patch.object(ui.Device, "tree", return_value=None), \
                 patch.object(ui.Device, "step") as step, patch("evidence_capture._adb", return_value=self.image):
             result = self.flow.record_evidence(RID, "TC-01", build=C1, environment="隔离模拟器", summary="回读",
@@ -308,7 +309,7 @@ class AndroidEvidenceTest(FlowCase):
                   "p.write_text('{\"expected\":1,\"actual\":1}')")
         for options in ({"ui_plan": self.plan}, {"package": PACKAGE, "android": "auto"}):
             with self.subTest(options=options), patch("project_tools.find_external", return_value="adb"), \
-                    patch.object(ui, "select_device", return_value=(SERIAL, "emulator")) as choose, \
+                    patch.object(android_device, "select_device", return_value=(SERIAL, "emulator")) as choose, \
                     patch.object(ui.Device, "call", return_value=b"device"), patch.object(ui.Device, "guard"), \
                     patch.object(ui.Device, "tree", return_value=None), patch.object(ui.Device, "step"), \
                     patch("evidence_capture._adb", return_value=self.image) as adb:
@@ -322,7 +323,7 @@ class AndroidEvidenceTest(FlowCase):
 
     def test_no_device_records_unverified_without_running_test(self):
         with patch("project_tools.find_external", return_value="adb"), \
-                patch.object(ui, "select_device", side_effect=ValueError("没有可用设备")), \
+                patch.object(android_device, "select_device", side_effect=ValueError("没有可用设备")), \
                 patch("evidence_capture._run") as run:
             result = self.flow.record_evidence(RID, "TC-01", build=C1, environment="隔离测试", summary="回读",
                                                ui_plan=self.plan, command=["test"])
@@ -364,7 +365,7 @@ class AndroidEvidenceTest(FlowCase):
         connect.assert_not_called()
 
     def test_auto_selection_cannot_capture_an_unspecified_package(self):
-        with patch.object(ui, "select_device") as select, self.assertRaisesRegex(flow.FlowError, "package"):
+        with patch.object(android_device, "select_device") as select, self.assertRaisesRegex(flow.FlowError, "package"):
             self.flow.record_evidence(RID, "TC-01", build=C1, environment="隔离设备", summary="回读",
                                       android="auto", command=["test"])
         select.assert_not_called()

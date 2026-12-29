@@ -3,7 +3,7 @@ import json
 import math
 import re
 
-from qa_evidence import local
+from evidence_files import local
 from quality_gates import specific
 
 

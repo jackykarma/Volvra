@@ -1,10 +1,13 @@
 """只在临时目录用 ADB 替身验证，不接触宿主机的设备或快照。"""
 from contextlib import redirect_stderr, redirect_stdout
+import hashlib
 import unittest
 from io import StringIO
 from unittest.mock import patch
 
+import android_device
 import android_ui
+import device_leases
 import capture_pool as pool
 import emulator_pool as emu
 import qa_evidence
@@ -36,11 +39,11 @@ class EmulatorPoolTest(FlowCase):
         flow.write_json(self.file, self.config)
         self.names = {A: "Dedicated", B: "Other"}
         self.ops = []
-        for mock in (patch.object(pool.tempfile, "gettempdir", return_value=str(self.root)),
+        for mock in (patch("device_leases.tempfile.gettempdir", return_value=str(self.root)),
                      patch.object(pool, "budget", return_value={"workers": 4, "host_workers": 4}),
-                     patch.object(emu, "REGISTRY", self.root / "registry.json"),
+                     patch.object(device_leases, "REGISTRY", self.root / "registry.json"),
                      patch("project_tools.find_external", return_value="fake"),
-                     patch.object(android_ui, "_adb", self.adb)):
+                     patch.object(android_device, "run_adb", self.adb)):
             mock.start()
             self.addCleanup(mock.stop)
 
@@ -67,9 +70,22 @@ class EmulatorPoolTest(FlowCase):
     def change(self, action, **options):
         return emu.update(self.file, action, A, "Dedicated", **options)
 
+    def test_both_lease_locations_exclude_capture_and_registry_updates(self):
+        key = hashlib.sha256(A.encode()).hexdigest()
+        for folder in ("volvra-device-locks", "locks"):
+            with self.subTest(folder=folder), pool.lock(self.root / folder / key):
+                with self.assertRaises(pool.Busy), self.worker(A):
+                    self.fail("已有租约不能重复分配设备")
+                with self.assertRaises(pool.Busy):
+                    self.change("bind", purpose="检查设备互斥")
+                self.assertFalse(device_leases.REGISTRY.exists())
+        self.change("bind", purpose="租约已释放")
+        with self.worker(A):
+            self.assertEqual(self.ops, [])
+
     def test_preflight_reads_no_device_and_reserves_no_avd(self):
         args = ["preflight", "--resources", str(self.file), "--android", A, "--avd", "Dedicated"]
-        with patch.object(android_ui, "_adb") as adb, patch.object(pool, "_memory_mib") as memory:
+        with patch.object(android_device, "run_adb") as adb, patch.object(pool, "_memory_mib") as memory:
             memory.return_value = (8192, 5119)
             with redirect_stderr(StringIO()) as error:
                 self.assertEqual(emu.main(args), 1)
@@ -80,7 +96,7 @@ class EmulatorPoolTest(FlowCase):
             memory.return_value = (None, None)
             with self.assertRaisesRegex(ValueError, "无法读取"):
                 emu.preflight(self.file, A, "Dedicated", 4096)
-            self.assertFalse(emu.REGISTRY.exists())
+            self.assertFalse(device_leases.REGISTRY.exists())
             adb.assert_not_called()
 
     def test_preflight_obeys_scope_limit_and_hold(self):
@@ -155,7 +171,7 @@ class EmulatorPoolTest(FlowCase):
         self.names[A], self.names[B] = self.names[B], self.names[A]
         with self.assertRaises(ValueError), self.worker(B, other):
             self.fail("换端口后仍是同一台保留现场的 AVD")
-        self.assertTrue(emu._read()[A]["hold"])
+        self.assertTrue(device_leases.read_registry()[A]["hold"])
 
     def test_probe_without_resources_cannot_access_held_device(self):
         self.change("bind", purpose="首次授权")
@@ -189,13 +205,13 @@ class EmulatorPoolTest(FlowCase):
 
         for action, snapshot in [("restore", "empty"), ("save", "upgrade")]:
             with self.subTest(action=action):
-                with patch.object(android_ui, "_adb", interrupted), self.assertRaises(ValueError):
+                with patch.object(android_device, "run_adb", interrupted), self.assertRaises(ValueError):
                     self.change(action, snapshot=snapshot, idle=True)
-                self.assertTrue(emu._read()[A].get("hold"))
+                self.assertTrue(device_leases.read_registry()[A].get("hold"))
                 with self.assertRaises(ValueError), self.worker(A):
                     self.fail("快照状态待核验，不能继续采集")
                 self.change("resume", reason="已核实模拟器状态与现场")
-        self.assertNotIn("upgrade", emu._read()[A]["snapshots"])
+        self.assertNotIn("upgrade", device_leases.read_registry()[A]["snapshots"])
 
     def test_explicit_lane_excludes_other_worktrees(self):
         other = self.root / "other-tree"
@@ -234,7 +250,7 @@ class EmulatorPoolTest(FlowCase):
     def test_scope_is_checked_before_calling_adb(self):
         for config in [{"devices": "physical", "serials": [A]}, {}, {"serials": [B]}]:
             flow.write_json(self.file, config)
-            with patch.object(android_ui, "_adb") as adb, self.assertRaises(ValueError):
+            with patch.object(android_device, "run_adb") as adb, self.assertRaises(ValueError):
                 self.change("bind", purpose="授权")
             adb.assert_not_called()
-        self.assertFalse(emu.REGISTRY.exists())
+        self.assertFalse(device_leases.REGISTRY.exists())

@@ -316,7 +316,11 @@
 
 主会话和通用子代理使用同一组 Owner 技能。五个团队的技能保存在 `teams/<团队>/skills/`，总控、阶段配置和门禁脚本都在 `delivery-flow/`。`.agents/skills/` 只存放公共技能。仓库已移除 `.workbuddy/skills` 链接，安装脚本只处理 Cursor 和 Codex。
 
-Cursor 源清单列出公共、总控和团队技能目录。安装脚本先检查总控及各阶段的 Owner，再将技能汇总到两个宿主各自的 `skills/`。安装副本的清单只声明这个目录，`flow.py next` 仍从 `teams/` 查找各团队的源文件。
+Cursor 源清单列出公共、总控和团队技能目录。安装命令从 `flow.py` 开始，沿每个脚本的顶层导入逐一检查同目录依赖。脚本有语法错误、缺失或未纳入 Git 跟踪时，命令报错并保留原安装。检查只解析源码，跳过标准库、条件分支和函数内的导入。另有[结构检查](structure-check.md)覆盖整个脚本目录，检测条件分支和函数内的静态导入环。
+
+安装脚本核对总控及各阶段的 Owner 后，将技能汇总到两个宿主各自的 `skills/`。安装副本的清单只声明这个目录，`flow.py next` 仍从 `teams/` 查找各团队的源文件。
+
+安装器跳过仓库根目录的 `eval/` 和 `workspace/`，避免把对照评测题目、校准脚本和历史取证记录带入目标项目。团队目录下的评测材料和知识库模板仍随插件安装。技能中提到的 `workspace/` 和 `.volvra/` 都在目标项目中。
 
 在 Volvra 根目录运行 `python scripts/install_plugin.py` 后，重载 Cursor 窗口或重启 Codex。在新会话中，Cursor 输入 `/volvra-project-init` 接入项目，输入 `/volvra-flow-owner` 交付需求。Codex 输入 `$volvra` 后选择 `volvra:volvra-project-init` 或 `volvra:volvra-flow-owner`。调用单个团队时选择对应的 Owner 技能。安装脚本将带本插件安装标记的旧入口移至 `~/.volvra/legacy-agents/<宿主>/`，保留用户自建文件。
 
@@ -360,13 +364,13 @@ Cursor 源清单列出公共、总控和团队技能目录。安装脚本先检�
 | 阶段回执 | [回执校验脚本](../../delivery-flow/scripts/receipt_protocol.py)按产物路径核对新需求的 JSON 结论。旧协议的在途需求和入口 PRD 评审仍读取报告结论行。[回执测试](../../delivery-flow/scripts/test_receipt_protocol.py)覆盖格式错误和报告与回执不一致的情形 |
 | 知识投递和经验沉淀 | [命令行集成测试](../../delivery-flow/scripts/test_flow_cli.py)在临时 Git 仓库中调用 `flow.py` 和 `kb.py`，用样例产物验证自动流程能否走到 `awaiting-decision`。投递规则见[项目知识库设计](data-layer.md) |
 
-在仓库根目录运行 `python -m unittest discover -s delivery-flow/scripts` 可复查流程门禁。[双模式自检记录](../../workspace/REQ-20261226-flow-modes-001/engineering/build-readiness.md)记载的是当时版本的命令行试跑，团队产物由样例模拟。第 13 节单列真实宿主试跑的条件和结果。
+在仓库根目录运行 `python -m unittest discover -s delivery-flow/scripts` 可复查流程门禁。源码仓库的 `workspace/REQ-20261226-flow-modes-001/engineering/build-readiness.md` 记录了当时的双模式命令行试跑，团队产物由样例模拟。第 13 节单列真实宿主试跑的条件和结果。
 
 入口能检查 PRD 第 8 节已列事项的“当前假设”，并拒绝澄清记录中明确标为阻塞开工的挂起项。独立评审者仍需核实是否漏列阻塞问题，以及决定是否出自有权确认的人。
 
 ## 13. 宿主试跑与待验证项
 
-2026 年 12 月 27 日，在 Windows 11 的 Codex 会话中使用仓库源码执行 `REQ-20261227-duration-001`。样例是独立 Git 工程的本地命令行工具，使用测试画像。主会话按 `--auto` 调度，工程、质量和独立评审由新上下文执行。13 个适用阶段均已通过，最终状态为 `awaiting-decision`。本地记录见 `workspace/duration-auto/workspace/REQ-20261227-duration-001/` 下的 `report.md`、`metrics.json` 和 `flow/receipts/`。
+2026 年 12 月 27 日，在 Windows 11 的 Codex 会话中使用仓库源码执行 `REQ-20261227-duration-001`。样例是独立 Git 工程的本地命令行工具，使用测试画像。主会话按 `--auto` 调度，工程、质量和独立评审由新上下文执行。13 个适用阶段均已通过，最终状态为 `awaiting-decision`。当时保存在 `workspace/duration-auto/workspace/REQ-20261227-duration-001/` 下的 `report.md`、`metrics.json` 和 `flow/receipts/` 未随仓库提供。
 
 准出报告曾将系统版本和“没有失败”写在同一行，取证门禁误把版本号当成条款。修正 [qa_evidence.py](../../delivery-flow/scripts/qa_evidence.py) 后，保留原句和取证记录，第二次提交通过。[回归测试](../../delivery-flow/scripts/test_evidence.py)同时核对了真正的条款冲突。试跑期间修过脚本，结果不能当作固定版本的无干预成功率。
 

@@ -12,6 +12,15 @@ import engineering_metrics
 SCRIPT = Path(__file__).resolve().with_name("structure_check.py")
 
 
+class FlowArchitectureTest(unittest.TestCase):
+    def test_flow_imports_are_acyclic(self):
+        result = subprocess.run(
+            [sys.executable, "-X", "utf8", str(SCRIPT), "architecture", "--root", ".",
+             "--limit", "cyclic_modules=0"],
+            cwd=SCRIPT.parent, capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
 class StructureTest(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -84,7 +93,7 @@ async def read(flag):
         self.assertEqual(self.check("architecture", *args)[0], {"cyclic_modules": 0, "forbidden_imports": 0})
 
     def test_cycle_with_self_import_reports_each_group_once(self):
-        self.write("a.py", "import b")
+        self.write("a.py", "def run():\n    import b")
         self.write("b.py", "import a, b")
         self.write("vendor/obsolete.py", "invalid syntax")
         values, detail = self.check("architecture", "--exclude", "vendor")

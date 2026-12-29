@@ -11,40 +11,33 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from evidence_capture import capture, probe_capture
+from evidence_files import (ACCEPTANCE, DEVICES, EXTENSIONS, PLAN, RELEASE, ROOT, check_file,
+                            check_plan, current_runs, digest, interrupted, local, next_number,
+                            run_path, superseded, verdict)
 from evidence_media import check_media
 from evidence_report import render
 from flow_intake import DEVICE_POLICY
+import android_device
 import capture_pool
+import case_resources
 import flow_policy
 import change_scope
 import motion_checks
 import performance_gate
+import quality_board
 import quality_gates
+from quality_gates import api_changed, check_api_cases, reports
 import red_lines
 import retest_conditions
 import slice_plan
 
-PLAN = "quality/test-cases.md"
-ROOT = "quality/evidence"
-ACCEPTANCE = "quality/acceptance-test.md"
-RELEASE = "quality/volvra-release-gate.md"
 LABELS = {"passed": "通过", "failed": "未通过", "unverified": "未验证", "unstable": "未通过"}
 TAGS = {
     "data": {"readback"}, "api": {"readback"}, "ui": {"screenshot"},
     "device": {"readback", "screenshot"},
     **{k: {"screenshot", "recording"} for k in ("interaction", "motion", "complex", "reproduction")},
 }
-EXTENSIONS = {"screenshot": {".png", ".jpg", ".jpeg"}, "recording": {".mp4", ".webm"},
-              "readback": {".json"}, "log": {".log", ".txt"}}
 OUTPUTS = ["manifest.json", "index.html", "results.md"]
-
-
-def digest(path):
-    h = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            h.update(block)
-    return h.hexdigest()
 
 
 def _read_run(root, rel, checksum):
@@ -56,18 +49,6 @@ def _read_run(root, rel, checksum):
     if hashlib.sha256(raw).hexdigest() != checksum:
         raise ValueError(f"执行记录缺失或已改变 {rel}")
     return json.loads(raw)
-
-
-def local(root, rel):
-    """拒绝目录穿越、符号链接和 Windows 目录联接。"""
-    path = root.absolute()
-    for part in rel.split("/"):
-        if not re.fullmatch(r"[a-zA-Z0-9_.-]+", part) or part in (".", ".."):
-            raise ValueError(f"非法证据路径 {rel}")
-        path /= part
-        if path.is_symlink() or path.resolve() != path:
-            raise ValueError(f"证据路径含链接 {rel}")
-    return path
 
 
 def required_files(tags):
@@ -162,15 +143,6 @@ def parse_cases(path, clauses, ui, *, strict=False, guarded=False, signatures=No
     return cases
 
 
-def _api_changed(state):
-    return "api" in state.get("routing", {}).get("facts", {}).get("changes", [])
-
-
-def check_api_cases(state, cases):
-    if _api_changed(state) and not any("api" in c["tags"] for c in cases):
-        raise ValueError("入口含 api 改动，须补充标注 api 的可执行接口用例，重新规划并独立评审")
-
-
 def feasibility(state):
     """只读预检。授权摘要只用于定位核对项，不能代替当次授权或试采。"""
     cases = state.get("evidence", {}).get("plan", {}).get("cases", [])
@@ -194,7 +166,7 @@ def feasibility(state):
     actions = []
     if not cases:
         actions.append("起草后运行 qa_evidence.py --plan <用例文件>，按断言核对取证标签。")
-    if _api_changed(state):
+    if api_changed(state):
         actions.append("入口含 api 改动，须针对接口契约和异常路径设计 api 用例，核对独立回读与接口专项范围。")
     if "performance" in state.get("routing", {}):
         actions.append("按 docs/design/routing-facts.md 在性能用例标注目标和测量条件。功能包不代表性能通过。")
@@ -254,54 +226,6 @@ def plan(req, state, clauses):
         counts = quality_gates.check_matrix(path.read_text(encoding="utf-8-sig"), {c["id"] for c in cases})
         result["coverage"] = {"cases": len(cases), "clauses": len(set(clauses)), **counts}
     return result
-
-
-def check_plan(req, state):
-    plan_data = state["evidence"].get("plan")
-    if not plan_data or digest(local(req, PLAN)) != plan_data["sha256"]:
-        raise ValueError("测试用例与规划阶段不一致，请恢复原文件或修订后重新规划")
-    return plan_data["cases"]
-
-
-def check_file(path, kind):
-    size = path.stat().st_size
-    suffix = path.suffix.lower()
-    if not size or suffix not in EXTENSIONS[kind]:
-        raise ValueError(f"{path.name} 为空或扩展名不符")
-    if kind == "readback":
-        data = json.loads(path.read_text(encoding="utf-8-sig"))
-        if (not isinstance(data, dict) or not {"expected", "actual"} <= data.keys()
-                or data["expected"] is None and data["actual"] is None):
-            raise ValueError(f"{path.name} 回读需要 expected 和 actual")
-        # 不让 false 和 0 在比较中相等。
-        return (json.dumps(data["expected"], sort_keys=True, allow_nan=False)
-                == json.dumps(data["actual"], sort_keys=True, allow_nan=False))
-    if kind == "log":
-        with path.open("rb") as log:
-            if not any(block.strip() for block in iter(lambda: log.read(65536), b"")):
-                raise ValueError(f"{path.name} 没有执行记录")
-    else:
-        check_media(path)
-    return True
-
-
-def run_path(revision, build, case, run):
-    return f"r{revision}/build-{build}/{case}/run-{run:03d}"
-
-
-def next_number(index, revision, build, case):
-    number = 1
-    while True:
-        rel = run_path(revision, build, case, number)
-        if not any(f"{rel}/{name}" in index for name in ("result.json", "interrupted.json")):
-            return number
-        number += 1
-
-
-def interrupted(root, index):
-    folders = {name.rsplit("/", 1)[0] for name in index}
-    return sorted(p.relative_to(root).as_posix() for p in root.glob("r*/build-*/TC-*/run-*")
-                  if p.relative_to(root).as_posix() not in folders)
 
 
 def recover(req, state):
@@ -417,7 +341,6 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
             raise ValueError("补测设备与限真机要求冲突")
         worker_config = {**worker_config, "devices": required_device}
     if command or ui:
-        import case_resources
         scripts = state.get("case_assets", {}).get(case, {}).get("scripts", [])
         script = case_resources.script_entry(req.parents[1], scripts, command) if scripts else None
         if spec:
@@ -571,7 +494,7 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
             if pending != "manual":
                 pending = required_device
         result["wait_for"] = pending
-        if device and pending in retest_conditions.DEVICES:
+        if device and pending in DEVICES:
             result["wait_package"] = device.package
     if state.get("delivery_version") == 6 and status != "passed":
         result["recovery"] = capture_pool.classify(
@@ -583,13 +506,6 @@ def collect(req, state, case, *, build, environment, summary, status=None, comma
     return result
 
 
-def verdict(statuses):
-    latest = statuses[-1] if statuses else "unverified"
-    if "failed" in statuses:
-        return "unstable" if latest == "passed" else "failed"
-    return latest
-
-
 def preview(req, state, result):
     """大计划在收齐记录时汇总。中间只复核同一用例本轮的结果，不用预览代替验收。"""
     evidence = state["evidence"]
@@ -599,7 +515,7 @@ def preview(req, state, result):
         accounted = change_scope.recorded_cases(state).keys() | change_scope.inherited(state, verify=False).keys()
         if any(c["id"] not in accounted for c in cases):
             statuses = []
-            for key, rel, checksum in change_scope.current_runs(state):
+            for key, rel, checksum in current_runs(state):
                 if case == key:
                     statuses.append(_read_run(req / ROOT, rel, checksum)["status"])
             if not evidence.get("report_pending"):
@@ -631,8 +547,7 @@ def archive_loss(req, state, review, now):
     authors.add(delivery.get("verification_executor"))
     authors.update(r.get("executor") for r in delivery.get("tasks", {}).values())
     if state["flags"].get("quality_review"):
-        import quality_tasks
-        authors.update(r.get("executor") for r in quality_tasks.board(req, state)["tasks"].values())
+        authors.update(r.get("executor") for r in quality_board.board(req, state)["tasks"].values())
     for tasks in quality.get("live", {}).get("activity", {}).values():
         authors.update(event["executor"] for steps in tasks.values() for event in steps)
     if (not isinstance(review, dict) or review.get("isolation") != "isolated"
@@ -690,7 +605,7 @@ def manifest(req, state, *, verify=True, check_inputs=False):
         raise ValueError(f"发现未登记或中断的执行记录 {pending[0]}，请核实并用 evidence-report --recover 恢复")
     for position, (rel, checksum) in enumerate(state["evidence"]["runs"].items()):
         run = _read_run(root, rel, checksum)
-        obsolete = change_scope.superseded(state["evidence"], position)
+        obsolete = superseded(state["evidence"], position)
         # 旧版核对只可解释当时缺失的附件，不能豁免执行摘要、已找回的原件或新缺口。
         historical = gaps and (run["revision"], run["build"]) == (audit["revision"], audit["build"])
         if verify or historical or (obsolete and archive):
@@ -808,18 +723,6 @@ def _publish(req, outputs):
         with NamedTemporaryFile("w", encoding="utf-8", dir=root, delete=False) as temp:
             temp.write(content)
         Path(temp.name).replace(dest)
-
-
-def reports(state):
-    tags = {t for case in state["evidence"]["plan"]["cases"] for t in case["tags"]}
-    paths = []
-    if state["flags"]["has_ui"]:
-        paths.append("quality/ui-fidelity-test.md")
-    if "device" in tags:
-        paths.append("quality/device-test.md")
-    if "api" in tags or _api_changed(state):
-        paths.append("quality/integration-test.md")
-    return paths
 
 
 _REF = rf"(?:TC-\d+(?!\d)|{quality_gates.CLAUSE_PATTERN.pattern})"
@@ -968,8 +871,7 @@ def main(argv=None):
         else:
             if not args.package:
                 parser.error("请指定 --plan 做离线检查，或用 --package 指定试采应用")
-            from android_ui import Device
-            device = Device(args.root, "auto" if args.android is None else args.android, args.package)
+            device = android_device.Device(args.root, "auto" if args.android is None else args.android, args.package)
             with capture_pool.probe(args.root, args.resources, config, device):
                 result = probe_capture(device, args.record)
     except (ValueError, OSError) as exc:

@@ -1,4 +1,4 @@
-"""按范围保存用户的测试限制。延期只限制执行，不能授予权限或降低验收要求。"""
+"""判断暂停期间可开展的独立检查，按范围保存测试限制。延期不授予权限或降低验收要求。"""
 import re
 
 from flow_intake import PRIVATE
@@ -117,3 +117,12 @@ def release_gaps(state, evidence):
             if p["rule"] == "defer" or not p["cases"]
             or any(not bugs.get(key, {}).get("cases") for key in p["defects"])
             or not passed.issuperset(p["cases"])]
+
+
+def support_eligible(state, recovery):
+    if (state.get("mode") != "auto" or state["status"] != "paused" or recovery["needs_answer"]
+            or "quality" not in state
+            or state["quality"].get("pending_findings")):
+        return False
+    return ((recovery["source"] == "loop" and state["stage"] in ("tech-design", "implementation", "fix"))
+            or (recovery["source"] == "dependency" and state["stage"] == "fix"))

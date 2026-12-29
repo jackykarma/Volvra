@@ -20,6 +20,16 @@ def specific(value):
     return meaningful(value) and value.strip() not in ("无", "略", "同上", "通过", "不适用")
 
 
+def checked(value):
+    """通过依据不能同时声明未检查。失败报告仍可如实写明未执行项。"""
+    # “撤权后未执行写入”可以是正确的观察，只对检查本身的执行状态作判断。
+    return specific(value) and not re.search(
+        r"(?:未|没有|无法|待)(?:实际|进行|完成|做)?(?:核查|核对|检查|评审|复验|实测|验证|自测|测试)"
+        r"|(?:^|[\s，,。；;：:]|流程|路径|场景|检查|自测|测试|用例|回归|冒烟)"
+        r"(?:尚|仍|暂|都|均)?(?:未|没有|无法|待)(?:实际|完成)?(?:执行|运行)"
+        r"|\bnot (?:checked|reviewed|run|executed|tested|verified)\b", value, re.I)
+
+
 def fields(text, names, label):
     """只识别行首字段。禁止同名字段覆盖前一条结论。"""
     result = {}
@@ -94,3 +104,24 @@ def check_review(req, state, receipt):
             reviewed = set(re.findall(r"(?<![\w-])(I\d+)\s*=\s*(TC-\d+)(?![\w-])", data["边界与时序"], re.ASCII))
             if links != reviewed:
                 raise ValueError(f"「边界与时序」须按 I1=TC-01 核对联测用例，差异 {sorted(links ^ reviewed)}")
+
+
+def api_changed(state):
+    return "api" in state.get("routing", {}).get("facts", {}).get("changes", [])
+
+
+def check_api_cases(state, cases):
+    if api_changed(state) and not any("api" in c["tags"] for c in cases):
+        raise ValueError("入口含 api 改动，须补充标注 api 的可执行接口用例，重新规划并独立评审")
+
+
+def reports(state):
+    tags = {t for case in state["evidence"]["plan"]["cases"] for t in case["tags"]}
+    paths = []
+    if state["flags"]["has_ui"]:
+        paths.append("quality/ui-fidelity-test.md")
+    if "device" in tags:
+        paths.append("quality/device-test.md")
+    if "api" in tags or api_changed(state):
+        paths.append("quality/integration-test.md")
+    return paths

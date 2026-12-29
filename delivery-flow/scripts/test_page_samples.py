@@ -2,6 +2,7 @@
 import json
 import zlib
 
+import evidence_files
 import page_fidelity as fidelity
 from test_evidence_media import png
 
@@ -44,7 +45,7 @@ def screen(req, path, shade, width=160, height=96, *, selected=False):
 def baseline(req, state):
     path = screen(req, SPEC["reference"], 8)
     state["flags"]["page_refs"] = [SPEC["reference"]]
-    state["baselines"]["ux"]["hashes"][SPEC["reference"]] = fidelity.qa_evidence.digest(path)
+    state["baselines"]["ux"]["hashes"][SPEC["reference"]] = evidence_files.digest(path)
 
 
 def qa_screens(req):

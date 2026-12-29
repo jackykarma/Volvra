@@ -4,12 +4,11 @@ from contextlib import nullcontext
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-import android_ui
+import android_device
 import capture_pool
-import change_scope
+import evidence_files
 import flow_policy
-import live_quality
-import qa_evidence
+import quality_state
 import retest_conditions
 
 
@@ -32,7 +31,7 @@ def required_device(state, case):
 def supplement_only(state, case):
     item = state.get("retest_ledger", {}).get(_key(state, case))
     return bool(item and item["plan"] == state["evidence"]["plan"]["sha256"]
-                and item.get("supplement_round") == live_quality.round_id(state))
+                and item.get("supplement_round") == quality_state.round_id(state))
 
 
 def record(state, run, rel, verdict):
@@ -72,7 +71,7 @@ def _content(state):
 def export(req, state, *, locked=False):
     """仅导出可重建的索引。缺少导出文件不影响原件和其他测试，下一次调度自动重建。"""
     try:
-        dest = qa_evidence.local(req, PATH)
+        dest = evidence_files.local(req, PATH)
         content = _content(state)
         if dest.is_file() and dest.stat().st_size == len(content) and dest.read_bytes() == content:
             return ""
@@ -108,13 +107,13 @@ def _hold(state, action, head):
 
 def _check(req, state, item):
     key = item["case"]
-    if key in live_quality.paused_cases(state):
+    if key in quality_state.paused_cases(state):
         return "当前用例已停测"
     if flow_policy.restriction(state, key) == "defer":
         return "用户已延期，待解除后再测"
-    number = qa_evidence.next_number(state["evidence"]["runs"], state["revision"], state["build_commit"], key)
-    path = qa_evidence.run_path(state["revision"], state["build_commit"], key, number)
-    if qa_evidence.local(req, f"{qa_evidence.ROOT}/{path}").exists():
+    number = evidence_files.next_number(state["evidence"]["runs"], state["revision"], state["build_commit"], key)
+    path = evidence_files.run_path(state["revision"], state["build_commit"], key, number)
+    if evidence_files.local(req, f"{evidence_files.ROOT}/{path}").exists():
         return "正在取证或有待恢复的原件"
     return ""
 
@@ -129,11 +128,11 @@ def _pending(state, item, case, runs, decision):
     key = item["case"]
     reason = _cause(state, case, runs[-1][1])
     decision["unstarted"][key] = sum(
-        retest_conditions.unstarted(run) and _cause(state, case, run) == reason
+        evidence_files.unstarted(run) and _cause(state, case, run) == reason
         and (not run.get("wait_package") or run["wait_package"] == item["package"])
         for _, run in runs)
     # 新的无附件登记不能抹掉既有操作、部分证据或中断现场。
-    prior = next(((rel, run) for rel, run in reversed(runs) if not retest_conditions.unstarted(run)), None)
+    prior = next(((rel, run) for rel, run in reversed(runs) if not evidence_files.unstarted(run)), None)
     decision["conditions"][key] = "manual" if prior else item["wait_for"]
     if prior:
         rel, run = prior
@@ -154,7 +153,7 @@ def _assign(req, state, item, case, prior, decision, confirmed, supplement, conf
                 + (f"仅补交原件可用 --resume --supplement {key}" if following else "用 evidence 补交原件"))
 
     resumed = item.get("resumed") == item["latest"]
-    active = resumed and not following and item.get("resumed_round") == live_quality.round_id(state)
+    active = resumed and not following and item.get("resumed_round") == quality_state.round_id(state)
     manual = item["wait_for"] == "manual"
     exhausted = decision["unstarted"][key] > MAX_AUTO_RETESTS
     if not active and (manual or exhausted or resumed):
@@ -182,7 +181,7 @@ def dispatch(req, state, action, snapshot, head, *, confirmed=(), supplement=())
         return decision
     # 复用进度快照，兼容升级前已登记的在途用例。损坏记录和既有失败均不得重排。
     grouped = {}
-    for key, rel, _ in change_scope.current_runs(state):
+    for key, rel, _ in evidence_files.current_runs(state):
         grouped.setdefault(key, []).append((rel, snapshot.get(rel)))
     pending = []
     cases = {c["id"]: c for c in plan["cases"]}
@@ -201,7 +200,7 @@ def dispatch(req, state, action, snapshot, head, *, confirmed=(), supplement=())
                for _, r in gaps) or "time" not in runs[-1][1]:
             decision["waiting"][key] = "用例定义已变化"
             continue
-        verdict = qa_evidence.verdict([r["status"] for _, r in runs])
+        verdict = evidence_files.verdict([r["status"] for _, r in runs])
         if not previous:
             for rel, gap in gaps:
                 record(state, gap, rel, "unverified")
@@ -219,14 +218,14 @@ def dispatch(req, state, action, snapshot, head, *, confirmed=(), supplement=())
     config, cache = {}, {}
     if not hold:
         try:
-            qa_evidence.check_plan(req, state)
-            path = qa_evidence.local(req, "flow/capture.json")
+            evidence_files.check_plan(req, state)
+            path = evidence_files.local(req, "flow/capture.json")
             config = capture_pool.load(path) if path.exists() else {}
             if not capture_pool.budget(req.parents[1], config)["workers"]:
                 hold = "主机资源不足"
         except (ValueError, OSError):
             hold = "请先核对用例计划和取证配置"
-    with android_ui.probe_budget(5):
+    with android_device.probe_budget(5):
         for item, case, prior in pending:
             try:
                 reason = (hold or _check(req, state, item)
@@ -257,7 +256,7 @@ def dispatch(req, state, action, snapshot, head, *, confirmed=(), supplement=())
                 decision["command"].extend((option, key))
         # 其他用例恢复也会进入新一轮验证，不能因此放开有操作历史的缺口。
         for key in decision["supplementable"]:
-            state["retest_ledger"][_key(state, key)]["supplement_round"] = live_quality.round_id(state)
+            state["retest_ledger"][_key(state, key)]["supplement_round"] = quality_state.round_id(state)
     return decision
 
 
@@ -265,7 +264,7 @@ def reopen(state, ready):
     for case in ready:
         item = state["retest_ledger"][_key(state, case)]
         item["resumed"] = item["latest"]
-        item["resumed_round"] = live_quality.round_id(state)
+        item["resumed_round"] = quality_state.round_id(state)
     state["completed"] = [stage for stage in state["completed"]
                           if stage != "verification" and stage not in FOLLOWING]
     state["stage"] = "verification"

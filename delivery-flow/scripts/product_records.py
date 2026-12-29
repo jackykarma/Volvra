@@ -1,14 +1,34 @@
-"""入口材料的兼容文件名、评审轮次和澄清编号。"""
+"""入口材料的路径与读取、评审轮次和澄清编号。"""
 import re
 
 import document_history
 import quality_gates
 
+PRIMARY = {"change": "change.md", "brief": "prd.md", "full": "prd.md", "defect": "bug.md"}
 CLARIFICATION = "requirement-clarification.md"
 REVIEW = "prd-review.md"
 ALIASES = {name: "volvra-" + name for name in (REVIEW, CLARIFICATION, "requirement-analysis.md")}
 ROUND = re.compile(r"^## 评审记录(?:[ \t]+.*)?$", re.M)
 LINK = re.compile(r"〔澄清[ \t]+([^〕\n]+)〕")
+
+
+def primary_path(state):
+    if "routing" not in state:
+        return "prd.md"
+    profile = state["routing"]["entry_profile"]
+    if profile not in PRIMARY:
+        raise ValueError(f"未知入口格式 {profile}")
+    return PRIMARY[profile]
+
+
+def read_material(req, name):
+    try:
+        text = document_history.local(req, name).read_text(encoding="utf-8-sig")
+    except (OSError, document_history.HistoryError) as exc:
+        raise ValueError(f"缺少或无法读取 {name}，请检查文件及路径") from exc
+    if not text.strip():
+        raise ValueError(f"{name} 为空")
+    return text
 
 
 def paths(req, entry, legacy=False):

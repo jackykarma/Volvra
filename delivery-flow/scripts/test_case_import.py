@@ -6,7 +6,6 @@ import unittest
 from pathlib import Path
 
 import case_import
-import case_library
 
 
 BODY = "### TC-001 收藏\n- 步骤：点收藏\n- 预期：已收藏"
@@ -47,7 +46,9 @@ class ImportTest(unittest.TestCase):
                               "smoke": ["TC-001"]}, "case_changes": ["退役"], **updates}
         path = self.legacy / f"{rid}-r{revision}.json"
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({**doc, "digest": case_library._hash(doc)}), encoding="utf-8")
+        # 独立生成 6.0 旧缓存，避免读写两端同时改变摘要格式却仍能通过测试。
+        digest = hashlib.sha256(json.dumps(doc, sort_keys=True).encode()).hexdigest()
+        path.write_text(json.dumps({**doc, "digest": digest}), encoding="utf-8")
         return path
 
     def test_reviewed_pre_v6_workspace_keeps_definition_and_defect_clues_only(self):

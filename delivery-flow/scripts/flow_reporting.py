@@ -8,14 +8,15 @@ from datetime import datetime
 import change_scope
 import defect_tracking
 import engineering_metrics
-import entry_spec
+import evidence_files
 import first_pass_metrics
 import flow_policy
 import flow_reconcile
 import flow_support
 import page_fidelity
 import knowledge_flow
-import live_quality
+import product_records
+import quality_state
 import qa_evidence
 import quality_feedback
 import red_line_review
@@ -102,7 +103,7 @@ def _coverage(req, state, revision, build, current, policies, *, snapshot=None, 
     count = unreadable = 0
     folder = None
     for n, (rel, sha) in enumerate(evidence.get("runs", {}).items()):
-        if not rel.startswith(prefix) or change_scope.superseded(evidence, n):
+        if not rel.startswith(prefix) or evidence_files.superseded(evidence, n):
             continue
         match = re.fullmatch(r"(TC-[0-9]+)/run-[0-9]+/(?:result|interrupted)\.json", rel[len(prefix):])
         if not match or (planned is not None and match[1] not in planned):
@@ -129,7 +130,7 @@ def _coverage(req, state, revision, build, current, policies, *, snapshot=None, 
         statuses.setdefault(case, []).append(run["status"])
         if physical:
             devices[case] = {k: run.get(k) for k in ("case", "build", "revision", "device_kind")}
-    latest = {case: qa_evidence.verdict(values) for case, values in statuses.items()}
+    latest = {case: evidence_files.verdict(values) for case, values in statuses.items()}
     for case in damaged:
         if latest.get(case) == "passed":
             latest[case] = "unverified"
@@ -320,7 +321,7 @@ def _runtime(state, action, coverage, now):
     live = state.get("quality", {}).get("live", {})
     activities = live.get("activity", {}).get(qa.get("round"), {})
     if action.get("action") == "checkpoint" and state["stage"] == "verification":
-        activities = live.get("activity", {}).get(live_quality.round_id(state), {})
+        activities = live.get("activity", {}).get(quality_state.round_id(state), {})
         tasks = {name: {"status": events[-1]["status"]} for name, events in activities.items() if events}
     entries, recover = {}, []
     for key, task in tasks.items():
@@ -353,7 +354,7 @@ def _runtime(state, action, coverage, now):
     retries = Counter(e["stage"] for e in history if e["result"] == "fail")
     if retries[state["stage"]] >= 2:
         recover.append("重复返工，先核对原反例和相邻影响，再交独立复验")
-    rows = [row for key, row in live_quality.findings(state).items()
+    rows = [row for key, row in quality_state.findings(state).items()
             if key not in state["quality"]["defects"] or row["status"] in ("working", "candidate")]
     counts = Counter(item["status"] for item in rows if item["status"] not in ("dismissed", "integrated", "replaced"))
     eta = None
@@ -412,7 +413,7 @@ def progress(req, state, action, head, stages, *, snapshot=None):
         **({"budget": {k: v for k, v in action["budget"].items() if k != "token"}}
            if "budget" in action else {}),
         "requirement_id": state["requirement_id"], "revision": state.get("revision", 0),
-        "requirement_title": requirement_name.prd_title(req, entry_spec.path(state)),
+        "requirement_title": requirement_name.prd_title(req, product_records.primary_path(state)),
         **({"routing": action["routing"], "original_commit": state["routing"].get("baseline_commit"),
             "pending_items": sum(r["status"] == "pending" for r in state["routing"]["related"]),
             "investigation_result": state.get("investigation_result")} if "routing" in action else {}),

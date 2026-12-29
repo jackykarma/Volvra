@@ -5,6 +5,7 @@ import sys
 import document_history
 import evidence_media
 import change_scope
+from evidence_files import digest
 from flow_git import FlowError, GitOps
 from quality_gates import fields, meaningful
 
@@ -183,8 +184,6 @@ def case_ids(case, body, tags, *, has_design):
 
 
 def _observations(req, state, receipt, rows):
-    # qa_evidence 在解析用例时导入本模块，延迟到走查时取通用摘要函数。
-    from qa_evidence import digest
     checks = receipt.get("motion_checks", {})
     if not isinstance(checks, dict):
         raise ValueError("motion_checks 须按动效编号填写")
@@ -257,7 +256,6 @@ def validate(req, state, receipt):
         if passed:
             state["quality"]["delivery"]["motion_unverified"] = gaps
     elif stage == "release-gate":
-        from qa_evidence import digest
         for path, checksum in state["quality"]["delivery"].get("motion_recordings", {}).items():
             try:
                 if digest(document_history.local(req, path)) != checksum:

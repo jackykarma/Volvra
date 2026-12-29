@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import engineering_evidence as evidence
-from test_flow import isolate_host
+from test_fixtures import isolate_host
 
 
 CHECKS = ("build", "static", "unit", "regression")

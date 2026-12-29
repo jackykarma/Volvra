@@ -7,10 +7,10 @@ import flow_intake
 import flow_policy
 import flow_support
 import live_quality
-import qa_evidence
+import evidence_files
 import red_lines
 from quality_gates import CLAUSE_PATTERN, meaningful
-from quality_tasks import executor
+from quality_board import executor
 
 
 REPORT = "quality/reproduction.md"
@@ -85,11 +85,11 @@ def _evidence(req, data, state, *, signature=None):
     terminal = data["outcome"] in TERMINAL
     covered = set()
     for name in _list(data, "evidence"):
-        path = qa_evidence.local(req, name)
-        kind = next((k for k, ext in qa_evidence.EXTENSIONS.items() if path.suffix.lower() in ext), None)
+        path = evidence_files.local(req, name)
+        kind = next((k for k, ext in evidence_files.EXTENSIONS.items() if path.suffix.lower() in ext), None)
         if not name.startswith("quality/reproduction/") or not kind or not path.is_file():
             raise ValueError("请提供 quality/reproduction/ 下可核验的原件")
-        same = qa_evidence.check_file(path, kind)
+        same = evidence_files.check_file(path, kind)
         if kind == "readback":
             row = json.loads(path.read_text(encoding="utf-8-sig"))
             if (same == (data["outcome"] == "confirmed") or signature and row.get("signature") != signature
@@ -112,7 +112,7 @@ def _evidence(req, data, state, *, signature=None):
                 matched = True
                 if terminal and "physical-only" not in rules:
                     covered.update(data["clause_ids"] if len(data["clause_ids"]) == 1 else CLAUSE_PATTERN.findall(text))
-        files[name] = qa_evidence.digest(path)
+        files[name] = evidence_files.digest(path)
     if "physical-only" in rules and not physical:
         raise ValueError("原版测试限真机，须有同一构建的真机回读")
     if not matched:
@@ -124,8 +124,8 @@ def _evidence(req, data, state, *, signature=None):
 
 def _unchanged(req, files):
     for name, checksum in files.items():
-        path = qa_evidence.local(req, name)
-        if not path.is_file() or qa_evidence.digest(path) != checksum:
+        path = evidence_files.local(req, name)
+        if not path.is_file() or evidence_files.digest(path) != checksum:
             raise ValueError(f"原版记录缺失或已改变，请恢复原件 {name}")
 
 
@@ -161,7 +161,7 @@ def _investigate(req, state, receipt, git, now):
         risks = _list(data, "red_lines")
         if set(risks) - red_lines.RULES.keys() or set(state["routing"].get("red_lines", [])) - set(risks):
             raise ValueError("红线编号无效或遗漏入口红线")
-        report = qa_evidence.local(req, REPORT)
+        report = evidence_files.local(req, REPORT)
         text = report.read_text(encoding="utf-8-sig")
         if base not in text or outcome not in text or set(clauses) - set(CLAUSE_PATTERN.findall(text)):
             raise ValueError("原版复现报告须引用当前提交、调查结论和验收断言")
@@ -174,7 +174,7 @@ def _investigate(req, state, receipt, git, now):
             raise ValueError("未确认产品缺陷时，实际结果须符合现行约定且不能附带缺陷等级")
         entry.update({key: data[key] for key in DETAILS})
         entry.update(baseline_commit=base, clause_ids=clauses, red_lines=risks,
-                     evidence=_evidence(req, data, state), report_sha256=qa_evidence.digest(report))
+                     evidence=_evidence(req, data, state), report_sha256=evidence_files.digest(report))
         if outcome in TERMINAL:
             usage = state.get("knowledge_usage", [])
             if receipt.get("human_decisions") or (
@@ -229,14 +229,14 @@ def _plan(req, state, receipt, original):
         original.setdefault("supplements", []).append(dict(signature=signature, evidence=files))
     original["signature"] = signature
     qa["reproduction_plan"] = dict(planner=executor(receipt), revision=state["revision"], cases=ids,
-                                   plan=plan["sha256"], report=qa_evidence.digest(req / defects.REPORT))
+                                   plan=plan["sha256"], report=evidence_files.digest(req / defects.REPORT))
 
 
 def _register(req, state, receipt, original):
     qa = state["quality"]
     plan = qa.get("reproduction_plan")
     if (not plan or plan["revision"] != state["revision"] or plan["plan"] != state["evidence"]["plan"]["sha256"]
-            or plan["report"] != qa_evidence.digest(qa_evidence.local(req, defects.REPORT))
+            or plan["report"] != evidence_files.digest(evidence_files.local(req, defects.REPORT))
             or receipt.get("isolation") != "isolated" or executor(receipt) == plan["planner"]):
         raise ValueError("请由独立评审者核对本轮原版反例、用例和缺陷单摘要")
     if PRIMARY in qa["defects"]:
@@ -274,7 +274,7 @@ def validate(req, state, receipt, git, now):
     if stage == "bug-assessment":
         if receipt["verdict"] == "pass":
             decision = receipt.get("assessment")
-            text = qa_evidence.local(req, ASSESSMENT).read_text(encoding="utf-8-sig")
+            text = evidence_files.local(req, ASSESSMENT).read_text(encoding="utf-8-sig")
             if (not qa.get("reproduction_history") or qa["reproduction_history"][-1]["outcome"] != "expected-behavior"
                     or decision not in ("requirement", "no-change") or decision not in text
                     or "expected-behavior" not in text):

@@ -4,3 +4,5 @@ teams/*/skills/*-workspace/
 
 # Python 缓存
 __pycache__/
+*.py[co]
+.pytest_cache/

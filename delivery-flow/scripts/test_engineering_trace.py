@@ -6,7 +6,7 @@ from copy import deepcopy
 from unittest.mock import patch
 
 from test_flow import C1, C2, RID, FlowCase, flow
-from test_engineering_tdd import seed_tdd
+from test_fixtures import seed_tdd
 
 
 def slice_for(test="test_keep", clause="4.1.1", path="cleaner.py"):

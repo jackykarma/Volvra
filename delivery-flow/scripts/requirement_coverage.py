@@ -8,7 +8,7 @@ import motion_checks
 import page_fidelity
 import performance_gate
 import product_records
-import qa_evidence
+import evidence_files
 import quality_gates
 import receipt_protocol
 import requirement_plan as plan
@@ -337,7 +337,7 @@ def _attachments(req, route):
                 names.append(ref)
             if spec.get("motion_ids"):
                 names.append(motion_checks.SPEC)
-    return {p: qa_evidence.digest(_file(req, p)) for p in dict.fromkeys(names)}
+    return {p: evidence_files.digest(_file(req, p)) for p in dict.fromkeys(names)}
 
 
 def inspect(req, route, revision, sources, *, verified=None):
@@ -349,7 +349,7 @@ def inspect(req, route, revision, sources, *, verified=None):
     if optimized:
         task.update(strategy=plan.strategy(route), parallel=plan.parallel(route))
     try:
-        hashes = {p: qa_evidence.digest(_file(req, p)) for p in sources}
+        hashes = {p: evidence_files.digest(_file(req, p)) for p in sources}
         if verified is not None:
             verified.update(hashes)
         # 无状态预检到直接启动之间也不能换掉风险、影响范围或基准提交。

@@ -2,7 +2,7 @@
 from contextlib import nullcontext
 from unittest.mock import patch
 
-import android_ui
+import android_device
 import capture_pool
 import qa_evidence as qa
 import retest_conditions as conditions
@@ -124,16 +124,16 @@ class RetestConditionsTest(FlowCase):
         self.assertEqual(config["devices"], "auto")
 
     def test_probe_timeout_is_shared_and_does_not_change_capture_timeout(self):
-        with patch("android_ui.time.monotonic", side_effect=[10, 11, 16]), \
-                patch("android_ui.subprocess.run") as run:
+        with patch("android_device.time.monotonic", side_effect=[10, 11, 16]), \
+                patch("android_device.subprocess.run") as run:
             run.return_value.returncode = 0
-            with android_ui.probe_budget(5):
-                android_ui._adb(["adb"], "devices")
+            with android_device.probe_budget(5):
+                android_device.run_adb(["adb"], "devices")
                 self.assertEqual(run.call_args.kwargs["timeout"], 4)
                 with self.assertRaisesRegex(ValueError, "超时"):
-                    android_ui._adb(["adb"], "get-state")
+                    android_device.run_adb(["adb"], "get-state")
                 self.assertEqual(run.call_count, 1)
-            android_ui._adb(["adb"], "devices")
+            android_device.run_adb(["adb"], "devices")
             self.assertEqual(run.call_args.kwargs["timeout"], 20)
 
     def test_resources_need_a_known_dependency_and_preflight(self):
@@ -165,9 +165,9 @@ class RetestConditionsTest(FlowCase):
             self.assertEqual(args[:2], ("shell", "getprop"))
             return b"1" if args[-1] == "sys.boot_completed" else b"0"
 
-        with patch("project_tools.find_external", return_value="adb"), patch("android_ui._adb", adb), \
+        with patch("project_tools.find_external", return_value="adb"), patch("android_device.run_adb", adb), \
                 patch.object(capture_pool, "select", self.real_select), \
-                patch.object(capture_pool.tempfile, "gettempdir", return_value=str(self.root)):
+                patch("device_leases.tempfile.gettempdir", return_value=str(self.root)):
             self.assertTrue(self.check("physical", config))
             online.append(b"test-phone device\n")
             with capture_pool.device_lock("test-phone"):
@@ -188,9 +188,9 @@ class RetestConditionsTest(FlowCase):
 
     def test_only_pre_start_device_failure_can_trigger_retest(self):
         with patch("project_tools.find_external", return_value="adb"), \
-                patch("android_ui.select_device", side_effect=ValueError("没有可用设备")) as choose, \
+                patch("android_device.select_device", side_effect=ValueError("没有可用设备")) as choose, \
                 patch("qa_evidence.capture", side_effect=ValueError("设备断开")) as capture, \
-                patch.object(capture_pool.tempfile, "gettempdir", return_value=str(self.root)):
+                patch("device_leases.tempfile.gettempdir", return_value=str(self.root)):
             options = {"command": ["check"], "package": "org.test"}
             self.assertEqual(self.record(**options)["wait_for"], "device")
             self.assertEqual(self.record(android="fixed", **options)["wait_for"], "manual")

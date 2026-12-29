@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+## [14.0.1] - 2026-12-29
+
+- **[总控脚本依赖](docs/design/structure-check.md)。** 拆开工程取证、质量验证、用例库和设备调度之间的循环依赖。流程测试会检查整个脚本目录，包括函数内的静态导入。原有命令、回执格式和证据路径不变。
+- **[插件安装检查](docs/design/requirement-flow.md#10-平台适配)。** 安装命令沿 `flow.py` 的顶层导入检查直接和间接依赖。脚本缺失、未纳入 Git 跟踪或有语法错误时保留旧安装。Cursor 和 Codex 的安装副本排除仓库根目录的 `workspace/`，避免分发归档样题、校准脚本和历史取证记录。
+
 ## [14.0.0] - 2026-12-29
 
 - **[垂直切片与整体验收](docs/design/slice-plan.md)。** 新分流任务须随技术方案提交 `slice_plan`。总控核对条款归属、依赖和联测，生成 `engineering/slice-plan.json`。工程评审逐项提交 `slice_review`。实现和修复前用 `trace --register` 登记本轮测试，交回时对照断言、真实差异与日志。QA 独立核查联测用例，缺少有效通过证据时不能建议放行。在途任务未收到 `engineering.slices` 时沿用原协议。
