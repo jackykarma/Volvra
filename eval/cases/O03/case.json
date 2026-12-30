@@ -1,0 +1,10 @@
+{
+  "title": "修复短月月末少算一个月的问题",
+  "project": "date-fns/date-fns",
+  "source": "https://github.com/date-fns/date-fns/issues/1887",
+  "origin": "open-source",
+  "stack": "node",
+  "kind": "bug",
+  "level": "local",
+  "basis": "报告中，7 月 31 日到 9 月 30 日只算了一个整月，报告者预期为两个月。本题采用其预期，仅处理正向公历日期，不涉及时间和时区。"
+}

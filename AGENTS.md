@@ -8,6 +8,8 @@
 
 ## 流程总控与团队 Owner
 
+- 用户在本仓库明确说“启动 Eval”“跑 Eval”或要求执行 Volvra 对照评测时，按 `teams/quality/skills/volvra-eval/SKILL.md` 的自动评测步骤直接运行 `python eval/bench.py run`。按用户指定的题号等条件传参，默认 P02、P06。等到评测结束后交付报告链接、结果和异常。询问用法、讨论方案、修改评测代码、只建计划或查看报告时不发起模型委托。
+
 - 各团队 Owner 在 `teams/<团队>/skills/volvra-<名称>-owner/SKILL.md` 中定义职责、路由和交付规则。新增 Owner 时只维护所属团队的源文件，不在 `.agents/skills/` 下建链接，也不注册同名子代理。
 - 主会话加载 `volvra-flow-owner` 启动或继续需求交付。`delivery-flow/stages.json` 定义各阶段，`delivery-flow/scripts/flow.py` 管理状态和门禁。脚本测试用 `python -m unittest discover -s delivery-flow/scripts`。
 - `flow.py next` 返回的 `owner` 是技能名，`owner_skill` 是技能文件路径。`execution` 为 `inline` 时在主会话执行，为 `subagent` 时由通用子代理加载同一技能。完整流程中工程和质量默认委派。要求隔离的阶段或专业技能使用不继承作者对话的独立上下文，按技能要求控制输入。

@@ -1,0 +1,10 @@
+{
+  "title": "在订单列表切换金额顺序",
+  "project": "flower-orders",
+  "source": "cfaf1a8 · workspace/scenarios/sort-amount/request.md · 试跑项目 032cad0 → 88b8de9",
+  "origin": "history",
+  "stack": "node",
+  "kind": "local",
+  "level": "local",
+  "basis": "workspace/runs/web-20261229/README.md 记录合成订单试跑，需求原文规定三档切换、筛选后保留排序及同价稳定。脱敏重建只模拟状态筛选和金额按钮，不复现浏览器、接口或数据库。"
+}

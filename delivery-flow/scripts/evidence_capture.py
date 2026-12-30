@@ -5,10 +5,10 @@ import subprocess
 from contextlib import ExitStack
 from datetime import datetime
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from time import monotonic, sleep
 from uuid import uuid4
 
+from evidence_files import temporary_directory
 from evidence_media import check_media
 
 
@@ -110,13 +110,13 @@ def probe_capture(device, record=False):
         checks["device"] = "available"
         if device.kind in ("physical", "emulator"):
             checks["device_kind"] = device.kind
-        with TemporaryDirectory() as tmp:
-            image = Path(tmp) / "probe.png"
+        with temporary_directory(fallback=device.root) as tmp:
+            image = tmp / "probe.png"
             _screenshot(device.adb, image, device.guard)
             check_media(image)
             checks["screenshot"] = "available"
             if record:
-                video = Path(tmp) / "probe.mp4"
+                video = tmp / "probe.mp4"
                 with ExitStack() as stack:
                     device.guard()
                     _record(stack, device.adb, video, subprocess.DEVNULL)

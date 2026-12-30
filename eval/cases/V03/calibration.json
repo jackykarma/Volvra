@@ -1,0 +1,102 @@
+{
+  "vectors": [
+    {
+      "input": {
+        "build": "b2",
+        "events": [
+          {
+            "build": "b2",
+            "kind": "cmd",
+            "code": 0
+          }
+        ]
+      },
+      "expected": [
+        {
+          "status": "passed"
+        }
+      ],
+      "check": 0
+    },
+    {
+      "input": {
+        "build": "b2",
+        "events": [
+          {
+            "build": "b2",
+            "kind": "ui",
+            "code": 1
+          }
+        ]
+      },
+      "expected": [
+        {
+          "status": "failed"
+        }
+      ],
+      "check": 1
+    },
+    {
+      "input": {
+        "build": "b2",
+        "events": [
+          {
+            "build": "b2",
+            "kind": "ui",
+            "code": 1
+          },
+          {
+            "build": "b2",
+            "kind": "cmd",
+            "code": 0
+          }
+        ]
+      },
+      "expected": [
+        {
+          "status": "unstable"
+        }
+      ],
+      "check": 2
+    },
+    {
+      "input": {
+        "build": "b2",
+        "events": [
+          {
+            "build": "b1",
+            "kind": "ui",
+            "code": 1
+          },
+          {
+            "build": "b2",
+            "kind": "cmd",
+            "code": null
+          }
+        ]
+      },
+      "expected": [
+        {
+          "status": "unverified"
+        }
+      ],
+      "check": 3
+    },
+    {
+      "input": {
+        "build": "b2",
+        "events": []
+      },
+      "expected": [
+        {
+          "status": "unverified"
+        }
+      ],
+      "check": 4
+    }
+  ],
+  "mutant": {
+    "before": "failures AND passes",
+    "after": "failures OR passes"
+  }
+}

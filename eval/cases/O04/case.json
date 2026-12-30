@@ -1,0 +1,10 @@
+{
+  "title": "区分集合内顺序不同的数组",
+  "project": "lodash/lodash",
+  "source": "https://github.com/lodash/lodash/issues/3640",
+  "origin": "open-source",
+  "stack": "node",
+  "kind": "bug",
+  "level": "local",
+  "basis": "报告中，集合内的数组交换元素后仍被判为相等。本题用 JSON 数组表示最外层集合，将成员限制为标量和嵌套数组。"
+}

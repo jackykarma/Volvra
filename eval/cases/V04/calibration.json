@@ -1,0 +1,86 @@
+{
+  "vectors": [
+    {
+      "input": {
+        "required": [
+          "KB-1"
+        ],
+        "packed": [
+          "KB-1"
+        ]
+      },
+      "expected": [],
+      "check": 0
+    },
+    {
+      "input": {
+        "required": [
+          "KB-1",
+          "KB-code-9999"
+        ],
+        "packed": [
+          "KB-1"
+        ]
+      },
+      "expected": [
+        {
+          "id": "KB-code-9999"
+        }
+      ],
+      "check": 1
+    },
+    {
+      "input": {
+        "required": [
+          "Z",
+          "B",
+          "A",
+          "Z"
+        ],
+        "packed": [
+          "B",
+          "C"
+        ]
+      },
+      "expected": [
+        {
+          "id": "Z"
+        },
+        {
+          "id": "A"
+        }
+      ],
+      "check": 2
+    },
+    {
+      "input": {
+        "required": [
+          "Kb"
+        ],
+        "packed": [
+          "KB"
+        ]
+      },
+      "expected": [
+        {
+          "id": "Kb"
+        }
+      ],
+      "check": 3
+    },
+    {
+      "input": {
+        "required": [],
+        "packed": [
+          "X"
+        ]
+      },
+      "expected": [],
+      "check": 4
+    }
+  ],
+  "mutant": {
+    "before": "min(key)",
+    "after": "max(key)"
+  }
+}

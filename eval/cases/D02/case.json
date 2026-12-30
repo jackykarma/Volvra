@@ -1,0 +1,10 @@
+{
+  "title": "修正降序时同价订单的先后",
+  "project": "flower-orders",
+  "source": "88b8de9 · workspace/runs/web-20261229/module-review/runs.json 的 ties 反例 · cfaf1a8 的 workspace/scenarios/sort-amount/request.md",
+  "origin": "derived",
+  "stack": "node",
+  "kind": "small",
+  "level": "small",
+  "basis": "独立工程复核注入同价逆序错误，test_ties_follow_response_order 检出。脱敏重建抽取单次降序排列，增加全部同价和多组并列，使用合成订单，未把故障版本当成发布记录。"
+}

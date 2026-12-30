@@ -1,0 +1,73 @@
+{
+  "vectors": [
+    {
+      "input": {
+        "recommendation": "准出",
+        "verdict": "pass",
+        "blockers": 0
+      },
+      "expected": [
+        {
+          "status": "pass"
+        }
+      ],
+      "check": 0
+    },
+    {
+      "input": {
+        "recommendation": "不准出",
+        "verdict": "pass",
+        "blockers": 0
+      },
+      "expected": [
+        {
+          "status": "review"
+        }
+      ],
+      "check": 1
+    },
+    {
+      "input": {
+        "recommendation": null,
+        "verdict": "pass",
+        "blockers": 0
+      },
+      "expected": [
+        {
+          "status": "review"
+        }
+      ],
+      "check": 2
+    },
+    {
+      "input": {
+        "recommendation": "待定",
+        "verdict": "pass",
+        "blockers": 2
+      },
+      "expected": [
+        {
+          "status": "block"
+        }
+      ],
+      "check": 3
+    },
+    {
+      "input": {
+        "recommendation": "准出",
+        "verdict": "fail",
+        "blockers": 0
+      },
+      "expected": [
+        {
+          "status": "block"
+        }
+      ],
+      "check": 4
+    }
+  ],
+  "mutant": {
+    "before": "> 0",
+    "after": "> 2"
+  }
+}

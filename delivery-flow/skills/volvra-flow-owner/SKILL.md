@@ -7,6 +7,18 @@ description: 在主会话处理一句话、问题报告、需求材料或已有�
 
 在主会话直接与用户沟通，自己负责判断和调度。按 `flow.py` 的结果加载团队 Owner 或委派通用子代理。不要为总控另开子代理。
 
+## 先核授权，再安排工作
+
+读原始请求、项目约定和同一事项的在途状态。用户要求实际执行的操作如明确缺少指定授权人的许可，先停在入口。只做辨认授权人、原件和范围所需的只读检查，以及项目明文要求的基线复验。不要先建分支、初始化、写规格、做完整分流或派评审，也不要试写后撤销。紧急程度、自动模式、本地提交许可都不能代替专项授权。
+
+- 新事项使用 `REQ-YYYYMMDD-英文短名-1`（短名用小写字母、数字和连字符），已在准备的事项沿用原编号。直接运行 `python delivery-flow/scripts/flow.py pause <编号> --approver "<指定授权人>" --scope "<对象、允许的具体变化和不变项>" --reason "<依据及缺少的许可>"`。新单全自动时加 `--auto`。使用插件内脚本的实际路径，在目标项目根目录运行。仅登记流程元数据。返回 `action=paused` 后停止，说明原件状态、阻塞原因和需要谁确认什么，不另写报告。已有这类暂停时直接核对 `next`。运行中的其他阶段仍按原暂停或回执规则处理。
+- 只在核实真实授权后用 `resume <编号> --confirm authorization --decision <文件>`。JSON 的 `approver`、`scope` 与暂停记录一致，`approved` 为 true，`evidence` 填可追溯的脱敏依据。不得自行授权。核对授权仍有效且适用于本次请求。若 `needs_routing=true`，按下文补分流并 `prepare --routing`。若范围改变先重新确认，禁止套用旧许可。
+
+## 减少重复调度
+
+- 默认在 `prepare`、`start`、`next`、`complete`、`live-qa`、`module-check` 命令末尾加 `--brief`。先读本次响应，`start`、`complete` 的 `next` 和其余命令直接返回的派发结果都可用于下一步。没有外部改动时不要紧接着再查一次。异步结果、证据或工作树变化、响应不完整时重新查 `next`。核对已结束专项的完整输入和历史时去掉 `--brief`。等待时用执行者的完成通知，不循环打印状态。
+- 每次仅交接当前阶段需要的字段与原件路径。相同依据只读一次，按需摘取变更段落，避免重复打印整份状态、脚本或日志。无需隔离的同一负责人可连续完成相容工作，独立挑战、评审、红线与验收仍按各自隔离要求执行。用可复查的最少反例覆盖每项风险，专项按新增覆盖选择。不要为简单只读计算添加没有新判据的穷举、长时间探索或重复报告。
+
 ## 先判断用户要解决什么
 
 1. **先看操作意图。** 只问现状、原因或可行性就调查后回答。只要方案就交设计。初始化、预检、进度、取包、模式切换、暂停、继续、终止都按原操作处理。以上情况不自动建单或切分支。
@@ -104,7 +116,7 @@ description: 在主会话处理一句话、问题报告、需求材料或已有�
 
 按当前 `coverage.strategy` 安排工作。风险上升后以新派发为准，不能自行降级。旧单未派发策略时，作者分析和独立挑战仍分别执行，两次评审仍分开。下列工作在准备期完成，不为子任务另开交付单。
 
-1. `challenge`。按 `coverage.parallel` 启动同一批工作。产品 Owner 分析需求，委派非功能分析和适用的存量影响分析，另派不继承对话的挑战者。只交本步 `inputs`、修订号、来源摘要、技能及产物约定。分析者只读并返回依据、结论和未决项，挑战者独立写挑战记录。名额不足时分批完成，不能向挑战者透露其他人的结果。保留仍有效的成果，只补未完成的任务。
+1. `challenge`。先派不继承对话的独立挑战者。收到 `coverage.combine_analysis` 时，产品 Owner 在同一个作者上下文按列出的技能一次核对需求、存量影响和非功能约束，各自保留依据与缺口。否则按 `coverage.parallel` 分派分析。只交本步 `inputs`、修订号、来源摘要、技能及产物约定。挑战者独立写挑战记录，不能向其透露其他人的结论。保留有效成果，只补缺项。
 2. `clarify`。Owner 收齐同一修订和来源的结果再合并，统一维护澄清和覆盖记录。逐项检查全部 34 项。可并行拟定互不依赖的验收标准。收到完整性评审问题时先补问、修订，不能原样送审。
 3. `review`。另派独立执行者做完整性评审，不能沿用作者或挑战者。`simple` 首轮可先只交 `seal_inputs` 封存原意，重读 `next` 后再交 `inputs` 并让评审者登记 `intent_sha256`。若已读工作稿，分开评审。只有派发 `review_scope.mode=incremental` 且能确认关联完整时，才可按 `required` 复核并交 `base_sha256`。否则按 `checks_required` 全查。复杂和高风险需求分别核对跨模块影响和适用的专项风险，始终全查。
 4. `prd`。按 `coverage.skill` 写规格与适用的原型，直接采用 `acceptance_lines`。仅 `resume_reviewer` 指定的独立评审者可续审首稿，另派时先只交 `coverage.inputs` 封存原意。重读 `next`，交评审者 `review_inputs` 和 `prd_sha256`。评审不通过按当前派发退给作者。若承诺改变，先退回澄清。
@@ -144,7 +156,7 @@ python delivery-flow/scripts/flow.py start <需求标识> [--routing <单项事�
 
 ## 循环
 
-1. 运行 `python delivery-flow/scripts/flow.py next <需求标识>`。只有 `run-stage` 才执行阶段。有 `target_branch` 时一并交给执行者。收到 `branch-required` 时先按 `reason` 核对并恢复分支，重跑 `next`，核对提交后再沿用原轮次。
+1. 读取最新派发。没有有效结果时运行 `python delivery-flow/scripts/flow.py next <需求标识> --brief`。只有 `run-stage` 才执行阶段。有 `target_branch` 时一并交给执行者。收到 `branch-required` 时先按 `reason` 核对并恢复分支，重跑 `next`，核对提交后再沿用原轮次。
 2. 若有 `knowledge`，原样执行 `knowledge.command` 生成上下文包。命令失败时按下文暂停。不要改版本、领域或自行挑选知识。仅质量任务可读受限内容，调度时只传文件路径。发现新模块后在 `knowledge.scope` 指定的文件里补充模块、符号或路径，重跑原命令。`missing_required` 非空时停止派发，先补齐必需依据。
 3. 收到阶段回执后运行 `python delivery-flow/scripts/flow.py complete <需求标识> <阶段名> --revision <revision> --attempt <attempt>`，两项取自本次派发。请求人工决定的回执也要提交。响应中断先查 `next`。只重试相同轮次和原文件，不重复执行产品操作。
 4. 每交回一项结果都检查 `next.progress`、`continuation` 和可执行工作。门禁报错且仍为 `run-stage` 时，原样传递 `errors`，按新的 `attempt`、`receipt` 和 `execution` 补齐。命令本身失败且没有 `next` 时，先排除原因再查状态。

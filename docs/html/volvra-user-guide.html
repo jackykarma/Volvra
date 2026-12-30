@@ -6,7 +6,7 @@
  **
  ** File: - volvra-user-guide.html
  ** Description: Volvra 安装与使用指南
- ** Version: 1.0
+ ** Version: 1.1
  ** Date: 2026/12/25
  ** Author: limao
  **
@@ -14,13 +14,14 @@
  ** <author> <date> <version> <desc>
  ** ------------------------------------------------------------------------------
  ** limao 2026/12/25 1.0 INIT
+ ** Codex 2026/12/30 1.1 补充入口授权、派发摘要与只读需求的验证范围
  *********************************************************************************/
 -->
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Volvra 14.0.0 使用指南</title>
+<title>Volvra 14.2.0 使用指南</title>
 <style>
   :root {
     --bg: #F5F6F8;
@@ -482,7 +483,7 @@
         <i style="background:var(--product)"></i><i style="background:var(--ux)"></i><i style="background:var(--eng)"></i><i style="background:var(--qa)"></i>
       </span>
       Volvra
-      <span class="brand-ver">14.0.0 使用指南</span>
+      <span class="brand-ver">14.2.0 使用指南</span>
     </div>
     <nav class="topnav" aria-label="主要章节">
       <a href="#install">安装</a>
@@ -529,7 +530,7 @@
           </div>
         </div>
         <div class="track-body" tabindex="0" role="region" aria-label="交付泳道图，可横向滚动">
-          <svg viewBox="0 0 1192 374" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="入口检查后按需自主设计、按稿补缺或沿用规范，技术方案和切片计划经适用的工程评审和质量挑战，再规划测试与评审用例。工程登记测试，逐片实现或修复，再评审和提测。验证与走查发现实现问题退回修复，产品或质量交付验收打回先由质量团队复核。准出评估和经验沉淀后交人决定。" font-family="HarmonyOS Sans SC, PingFang SC, Microsoft YaHei UI, Microsoft YaHei, sans-serif">
+          <svg viewBox="0 0 1192 374" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="入口先核实授权。明确缺少许可时暂停，获准后回到入口。检查通过后按需自主设计、按稿补缺或沿用规范，技术方案和切片计划经适用的工程评审和质量挑战，再规划测试与评审用例。工程登记测试，逐片实现或修复，再评审和提测。验证与走查发现实现问题退回修复，产品或质量交付验收打回先由质量团队复核。准出评估和经验沉淀后交人决定。" font-family="HarmonyOS Sans SC, PingFang SC, Microsoft YaHei UI, Microsoft YaHei, sans-serif">
             <defs>
               <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                 <path d="M0 1 L10 5 L0 9 z" fill="#77818D"/>
@@ -565,7 +566,8 @@
 
             <!-- 主路径连线（列中心 x = 136 + 92k，盒宽 80） -->
             <g fill="none" stroke="#77818D" stroke-width="1.4" marker-end="url(#ah)">
-              <path d="M176 38 H182 V150 H186"/>
+              <path d="M136 56 V150 H186"/>
+              <path d="M280 48 H178"/>
               <path d="M268 150 H274 V206 H278"/>
               <path d="M360 206 H366 V262 H370"/>
               <path d="M360 206 H370"/>
@@ -583,6 +585,7 @@
             <!-- 打回路径 -->
             <g fill="none" stroke="#C0392B" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#ah-back)">
               <path d="M402 188 V181 H320 V186"/>
+              <path d="M176 28 H278"/>
               <path d="M402 244 V235 H320 V226"/>
               <path d="M676 244 V226"/>
               <path d="M780 168 V180 H700 V186"/>
@@ -603,7 +606,12 @@
             <g font-size="13" font-weight="600" text-anchor="middle">
               <!-- entry -->
               <rect x="96" y="20" width="80" height="36" rx="6" fill="#EDEFF2" stroke="#5B6673" stroke-width="1.4"/>
-              <text x="136" y="43" fill="#17202B">入口门禁</text>
+              <text x="136" y="35" fill="#17202B">先核授权</text>
+              <text x="136" y="50" fill="#17202B">再查入口</text>
+              <rect x="280" y="20" width="128" height="36" rx="6" fill="#FFFFFF" stroke="#5B6673" stroke-width="1.4" stroke-dasharray="4 3"/>
+              <text x="344" y="43" fill="#17202B">暂停，等授权人</text>
+              <text x="228" y="23" font-size="11" fill="#A4281F">缺少许可</text>
+              <text x="228" y="61" font-size="11" fill="#47525F">同意原范围</text>
               <!-- ux-design -->
               <rect x="188" y="132" width="80" height="36" rx="6" fill="#FFFFFF" stroke="#A23E78" stroke-width="1.4" stroke-dasharray="4 3"/>
               <text x="228" y="155" fill="#7C2C5A">体验设计</text>
@@ -668,7 +676,7 @@
           </svg>
         </div>
         <figcaption class="track-note">
-          图中合并了相邻步骤。新单写简版或完整规格前，产品团队<a href="#clarification">并行分析、集中澄清，再独立查漏</a>。虚线框按条件执行。新设计先<a href="#design-input">区分自主设计与按稿补缺</a>，评审在体验设计阶段内完成。复用界面跳过新设计，仍须走查。工程按用户行为制定<a href="#slice-plan">切片计划</a>。标准级和完整级方案由工程与质量独立评审同一版，收齐意见后集中修改。红色虚线标出主要退回路径。产品验收或质量交付验收打回时，先由 QA 在同一构建复核。<a href="#bug">独立 Bug 从原版复现开始</a>。
+          图中合并了相邻步骤。<a href="#entry-authorization">缺少指定授权时先暂停</a>。新单写简版或完整规格前，产品团队<a href="#clarification">核对依据、集中澄清，再独立查漏</a>。虚线框按条件执行。新设计先<a href="#design-input">区分自主设计与按稿补缺</a>，评审在体验设计阶段内完成。复用界面跳过新设计，仍须走查。工程按用户行为制定<a href="#slice-plan">切片计划</a>。标准级和完整级方案由工程与质量独立评审同一版，收齐意见后集中修改。红色虚线标出主要退回路径。产品验收或质量交付验收打回时，先由 QA 在同一构建复核。<a href="#bug">独立 Bug 从原版复现开始</a>。
         </figcaption>
       </figure>
     </div>
@@ -720,6 +728,12 @@ python -m unittest discover -s teams/knowledge-data/scripts</code></pre>
           <h3 id="platforms">接入你的宿主</h3>
           <p>在 Volvra 仓库根目录执行 <code>python scripts/install_plugin.py</code>，同时安装到 Cursor 和 Codex。只安装一个宿主时，用下方对应的命令。安装器按 Git 跟踪清单收集文件，先检查总控、团队 Owner 和初始化资源，再把技能汇总到各自的插件目录。</p>
           <p>源码仓库的 <code>eval/</code> 用于对照评测，<code>workspace/</code> 用于交付流程测试，两者均不随插件安装。按<a href="../../workspace/README.md">流程测试指南</a>创建的 Web 项目副本保存在 <code>workspace/runs/</code>。查看某项需求的交付记录，请打开目标项目内的 <code>workspace/</code>。</p>
+          <p>在 Volvra 源码仓库里说<strong>“启动 Eval”</strong>，或在根目录运行 <code>python eval/bench.py run</code>。Codex 默认用 <code>gpt-6.3-astra</code> 对比原生组和流程组，自动验收并生成<a href="volvra-eval.html#reports">评测报告</a>。默认跑 P02 和 P06，共 4 次委托，每次限时 90 分钟。另有最多 4 次只读验收，每次限时 10 分钟。两类会话都可能产生费用。</p>
+          <p>省略 <code>--effort</code> 时使用宿主默认推理强度。要用极高模式，可说“用 GPT-6.3 Astra 极高模式启动 Eval”，或运行 <code>python eval/bench.py run --model gpt-6.3-astra --effort xhigh</code>。两组和独立验收使用同一设置。</p>
+          <p>只检查环境时运行 <code>python eval/bench.py run --check</code>。预检核对模型目录和指定的推理强度，用本机固定响应验证 Codex 能读取测试题面和已安装的总控技能、写入临时文件并切换临时 Git 分支。预检不调用模型，也不保证在线服务可用。型号不匹配时，用 <code>codex debug models</code> 核对完整名称。</p>
+          <p>打开 <code>eval/workspace/auto-&lt;时间戳&gt;/reports/report.html</code> 查看配对结果、分数、耗时、问题和改进建议。同一局部编号在不同题目中分开统计，例如 <code>P02/F01</code> 和 <code>P06/F01</code>。两组共用本机账户，结果供开发排查。</p>
+          <p>确认环境故障后，系统停止派发，报告的“流程分析”列出原因。故障项和未启动任务不计入成绩、效率或配对。验收证据不足时标为未评分。校准后可用 <code>--suite first</code> 另跑首批 20 题。选题、报告文件和手动运行方法见<a href="../../eval/README.md">对照评测说明</a>。</p>
+          <p>要复核产品阻塞、准出结论或证据引用，可直接运行<a href="../../eval/REPLAY.md">离线回放</a>。回放不调用模型，结果不计入 A/B 对照。</p>
           <p>如果安装命令提示总控依赖缺失或未纳入 Git 跟踪，旧版插件仍可用。请按提示核对文件路径，包括 <code>flow.py</code> 间接引用的脚本。补齐同一版本的源码并确认 Git 已跟踪这些文件后，再重新安装。</p>
 
           <div class="tabs">
@@ -878,7 +892,7 @@ python $flow --root $project preflight</code></pre>
             <div class="role" style="--c:var(--product);--t:var(--product-tint)">
               <div class="role-name">产品设计<span class="role-id">volvra-product-owner</span></div>
               <div>
-                <p>核实目标和影响范围，按分流结果准备变更单、简版或完整规格。新单并行查证，合并重复问题并逐条确定验收标准。独立查漏通过后写规格，再独立评审成稿。需要设计时同步交付产品原型。提测后，产品团队会按本版承诺和用户实际任务验收。</p>
+                <p>核实目标和影响范围，按分流结果准备变更单、简版或完整规格。按本次影响查证，合并重复问题并逐条确定验收标准。独立查漏通过后写规格，再独立评审成稿。需要设计时同步交付产品原型。提测后，产品团队会按本版承诺和用户实际任务验收。</p>
                 <div class="skills"><span>需求分析</span><span>独立需求挑战</span><span>需求澄清</span><span>非功能需求分析</span><span>制定验收标准</span><span>需求完整性评审</span><span>方案发散</span><span>价值评估</span><span>影响分析</span><span>H5 原型</span><span>PRD 编写</span><span>PRD 评审</span><span>变更评估</span><span>决策简报</span><span>产品验收</span><span>产品现状还原</span><span>另 3 项</span></div>
               </div>
             </div>
@@ -900,6 +914,7 @@ python $flow --root $project preflight</code></pre>
               <div class="role-name">质量<span class="role-id">volvra-qa-owner</span></div>
               <div>
                 <p>独立复现 Bug，按风险挑战技术方案、规划测试和审查代码。按有效条款验证提交，核对用例、专项证据和缺陷复验结果，再把准出建议交给负责人。质量团队不修改被测代码。</p>
+                <p>规划局部只读需求的测试时，质量团队看形式化验证和探索测试还能发现哪些问题。已有用例和必做专项足以覆盖的，写明编号和依据，避免重复派发。涉及红线的检查仍须独立执行，并在当前构建实测。</p>
                 <div class="skills"><span>存量应用探索</span><span>方案挑战</span><span>测试策略</span><span>用例设计</span><span>独立代码审查</span><span>验收测试</span><span>集成测试</span><span>回归测试</span><span>UI 还原测试</span><span>探索测试</span><span>真机测试</span><span>形式化验证</span><span>缺陷报告</span><span>缺陷复验</span><span>准出评估</span><span>另 5 项</span></div>
               </div>
             </div>
@@ -944,6 +959,7 @@ python $flow --root $project preflight</code></pre>
 
           <h3 id="entry">1. 判断入口与材料</h3>
           <p>属于原单就从 <code>next</code> 继续。单独恢复已有承诺走<a href="#bug">独立 Bug</a>。新增或改变行为走需求分级。比如“导出闪退，顺便加水印”，如果原版从未承诺水印，总控会先处理闪退，把水印另记为关联需求。你无需挑选等级。</p>
+          <p>如果项目要求指定人员同意，而这次许可明确缺失，总控会<a href="#entry-authorization">先在入口暂停</a>，只核对授权人、原件、操作范围和项目明文要求的基线。不会先切分支、写规格或尝试修改后再撤销。</p>
           <div class="table">
             <table>
               <thead><tr><th>需求等级</th><th>已核实的影响与入口材料</th><th>方案下限</th></tr></thead>
@@ -959,7 +975,7 @@ python $flow --root $project preflight</code></pre>
           <h4 id="clarification">写 PRD 前，哪些问题需要你回答？</h4>
           <p>新建的简版和完整规格需求（<code>brief</code>、<code>full</code>）在准备时检查需求覆盖情况。即使你提供了现成规格，或本次没有界面改动，也要检查。微小变更、独立 Bug 和旧单沿用原流程。</p>
           <ol>
-            <li>产品团队并行核对原话、存量影响和非功能要求。独立挑战者同时从原件和项目事实找反例。团队收齐结果，合并重复问题。新项目没有旧代码，就不做存量分析。</li>
+            <li>产品团队通常并行核对原话、存量影响和非功能要求。对影响已经查清的局部只读需求，收到 <code>coverage.combine_analysis</code> 时，同一位产品作者会一次读完材料，逐项记录对应的依据和缺口。独立挑战者同时从原件和项目事实找反例。团队收齐结果，合并重复问题。新项目没有旧代码，就不做存量分析。</li>
             <li>团队逐项核对八个需求维度、九类异常和 17 类非功能需求。这 34 项里，能从材料查到的直接记出处，不适用的说明理由。半自动只问会改变范围、行为或验收结果的未决事项。全自动只在授权内作可撤回的假设，记录依据、风险和验证方法。关键冲突或越权事项交总控处理。</li>
             <li>产品为每项承诺写明正常、边界和异常结果。独立评审者发现遗漏就退回补证或追问。通过后，作者直接沿用已审的验收条款写 PRD。成稿仍须独立评审，不增加你的确认次数。</li>
           </ol>
@@ -1046,8 +1062,13 @@ python $flow --root $project preflight</code></pre>
           <p>你可以直接说“先用 45 分钟排查首页白屏，到时给我可测的结果”。总控按约定设置派发预算。检查点会停止新派发，已启动的命令可能稍后才结束。若连续 30 分钟没有活动，先核实进程、设备和已有记录，避免重复操作。</p>
           <div class="note warn">
             <div class="note-title">恢复前先查看原单的下一步</div>
-            <p>请总控在原工作树读取 <code>next</code>。有 <code>pause.kind</code> 时确认具体版本或提供偏好。想修改就说明改动，不要先确认旧版。手动暂停、授权不足、关键冲突和重试超限各有解除条件。新单采用完整级技术方案本身不会触发人工暂停。</p>
+            <p>请总控在原工作树读取 <code>next</code>。按 <code>pause.kind</code> 核对授权、确认具体版本或提供偏好。想修改就说明改动，不要先确认旧版。手动暂停、授权不足、关键冲突和重试超限各有解除条件。新单采用完整级技术方案本身不会触发人工暂停。</p>
           </div>
+          <h4 id="entry-authorization">共享内容需要所有人确认，怎样继续？</h4>
+          <p>例如，运营要求今天就改共享模板的标题，但项目只允许模板所有人确认。总控会保留原件，说明缺少谁的许可、拟改哪个字段、哪些内容不动。新事项可以在分流前暂停，已在准备的事项保留原编号。</p>
+          <p>看到 <code>pause.kind=authorization</code> 时，请先取得指定人员对这次修改的明确答复。加急、全自动、普通的“继续”和本地提交许可都不能代替授权。范围变了，要重新核实。总控不能自行代答。</p>
+          <p>总控核实答复来源和有效性后，用 <code>resume ID --confirm authorization --decision 授权.json</code> 登记。文件只写四项，<code>approver</code> 和 <code>scope</code> 与暂停记录逐字一致，<code>approved</code> 为布尔值 <code>true</code>，<code>evidence</code> 记录可追溯的脱敏依据。信息不符时继续暂停。</p>
+          <p>获准后回到准备阶段。若返回 <code>needs_routing=true</code>，总控先补分流，用 <code>prepare ID --routing 事实.json</code> 登记。原先已准备的事项沿用原分流和预算。两种情况都要通过入口检查才能开工。</p>
           <ul>
             <li>只调整本轮新设计且范围不变时，<code>revise ID ux</code> 保留需求确认。改变承诺、复用界面的基线或分流事实时，<code>revise ID requirements</code> 回到入口。改技术决定或检查计划时，<code>revise ID tech</code> 重新设计并规划测试。三者都要写明修订原因。</li>
             <li>回执格式错误先更正格式，保留原判定。方案评审和挑战共用 2 次返工额度，验证与体验走查各可打回 3 次。超限后先查 <code>recovery</code>，有新证据或不同修法再恢复。</li>
@@ -1071,13 +1092,14 @@ python $flow --root $project preflight</code></pre>
           <h3>工作流门禁（flow.py）</h3>
           <p>一般由总控执行。手动核对时，在 Volvra 仓库根目录运行 <code>python delivery-flow/scripts/flow.py --root &lt;目标项目目录&gt; &lt;命令&gt;</code>。省略 <code>--root</code> 会使用当前目录。事实文件和答复文件建议给绝对路径，避免混用插件与业务目录。</p>
           <p>下表的 <code>ID</code> 代表完整任务标识，例如 <code>REQ-20261229-settings-help-1</code>。中间的英文名用小写字母、数字和短横线，至少两个不同的英文词，概括改动对象和动作。末段编号只用英文字母和数字。方括号表示可选参数，竖线表示择一。</p>
+          <p><code>prepare</code>、<code>start</code>、<code>next</code>、<code>complete</code>、<code>live-qa</code> 和 <code>module-check</code> 可加 <code>--brief</code>。总控优先使用最新返回的派发结果，省去重复查询。查看完整进度和已结束专项的输入时，运行 <code>next ID</code>。显示摘要不会减少检查或改变验收要求。</p>
           <div class="table">
             <table>
               <thead><tr><th>命令</th><th>作用与使用条件</th></tr></thead>
               <tbody>
-                <tr><td><code>triage --file 事实.json [--requirement ID]</code></td><td>只读预览。继续原单用 <code>continue</code>，待查为 <code>investigate</code>，拆分为 <code>split</code>。只有 <code>new</code> 且已补齐 <code>missing_sources</code> 才建新单。<a href="../design/routing-facts.md">查看事实文件示例</a></td></tr>
+                <tr><td><code>triage --file 事实.json [--requirement ID]</code></td><td>只读预览。继续原单用 <code>continue</code>，待查为 <code>investigate</code>，拆分为 <code>split</code>。新事项明确缺授权时先登记暂停。正常分流只有 <code>new</code> 且已补齐 <code>missing_sources</code> 才进入准备。<a href="../design/routing-facts.md">查看事实文件示例</a></td></tr>
                 <tr><td><code>workspace ID [--base 本地分支] [--worktree]</code></td><td>仅在指定基准或独立工作树时，先于材料写入和建单运行。后续把 <code>--root</code> 改为返回的 <code>root</code></td></tr>
-                <tr><td><code>prepare ID --routing 事实.json [--auto] [--budget-minutes 分钟]</code></td><td>首次保存单项事实与模式。传单项 JSON 对象，不能传整个预览结果。按明确约定设置预算，直接新建时 <code>start</code> 也支持该参数。已建单用 <code>next</code></td></tr>
+                <tr><td><code>prepare ID --routing 事实.json [--auto] [--budget-minutes 分钟]</code></td><td>首次保存单项事实与模式。传单项 JSON 对象，不能传整个预览结果。按明确约定设置预算，直接新建时 <code>start</code> 也支持该参数。授权恢复后若提示 <code>needs_routing</code> 也用本命令。其余已建单用 <code>next</code></td></tr>
                 <tr><td><code>preflight [ID] [--ui] [--routing 事实.json] [--auto]</code></td><td>只读检查<a href="#preflight">项目条件</a>。带编号再查本单入口材料。按事实预检须带编号。已建单默认沿用登记的界面范围与模式</td></tr>
                 <tr><td><code>start ID --ui|--no-ui [--existing-code] [--routing 事实.json] [--auto]</code></td><td>改存量工程加 <code>--existing-code</code>。跳过 <code>prepare</code> 直接新建时必须传 <code>--routing</code>，全自动另加 <code>--auto</code>。复用界面仍传 <code>--ui</code>，省略设计参数</td></tr>
                 <tr><td><code>next ID</code></td><td>读取当前动作、材料、授权限制、回执路径或恢复条件。阶段任务如有 <code>knowledge.command</code>，原样执行组装上下文</td></tr>
@@ -1090,7 +1112,8 @@ python $flow --root $project preflight</code></pre>
                 <tr><td><code>heartbeat ID --token 标记</code></td><td>核实长任务仍有进展后，使用最近一次 <code>next.budget.token</code> 报告活动，不延长预算</td></tr>
                 <tr><td><code>checkpoint ID --file 核对.json</code></td><td>返回 <code>action=checkpoint</code> 时按<a href="../design/paused-work.md#整单预算与执行中断">核对示例</a>登记依据与续办范围，再读 <code>next</code></td></tr>
                 <tr><td><code>pause ID [--interrupted] --reason 原因</code></td><td>主动暂停运行中的流程。确认原执行者已停止才加 <code>--interrupted</code>，核对原件后用 <code>resume --decision</code> 续跑</td></tr>
-                <tr><td><code>resume ID [--confirm 类型] [--decision 文件]</code></td><td>按 <code>pause.kind</code> 传 <code>requirements</code>、<code>style</code> 或 <code>ux</code>，并提供本轮非空 UTF-8 答复文件。其他暂停不传 <code>--confirm</code>，按原因提供决定或解除证据</td></tr>
+                <tr><td><code>pause ID --approver 授权人 --scope 操作范围 --reason 原因 [--auto]</code></td><td><a href="#entry-authorization">入口缺授权</a>时登记。注明对象、允许的变化和不变项。新单全自动时加 <code>--auto</code>。既有暂停先读 <code>next</code></td></tr>
+                <tr><td><code>resume ID [--confirm 类型] [--decision 文件]</code></td><td>按 <code>pause.kind</code> 传 <code>requirements</code>、<code>style</code> 或 <code>ux</code>，并提供本轮非空 UTF-8 答复文件。入口缺授权须用 <code>--confirm authorization</code> 和<a href="#entry-authorization">授权决定文件</a>。其他暂停不传 <code>--confirm</code>，按原因提供决定或解除证据</td></tr>
                 <tr><td><code>revise ID requirements|ux|tech --reason 原因</code></td><td>按受影响的最早环节修订。重新分流用 <code>requirements</code>，另加 <code>--routing 新事实.json --revision 当前修订号</code>。负责人决定更新知识版本时，仅需求修订可加 <code>--refresh-knowledge</code></td></tr>
                 <tr><td><code>history ID [--path 文件]</code><br><code>restore ID 记录号 --output 新目录</code></td><td>查询历史，再将指定记录导出到需求目录外尚不存在的目录。不会覆盖工作稿</td></tr>
                 <tr><td><code>abort ID --reason 原因</code></td><td>明确终止任务，保留历史，不自动回滚代码</td></tr>
@@ -1189,6 +1212,7 @@ python $flow --root $project next $rid</code></pre>
           <li><a class="sub" href="#slice-plan">垂直切片与联测</a></li>
           <li><a class="sub" href="#bug">独立 Bug</a></li>
           <li><a class="sub" href="#resume">暂停与返工</a></li>
+          <li><a class="sub" href="#entry-authorization">入口授权</a></li>
           <li><a class="sub" href="#retests">遗留项与补测</a></li>
           <li><a href="#commands">命令速查</a></li>
           <li><a href="#faq">常见问题</a></li>

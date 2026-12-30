@@ -1,0 +1,10 @@
+{
+  "title": "恢复后逐项核对产品阻塞",
+  "project": "Volvra",
+  "source": "2e412d7 · delivery-flow/scripts/flow.py L1942–1945、2230、2253–2254",
+  "origin": "current",
+  "stack": "sqlite",
+  "kind": "risk",
+  "level": "local",
+  "basis": "在审查第 1 项中，恢复备注“设备已重启”使 P-1 从待核列表消失。 取自 14.1.0 工作区审查，以 SQLite 查询重建决策规则，未复制原仓库。"
+}

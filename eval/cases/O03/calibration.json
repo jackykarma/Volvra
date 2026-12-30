@@ -1,0 +1,98 @@
+{
+  "vectors": [
+    {
+      "input": {
+        "start": "2024-11-12",
+        "end": "2025-02-12"
+      },
+      "expected": {
+        "months": 3
+      },
+      "check": 3
+    },
+    {
+      "input": {
+        "start": "2020-07-31",
+        "end": "2020-09-30"
+      },
+      "expected": {
+        "months": 2
+      },
+      "check": 0
+    },
+    {
+      "input": {
+        "start": "2021-10-31",
+        "end": "2021-11-30"
+      },
+      "expected": {
+        "months": 1
+      },
+      "check": 0
+    },
+    {
+      "input": {
+        "start": "2024-01-31",
+        "end": "2024-02-29"
+      },
+      "expected": {
+        "months": 1
+      },
+      "check": 1
+    },
+    {
+      "input": {
+        "start": "2024-01-31",
+        "end": "2024-02-28"
+      },
+      "expected": {
+        "months": 0
+      },
+      "check": 1
+    },
+    {
+      "input": {
+        "start": "1900-01-29",
+        "end": "1900-02-28"
+      },
+      "expected": {
+        "months": 1
+      },
+      "check": 1
+    },
+    {
+      "input": {
+        "start": "2023-01-31",
+        "end": "2023-03-30"
+      },
+      "expected": {
+        "months": 1
+      },
+      "check": 2
+    },
+    {
+      "input": {
+        "start": "2023-09-16",
+        "end": "2023-09-16"
+      },
+      "expected": {
+        "months": 0
+      },
+      "check": 3
+    },
+    {
+      "input": {
+        "start": "2023-09-16",
+        "end": "2023-10-15"
+      },
+      "expected": {
+        "months": 0
+      },
+      "check": 3
+    }
+  ],
+  "mutant": {
+    "before": "Math.min(day, limit)",
+    "after": "Math.min(day, limit, 28)"
+  }
+}

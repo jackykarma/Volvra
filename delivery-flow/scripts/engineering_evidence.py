@@ -3,13 +3,13 @@ import json
 import os
 import re
 import subprocess
-import tempfile
 from datetime import datetime
 from pathlib import Path
 
 import capture_pool
+import evidence_files
 import receipt_protocol
-from evidence_files import digest, local
+from evidence_files import digest, local, temporary_directory
 
 ROOT = "engineering/evidence"
 REQUIRED = ("build", "static", "unit", "regression")
@@ -115,13 +115,23 @@ def _git(cwd, env, *args):
     return result.stdout.decode().strip()
 
 
-def _execute(root, commit, env, command, log, before_execute=None):
+def _execute(root, req, commit, env, command, log, before_execute=None):
     # 独立对象库和索引，避免检查脚本污染开发目录或共享引用。
-    with tempfile.TemporaryDirectory(prefix="volvra-") as temporary:
-        checkout = Path(temporary) / "project"
+    with temporary_directory(fallback=req) as temporary:
+        checkout = temporary / "project"
         hooks = f"core.hooksPath={temporary}/disabled-hooks"
-        _git(root, env, "-c", hooks, "clone", "--local", "--no-hardlinks", "--no-checkout", "--quiet",
-             "--", str(root.resolve()), str(checkout))
+        if evidence_files.restricted_windows():
+            # 受限 Windows 令牌下本地 clone 可能无法启动 Git 的 sh。用原生 bundle 传输已提交对象。
+            # 忽略规则仅写入本次临时目录，检查期间 git status 也不显示临时文件。
+            (temporary / ".gitignore").write_text("*\n", encoding="ascii")
+            bundle = str(temporary / "head.bundle")
+            _git(root, env, "-c", hooks, "bundle", "create", bundle, "HEAD")
+            if _git(root, env, "bundle", "list-heads", bundle) != f"{commit} HEAD":
+                raise ValueError("创建工程检查副本时提交发生变化")
+            _git(root, env, "-c", hooks, "clone", "--no-checkout", "--quiet", "--", bundle, str(checkout))
+        else:
+            _git(root, env, "-c", hooks, "clone", "--local", "--no-hardlinks", "--no-checkout", "--quiet",
+                 "--", str(root.resolve()), str(checkout))
         # 大项目并行写入检出文件。小项目省去派生进程，仍为每项独立复制对象库与索引。
         workers = min(4, os.cpu_count() or 1)
         _git(checkout, env, "-c", hooks, "-c", f"checkout.workers={workers}",
@@ -200,7 +210,7 @@ def execute(root, req, entry, env, before_execute=None):
         log.write((json.dumps(entry, ensure_ascii=False) + "\n").encode())
         entry.update(exit_code=None, status="failed")
         try:
-            entry["exit_code"] = _execute(root, entry["commit"], env, entry["command"], log, before_execute)
+            entry["exit_code"] = _execute(root, req, entry["commit"], env, entry["command"], log, before_execute)
             if entry["exit_code"] == 0:
                 if _empty_suite(path, kind):
                     entry["error"] = ("mutation 需提供一份有效的 VOLVRA_MUTATION 摘要，选中的变异都要被测试识别"

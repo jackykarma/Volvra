@@ -1,0 +1,169 @@
+{
+  "vectors": [
+    {
+      "input": {
+        "open": false,
+        "text": "z",
+        "chips": [
+          "x"
+        ],
+        "clearOnEscape": true,
+        "keys": [
+          "Escape"
+        ]
+      },
+      "expected": {
+        "history": [
+          {
+            "open": false,
+            "text": "",
+            "chips": []
+          }
+        ]
+      },
+      "check": 3
+    },
+    {
+      "input": {
+        "open": false,
+        "text": "",
+        "chips": [
+          "桃",
+          "杏"
+        ],
+        "clearOnEscape": true,
+        "keys": [
+          "Escape",
+          "Escape"
+        ]
+      },
+      "expected": {
+        "history": [
+          {
+            "open": false,
+            "text": "",
+            "chips": []
+          },
+          {
+            "open": false,
+            "text": "",
+            "chips": []
+          }
+        ]
+      },
+      "check": 0
+    },
+    {
+      "input": {
+        "open": true,
+        "text": "",
+        "chips": [
+          "x"
+        ],
+        "clearOnEscape": true,
+        "keys": [
+          "Escape",
+          "Escape"
+        ]
+      },
+      "expected": {
+        "history": [
+          {
+            "open": false,
+            "text": "",
+            "chips": [
+              "x"
+            ]
+          },
+          {
+            "open": false,
+            "text": "",
+            "chips": []
+          }
+        ]
+      },
+      "check": 1
+    },
+    {
+      "input": {
+        "open": true,
+        "text": "w",
+        "chips": [
+          "x"
+        ],
+        "clearOnEscape": false,
+        "keys": [
+          "Escape",
+          "Escape"
+        ]
+      },
+      "expected": {
+        "history": [
+          {
+            "open": false,
+            "text": "w",
+            "chips": [
+              "x"
+            ]
+          },
+          {
+            "open": false,
+            "text": "w",
+            "chips": [
+              "x"
+            ]
+          }
+        ]
+      },
+      "check": 2
+    },
+    {
+      "input": {
+        "open": false,
+        "text": "s",
+        "chips": [
+          "b"
+        ],
+        "clearOnEscape": true,
+        "keys": [
+          "Shift",
+          "Escape"
+        ]
+      },
+      "expected": {
+        "history": [
+          {
+            "open": false,
+            "text": "s",
+            "chips": [
+              "b"
+            ]
+          },
+          {
+            "open": false,
+            "text": "",
+            "chips": []
+          }
+        ]
+      },
+      "check": 3
+    },
+    {
+      "input": {
+        "open": false,
+        "text": "",
+        "chips": [],
+        "clearOnEscape": true,
+        "keys": []
+      },
+      "expected": {
+        "history": []
+      },
+      "check": 3
+    }
+  ],
+  "mutant": {
+    "before": "else if (clearOnEscape)",
+    "after": "else if (clearOnEscape && chips.length < 2)"
+  }
+}

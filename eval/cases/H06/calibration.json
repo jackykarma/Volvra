@@ -1,0 +1,33 @@
+{
+  "vectors": [
+    {
+      "input": {"entries":[{"id":"K2","paths":["src\\A.kt"]}],"queries":[" SRC/a.kt "]},
+      "expected": {"hits":[["K2"]],"reads":1},
+      "check": 0
+    },
+    {
+      "input": {"entries":[{"id":"K1","paths":["app/订单.py"]},{"id":"K2","paths":["src/b.js"]}],"queries":["app/订单.py","absent","src/B.JS","app/订单.py"]},
+      "expected": {"hits":[["K1"],[],["K2"],["K1"]],"reads":2},
+      "check": 1
+    },
+    {
+      "input": {"entries":[{"id":"Z","paths":["a.md","A.md"]},{"id":"A","paths":["a.md","backup"]},{"id":"B","paths":["a.md.bak"]}],"queries":["a.md"]},
+      "expected": {"hits":[["A","Z"]],"reads":3},
+      "check": 2
+    },
+    {
+      "input": {"entries":[{"id":"K1","paths":["a.kt"]}],"queries":[]},
+      "expected": {"hits":[],"reads":0},
+      "check": 3
+    },
+    {
+      "input": {"entries":[],"queries":["x","x"]},
+      "expected": {"hits":[[],[]],"reads":0},
+      "check": 3
+    }
+  ],
+  "mutant": {
+    "before": "if data[\"queries\"]:",
+    "after": "if data[\"entries\"]:"
+  }
+}

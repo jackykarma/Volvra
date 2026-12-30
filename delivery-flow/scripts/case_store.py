@@ -4,9 +4,10 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
 from contextlib import contextmanager
 from pathlib import Path
+
+from evidence_files import temporary_directory
 
 ROOT = ".volvra/testing"
 FILES = {"active": "cases/active.json", "retired": "deprecated/cases.json",
@@ -40,8 +41,8 @@ def cache_digest(data):
 def write_cache(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     data["digest"] = cache_digest(data)
-    with tempfile.TemporaryDirectory(dir=path.parent) as folder:
-        new = Path(folder) / "cases.json"
+    with temporary_directory(path.parent) as folder:
+        new = folder / "cases.json"
         new.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
         new.replace(path)
 
@@ -122,20 +123,20 @@ def save(root, data):
         return []
     location = root / ROOT
     location.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=location) as tmp:
+    with temporary_directory(location) as tmp:
         for i, (old, content) in enumerate(changed.values()):
-            (Path(tmp) / str(i)).write_bytes(content.encode("utf-8"))
+            (tmp / str(i)).write_bytes(content.encode("utf-8"))
             if old is not None:
-                (Path(tmp) / f"{i}.old").write_bytes(old)
+                (tmp / f"{i}.old").write_bytes(old)
         written = []
         try:
             for i, path in enumerate(changed):
                 path.parent.mkdir(exist_ok=True)
-                os.replace(Path(tmp) / str(i), path)
+                os.replace(tmp / str(i), path)
                 written.append((i, path))
         except OSError:
             for i, path in reversed(written):
-                backup = Path(tmp) / f"{i}.old"
+                backup = tmp / f"{i}.old"
                 if backup.exists():
                     os.replace(backup, path)
                 else:

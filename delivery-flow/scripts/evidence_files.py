@@ -1,7 +1,14 @@
-"""取证原件的路径、摘要和执行记录。只读文件与状态，不调度任务。"""
+"""工作目录、取证原件的路径、摘要和执行记录。"""
 import hashlib
 import json
+import os
 import re
+import secrets
+import shutil
+import stat
+import tempfile
+from contextlib import contextmanager
+from pathlib import Path
 
 from evidence_media import check_media
 
@@ -12,6 +19,45 @@ ROOT = "quality/evidence"
 ACCEPTANCE = "quality/acceptance-test.md"
 RELEASE = "quality/volvra-release-gate.md"
 DEVICES = ("physical", "emulator", "device")
+
+
+def restricted_windows():
+    if os.name != "nt":
+        return False
+    import ctypes
+    # GetCurrentProcessToken() 是 Windows 的当前进程令牌伪句柄。
+    return bool(ctypes.windll.advapi32.IsTokenRestricted(ctypes.c_void_p(-4)))
+
+
+def _remove_readonly(func, name, error):
+    # Windows 上独立检出的 Git 对象可能只读。只清理副本里的普通单链接文件。
+    path = Path(name)
+    if (func is os.unlink and isinstance(error[1], PermissionError) and not path.is_symlink()
+            and path.is_file() and path.stat().st_nlink == 1):
+        path.chmod(stat.S_IWRITE)
+        path.unlink()
+    else:
+        raise error[1]
+
+
+@contextmanager
+def temporary_directory(parent=None, *, fallback=None):
+    """通常保留标准库的私有目录。受限令牌无法设置私有 ACL 时仅继承指定项目目录的权限。"""
+    if not restricted_windows():
+        with tempfile.TemporaryDirectory(dir=parent, prefix="volvra-") as folder:
+            yield Path(folder)
+        return
+
+    # Windows 的 mkdtemp 会把权限不足当作重名并不断重试。先对独占随机路径试一次。
+    path = Path(parent if parent is not None else fallback).resolve(strict=True) / ("volvra-" + secrets.token_hex(12))
+    try:
+        path.mkdir(mode=0o700)
+    except PermissionError:
+        path.mkdir()
+    try:
+        yield path
+    finally:
+        shutil.rmtree(path, onerror=_remove_readonly)
 
 
 def digest(path):

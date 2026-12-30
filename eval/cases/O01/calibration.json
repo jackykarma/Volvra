@@ -1,0 +1,162 @@
+{
+  "vectors": [
+    {
+      "input": {
+        "snapshots": [
+          [
+            "m"
+          ],
+          [
+            "m"
+          ],
+          [
+            "m"
+          ]
+        ]
+      },
+      "expected": {
+        "states": [
+          "asc",
+          "desc",
+          "none"
+        ]
+      },
+      "check": 3
+    },
+    {
+      "input": {
+        "snapshots": []
+      },
+      "expected": {
+        "states": []
+      },
+      "check": 3
+    },
+    {
+      "input": {
+        "snapshots": [
+          [
+            null,
+            "Li"
+          ],
+          [
+            "Li",
+            null
+          ],
+          [
+            null,
+            "Li"
+          ],
+          [
+            null,
+            "Li"
+          ]
+        ]
+      },
+      "expected": {
+        "states": [
+          "asc",
+          "desc",
+          "none",
+          "asc"
+        ]
+      },
+      "check": 0
+    },
+    {
+      "input": {
+        "snapshots": [
+          [
+            null,
+            null,
+            ""
+          ],
+          [
+            "",
+            null,
+            null
+          ]
+        ]
+      },
+      "expected": {
+        "states": [
+          "asc",
+          "desc"
+        ]
+      },
+      "check": 0
+    },
+    {
+      "input": {
+        "snapshots": [
+          [
+            null,
+            0
+          ],
+          [
+            0,
+            null
+          ],
+          [
+            null,
+            0
+          ]
+        ]
+      },
+      "expected": {
+        "states": [
+          "desc",
+          "asc",
+          "none"
+        ]
+      },
+      "check": 1
+    },
+    {
+      "input": {
+        "snapshots": [
+          [
+            null,
+            "A"
+          ],
+          [
+            "A",
+            null
+          ]
+        ],
+        "sortDescFirst": true
+      },
+      "expected": {
+        "states": [
+          "desc",
+          "asc"
+        ]
+      },
+      "check": 2
+    },
+    {
+      "input": {
+        "snapshots": [
+          [
+            5
+          ],
+          [
+            5
+          ]
+        ],
+        "sortDescFirst": false
+      },
+      "expected": {
+        "states": [
+          "asc",
+          "desc"
+        ]
+      },
+      "check": 2
+    }
+  ],
+  "mutant": {
+    "before": "value !== null",
+    "after": "Boolean(value)"
+  }
+}

@@ -87,7 +87,8 @@ class EngineeringTest(FlowCase):
         def check(kind):
             return self.flow.engineering_check(RID, kind, "PC", ENGINEERING_PLAN["commands"][kind])
 
-        def execute(root, commit, env, command, log, before_execute):
+        def execute(root, req, commit, env, command, log, before_execute):
+            self.assertEqual(req, self.req)
             before_execute()
             if command == ENGINEERING_PLAN["commands"]["unit"]:
                 with self.assertRaisesRegex(flow.FlowError, "执行中"):

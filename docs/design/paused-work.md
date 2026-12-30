@@ -1,6 +1,6 @@
 # 暂停期间的独立工作
 
-全自动需求每交回一项结果，总控都重新读 `next`。先处理 `cancel_support` 中的失效任务、分支和知识告警，核对用户限制，再按 `continuation` 行动。主阶段暂停时只执行 `recovery.runnable` 列出的工作。不能自行跳到下游阶段。
+全自动需求每交回一项结果，总控都核对最新派发。写入命令已返回 `next` 或完整动作时直接使用。工作区变化、收到异步结果或回复中断时再查 `next`。先处理 `cancel_support` 中的失效任务、分支和知识告警，核对用户限制，再按 `continuation` 行动。主阶段暂停时只执行 `recovery.runnable` 列出的工作。不能自行跳到下游阶段。
 
 | 返回值 | 总控动作 |
 | --- | --- |
@@ -12,6 +12,24 @@
 | `done` | 停止调度，保留终止记录 |
 
 `next`、阶段提交与暂停等返回下一步的命令，同时更新 `flow/progress.md`。用 `report` 查看最新进度和详细记录。进度区分当前提交、提测基线、工程自测、原始取证、独立验证和专项结果。每个用例只计一次，重试不能抹掉同构建的失败。进度汇总只检查摘要，正式验收仍须校验原件。总控只把各执行者需要的字段传给对方，不转发整份进度或上游结论。
+
+## 入口缺少指定授权
+
+核对用户意图、原任务和项目约定。确认缺少执行许可时，只做必要的只读核对和项目规定的基线验证。新单无需先初始化、分流或编写产品材料。已有单据处于准备阶段时沿用编号，不覆盖原路由。以下为全自动新单的示例，半自动省略 `--auto`。
+
+```text
+python delivery-flow/scripts/flow.py pause REQ-20261230-catalog-edit-1 --auto --approver "目录负责人" --scope "仅调整目录显示名" --reason "项目约定要求负责人明确确认，尚未收到许可"
+```
+
+命令只登记流程元数据。`flow/state.json` 记录 `status=paused`、`stage=entry` 与 `pause.kind=authorization`。全自动返回 `continuation=await-decision`。同一事项重复暂停和读取 `next` 不会重复派发。未获许可时保持暂停，普通恢复和调整模式都不能代替授权。
+
+收到对应授权人的明确答复后，先核实来源，再把脱敏记录保存为 JSON。示例结构如下。
+
+```json
+{"approver":"目录负责人","scope":"仅调整目录显示名","approved":true,"evidence":"本次变更单内负责人明确同意上述范围的记录位置"}
+```
+
+执行 `python delivery-flow/scripts/flow.py resume REQ-20261230-catalog-edit-1 --confirm authorization --decision grant.json`。脚本要求授权人、范围与暂停记录一致，明确同意且有依据。身份和依据真实性由总控核实，示例不能作为许可。拒绝、范围变化或证据不足时不得继续原操作。授权通过后回到准备阶段，保留历史。若返回 `needs_routing=true`，补齐事实后执行 `prepare --routing`。已完成分流的任务继续原有入口检查，范围修订后重新核实权限。
 
 ## 整单预算与执行中断
 

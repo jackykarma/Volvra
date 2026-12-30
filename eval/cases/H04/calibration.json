@@ -1,0 +1,33 @@
+{
+  "vectors": [
+    {
+      "input": {"urls":["https://example.org/a","#b","?n=2","/root","//site","mailto:a@b"],"current":"..","history":"../../v"},
+      "expected": {"current":{"urls":["https://example.org/a","#b","?n=2","/root","//site","mailto:a@b"],"chars":48},"history":{"urls":["https://example.org/a","#b","?n=2","/root","//site","mailto:a@b"],"chars":48}},
+      "check": 0
+    },
+    {
+      "input": {"urls":["./a.md?q#x","raw/b.png"],"current":"../kb","history":"../../kb"},
+      "expected": {"current":{"urls":["../kb/a.md?q#x","../kb/raw/b.png"],"chars":29},"history":{"urls":["../../kb/a.md?q#x","../../kb/raw/b.png"],"chars":35}},
+      "check": 1
+    },
+    {
+      "input": {"urls":["../guide/","./wiki/"],"current":"../a","history":"../../k/a"},
+      "expected": {"current":{"urls":["../guide/","../a/wiki/"],"chars":19},"history":{"urls":["../../k/guide/","../../k/a/wiki/"],"chars":29}},
+      "check": 2
+    },
+    {
+      "input": {"urls":["制度 1.md#例","📷.png"],"current":"..","history":"../history/kb"},
+      "expected": {"current":{"urls":["../制度 1.md#例","../📷.png"],"chars":20},"history":{"urls":["../history/kb/制度 1.md#例","../history/kb/📷.png"],"chars":42}},
+      "check": 3
+    },
+    {
+      "input": {"urls":[],"current":".","history":"../../kb"},
+      "expected": {"current":{"urls":[],"chars":0},"history":{"urls":[],"chars":0}},
+      "check": 3
+    }
+  ],
+  "mutant": {
+    "before": "\"history\": history",
+    "after": "\"history\": {**history, \"chars\": current[\"chars\"]}"
+  }
+}

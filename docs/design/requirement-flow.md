@@ -1,10 +1,14 @@
 # 需求自动工作流设计
 
-> 更新于 2026/12/29
+> 更新于 2026/12/30
 
 [需求澄清与验收标准](requirement-coverage.md)　[架构设计与模块详解](../html/volvra-architecture.html)　[跨模块协作全图](../html/volvra-architecture.html#module-collaboration)　[按模块查看流程图](../html/volvra-architecture.html#module-flows)　[按任务查看 Skill 协作图](../html/volvra-architecture.html#skill-flows)　[对比交付路径](../html/volvra-architecture.html#pipeline)　[按问题查方案](../html/volvra-architecture.html#case-finder)　[工程和测试如何把关](../html/volvra-architecture.html#quality-chain)　[按团队查找 Skill](../html/volvra-architecture.html#skill-index)
 
 ## 1. 运行模式与输入
+
+项目信息已明确指定授权人且缺少许可时，先[登记入口暂停](paused-work.md#入口缺少指定授权)，核实授权后继续准备。入口、技术和验收门禁仍按原分级执行。
+
+`prepare`、`start`、`next`、`complete`、`live-qa`、`module-check` 可以在命令末尾加 `--brief`。它只精简控制台显示。正在准备或执行时，省去进度中的重复字段、历史清单、已完成专项的计时和验证阶段已结束专项的输入细节。待执行、无效回执、解除条件、阻塞和错误继续显示。进度原件保留在 `flow/progress.md`。需要完整字段时运行普通 `next`。同一次提交返回的派发可以直接使用，不能跨异步更新、修订或提交复用。
 
 7.0.0 起，用户照常描述问题或目标。总控先核对在途任务，调查期望和实际行为，再按[入口规则](flow-routing.md)分派。纯咨询和只要方案时不启动交付。独立 Bug 从 [QA 原版复现](bug-reproduction.md)开始，确认后走 `fix` 和独立复验。新需求按微小、局部、跨模块、高风险、系统级选择[入口材料](entry-materials.md)。微小需求用变更单，局部需求用简版规格，其余用完整规格。复用已核实界面时保留实测和体验走查，省去新原型、设计和设计确认。下文完整 PRD 与设计步骤只适用于要求这些产物的路径。
 

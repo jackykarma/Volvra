@@ -5,6 +5,8 @@ import tempfile
 import zlib
 from pathlib import Path
 
+from evidence_files import temporary_directory
+
 
 class HistoryError(Exception):
     pass
@@ -54,8 +56,8 @@ def save_content(req, git, documents, data, blob):
     else:
         path = _object(req, checksum)
         path.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=path.parent) as folder:
-            pending = Path(folder) / checksum
+        with temporary_directory(path.parent) as folder:
+            pending = folder / checksum
             pending.write_bytes(zlib.compress(data))
             pending.replace(path)
         objects[checksum] = "local"

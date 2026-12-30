@@ -1,0 +1,10 @@
+{
+  "title": "恢复中断前的 UI 断言结果",
+  "project": "Volvra",
+  "source": "2e412d7 · delivery-flow/scripts/qa_evidence.py L264–267、evidence_capture.py L143、179",
+  "origin": "current",
+  "stack": "sqlite",
+  "kind": "recovery",
+  "level": "local",
+  "basis": "审查第 3 项中 UI 断言失败后中断，同构建补测通过掩盖了原始失败。 取自 14.1.0 工作区审查，以 SQLite 查询重建决策规则，未复制原仓库。"
+}

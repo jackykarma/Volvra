@@ -27,7 +27,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 from copy import deepcopy
 from datetime import datetime
 from functools import wraps
@@ -41,6 +40,7 @@ from entry_spec import product_sources
 import bug_reproduction
 import entry_protocol
 from product_records import prd_clause_ids, section_text, table_column
+from evidence_files import temporary_directory
 import receipt_protocol
 from receipt_protocol import evaluate_conclusion
 import defect_tracking
@@ -234,7 +234,8 @@ def serialized(method):
     @wraps(method)
     def locked(self, rid, *args, **kwargs):
         self.check_id(rid)
-        if method.__name__ in ("prepare", "start"):
+        if method.__name__ in ("prepare", "start") or (
+                method.__name__ == "pause" and kwargs.get("approver") is not None):
             self.flow_dir(rid).mkdir(parents=True, exist_ok=True)
         elif not self.state_path(rid).is_file():
             raise FlowError(f"需求 {rid} 尚未启动，先运行 start")
@@ -504,6 +505,10 @@ class Flow:
         self.check_id(rid)
         state = self.load_state(rid) if self.state_path(rid).exists() else {}
         if state:
+            if (state.get("pause") or {}).get("kind") == "authorization":
+                return ["入口缺少授权，按 next 核对授权人和操作范围"]
+            if state.get("needs_routing"):
+                return ["先用 prepare --routing 补齐入口依据"]
             if routing_data is not None and state.get("routing", {}).get("facts") != routing_data:
                 return ["预检依据与当前任务不符，请先复核分流记录"]
             auto = state.get("mode") == "auto"
@@ -530,13 +535,18 @@ class Flow:
     def prepare(self, rid, auto=False, *, routing_data=None, budget_minutes=None):
         """首次写入与重复请求共用同一把锁，禁止重建旧单。"""
         if self.state_path(rid).exists():
-            saved = self.load_state(rid)
-            self.check_budget_option(saved, budget_minutes)
-            if (routing_data is not None and saved.get("routing", {}).get("facts") == routing_data
-                    and saved.get("mode") == ("auto" if auto else "semi")):
-                return
-            raise FlowError(f"需求 {rid} 已经初始化，请用 next 继续")
-        state = self.initial_state(rid, auto)
+            state = self.load_state(rid)
+            if state.get("needs_routing") and state["status"] == "preparing":
+                if auto and state["mode"] != "auto":
+                    raise FlowError("不能用 --auto 修改已固定的半自动模式")
+            else:
+                self.check_budget_option(state, budget_minutes)
+                if (routing_data is not None and state.get("routing", {}).get("facts") == routing_data
+                        and state.get("mode") == ("auto" if auto else "semi")):
+                    return
+                raise FlowError(f"需求 {rid} 已经初始化，请用 next 继续")
+        else:
+            state = self.initial_state(rid, auto)
         event = {"stage": "entry", "result": "prepared"}
         if "entry_version" in self.config:
             route = entry_protocol.build(self.root, self.req_dir(rid), self.git, routing_data)
@@ -646,6 +656,8 @@ class Flow:
               project=None, design_input=None, style=None, routing_data=None, budget_minutes=None):
         saved = self.state_path(rid).exists()
         state = self.load_state(rid) if saved else self.initial_state(rid, auto)
+        if state.get("needs_routing"):
+            raise FlowError("请先取得明确授权，再用 prepare --routing 登记入口依据")
         event = {"stage": "entry", "result": "pass"}
         if not saved and "entry_version" in self.config:
             route = entry_protocol.build(self.root, self.req_dir(rid), self.git, routing_data)
@@ -907,8 +919,8 @@ class Flow:
         if change_scope.enabled(state) and (state.get("mode") == "auto" or state["stage"] == "verification"):
             change_scope.recovery(self.req_dir(rid), state, action, snapshot=snapshot)
         path = self.flow_dir(rid) / "progress.md"
-        with tempfile.TemporaryDirectory(dir=path.parent) as folder:
-            pending = Path(folder) / path.name
+        with temporary_directory(path.parent) as folder:
+            pending = folder / path.name
             pending.write_text(flow_reporting.progress_markdown(progress), encoding="utf-8")
             pending.replace(path)
         return action
@@ -1007,6 +1019,15 @@ class Flow:
             technical_decisions.export(self.req_dir(rid), state)
         base = {"requirement_id": rid, "status": state["status"], "mode": state.get("mode", "legacy"),
                 "revision": state.get("revision", 0)}
+        if (state.get("pause") or {}).get("kind") == "authorization":
+            recovery = flow_recovery.recovery(state)
+            recovery["resume_when"] = "核对指定授权人对原范围的明确许可，再用 resume --confirm authorization --decision 提交依据。"
+            return {**base, "action": "paused", "stage": "entry", "pause": state["pause"], "recovery": recovery}
+        if state.get("authorization"):
+            base["authorization"] = {k: v for k, v in state["authorization"].items() if k != "evidence"}
+        if state.get("needs_routing") and state["status"] == "preparing":
+            return {**base, "action": "prepare", "stage": "entry", "needs_routing": True,
+                    "next_step": "先按授权范围补齐分流事实，执行 prepare --routing，不得跳过入口检查。"}
         if "routing" in state:
             base.update(entry_version=entry_protocol.VERSION, routing=entry_protocol.summary(state))
             if state.get("entry_clauses"):
@@ -1059,6 +1080,11 @@ class Flow:
                     else {"owner": "volvra-product-owner"})
             if requirement_coverage.enabled(state.get("routing", {})):
                 task["coverage"], _ = entry_spec.coverage(self.req_dir(rid), state)
+                coverage = task["coverage"]
+                if (coverage["step"] == "challenge" and coverage.get("parallel")
+                        and routing.local_read_only(state["routing"])):
+                    coverage["combine_analysis"] = [job["skill"] for job in coverage["parallel"]
+                                                    if job["isolation"] is False]
             return {**base, **task, "action": "prepare", "stage": "entry",
                     "owner_skill": str(owner_skill_path(task["owner"]))}
         if state["status"] in ("running", "paused"):
@@ -2194,7 +2220,33 @@ class Flow:
         return state
 
     @serialized
-    def pause(self, rid, reason, *, interrupted=False):
+    def pause(self, rid, reason, *, interrupted=False, approver=None, scope=None, auto=False):
+        if approver is not None or scope is not None:
+            if interrupted or any(not quality_gates.specific(s) or flow_intake.PRIVATE.search(s)
+                                  for s in (approver, scope, reason)):
+                raise FlowError("请分别提供脱敏的 --approver、--scope 和 --reason，不能与 --interrupted 同用")
+            if self.state_path(rid).exists():
+                state = self.load_state(rid)
+                if auto and state.get("mode") != "auto":
+                    raise FlowError("不能用 --auto 修改已固定的半自动模式")
+            else:
+                state = self.initial_state(rid, auto)
+                if "entry_version" in self.config:
+                    state["needs_routing"] = True
+            request = dict(kind="authorization", stage="entry", approver=approver.strip(),
+                           scope=scope.strip(), reason=reason.strip())
+            if state["status"] == "paused" and all((state["pause"] or {}).get(k) == v for k, v in request.items()):
+                return state
+            if state["status"] != "preparing" or state["stage"] != "entry":
+                raise FlowError("只能在入口准备时登记缺少授权，已有暂停请核对 next")
+            state.update(status="paused", pause=dict(request, source="authorization", needs_answer=True,
+                                                     decisions=[], since=now_text()))
+            state.pop("authorization", None)
+            self.append_history(state, dict(request, result="paused", before_routing=bool(state.get("needs_routing"))))
+            self.save_state(rid, state)
+            return state
+        if auto:
+            raise FlowError("--auto 仅用于登记新单的授权暂停")
         state = self.load_state(rid)
         if state["status"] != "running":
             raise FlowError(f"当前状态为 {state['status']}，不能暂停")
@@ -2216,6 +2268,23 @@ class Flow:
         if state["status"] != "paused":
             raise FlowError(f"当前状态为 {state['status']}，没有需要恢复的暂停")
         pause = state["pause"] or {}
+        if pause.get("kind") == "authorization":
+            if confirm != "authorization" or state["stage"] != "entry":
+                raise FlowError("授权暂停须由原授权人确认原范围，使用 --confirm authorization --decision")
+            try:
+                grant = receipt_protocol.parse(decision_text.encode("utf-8"))
+            except ValueError as exc:
+                raise FlowError("请提交包含 approver、scope、approved、evidence 的授权 JSON") from exc
+            if (not isinstance(grant, dict) or set(grant) != {"approver", "scope", "approved", "evidence"}
+                    or grant["approved"] is not True or grant["approver"] != pause["approver"]
+                    or grant["scope"] != pause["scope"] or not quality_gates.specific(grant["evidence"])
+                    or flow_intake.PRIVATE.search(grant["evidence"])):
+                raise FlowError("授权人、范围须与暂停记录一致，且须有 approved=true 和脱敏的明确授权依据 evidence")
+            state.update(status="preparing", pause=None, authorization=dict(grant, revision=state["revision"]))
+            self.append_history(state, dict(stage="entry", result="resumed", kind="authorization",
+                                            actor="human", has_decision=True, authorization=state["authorization"]))
+            self.save_state(rid, state)
+            return state
         if flow_support.in_flight(state):
             raise FlowError("仍有专项检查在执行，请收齐结果或说明原因撤销任务后恢复")
         if flow_policy.support_eligible(state, flow_recovery.recovery(state)):
@@ -2279,6 +2348,10 @@ class Flow:
                style=None, routing_data=None, expected_revision=None):
         """默认保留知识版本。人明确要求更新时只能从需求确认开始重新走流程。"""
         state = self.load_state(rid)
+        if (state.get("pause") or {}).get("kind") == "authorization":
+            raise FlowError("缺少授权时不得用修订代替确认")
+        if target == "requirements":
+            state.pop("authorization", None)
         if live_quality.busy(state):
             raise FlowError("请先核对实时发现并完成或撤销在办候选修复，再修订")
         if change_scope.enabled(state) and qa_evidence.interrupted(
@@ -2669,12 +2742,16 @@ def build_parser():
     pause = sub.add_parser("pause", help="暂停流程")
     pause.add_argument("requirement")
     pause.add_argument("--reason", required=True)
+    pause.add_argument("--approver", help="入口缺少许可时指定必须确认的授权人")
+    pause.add_argument("--scope", help="须与 --approver 同用，记录待授权的具体操作和范围")
+    pause.add_argument("--auto", action="store_true", help="新单在入口等待授权，获准后按自动模式准备")
     pause.add_argument("--interrupted", action="store_true", help="已核实执行中断，按原阶段保留证据")
 
     resume = sub.add_parser("resume", help="人确认后恢复流程")
     resume.add_argument("requirement")
     resume.add_argument("--decision", type=Path, help="非空 UTF-8 决定记录文件")
-    resume.add_argument("--confirm", choices=("requirements", "style", "ux"), help="按 pause.kind 显式答复")
+    resume.add_argument("--confirm", choices=("requirements", "style", "ux", "authorization"),
+                        help="按 pause.kind 答复。authorization 提交 approver、scope、approved、evidence 四项 JSON")
 
     revise = sub.add_parser("revise", help="修订需求、体验设计或技术方案，撤销受影响的确认")
     for command in (prepare, preflight, start, revise):
@@ -2691,10 +2768,21 @@ def build_parser():
     abort = sub.add_parser("abort", help="人工终止流程")
     abort.add_argument("requirement")
     abort.add_argument("--reason", required=True)
+    for command in ("prepare", "start", "next", "complete", "live-qa", "module-check"):
+        sub.choices[command].add_argument("--brief", action="store_true", help="精简派发显示，保留门禁和待办")
     return parser
 
 
 def dispatch(flow, args):
+    def show_next(**result):
+        action = flow.next_action(args.requirement)
+        if getattr(args, "brief", False):
+            action = flow_reporting.brief_action(action)
+            data = dict(result, next=action) if result else action
+            print(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+        else:
+            print_json(dict(result, next=action) if result else action)
+
     if args.command == "triage":
         if args.requirement:
             flow.check_id(args.requirement)
@@ -2723,7 +2811,7 @@ def dispatch(flow, args):
             flow.module_check(rid, load_json(args.file))
         else:
             flow.live_qa(rid, load_json(args.file))
-        print_json(flow.next_action(rid))
+        show_next()
         return 0
     if args.command == "trace":
         state = flow.load_state(rid)
@@ -2771,7 +2859,7 @@ def dispatch(flow, args):
         return 0 if not errors else 1
     if args.command == "prepare":
         flow.prepare(rid, args.auto, routing_data=routing_data, budget_minutes=args.budget_minutes)
-        print_json(flow.next_action(rid))
+        show_next()
         return 0
     if args.command == "intake":
         print_json(flow.intake(rid, args.key, args.decision.read_text(encoding="utf-8-sig"), args.actor))
@@ -2792,10 +2880,10 @@ def dispatch(flow, args):
         if errors:
             print_json({"ok": False, "errors": errors, **flow.project_setup(rid, args.ui, args.auto, routing_data=routing_data)})
             return 1
-        print_json({"ok": True, "warnings": flow.load_state(rid)["warnings"], "next": flow.next_action(rid)})
+        show_next(ok=True, warnings=flow.load_state(rid)["warnings"])
         return 0
     if args.command == "next":
-        print_json(flow.next_action(rid))
+        show_next()
         return 0
     if args.command == "engineering-check":
         result = flow.engineering_check(rid, args.kind, args.environment, args.argv)
@@ -2846,10 +2934,11 @@ def dispatch(flow, args):
         return 0
     if args.command == "complete":
         ok, errors, state = flow.complete(rid, args.stage, revision=args.revision, attempt=args.attempt)
-        print_json({"ok": ok, "errors": errors, "next": flow.next_action(rid)})
+        show_next(ok=ok, errors=errors)
         return 0 if ok else 1
     if args.command == "pause":
-        flow.pause(rid, args.reason, interrupted=args.interrupted)
+        flow.pause(rid, args.reason, interrupted=args.interrupted, approver=args.approver,
+                   scope=args.scope, auto=args.auto)
         print_json(flow.next_action(rid))
         return 0
     if args.command == "resume":

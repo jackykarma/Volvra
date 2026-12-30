@@ -104,6 +104,21 @@ class CapturePoolTest(FlowCase):
         with pool.host_worker({"host_workers": 1}):
             pass
 
+    def test_existing_windows_slots_do_not_require_writable_host_directory(self):
+        import sys
+        if sys.platform != "win32":
+            self.skipTest("Windows byte-range locks")
+        directory = self.root / "locks"
+        directory.mkdir(exist_ok=True)
+        for name in ("admission.lock", "host-0.lock"):
+            (directory / name).touch()
+        with patch.object(type(directory), "mkdir", side_effect=PermissionError):
+            with pool.host_worker({"host_workers": 1}):
+                with self.assertRaises(pool.Busy), pool.host_worker({"host_workers": 1}):
+                    self.fail("不能分配已占用的同一名额")
+            with pool.host_worker({"host_workers": 1}):
+                pass
+
     def test_machine_limits_and_device_scope(self):
         with patch.object(pool.os, "cpu_count", return_value=8), patch.object(pool, "_memory_mib", return_value=(3200, None)), \
                 patch.object(pool.shutil, "disk_usage", return_value=Mock(free=6400 << 20)):

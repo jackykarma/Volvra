@@ -2,12 +2,10 @@
 import hashlib
 import json
 import re
-import tempfile
-from pathlib import Path
 
 import slice_plan
 from engineering_evidence import EMPTY_RUN, NON_PASS, no_tests_passed
-from evidence_files import local
+from evidence_files import local, temporary_directory
 from quality_gates import specific
 
 PHASES = ("red", "green", "baseline", "verify", "alternative")
@@ -46,8 +44,8 @@ def _write(req, entry, output, reservation=None):
     entry["capture_sha256"] = _checksum(_header(entry), output)
     header = _header(entry)
     if reservation:
-        with tempfile.TemporaryDirectory(dir=path.parent) as folder:
-            tmp = Path(folder) / path.name
+        with temporary_directory(path.parent) as folder:
+            tmp = folder / path.name
             with tmp.open("xb") as log:
                 log.write(header)
                 log.write(output)

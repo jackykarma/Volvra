@@ -5,6 +5,8 @@ import change_scope
 import defect_tracking as defects
 import live_quality
 import red_line_review
+import red_lines
+import routing
 from evidence_files import RELEASE, local
 from quality_board import CHOICES, board, definitions, executor, review_inputs
 from quality_gates import fields, meaningful
@@ -74,6 +76,14 @@ def dispatch(req, action, state, git=None):
     q = action["quality"]
     if stage == "test-planning":
         q["specialists"] = CHOICES
+        # Only advise the planner. The reviewed choices still drive the board.
+        route = state.get("routing")
+        if (route and routing.local_read_only(route) and not state.get("engineering", {}).get("concurrency")
+                and set(red_lines.current(state).get("red_lines", {})) <= set(route["red_lines"])):
+            q["specialists"] = {
+                "formal": "局部只读。核对有无常规用例难以验证的高风险不变量。有则安排阴性对照，否则写明用例和回读依据，不另派。",
+                "exploration": "核对现有用例和必做专项之外的盲区。有则写明探索主题和时间预算，否则列出覆盖依据，不另派。保留独立红线审查与实测。",
+            }
     elif stage == "test-case-review":
         q["specialists"] = state["evidence"]["plan"]["specialists"]
     elif stage == "verification":

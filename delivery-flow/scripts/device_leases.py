@@ -20,10 +20,15 @@ class Busy(ValueError):
 
 
 @contextmanager
-def lock(path, *, wait=0):
-    path.parent.mkdir(parents=True, exist_ok=True)
+def lock(path, *, wait=0, host_slot=False):
+    # Windows 的独占字节锁不要求写入内容。受限进程仍须与其他工作树竞争同一宿主名额。
+    if host_slot and sys.platform == "win32" and path.is_file():
+        handle = path.open("rb")
+    else:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        handle = path.open("a+b")
     deadline = time.monotonic() + wait
-    with path.open("a+b") as file:
+    with handle as file:
         while True:
             try:
                 if sys.platform == "win32":

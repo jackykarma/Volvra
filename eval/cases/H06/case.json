@@ -1,0 +1,10 @@
+{
+  "title": "批量检索知识条目时减少重复读取",
+  "project": "volvra-plugin",
+  "source": "ff299be · teams/knowledge-data/scripts/kb_search.py 与 test_kb_search.py · CHANGELOG.md 2.1.0",
+  "origin": "history",
+  "stack": "python",
+  "kind": "performance",
+  "level": "local",
+  "basis": "原提交的 _index 为可见条目建立内存索引，结构化字段按完整值匹配。脱敏重建保留来源路径和编号排序，把多个路径查询并成一批，用可复核的字段读取次数衡量重复工作。该指标是题目约定，未引用历史耗时。"
+}

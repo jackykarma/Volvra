@@ -25,6 +25,35 @@ import requirement_name
 import retest_ledger
 
 
+def brief_action(action):
+    """只压缩本次显示。派发、回执校验和进度原件始终使用完整对象。"""
+    if action.get("action") not in ("prepare", "run-stage") or action.get("continuation") == "resolve":
+        return action
+    view = dict(action, brief=True)
+    if "progress" in action:
+        progress = action["progress"]
+        # 大部分项目与顶层相同。只省略同值副本和已经写入进度页的历史清单。
+        view["progress"] = {k: v for k, v in progress.items()
+                            if k not in ("completed", "pending")
+                            and (k not in action or action[k] != v)}
+        if "runtime" in progress:
+            runtime = progress["runtime"]
+            current = {k: t for k, t in runtime["tasks"].items() if t.get("status") != "done"}
+            view["progress"]["runtime"] = dict(runtime, tasks=current)
+        view["progress"]["file"] = "flow/progress.md"
+    if action.get("stage") == "verification" and "tasks" in action.get("quality", {}):
+        quality = action["quality"]
+        tasks = {}
+        for name, task in quality["tasks"].items():
+            if task.get("status") in ("done", "skipped") and not task.get("error"):
+                # 仍保留结论、风险、依赖、摘要与证据位置。待派和格式错误项完整保留。
+                task = {k: v for k, v in task.items() if k not in (
+                    "inputs", "review_inputs", "trigger", "scope", "acceptance", "binding", "review_scope")}
+            tasks[name] = task
+        view["quality"] = dict(quality, tasks=tasks)
+    return view
+
+
 STAGES = {
     "bug-reproduce": "原版复现", "bug-assessment": "产品复核",
     "entry": "需求准备", "ux-design": "体验设计", "tech-design": "技术设计", "tech-review": "方案评审",
@@ -241,6 +270,10 @@ def _next(state, action, recovery, runnable, running):
         return "volvra-qa-owner", False, "独立核对旧版验证失败回执，保留阻塞范围"
     if kind == "revision-required":
         return owner, human, "核对材料差异，恢复误改或修订受影响的范围"
+    if pause.get("kind") == "authorization":
+        return "human", True, f"向 {pause['approver']} 核实是否同意「{pause['scope']}」"
+    if action.get("needs_routing"):
+        return owner, False, "核对授权范围，补齐分流事实并执行 prepare --routing"
     if human:
         return "human", True, {"requirements": "确认需求规格和原型" if state["flags"].get("needs_prototype", True) else "确认变更范围和验收条件", "style": "选择视觉偏好",
                                "ux": "确认体验设计"}.get(pause.get("kind"),
@@ -727,6 +760,8 @@ def report(state, receipts, documents, decisions):
                      for item in route["related"])
         if state.get("routing_revision"):
             lines.append(f"- {state['routing_revision']}")
+    if grant := state.get("authorization"):
+        lines += ["", "## 入口授权", "", f"- {grant['approver']} 已同意「{grant['scope']}」", f"- 依据　{grant['evidence']}"]
     lines.extend(f"- 警告：{warning}" for warning in state.get("warnings", []))
     if stats := summary.get("knowledge"):
         lines.append(f"知识投递 {stats['delivered']} 条次，预算未容纳 {stats['omitted']} 条次。"

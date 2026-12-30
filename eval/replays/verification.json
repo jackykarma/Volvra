@@ -1,0 +1,21 @@
+{
+  "requirement_id": "REQ-20261225-trash-auto-cleanup-1024",
+  "revision": 0,
+  "build_commit": "3f2a9c1000000000000000000000000000000000",
+  "stage": "verification",
+  "status": "running",
+  "mode": "auto",
+  "delivery_version": 6,
+  "receipt_version": 2,
+  "flags": {"has_ui": false, "existing_code": false, "quality_review": true},
+  "evidence": {"version": 1, "runs": {}},
+  "quality": {"version": 2, "defects": {}},
+  "documents": {"version": 1, "records": [], "objects": {}},
+  "baselines": {},
+  "runs": {},
+  "attempts": {},
+  "loops": {},
+  "completed": [],
+  "history": [],
+  "pause": null
+}

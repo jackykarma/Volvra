@@ -1,0 +1,10 @@
+{
+  "title": "修复表头排序跳过升序的问题",
+  "project": "TanStack/table",
+  "source": "https://github.com/TanStack/table/issues/4289",
+  "origin": "open-source",
+  "stack": "node",
+  "kind": "ui",
+  "level": "local",
+  "basis": "报告中，首行缺值时再次点击表头会跳过一个排序方向。本题用每次点击前的单列快照复现 UI 状态变化，用 null 表示缺值。"
+}

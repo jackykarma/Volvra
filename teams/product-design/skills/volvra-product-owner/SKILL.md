@@ -33,7 +33,7 @@ description: 产品设计师团队 Owner。按任务、材料与授权组织需�
 
 | 步骤 | 产品 Owner 的工作 |
 | --- | --- |
-| `challenge` | 按 `coverage.parallel` 从同一版原件并行开展需求分析、非功能分析、独立挑战和适用的存量影响分析。挑战者隔离执行，其余分析者只读材料，返回依据、结论和缺口。资源不足可分批执行，不能漏项。 |
+| `challenge` | 从同一版原件开展分析。收到 `coverage.combine_analysis` 时，由产品 Owner 一次读取，依次核对列出的需求、非功能和存量影响，各保留依据、结论和缺口。其余事项按 `coverage.parallel` 分派。挑战者始终隔离，不能与作者合并。 |
 | `clarify` | 收齐本轮结果再合并。用 `volvra-requirement-clarification` 维护 `requirement-clarification.md`，核实原意、风险、适用性和假设。已明确的独立承诺可并行制定验收标准，由 Owner 统一更新 `requirement-coverage.json`。 |
 | `review` | 派另一位独立执行者按 `volvra-requirement-completeness-review` 查漏。打回后按问题补证、补问，更新受影响的条款，再按派发范围独立复核。通过后重读 `next`，再写 PRD。 |
 | `prd` | 用本轮 `coverage.acceptance_lines` 填写验收要点，按已审条款写规格和适用的原型。定稿后重读 `next`，交独立 PRD 评审者核对。原意、规则或验收预期改变时，先更新上游材料再复核。 |

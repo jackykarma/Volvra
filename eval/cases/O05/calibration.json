@@ -1,0 +1,119 @@
+{
+  "vectors": [
+    {
+      "input": {
+        "operation": "map",
+        "values": {
+          "a": 1,
+          "b": 3
+        },
+        "factor": 2
+      },
+      "expected": {
+        "result": [
+          2,
+          6
+        ]
+      },
+      "check": 2
+    },
+    {
+      "input": {
+        "operation": "mapValues",
+        "values": {
+          "01": 5,
+          "": 1,
+          "糖": 3
+        },
+        "factor": 3
+      },
+      "expected": {
+        "result": {
+          "01": 15,
+          "": 3,
+          "糖": 9
+        }
+      },
+      "check": 0
+    },
+    {
+      "input": {
+        "operation": "mapValues",
+        "values": {
+          "x": 0,
+          "y": -4
+        },
+        "factor": -2
+      },
+      "expected": {
+        "result": {
+          "x": 0,
+          "y": 8
+        }
+      },
+      "check": 1
+    },
+    {
+      "input": {
+        "operation": "mapValues",
+        "values": {
+          "a": 1,
+          "b": -2
+        },
+        "factor": 0
+      },
+      "expected": {
+        "result": {
+          "a": 0,
+          "b": 0
+        }
+      },
+      "check": 1
+    },
+    {
+      "input": {
+        "operation": "map",
+        "values": {
+          "1": 7,
+          "2": 9,
+          "z": 4
+        },
+        "factor": -1
+      },
+      "expected": {
+        "result": [
+          -7,
+          -9,
+          -4
+        ]
+      },
+      "check": 2
+    },
+    {
+      "input": {
+        "operation": "mapValues",
+        "values": {},
+        "factor": 3
+      },
+      "expected": {
+        "result": {}
+      },
+      "check": 3
+    },
+    {
+      "input": {
+        "operation": "map",
+        "values": {},
+        "factor": 3
+      },
+      "expected": {
+        "result": []
+      },
+      "check": 3
+    }
+  ],
+  "mutant": {
+    "before": "[key, value * factor]",
+    "after": "[key, value * (factor || 1)]"
+  }
+}

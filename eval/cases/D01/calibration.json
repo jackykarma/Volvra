@@ -1,0 +1,28 @@
+{
+  "vectors": [
+    {
+      "input": {"events":["fail","retry"]},
+      "expected": [{"enabled":false,"retry":true},{"enabled":false,"retry":false}],
+      "check": 0
+    },
+    {
+      "input": {"events":["headers","chunk","chunk"]},
+      "expected": [{"enabled":false,"retry":false},{"enabled":false,"retry":false},{"enabled":false,"retry":false}],
+      "check": 1
+    },
+    {
+      "input": {"events":["fail","retry","headers","chunk","array"]},
+      "expected": [{"enabled":false,"retry":true},{"enabled":false,"retry":false},{"enabled":false,"retry":false},{"enabled":false,"retry":false},{"enabled":true,"retry":false}],
+      "check": 2
+    },
+    {
+      "input": {"events":["fail","retry","headers","fail","retry","headers","empty"]},
+      "expected": [{"enabled":false,"retry":true},{"enabled":false,"retry":false},{"enabled":false,"retry":false},{"enabled":false,"retry":true},{"enabled":false,"retry":false},{"enabled":false,"retry":false},{"enabled":true,"retry":false}],
+      "check": 3
+    }
+  ],
+  "mutant": {
+    "before": "event === \"array\" || event === \"empty\"",
+    "after": "event === \"array\" || event === \"chunk\" || event === \"empty\""
+  }
+}

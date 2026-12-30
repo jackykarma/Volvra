@@ -134,6 +134,32 @@ class EngineeringEvidenceTest(unittest.TestCase):
         self.assertNotIn(b"failed", log)
         self.assertEqual((self.root / "source.txt").read_bytes(), b"edited")
 
+    @patch("evidence_files.restricted_windows", return_value=True)
+    def test_restricted_checkout_preserves_commit_worktree_and_status(self, _restricted):
+        req = self.root / "workspace" / "REQ-001"
+        req.mkdir(parents=True, exist_ok=True)
+
+        def status():
+            return subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=all"], cwd=self.root)
+
+        before = status()
+        command = [sys.executable, "-c",
+                   "from pathlib import Path\n"
+                   "assert Path('.git/HEAD').read_text().strip() == " + repr(self.head) + "\n"
+                   "assert not Path('.git/objects/info/alternates').exists()\n"
+                   "assert Path('source.txt').read_bytes() == b'tracked'\n"
+                   "assert not Path('local.txt').exists()\n"
+                   "Path('source.txt').write_bytes(b'copy')"]
+        with tempfile.TemporaryFile() as log:
+            code = evidence._execute(self.root, req, self.head, os.environ.copy(), command, log,
+                                     lambda: self.assertEqual(status(), before))
+            self.assertEqual(code, 0)
+            with self.assertRaisesRegex(ValueError, "提交发生变化"):
+                evidence._execute(self.root, req, "0" * 40, os.environ.copy(), command, log)
+        self.assertEqual(list(req.iterdir()), [])
+        self.assertEqual((self.root / "source.txt").read_bytes(), b"edited")
+        self.assertEqual(status(), before)
+
     def test_same_commit_round_revision_and_all_checks_required_at_every_gate(self):
         for kind in ("complexity", "duplication", "architecture"):
             self.plan["checks"].append(kind)

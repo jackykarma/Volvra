@@ -1,0 +1,10 @@
+{
+  "title": "从正式交付统计中排除回执草稿",
+  "project": "Volvra",
+  "source": "2e412d7 · delivery-flow/scripts/flow.py L2456–2467、flow_reporting.py L642–644",
+  "origin": "current",
+  "stack": "sqlite",
+  "kind": "bug",
+  "level": "local",
+  "basis": "审查第 12 项中写入一份尚未提交的回执草稿，跳过技能和阻塞问题数各增加一。 取自 14.1.0 工作区审查，以 SQLite 查询重建决策规则，未复制原仓库。"
+}

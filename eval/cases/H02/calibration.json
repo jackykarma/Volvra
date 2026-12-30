@@ -1,0 +1,68 @@
+{
+  "vectors": [
+    {
+      "input": {"paths":["src/Icon.kt"]},
+      "expected": {"level":"small","scope":"delta"},
+      "check": 0
+    },
+    {
+      "input": {"paths":["AuthorNameLabel.kt","BookAuthorId.kt","author/name.py","AUTHOR_INFO.xml","authors/label.py","book-author.txt"]},
+      "expected": {"level":"small","scope":"delta"},
+      "check": 1
+    },
+    {
+      "input": {"paths":["auth/session.ts"]},
+      "expected": {"level":"high-risk","scope":"full"},
+      "check": 2
+    },
+    {
+      "input": {"paths":["AuthOrGuest.kt"]},
+      "expected": {"level":"high-risk","scope":"full"},
+      "check": 2
+    },
+    {
+      "input": {"paths":["OAuth2Callback.kt"]},
+      "expected": {"level":"high-risk","scope":"full"},
+      "check": 2
+    },
+    {
+      "input": {"paths":["authorization.py"]},
+      "expected": {"level":"high-risk","scope":"full"},
+      "check": 2
+    },
+    {
+      "input": {"paths":["Authorizer.kt"]},
+      "expected": {"level":"high-risk","scope":"full"},
+      "check": 2
+    },
+    {
+      "input": {"paths":["AUTHORIZATION.cs"]},
+      "expected": {"level":"high-risk","scope":"full"},
+      "check": 2
+    },
+    {
+      "input": {"paths":["UserAuth.kt"]},
+      "expected": {"level":"high-risk","scope":"full"},
+      "check": 2
+    },
+    {
+      "input": {"paths":["Author/Permissions.kt"]},
+      "expected": {"level":"high-risk","scope":"full"},
+      "check": 3
+    },
+    {
+      "input": {"paths":["AuthorName.kt","Schema.sql"]},
+      "expected": {"level":"high-risk","scope":"full"},
+      "check": 3
+    },
+    {
+      "input": {"paths":["AuthorAuth.kt"]},
+      "expected": {"level":"high-risk","scope":"full"},
+      "check": 3
+    }
+  ],
+  "mutant": {
+    "before": "AUTHOR.sub(\"_\", path)",
+    "after": "AUTHOR.sub(\"_\", path.lower())"
+  }
+}

@@ -1,15 +1,14 @@
 """根据已登记的风险安排澄清。增量提示只缩小人工复核范围，不能免除入口校验。"""
 import json
 import re
-import tempfile
 from collections import defaultdict
-from pathlib import Path
 
 import change_scope
 import document_history
 import product_records
 import quality_gates
 import receipt_protocol
+from evidence_files import temporary_directory
 
 
 VERSION = 2
@@ -89,8 +88,8 @@ def remember(req, key, matrix_path, report_path):
             or change_scope.digest(report) != key):
         raise ValueError("本轮评审已变，请重读 next")
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=path.parent) as folder:
-        pending = Path(folder) / path.name
+    with temporary_directory(path.parent) as folder:
+        pending = folder / path.name
         pending.write_text(json.dumps({"criteria": matrix["criteria"], "report": report},
                                       ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         pending.replace(path)

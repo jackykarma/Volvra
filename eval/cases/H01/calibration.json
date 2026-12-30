@@ -1,0 +1,33 @@
+{
+  "vectors": [
+    {
+      "input": {"files":["docs/a.md","eval/a.py"]},
+      "expected": ["docs/a.md"],
+      "check": 2
+    },
+    {
+      "input": {"files":["workspace/runs/a/log","workspace/r.md","src/main.py"]},
+      "expected": ["src/main.py"],
+      "check": 0
+    },
+    {
+      "input": {"files":["z/workspace/r","workspace-old/r","Workspace/a","a/eval/q","x/workspace"]},
+      "expected": ["z/workspace/r","workspace-old/r","Workspace/a","a/eval/q","x/workspace"],
+      "check": 1
+    },
+    {
+      "input": {"files":[".codebuddy/x",".workbuddy/y","a/.gitkeep","dir/.git/ref","t/__pycache__/m","test/.pytest_cache/1","a/.github/foo"]},
+      "expected": ["a/.github/foo"],
+      "check": 2
+    },
+    {
+      "input": {"files":["workspace/.logs/old"]},
+      "expected": [],
+      "check": 0
+    }
+  ],
+  "mutant": {
+    "before": "parts[0] not in ROOT_DIRS",
+    "after": "ROOT_DIRS.isdisjoint(parts)"
+  }
+}

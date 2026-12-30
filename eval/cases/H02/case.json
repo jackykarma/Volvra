@@ -1,0 +1,10 @@
+{
+  "title": "作者字段变更不再触发全量回归",
+  "project": "volvra-plugin",
+  "source": "441c69f · delivery-flow/scripts/test_change_scope.py · CHANGELOG.md 13.0.0",
+  "origin": "history",
+  "stack": "python",
+  "kind": "bug",
+  "level": "local",
+  "basis": "test_author_identifier_and_authentication_share_routing_and_delta_rules 同时覆盖 AuthorNameLabel、AuthOrGuest、Authorizer 和 Author/Permissions。脱敏重建把分流与回归计划合并成风险和测试范围两个字段。"
+}

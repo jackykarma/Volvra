@@ -1,0 +1,10 @@
+{
+  "title": "按原键名返回映射后的值",
+  "project": "lodash/lodash",
+  "source": "https://github.com/lodash/lodash/issues/169",
+  "origin": "open-source",
+  "stack": "node",
+  "kind": "local",
+  "level": "local",
+  "basis": "提议为对象增加 mapValues，在变换每个值后保留键名。本题把回调缩减为整数乘法，并保留原有的数组返回方式。"
+}

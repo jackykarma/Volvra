@@ -6,8 +6,8 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-import tempfile
 
+from evidence_files import temporary_directory
 from evidence_media import check_media
 from project_init import git, single, workspace, write_text
 from survey_html import render_report
@@ -288,8 +288,8 @@ def main():
             if args.origin != "live":
                 raise ValueError("设备采集必须标明 live")
             check_capture(folder, args.key, args.origin, args.steps, args.item, device_platform="android")
-            with tempfile.TemporaryDirectory() as tmp:
-                image = Path(tmp) / "screen.png"
+            with temporary_directory(fallback=folder) as tmp:
+                image = tmp / "screen.png"
                 image.write_bytes(android(*args.android))
                 result = record(folder, args.key, image, args.origin, args.steps, args.item)
         else:

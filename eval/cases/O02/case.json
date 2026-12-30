@@ -1,0 +1,10 @@
+{
+  "title": "让 Esc 清空多选框里的标签",
+  "project": "mui/material-ui",
+  "source": "https://github.com/mui/material-ui/issues/19709",
+  "origin": "open-source",
+  "stack": "node",
+  "kind": "ui",
+  "level": "local",
+  "basis": "报告指出，启用 clearOnEscape 时，输入框没有文字就无法用 Esc 清空多选标签。本题只复现候选面板和多选框的按键状态。"
+}

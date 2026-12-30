@@ -1,0 +1,33 @@
+{
+  "vectors": [
+    {
+      "input": {"cases":[{"id":"a","lane":"x","fixtures":[]},{"id":"b","lane":"x","fixtures":[]}],"bad":[],"offline":[],"verified":[]},
+      "expected": {"ready":["a"],"blocked":[]},
+      "check": 0
+    },
+    {
+      "input": {"cases":[{"id":"a","lane":"x","fixtures":["film"]},{"id":"b","lane":"x","fixtures":[]},{"id":"c","lane":"x","fixtures":[]}],"bad":["film"],"offline":[],"verified":[]},
+      "expected": {"ready":["b"],"blocked":["a"]},
+      "check": 1
+    },
+    {
+      "input": {"cases":[{"id":"a","lane":"x","fixtures":["one","two"]},{"id":"b","lane":"y","fixtures":["two"]},{"id":"c","lane":"x","fixtures":["three"]},{"id":"d","lane":"y","fixtures":[]},{"id":"e","lane":"x","fixtures":[]}],"bad":["two"],"offline":[],"verified":["x"]},
+      "expected": {"ready":["c","d","e"],"blocked":["a","b"]},
+      "check": 2
+    },
+    {
+      "input": {"cases":[{"id":"a","lane":"x","fixtures":["one"]},{"id":"b","lane":"y","fixtures":["two"]},{"id":"c","lane":"x","fixtures":[]},{"id":"d","lane":"y","fixtures":[]}],"bad":["one"],"offline":["x"],"verified":["x"]},
+      "expected": {"ready":["b"],"blocked":["a","c"]},
+      "check": 3
+    },
+    {
+      "input": {"cases":[{"id":"a","lane":"x","fixtures":[]},{"id":"b","lane":"x","fixtures":[]}],"bad":[],"offline":["x"],"verified":["x"]},
+      "expected": {"ready":[],"blocked":["a","b"]},
+      "check": 3
+    }
+  ],
+  "mutant": {
+    "before": "bad.intersection(case[\"fixtures\"])",
+    "after": "bad.issuperset(case[\"fixtures\"]) and case[\"fixtures\"]"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "title": "订单重试完成前保持排序按钮禁用",
+  "project": "flower-orders",
+  "source": "88b8de9 · workspace/runs/web-20261229/module-review/runs.json 的 headers 反例 · cfaf1a8 的 workspace/scenarios/sort-amount/request.md",
+  "origin": "derived",
+  "stack": "node",
+  "kind": "recovery",
+  "level": "local",
+  "basis": "独立工程复核注入了响应头到达时提前启用按钮的错误，test_retry_requires_complete_array 检出。这里用合成事件脱敏重建，增加连续失败和空数组恢复，未复现真实网络或浏览器。"
+}

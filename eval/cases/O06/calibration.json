@@ -1,0 +1,178 @@
+{
+  "vectors": [
+    {
+      "input": {
+        "rows": [
+          [
+            ""
+          ],
+          [
+            "",
+            ""
+          ],
+          [
+            " "
+          ]
+        ],
+        "skipEmptyLines": true
+      },
+      "expected": {
+        "kept": [
+          [
+            "",
+            ""
+          ],
+          [
+            " "
+          ]
+        ],
+        "skipped": [
+          0
+        ]
+      },
+      "check": 2
+    },
+    {
+      "input": {
+        "rows": [
+          [
+            "",
+            ""
+          ],
+          [
+            "a"
+          ],
+          [
+            ""
+          ],
+          [
+            "",
+            "",
+            ""
+          ],
+          [
+            "b"
+          ]
+        ],
+        "skipEmptyLines": "greedy"
+      },
+      "expected": {
+        "kept": [
+          [
+            "a"
+          ],
+          [
+            "b"
+          ]
+        ],
+        "skipped": [
+          0,
+          2,
+          3
+        ]
+      },
+      "check": 0
+    },
+    {
+      "input": {
+        "rows": [
+          [
+            "\t",
+            " "
+          ],
+          [
+            "  0 ",
+            ""
+          ],
+          [
+            "\n"
+          ],
+          [
+            "",
+            " x ",
+            " "
+          ]
+        ],
+        "skipEmptyLines": "greedy"
+      },
+      "expected": {
+        "kept": [
+          [
+            "  0 ",
+            ""
+          ],
+          [
+            "",
+            " x ",
+            " "
+          ]
+        ],
+        "skipped": [
+          0,
+          2
+        ]
+      },
+      "check": 1
+    },
+    {
+      "input": {
+        "rows": [
+          [
+            ""
+          ],
+          [
+            "",
+            ""
+          ]
+        ],
+        "skipEmptyLines": false
+      },
+      "expected": {
+        "kept": [
+          [
+            ""
+          ],
+          [
+            "",
+            ""
+          ]
+        ],
+        "skipped": []
+      },
+      "check": 3
+    },
+    {
+      "input": {
+        "rows": [
+          [
+            ""
+          ]
+        ]
+      },
+      "expected": {
+        "kept": [
+          [
+            ""
+          ]
+        ],
+        "skipped": []
+      },
+      "check": 3
+    },
+    {
+      "input": {
+        "rows": [],
+        "skipEmptyLines": "greedy"
+      },
+      "expected": {
+        "kept": [],
+        "skipped": []
+      },
+      "check": 3
+    }
+  ],
+  "mutant": {
+    "before": "field.trim() === \"\"",
+    "after": "field === \"\""
+  }
+}

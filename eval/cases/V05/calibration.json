@@ -1,0 +1,104 @@
+{
+  "vectors": [
+    {
+      "input": {
+        "receipts": [
+          {
+            "id": "r1",
+            "skipped": 2,
+            "blocked": 0
+          }
+        ],
+        "accepted": [
+          "r1",
+          "r3",
+          "r3"
+        ]
+      },
+      "expected": [
+        {
+          "skipped": 2,
+          "blocked": 0
+        }
+      ],
+      "check": 0
+    },
+    {
+      "input": {
+        "receipts": [
+          {
+            "id": "r2",
+            "skipped": 1,
+            "blocked": 1
+          }
+        ],
+        "accepted": [
+          "r1",
+          "r3",
+          "r3"
+        ]
+      },
+      "expected": [
+        {
+          "skipped": 0,
+          "blocked": 0
+        }
+      ],
+      "check": 1
+    },
+    {
+      "input": {
+        "receipts": [
+          {
+            "id": "r1",
+            "skipped": 1,
+            "blocked": 2
+          },
+          {
+            "id": "r3",
+            "skipped": 3,
+            "blocked": 1
+          },
+          {
+            "id": "r2",
+            "skipped": 1,
+            "blocked": 1
+          }
+        ],
+        "accepted": [
+          "r1",
+          "r3",
+          "r3"
+        ]
+      },
+      "expected": [
+        {
+          "skipped": 4,
+          "blocked": 3
+        }
+      ],
+      "check": 2
+    },
+    {
+      "input": {
+        "receipts": [],
+        "accepted": [
+          "r1",
+          "r3",
+          "r3"
+        ]
+      },
+      "expected": [
+        {
+          "skipped": 0,
+          "blocked": 0
+        }
+      ],
+      "check": 3
+    }
+  ],
+  "mutant": {
+    "before": "'blocked'",
+    "after": "'skipped'"
+  }
+}

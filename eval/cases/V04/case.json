@@ -1,0 +1,10 @@
+{
+  "title": "交接时按最新范围检查知识包",
+  "project": "Volvra",
+  "source": "2e412d7 · teams/knowledge-data/scripts/kb_delivery.py L127–131、delivery-flow/scripts/knowledge_flow.py L87–103",
+  "origin": "current",
+  "stack": "sqlite",
+  "kind": "cross-module",
+  "level": "cross-module",
+  "basis": "审查第 9 项中查询新增必需的 KB-code-9999 后，旧知识包仍通过交接。 取自 14.1.0 工作区审查，以 SQLite 查询重建决策规则，未复制原仓库。"
+}

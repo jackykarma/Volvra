@@ -1,0 +1,174 @@
+{
+  "vectors": [
+    {
+      "input": {
+        "defaults": {
+          "basePath": "/api"
+        },
+        "requests": [
+          {
+            "path": "/search",
+            "params": {
+              "type": {
+                "isValid": true
+              },
+              "q": "A B"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "urls": [
+          "/api/search?type[isValid]=true&q=A%20B"
+        ]
+      },
+      "check": 0
+    },
+    {
+      "input": {
+        "defaults": {
+          "basePath": "/api",
+          "mode": "json"
+        },
+        "requests": [
+          {
+            "path": "/search",
+            "params": {
+              "type": {
+                "isValid": true
+              }
+            }
+          },
+          {
+            "path": "/all",
+            "params": {
+              "f": {
+                "a": "A&B",
+                "b": 2
+              },
+              "x": false
+            }
+          }
+        ]
+      },
+      "expected": {
+        "urls": [
+          "/api/search?type=%7B%22isValid%22:true%7D",
+          "/api/all?f=%7B%22a%22:%22A%26B%22%2C%22b%22:2%7D&x=false"
+        ]
+      },
+      "check": 1
+    },
+    {
+      "input": {
+        "defaults": {
+          "basePath": "/api",
+          "mode": "json"
+        },
+        "requests": [
+          {
+            "path": "/a",
+            "params": {
+              "type": {
+                "isValid": true
+              }
+            },
+            "mode": "brackets"
+          },
+          {
+            "path": "/b",
+            "params": {
+              "type": {
+                "isValid": true
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "urls": [
+          "/api/a?type[isValid]=true",
+          "/api/b?type=%7B%22isValid%22:true%7D"
+        ]
+      },
+      "check": 2
+    },
+    {
+      "input": {
+        "defaults": {
+          "basePath": "/api",
+          "mode": "brackets"
+        },
+        "requests": [
+          {
+            "path": "/a",
+            "params": {
+              "x": {
+                "n": 0
+              }
+            },
+            "mode": "json"
+          },
+          {
+            "path": "/b",
+            "params": {
+              "x": {
+                "n": 0
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "urls": [
+          "/api/a?x=%7B%22n%22:0%7D",
+          "/api/b?x[n]=0"
+        ]
+      },
+      "check": 2
+    },
+    {
+      "input": {
+        "defaults": {
+          "basePath": "/api",
+          "mode": "json"
+        },
+        "requests": [
+          {
+            "path": "/c",
+            "params": {
+              "q": "100% +中"
+            }
+          },
+          {
+            "path": "/d",
+            "params": {}
+          }
+        ]
+      },
+      "expected": {
+        "urls": [
+          "/api/c?q=100%25%20%2B%E4%B8%AD",
+          "/api/d"
+        ]
+      },
+      "check": 3
+    },
+    {
+      "input": {
+        "defaults": {
+          "basePath": "/api"
+        },
+        "requests": []
+      },
+      "expected": {
+        "urls": []
+      },
+      "check": 3
+    }
+  ],
+  "mutant": {
+    "before": "request.mode ?? defaults.mode",
+    "after": "defaults.mode ?? request.mode"
+  }
+}

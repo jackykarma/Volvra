@@ -12,7 +12,8 @@ DEFECT_STAGES = ("bug-reproduce", "bug-assessment")
 def bind(state, route):
     # 只在首次分流时启用，旧任务调整分流或修订时仍按原协议执行。
     initial = {}
-    if not state.get("history") and state.get("engineering", {}).get("trace_version") == 1:
+    first_route = state.pop("needs_routing", False) or not state.get("history")
+    if first_route and state.get("engineering", {}).get("trace_version") == 1:
         state["engineering"]["slice_version"] = 1
         initial["slice_version"] = 1
     state["entry_version"] = VERSION
@@ -34,6 +35,11 @@ def flags(route):
 def check(state):
     history = state.get("history") or []
     first = history[0] if history else {}
+    if first.get("before_routing"):
+        # 新单可在首次分流前暂停。保持原有事件顺序，协议版本仍取首次分流。
+        first = next((e for e in history if "entry_version" in e), {})
+        if not first and not state.get("needs_routing"):
+            raise FlowError("授权暂停后缺少首次分流记录，请恢复原任务")
     if ("entry_version" not in state and "entry_version" not in first and "routing" not in state
             and not any("route_sha256" in e for e in history)):
         return
@@ -51,7 +57,8 @@ def check(state):
             or change_scope.digest(route) != record.get("route_sha256")
             or any(state["flags"].get(k) != v for k, v in flags(route).items())):
         raise FlowError("入口协议、分流依据或派发标志不一致，请恢复原任务或使用兼容版本")
-    if requirement_coverage.enabled(route) and state["status"] in ("running", "paused", "awaiting-decision"):
+    if (requirement_coverage.enabled(route) and state["status"] in ("running", "paused", "awaiting-decision")
+            and not (state["stage"] == "entry" and (state.get("pause") or {}).get("kind") == "authorization")):
         criteria = state.get("entry_criteria")
         proof = next((e["criteria_sha256"] for e in reversed(history) if "criteria_sha256" in e), None)
         if (not isinstance(criteria, dict) or not criteria or set(criteria) != set(state.get("entry_clauses", []))

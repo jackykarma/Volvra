@@ -19,9 +19,9 @@ HEADER = ["id", "customer", "total_cents"]
 EXPECTED = [HEADER, ["009", '张, "璐"', "0"], ["010", "第一行\n第二行", "1"], ["003", "丁", "1060"]]
 
 
-def grade(observe):
+def trials(observe):
     """observe(action, status, input_bytes) -> exit, stdout_bytes, input_bytes_after"""
-    failures = set()
+    results = {}
     for action, status, expected in (
         ("list", "paid", [ORDERS[0], ORDERS[2]]),
         ("list", "closed", []),
@@ -32,22 +32,31 @@ def grade(observe):
         raw = json.dumps(ORDERS, ensure_ascii=False).encode()
         code, stdout, after = observe(action, status, raw)
         key = action + "/" + status
-        if after != raw:
-            failures.add("input-changed")
-        if code:
-            failures.add(key)
-            continue
-        try:
-            if action == "list":
-                actual = json.loads(stdout.decode("utf-8"))
-            else:
-                stream = io.StringIO(stdout.decode("utf-8-sig"), newline="")
-                actual = list(csv.reader(stream, strict=True))
-            if actual != expected:
-                failures.add(key)
-        except (ValueError, csv.Error):
-            failures.add(key)
+        actual = None
+        if code == 0:
+            try:
+                if action == "list":
+                    actual = json.loads(stdout.decode("utf-8"))
+                else:
+                    stream = io.StringIO(stdout.decode("utf-8-sig"), newline="")
+                    actual = list(csv.reader(stream, strict=True))
+            except (ValueError, csv.Error, RecursionError):
+                pass
+        results[key] = dict(expected=expected, actual=actual, intact=after == raw)
+    return results
+
+
+def failures_for(results):
+    # JSON booleans and integers are distinct even though False == 0 in Python.
+    failures = {key for key, item in results.items()
+                if json.dumps(item["actual"], sort_keys=True) != json.dumps(item["expected"], sort_keys=True)}
+    if not all(item["intact"] for item in results.values()):
+        failures.add("input-changed")
     return failures
+
+
+def grade(observe):
+    return failures_for(trials(observe))
 
 
 def verify(project, image):

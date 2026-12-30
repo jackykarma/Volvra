@@ -163,6 +163,22 @@ def _route(data):
     return _apply(route, level, reason)
 
 
+def local_read_only(route):
+    """只合并作者对相同原件的阅读。不得据此降级、授权或跳过独立评审。"""
+    facts = (route or {}).get("facts", {})
+    changes = set(facts.get("changes", []))
+    risk = facts.get("risk_review", {})
+    return bool(
+        route and route.get("kind") == "requirement" and route.get("impact_level") in ("local", "high-risk")
+        and facts.get("existing_code") is True and facts.get("ui_scope") == "none"
+        and len(route.get("modules", [])) == 1 and route["modules"] == facts.get("modules")
+        and facts.get("shared") is False and facts.get("reversible") is True and facts.get("unknowns") == []
+        and not route.get("related") and "read" in changes and changes <= {"read", "feature", "api", "rule"}
+        and risk.get("unknown") == [] and not route.get("project_red_lines")
+        and set(route.get("red_lines", [])) <= {"R02", "R03"}
+    )
+
+
 def _apply(route, level, reason):
     defect = route["kind"] == "bug"
     profile = "defect" if defect else PROFILE[level]

@@ -1,0 +1,10 @@
+{
+  "title": "从安装清单排除根目录的工作区",
+  "project": "volvra-plugin",
+  "source": "af46d12 · scripts/install_plugin.py · CHANGELOG.md 14.0.1",
+  "origin": "history",
+  "stack": "python",
+  "kind": "small",
+  "level": "small",
+  "basis": "该提交在 SKIP_ROOT_DIRS 中加入 workspace，Cursor 与 Codex 安装时跳过仓库根目录的工作区。脱敏重建只保留复制前的清单筛选，不执行安装。"
+}

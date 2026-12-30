@@ -1,0 +1,107 @@
+{
+  "vectors": [
+    {
+      "input": {
+        "issues": [
+          {
+            "id": "P-1",
+            "status": "open",
+            "priority": "P0"
+          }
+        ],
+        "resume": "",
+        "decisions": []
+      },
+      "expected": [
+        {
+          "id": "P-1"
+        }
+      ],
+      "check": 0
+    },
+    {
+      "input": {
+        "issues": [
+          {
+            "id": "P-1",
+            "status": "open",
+            "priority": "P0"
+          }
+        ],
+        "resume": "设备已重启",
+        "decisions": []
+      },
+      "expected": [
+        {
+          "id": "P-1"
+        }
+      ],
+      "check": 1
+    },
+    {
+      "input": {
+        "issues": [
+          {
+            "id": "B",
+            "status": "open",
+            "priority": "P0"
+          },
+          {
+            "id": "C",
+            "status": "open",
+            "priority": "P0"
+          },
+          {
+            "id": "A",
+            "status": "open",
+            "priority": "P0"
+          }
+        ],
+        "resume": "",
+        "decisions": [
+          {
+            "id": "C",
+            "action": "resolved"
+          },
+          {
+            "id": "A",
+            "action": "discuss"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "id": "B"
+        },
+        {
+          "id": "A"
+        }
+      ],
+      "check": 2
+    },
+    {
+      "input": {
+        "issues": [
+          {
+            "id": "C",
+            "status": "closed",
+            "priority": "P0"
+          },
+          {
+            "id": "D",
+            "status": "open",
+            "priority": "P1"
+          }
+        ],
+        "resume": "",
+        "decisions": []
+      },
+      "expected": [],
+      "check": 3
+    }
+  ],
+  "mutant": {
+    "before": "'P0'",
+    "after": "'P1'"
+  }
+}

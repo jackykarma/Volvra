@@ -1,0 +1,10 @@
+{
+  "title": "按归档目录换算知识链接和清单长度",
+  "project": "volvra-plugin",
+  "source": "cfaf1a8 · teams/knowledge-data/scripts/kb_delivery.py、kb_links.py、test_kb_links.py · CHANGELOG.md 14.1.0",
+  "origin": "history",
+  "stack": "python",
+  "kind": "cross-module",
+  "level": "cross-module",
+  "basis": "test_current_and_archive_resolve_to_same_files_at_pinned_version 校验当前包和历史包的链接目标及各自正文长度。脱敏重建保留链接换算和清单组装，省去 Markdown 解析、落盘与摘要，字符数仅统计目标串。"
+}

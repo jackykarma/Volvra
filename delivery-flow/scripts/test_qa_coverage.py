@@ -53,6 +53,51 @@ class CoverageTest(FlowCase):
             k: {"required": False, "reason": "仅验收查询接口"} for k in quality_tasks.CHOICES}
         return quality_tasks.definitions(self.s)
 
+    def test_local_read_planning_gives_advice_without_selecting_specialists(self):
+        route = self.api_route()
+
+        def hints(state):
+            action = {"stage": "test-planning", "quality": {}}
+            quality_tasks.dispatch(self.req, action, state)
+            return action["quality"]["specialists"]
+
+        state = dict(self.s, routing=route)
+        original = json.dumps(state, sort_keys=True)
+        advice = hints(state)
+        self.assertIn("局部只读", advice["formal"])
+        self.assertIn("盲区", advice["exploration"])
+        self.assertEqual(json.dumps(state, sort_keys=True), original)
+        for other in (self.s, dict(state, engineering={"concurrency": True}),
+                      dict(state, routing=dict(route, facts=dict(route["facts"], changes=["read", "write"])))):
+            self.assertEqual(hints(other), quality_tasks.CHOICES)
+
+    def test_local_read_opt_out_preserves_api_red_line_and_independent_review(self):
+        route = routing.escalate(self.api_route(), red_lines=["R02", "R03"])
+        guards = {"red_lines": {"R02": "TD-001", "R03": "TD-002"}}
+        self.s.update(routing=route, mode="auto", design_guards={}, completed=["tech-design"],
+                      quality={"defects": {}}, technical_decisions={"assessments": [{"design_guards": guards}]})
+        self.s["flags"].update(existing_code=True, red_line_checks=True)
+        self.s["evidence"]["plan"] = {"cases": [{"id": "TC-01", "tags": ["api"], "red_lines": ["R02", "R03"]}]}
+        action = {"stage": "test-planning", "quality": {}}
+        quality_tasks.dispatch(self.req, action, self.s)
+        self.assertIn("局部只读", action["quality"]["specialists"]["formal"])
+        self.assertNotIn("specialists", self.s["evidence"]["plan"])
+        choices = {k: {"required": False, "reason": "TC-01 逐字段回读，已区分允许与禁止返回的值"}
+                   for k in quality_tasks.CHOICES}
+        quality_tasks.plan(self.s, {"specialists": choices})
+        review = {"stage": "test-case-review", "quality": {}}
+        quality_tasks.dispatch(self.req, review, self.s)
+        self.assertEqual(review["quality"], {"specialists": choices})
+        tasks = quality_tasks.definitions(self.s)
+        for key in ("formal", "exploration"):
+            self.assertEqual(tasks[key]["status"], "skipped")
+        for key in ("review", "api", "regression", "R02", "R03", "acceptance"):
+            self.assertIsNone(tasks[key]["skip_reason"])
+            self.assertEqual(tasks[key]["isolation"], "isolated")
+        guards["red_lines"]["R06"] = "TD-003"
+        quality_tasks.dispatch(self.req, action, self.s)
+        self.assertEqual(action["quality"]["specialists"], quality_tasks.CHOICES)
+
     def test_api_entry_requires_api_case_and_activates_specialist(self):
         self.s["routing"] = self.api_route()
         with self.assertRaisesRegex(ValueError, "api"):

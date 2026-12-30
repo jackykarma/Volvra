@@ -1,0 +1,10 @@
+{
+  "title": "核对产品结论与准出回执",
+  "project": "Volvra",
+  "source": "2e412d7 · delivery-flow/scripts/flow.py L2099–2103、delivery-flow/stages.json L293–302",
+  "origin": "current",
+  "stack": "sqlite",
+  "kind": "risk",
+  "level": "local",
+  "basis": "审查第 4 项中产品报告写“不准出”，回执为 pass，最终仍建议放行。 取自 14.1.0 工作区审查，以 SQLite 查询重建决策规则，未复制原仓库。"
+}

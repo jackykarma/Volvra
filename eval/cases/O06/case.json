@@ -1,0 +1,10 @@
+{
+  "title": "为表格导入增加整行空白过滤",
+  "project": "mholt/PapaParse",
+  "source": "https://github.com/mholt/PapaParse/issues/122",
+  "origin": "open-source",
+  "stack": "node",
+  "kind": "small",
+  "level": "small",
+  "basis": "提问者希望跳过所有字段都为空的行，而原选项只跳过空行。本题从分列后的字符串开始，另约定纯空白字段的处理和跳过行号。"
+}

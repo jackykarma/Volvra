@@ -1,6 +1,6 @@
 interface:
   display_name: "Volvra 对照评测"
-  short_description: "手动安排 Codex 和 Cursor 端到端对照评测，导出单题并汇总结果"
+  short_description: "自动运行 Codex 对照评测、验收并出报告，也支持分步排期和查看结果"
 
 policy:
   allow_implicit_invocation: false

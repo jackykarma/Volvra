@@ -1,0 +1,164 @@
+{
+  "vectors": [
+    {
+      "input": {
+        "left": [
+          1,
+          "A",
+          [
+            1,
+            2
+          ]
+        ],
+        "right": [
+          [
+            1,
+            2
+          ],
+          1,
+          "A"
+        ]
+      },
+      "expected": {
+        "equal": true
+      },
+      "check": 0
+    },
+    {
+      "input": {
+        "left": [],
+        "right": []
+      },
+      "expected": {
+        "equal": true
+      },
+      "check": 0
+    },
+    {
+      "input": {
+        "left": [
+          1,
+          [
+            2,
+            3
+          ]
+        ],
+        "right": [
+          1,
+          [
+            3,
+            2
+          ]
+        ]
+      },
+      "expected": {
+        "equal": false
+      },
+      "check": 1
+    },
+    {
+      "input": {
+        "left": [
+          [
+            true,
+            [
+              0,
+              null
+            ]
+          ]
+        ],
+        "right": [
+          [
+            true,
+            [
+              null,
+              0
+            ]
+          ]
+        ]
+      },
+      "expected": {
+        "equal": false
+      },
+      "check": 2
+    },
+    {
+      "input": {
+        "left": [
+          [
+            [
+              1
+            ],
+            2
+          ]
+        ],
+        "right": [
+          [
+            1,
+            [
+              2
+            ]
+          ]
+        ]
+      },
+      "expected": {
+        "equal": false
+      },
+      "check": 2
+    },
+    {
+      "input": {
+        "left": [
+          [
+            1,
+            1,
+            2
+          ]
+        ],
+        "right": [
+          [
+            1,
+            2
+          ]
+        ]
+      },
+      "expected": {
+        "equal": false
+      },
+      "check": 2
+    },
+    {
+      "input": {
+        "left": [
+          1
+        ],
+        "right": [
+          "1"
+        ]
+      },
+      "expected": {
+        "equal": false
+      },
+      "check": 3
+    },
+    {
+      "input": {
+        "left": [
+          null,
+          false
+        ],
+        "right": [
+          false
+        ]
+      },
+      "expected": {
+        "equal": false
+      },
+      "check": 3
+    }
+  ],
+  "mutant": {
+    "before": "item.map(encode)",
+    "after": "[...new Set(item.map(encode))]"
+  }
+}

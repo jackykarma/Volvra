@@ -69,12 +69,12 @@ def host_worker(limits):
         raise Busy(limits["resource_issue"])
     folder = device_leases.REGISTRY.parent / "locks"
     with ExitStack() as worker:
-        with lock(folder / "admission.lock", wait=5):
+        with lock(folder / "admission.lock", wait=5, host_slot=True):
             # 余量缩小时仍需计入原来占用高编号的任务。
             active = 0
             for path in folder.glob("host-*.lock"):
                 try:
-                    with lock(path):
+                    with lock(path, host_slot=True):
                         pass
                 except Busy:
                     active += 1
@@ -82,7 +82,7 @@ def host_worker(limits):
                 raise Busy(f"本机已有 {active} 项工程或取证任务，当前上限 {slots}，请等待空闲名额后重试")
             for n in range(slots):
                 try:
-                    worker.enter_context(lock(folder / f"host-{n}.lock"))
+                    worker.enter_context(lock(folder / f"host-{n}.lock", host_slot=True))
                     break
                 except Busy:
                     continue

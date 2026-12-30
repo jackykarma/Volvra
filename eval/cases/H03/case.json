@@ -1,0 +1,10 @@
+{
+  "title": "单项素材损坏时继续安排独立用例",
+  "project": "volvra-plugin",
+  "source": "441c69f · delivery-flow/scripts/test_capture_batches.py · CHANGELOG.md 13.0.0",
+  "origin": "history",
+  "stack": "python",
+  "kind": "local",
+  "level": "local",
+  "basis": "test_bad_private_clip_does_not_block_the_other_24_cases 覆盖私有视频损坏后改选试跑用例，test_private_dependency_cannot_hide_a_shared_hazard_or_damaged_record 保留共享故障的阻断。脱敏重建仅推演下一轮安排。"
+}

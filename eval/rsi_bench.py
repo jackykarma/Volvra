@@ -157,6 +157,8 @@ def measure(root: Path) -> dict:
     try:
         _plain(root, directory=True)
         study = _load(root / "plan.json")
+        if study.get("version", 1) != 1:
+            raise ValueError("RSI 只接受旧版布尔协议，不能混用第二版质量分")
         rules = _cases(_plain(root / "cases", directory=True), study["cases"])
         protocol, ids, trial = _jobs(study)
         runner = _plain(root / "worker.py").read_bytes()
