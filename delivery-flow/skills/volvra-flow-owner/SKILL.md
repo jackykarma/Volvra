@@ -55,6 +55,9 @@ description: 在主会话处理一句话、问题报告、需求材料或已有�
 
 ## 增量交付与调度
 
+- 收到 `feasibility.layers` 时，质量团队按 `docs/design/test-execution.md` 检查取证层级。先让用例评审者独立列风险，再交建议与用例。只将可独立验证的规则、边界和时序交给工程，不分享盲审用例和结论。
+- 收到 `engineering.tdd.efficiency` 时，安排工程按环境组批，准备一次、逐项验证。提交后用 `trace <编号> --reuse` 确定待复测项。独立工程评审核对原提交，提测检查仍绑定最终提交。QA 独审通过后，只向收到 `engineering_evidence` 的回归或验收专项提供对应日志，保留独立取证与判定。
+
 - 规划时列出预计改动的生产代码和测试文件。明确只读和写入的共享数据分别写入 `reads`、`writes`，独立测试文件写入 `test_paths`。用例评审检查 `delivery.mapping_review`，对未归属文件、整页覆盖和复用上限为零逐一核对依据。保留真实的高风险关联。
 - 先读 `engineering.resources` 或 `delivery.capture`。本机余量不足时先交回已有结果，禁止增加设备和并行构建。启动已有隔离模拟器前按[测试取证](../../../docs/design/test-evidence.md)运行 `emulator_pool.py preflight`。未经过脚本分配的重任务先查 `capacity`，不要绕开名额另开工作树执行。
 
@@ -282,7 +285,7 @@ python delivery-flow/scripts/flow.py start <需求标识> [--routing <单项事�
 - 当 `receipt_version=2` 且 `conclusion_options` 非空时，按派发的产物路径逐项填写 `conclusions`。例如 `{"conclusions":{"quality/volvra-release-gate.md":"conditional"}}`。只选该路径允许的枚举，任何一项为 `fail` 都不能报通过。报告可只写判断依据。单独列出结论时只写对应中文值，理由和构建号另起一行。旧流程按原有结论行校验。详见 `docs/design/requirement-flow.md` 第 5.1 节。
 - `format-error` 只补交格式，保留证据和业务判定。若误建分稿，把本次新增内容并入所派报告，只清理本任务自行创建的分稿，保留已有文件。按下一轮路径提交，不能原样重复错误。遇到相同错误先核对本轮派发契约。
 - 方案评审与挑战回执顶层照填 `design_attempt=review.design_attempt`。方案和用例的阻塞项写入 `blocking_issues`，作者按编号填 `repairs`，独立复验者按编号填 `resolved`。遗漏编号不能通过。
-- 派发 `engineering.tdd` 时，工程作者按 `docs/design/engineering-quality.md` 逐片用脚本记录测试，在实现或修复的通过回执填写 `tdd`。独立评审核对同一测试在实现前后及最终提交的表现。
+- 派发 `engineering.tdd` 时，工程作者按 `docs/design/engineering-quality.md` 逐片用脚本记录测试，在实现或修复的通过回执填写 `tdd`。独立评审核对同一测试的失败、通过和复测记录。沿用早期实测时，再核对来源和最终提交差异。
 - 派发 `engineering.trace` 时，按 `docs/design/engineering-trace.md` 交接。工程作者先用 `trace --plan` 查漏，提交后用 `trace --check` 核对差异与测试。预检失败在原阶段补正，不占用返工次数。复盘用 `metrics` 的 `engineering.first_pass` 区分首评退回、后续新增和 QA 重开。
 - 派发 `engineering.slices` 时按[垂直切片与整体验收](../../../docs/design/slice-plan.md)执行。工程交 `slice_plan`，总控自动归档并派发。标准级和完整级由工程核对 `slice_review`，质量从原件独立核查漏项。新一轮实现或修复开始前在干净的开工提交上运行 `trace <编号> --register <草稿>`，按 `order` 逐片取证。`tested` 仅表示可以继续。首轮联测归属最后参与片，QA 独立验证整个需求。计划变化按影响范围复验，已确认方案通过 `revise tech` 修订。
 - `verdict` 为 `needs-human` 时，写明待决事项。尚无定级或提交时省略 `tech_grade` 或 `commit`，脚本暂停在当前阶段。

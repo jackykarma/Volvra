@@ -90,6 +90,8 @@ def _bindings(state, items):
                        kind=item.get("kind", "behavior"), reason=item.get("reason"))
         if risks and item.get("risk_ids"):
             binding["risk_ids"] = sorted(item["risk_ids"])
+        if state["engineering"].get("efficiency_version") == 1 and "layer" in item:
+            binding["layer"] = item["layer"]
         tests[item["test"]] = binding
     return tests
 
@@ -130,6 +132,9 @@ def validate(state, items, required, *, planning):
     covered, seen, tested = defaultdict(set), set(), set()
     for item in items:
         tdd_records.phases(item)
+        if (state["engineering"].get("efficiency_version") == 1 and "layer" in item
+                and item["layer"] not in ("unit", "integration", "ui", "device")):
+            raise ValueError(f"{item['test']} 的 layer 只接受 unit、integration、ui 或 device")
         sid, ids = _references(item, rows, links, consumers, first)
         seen.add(sid)
         tested.update(ids)
@@ -204,17 +209,24 @@ def register(state, items):
         for name in sorted(started):
             if name not in tests or prior.get(name) != tests[name]:
                 raise ValueError(f"不能移除或改绑已经启动的测试 {name}，请保留原测试并补测")
-    return dict(**_scope(state), tests=tests)
+    record = dict(**_scope(state), tests=tests)
+    if state["engineering"].get("efficiency_version") == 1:
+        # 预计路径可在交回时修正。与取证前登记不一致的测试只接受最终提交实测。
+        old = state["engineering"].get("slice_registration", {}).get("paths", {})
+        record["paths"] = {item["test"]: old[item["test"]] if item["test"] in started
+                           else sorted(item["paths"]) for item in items}
+    return record
 
 
 def _progress(state, tests):
     # 只显示准备情况。最终判断仍须检查命令、阶段次序、失败原文、日志摘要和提交。
     latest = {r["test"]: r for r in _runs(state) if r["phase"] != "diagnostic"}
+    pending = tdd_records.pending_tests(state, state["engineering"]["round"] + 1)
     grouped = defaultdict(list)
     for name, row in tests.items():
         run = latest.get(name, {})
         phase = run.get("phase")
-        passed = (not run.get("unverified") and run.get("exit_code") == 0
+        passed = (name not in pending and not run.get("unverified") and run.get("exit_code") == 0
                   and phase in ("green", "baseline", "verify", "alternative"))
         grouped[row["slice"]].append(passed)
     return {sid: ("tested" if all(results) else "pending") for sid, results in grouped.items()}
@@ -234,9 +246,11 @@ def before_capture(state, test, phase):
         return
     if phase in ("green", "alternative"):
         successes = {r["test"]: r for r in _runs(state) if r["phase"] == "baseline"}
+        pending = tdd_records.pending_tests(state, state["engineering"]["round"] + 1, phase="baseline")
         for name, row in tests.items():
             previous = successes.get(name, {})
-            if row["kind"] == "regression" and (previous.get("exit_code") != 0 or previous.get("unverified")):
+            if row["kind"] == "regression" and (name in pending or previous.get("exit_code") != 0
+                                                or previous.get("unverified")):
                 raise ValueError(f"请先记录改动前的回归基线 {name}")
     progress = _progress(state, tests)
     for row in _plan(state)["slices"]:

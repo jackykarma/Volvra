@@ -170,7 +170,7 @@
 
 技术方案回执交 `technical_decisions`。后续收到 `decision_field=decision_updates` 的阶段按编号追加结果、归因和证据。脚本生成两份可重建的档案，保留原始选择、修订理由、构建和验证历史。未验证的选择不计入成功。字段和完整示例见[技术决策档案](technical-decisions.md)。
 
-收到 `engineering.slices` 时，工程按[垂直切片与整体验收](slice-plan.md)在方案回执交 `slice_plan`。总控生成 `engineering/slice-plan.json` 并随技术方案归档。独立工程评审通过时交 `slice_review`。质量团队从原件设计完整用例并核对联测。每轮实现或修复前登记测试，按切片顺序执行，最终用同一提交复测。缺少联测通过证据时不得建议放行。
+收到 `engineering.slices` 时，工程按[垂直切片与整体验收](slice-plan.md)在方案回执交 `slice_plan`。总控生成 `engineering/slice-plan.json` 并随技术方案归档。独立工程评审通过时交 `slice_review`。质量团队从原件设计完整用例并核对联测。每轮实现或修复前登记测试，按切片顺序执行。新单按[分层测试、批量执行与证据复用](test-execution.md)核对早期实测和最终提交。没有复用依据的测试在最终提交复测。缺少联测通过证据时不得建议放行。
 
 `next` 返回 `quality` 时，按[用例评审与缺陷追踪](quality-gates.md)补齐交接材料。全量评审先看 `inputs`，写完风险再看 `review_inputs`。验证时 `blocking_issues` 只登记新单。工程按 `quality.fix_ids` 分批提交 `fixes`，受阻单列入 `blocked_fixes`。质量按 `quality.retest_ids` 逐单给出结论。独立验证发现的用例争议单列为 `case_exceptions`，只剩争议时返回测试规划和独立评审，再用原构建重新取证。旧需求沿用原有交接方式。
 
@@ -242,7 +242,7 @@
 | `flow.py next <需求标识>` | 返回团队技能名与路径、执行方式、隔离要求、专业技能、输入、产物和回执路径。需要上下文包时带 `knowledge.command` |
 | `flow.py heartbeat <需求标识> --token <标记>` | 仅在核实原任务仍有进展后使用。不会重置预算 |
 | `flow.py checkpoint <需求标识> --file <文件>` | 在整单预算到期或失联时登记核查结果。用户指定首次预算时在 `prepare` 或直接 `start` 加 `--budget-minutes` |
-| `flow.py trace <需求标识>` | 按文件和条款反查本修订的工程证据。编码前加 `--plan <草稿>`，交审前加 `--check <草稿或回执>`，只读预检不推进阶段。见[首版实现查漏](engineering-trace.md) |
+| `flow.py trace <需求标识>` | 按文件和条款反查本修订的工程证据。编码前用 `--plan <草稿>` 预检，`--register <草稿>` 登记。新单提交后用 `--reuse` 看复测范围，交审前用 `--check <草稿或回执>` 核实。只有登记会写入状态。见[首版实现查漏](engineering-trace.md) |
 | `flow.py trace <需求标识> --register <草稿>` | 新切片协议使用。预检并保存当前修订、阶段和轮次的测试分工，不切换阶段。已启动的测试不能改绑 |
 | `flow.py page-check <需求标识> <页面编号> --file <单页实测 JSON>` | 在工程实现或修复时预检一页的实测数据和截图，不推进阶段。见[页面验收](page-fidelity.md) |
 | `flow.py evidence <需求标识> <用例编号> ...` | 在验证阶段执行测试或导入证据。参数和归档要求见[测试取证](test-evidence.md) |

@@ -104,6 +104,20 @@ class ArtifactStoreTest(unittest.TestCase):
         self.cli("--archive", self.archive, code=2)
         self.assertFalse(self.archive.exists())
 
+    def test_shared_setup_log_is_checked_once_even_when_no_case_started(self):
+        def file(name):
+            path = f"engineering/tdd/{name}.log"
+            return dict(log=path, sha256=self.put(path, name.encode()))
+
+        setup, failed = file("batches/setup"), file("batches/failed")
+        runs = [dict(file(name), batch=setup) for name in ("case1", "case2")]
+        self.state["engineering"] = {"tdd_runs": runs, "batches": [setup, failed, {"interrupted": True}]}
+        self.save()
+        self.assertEqual(self.cli()["verification"]["paths"], 4)
+        self.put(setup["log"], b"changed")
+        (self.req / failed["log"]).unlink()
+        self.assertCountEqual(self.cli()["verification"]["errors"]["samples"], [setup["log"], failed["log"]])
+
     def test_consumed_receipts_include_rejections_and_the_last_exact_bytes(self):
         first = "flow/receipts/verification-1.json"
         second = "flow/receipts/verification-2.json"

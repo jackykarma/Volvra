@@ -46,6 +46,8 @@ description: 产品化工程师团队 Owner。负责存量调查、新工程架�
 
 ### 工程阶段的交接
 
+收到 `engineering.tdd.efficiency` 时按 `docs/design/test-execution.md` 安排。优先把纯规则、边界和可控时序拆成单元或集成测试。保留用户路径、平台和设备特有行为，按实测层登记 `tdd[].layer`。重复构建开销大时，先让项目脚本支持一次准备、逐项隔离。提交后查 `trace <编号> --reuse`，按 `rerun` 补跑，交回前按真实差异执行 `--check`。
+
 收到 `engineering.slices` 时按[切片计划](../../../../docs/design/slice-plan.md)执行。方案回执交 `slice_plan`，由总控生成 `engineering/slice-plan.json`。实现或修复前，按实际派发核对完整规格、技术决定、全部切片、本轮范围、已完成行为和待复测路径。先预检，再用 `flow.py trace <需求编号> --register <草稿文件>` 登记本轮测试，随后逐片实现。中断恢复时先读 `engineering.slices` 的 `order`、`registered` 和 `progress`，核对已执行的测试再继续。`tested` 只表示当前测试进度。技术方案缺少主责条款或联测、需要改变切片边界时，交总控修订技术方案。未派发此字段的在途任务沿用原协议。
 
 收到 `engineering.trace` 时按 `docs/design/engineering-trace.md` 组织工作。先核对阻塞条款、禁止结果、边界和故障恢复，优先实现一条能暴露最大不确定性的真实路径。用同一份 `tdd` 草稿做开工预检和提交复查。按改动文件逐条复测受影响的旧约定。交接时说明仍依赖真机、外部环境或独立验收的部分。

@@ -86,13 +86,13 @@ $run = @("python", "-m", "unittest", "-v", "tests.test_retention.Retention.test_
 python $tdd --root D:/Product $rid red $case -- @run
 # 写最少实现后，用原命令验证通过。
 python $tdd --root D:/Product $rid green $case -- @run
-# 简化、自审并提交后，在同一干净的最终提交上复测所有切片。
+# 简化、自审并提交后，在干净提交上按原命令复测这一项。
 python $tdd --root D:/Product $rid verify $case -- @run
 ```
 
 脚本在目标工作区直接执行指定命令，记录原退出码。红灯必须来自目标断言失败。首次运行已通过、找不到用例、跳过、环境或编译错误都要先查清原因。绿灯和复测要求命令返回 0，且目标用例实际通过。跳过、预期失败和意外成功（如 `expected failure`、`XFAIL`、`XPASS`）均不算通过。脚本保留日志，发现这类结果时返回非零，提交回执时再次核对。
 
-三次使用同一测试标识和参数，开启详细输出，让日志含独立的测试标识。简化未改代码也要复测。重跑上一步后须重跑后续步骤。每次提交变化都要重新采集全部切片的最终复测。
+三次使用同一测试标识和参数，开启详细输出，让日志含独立的测试标识。简化未改代码也要复测。重跑上一步后须重跑后续步骤。收到 `engineering.tdd.efficiency` 时，按[批量执行与证据复用](test-execution.md)在同一批次共用一次构建。提交变化后运行 `trace <编号> --reuse`，在最终提交实跑待复测项。未启用复用时，仍在最终提交上复测本轮全部切片。
 
 每次只运行目标用例。比如 unittest 使用完整的模块、类和方法名，pytest 使用 `tests/test_retention.py::test_keep_day_29`。另跑全量测试。unittest 的红灯日志须显示只跑了一个用例，且 `FAIL` 详情属于该用例。测试准备出错、用例通过但其他测试失败，都不能作为红灯。其他框架也要核对目标用例与失败详情的对应关系。
 
@@ -142,7 +142,7 @@ python $tdd $rid diagnostic Player.resume -- python tools/probe.py Player.resume
 python $tdd $rid recheck Player.resume
 ```
 
-`recheck` 在同一提交最多执行两次，失败即停。每次单独校验资源、预算、状态和提交。只复验该测试，不增加开发轮次。若修复产生新提交，仍须在最终提交复测本轮全部登记测试。
+`recheck` 在同一提交最多执行两次，失败即停。每次单独校验资源、预算、状态和提交。只复验该测试，不增加开发轮次。原测试使用批量准备时，脚本重建一次准备环境，两次验证共用同一批制品。修复后在最终提交复验原失败项，其他项按[复测范围](test-execution.md#提交后确认复测范围)执行。
 
 流程也读取本需求 `checks/` 和 `engineering/diagnostics/` 下的 UTF-8 `.log`。首次 `trace --register` 记录已有日志的摘要，后续补登不重置。脚本在新增或改变的日志中查找含完整测试名和逐例结果的同一行，如 `FAILED Player.resume`、`Player.resume ... ok` 或 `Player.resume passed=1 skipped=0 failed=0`。同一文件中失败优先。外部记录不证明执行命令或提交，无法自动识别的格式、其他目录的结果和专用仪器必须走 `diagnostic`。每次实测使用新文件，保留原件。已绑定的日志被改写或删除时先恢复原件。
 

@@ -120,12 +120,14 @@ python $flow next $rid
 
 首次登记同时记录补充日志的基线。若 `engineering.stability.required` 列出未关闭的阻塞项，保留测试名及原条款，按[专项复验要求](engineering-quality.md#补充诊断与专项复验)验证。补登记不能清除已记录的失败。
 
-按[工程质量契约](engineering-quality.md)先确认失败，再写实现、运行全量测试、简化、自审和提交。后续片开始前，先完成前序片的测试。`next.engineering.slices.progress` 中 `pending` 表示本轮仍有测试待通过，`tested` 只表示最近执行结果满足继续条件。每片按派发完成高风险模块复核。最后在同一干净提交上复测，补齐提交号和红灯断言原文。
+按[工程质量契约](engineering-quality.md)先确认失败，再写实现、运行全量测试、简化、自审和提交。后续片开始前，先完成前序片的测试。`next.engineering.slices.progress` 中 `pending` 表示本轮仍有测试待通过，`tested` 只表示最近执行结果满足继续条件。每片按派发完成高风险模块复核。交回前补齐候选提交号和红灯断言原文。
 
 ```powershell
 python $flow trace $rid --check $draft
 python $flow trace $rid
 ```
+
+新单收到 `engineering.tdd.efficiency` 时，按[分层与复用规则](test-execution.md)登记 `tdd[].layer`。在干净提交上用 `batch` 共用准备工作。改动后运行 `trace <编号> --reuse`，对照本轮早期提交的实测原件，在最终提交补齐待测项。未启用该协议时，仍在最终提交复测所有切片。
 
 `--check` 只读核对登记、实际文件、测试次序和日志。正式通过回执重复检查。`trace` 不加选项时可按条款反查工程测试和切片，进入 QA 后还能查联测用例和执行结果。
 

@@ -163,6 +163,10 @@ def report(state, cases):
                          counterexample=item["counterexample"], log=logs.get((row["round"], item["test"])))
             if slice_plan.enabled(state):
                 entry.update(slice=item["slice"], points=item["points"], integrations=item.get("integrations", []))
+            if state["engineering"].get("efficiency_version") == 1 and "layer" in item:
+                entry["layer"] = item["layer"]
+            if source := row.get("reused", {}).get(item["test"]):
+                entry["reused_from"] = source
             if item.get("risk_ids"):
                 entry["risk_ids"] = item["risk_ids"]
             if item.get("instability"):

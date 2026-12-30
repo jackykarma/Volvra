@@ -122,6 +122,11 @@ class SliceJourney(FlowCase):
         self.assertEqual(state["slice_dependencies"], refs)
         self.assertEqual(state["engineering"]["review_evidence_version"], 1)
         self.assertEqual(state["engineering"]["stability_version"], 1)
+        self.assertEqual(state["engineering"]["efficiency_version"], 1)
+        stripped = deepcopy(state)
+        del stripped["engineering"]["efficiency_version"]
+        with self.assertRaisesRegex(flow.FlowError, "证据复用协议"):
+            flow.entry_protocol.check(stripped)
         changed = deepcopy(state)
         del changed["engineering"]["stability_version"]
         with self.assertRaisesRegex(flow.FlowError, "稳定性复验协议"):

@@ -56,6 +56,7 @@ import flow_support
 import engineering_quality
 import engineering_stability
 import engineering_trace
+import engineering_reuse
 import engineering_slices
 import slice_plan
 import knowledge_flow
@@ -2738,6 +2739,7 @@ def build_parser():
     mode = trace.add_mutually_exclusive_group()
     mode.add_argument("--plan", type=Path, help="编码前预检预计条款、路径与反例")
     mode.add_argument("--register", type=Path, help="校验并登记本轮切片和测试，取证前执行")
+    mode.add_argument("--reuse", action="store_true", help="按当前提交查看实测、可复用记录和重跑原因")
     mode.add_argument("--check", type=Path, help="提交后按 Git 差异和 TDD 日志预检回执")
     page = sub.add_parser("page-check", help="预检当前工程提交的单页实测记录，不推进流程")
     page.add_argument("requirement")
@@ -2866,6 +2868,15 @@ def dispatch(flow, args):
         req = flow.req_dir(rid)
         if args.register:
             print_json(flow.register_slices(rid, receipt_protocol.read_receipt(args.register)))
+        elif args.reuse:
+            if (state["status"] != "running" or state["stage"] not in change_scope.AUTHORS
+                    or not engineering_reuse.enabled(state)):
+                raise FlowError("仅在启用切片复用的实现或修复阶段预览复测范围")
+            flow.check_baselines(state)
+            flow.check_handoff(state)
+            head = engineering_quality.checked_head(state, flow.git)
+            tests = engineering_slices._registered(state)["tests"]
+            print_json(tdd_records.reuse_plan(req, state, flow.git, head, tests))
         elif args.plan or args.check:
             flow.check_baselines(state)
             flow.check_handoff(state)

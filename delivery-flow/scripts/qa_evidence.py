@@ -27,6 +27,7 @@ import motion_checks
 import performance_gate
 import quality_board
 import quality_gates
+import quality_layers
 from quality_gates import api_changed, check_api_cases, reports
 import red_lines
 import retest_conditions
@@ -57,7 +58,7 @@ def required_files(tags):
 
 
 def read_cases(path, *, strict=False, guarded=False, signatures=None, motion_ids=None, pages=None,
-               performance=False, integrations=None):
+               performance=False, integrations=None, layers=None):
     """草稿预检与正式规划共用取证标签解析。正式规划另核对 PRD 和界面范围。"""
     text = path.read_text(encoding="utf-8-sig")
     sections = re.split(r"^###\s+(?=TC-)", text, flags=re.M)[1:]
@@ -94,6 +95,14 @@ def read_cases(path, *, strict=False, guarded=False, signatures=None, motion_ids
                 extra = red_lines.case_fields(case, body, tags, priority)
         if performance and (spec := performance_gate.criterion(case, body, files)):
             extra["performance"] = spec
+        if layers is not None:
+            quality_layers.declaration(case, body, layers)
+            if not strict:
+                # 离线草稿尚无完整需求与依赖，按已有标注提示，正式规划仍逐项校验。
+                for name, field in (("优先级", "priority"), ("联测", "integration"), ("红线", "red_lines"),
+                                    ("验证决策", "decisions")):
+                    if value := re.search(rf"^-[ \t]*{name}[：:][ \t]*(.+)$", body, re.M):
+                        extra[field] = value[1].strip()
         if integrations is not None:
             links = re.findall(r"^-[ \t]*联测[：:][ \t]*(.*)$", body, re.M)
             if links:
@@ -129,9 +138,9 @@ def read_cases(path, *, strict=False, guarded=False, signatures=None, motion_ids
 
 
 def parse_cases(path, clauses, ui, *, strict=False, guarded=False, signatures=None, motion_ids=None, pages=None,
-                performance=False, integrations=None):
+                performance=False, integrations=None, layers=None):
     cases = read_cases(path, strict=strict, guarded=guarded, signatures=signatures, motion_ids=motion_ids,
-                       pages=pages, performance=performance, integrations=integrations)
+                       pages=pages, performance=performance, integrations=integrations, layers=layers)
     valid = set(clauses)
     for case in cases:
         if set(case["clauses"]) - valid:
@@ -195,8 +204,16 @@ def feasibility(state):
     if state.get("delivery_version") == 6:
         actions.append("复用已有设备限制，按 docs/design/test-evidence.md 准备 flow/capture.json，"
                        "用 qa_evidence.py --plan <用例> --resources <配置> 检查脚本、样本和并发预算。")
-    return {"planned": bool(cases), "cases": len(cases), "by_tag": by_tag, "requires": requires,
-            "mixed_cases": mixed, "scope_keys": scopes, "checks": checks, "actions": actions}
+    result = {"planned": bool(cases), "cases": len(cases), "by_tag": by_tag, "requires": requires,
+              "mixed_cases": mixed, "scope_keys": scopes, "checks": checks, "actions": actions}
+    if quality_layers.enabled(state):
+        result["layers"] = quality_layers.summary(state)
+        actions.append("用 qa_evidence.py --plan <用例文件> --layers 预检。纯规则与边界组合先用单测，"
+                       "接口和跨片状态做集成验证，交互与设备行为保留现场实测。逐项核对 downshift 和 gaps，保留原取证要求。")
+        if any(result["layers"]["engineering_combinations"].values()):
+            actions.append("engineering_combinations 只列可拆出独立规则或契约的候选。按条款核实后交工程，"
+                           "不交独立用例。QA 仍按原层实测，保留现场回读、界面和设备证据。")
+    return result
 
 
 def plan(req, state, clauses):
@@ -211,7 +228,8 @@ def plan(req, state, clauses):
         if not design or design["revision"] != state["revision"]:
             raise ValueError("请先核对当前修订的切片计划再设计联测用例")
         integrations = {item["id"]: set(item["clauses"]) for item in design["integrations"]}
-    cases = parse_cases(path, clauses, state["flags"]["has_ui"], strict=strict, guarded=guarded,
+    layers = {} if quality_layers.enabled(state) else None
+    cases = parse_cases(path, clauses, state["flags"]["has_ui"], strict=strict, guarded=guarded, layers=layers,
                         signatures=signatures, motion_ids=motion_ids, pages=state["flags"].get("page_ids"),
                         performance="performance" in state.get("routing", {}), integrations=integrations)
     check_api_cases(state, cases)
@@ -222,6 +240,8 @@ def plan(req, state, clauses):
     if guarded:
         red_lines.check_plan(state, cases)
     result = {"sha256": digest(path), "cases": cases}
+    if layers:
+        result["layers"] = layers
     if strict:
         result["signatures"] = signatures
         counts = quality_gates.check_matrix(path.read_text(encoding="utf-8-sig"), {c["id"] for c in cases})
@@ -868,18 +888,28 @@ def main(argv=None):
     parser.add_argument("--package", help="试采时允许在前台的应用包名")
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="测试项目根目录")
     parser.add_argument("--resources", type=Path, help="可选的 flow/capture.json 取证资源配置")
+    parser.add_argument("--layers", action="store_true", help="离线预检测试分层、可下沉用例和缺口")
     parser.add_argument("--confirm-device", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--confirm-screenshot", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--record", "--confirm-recording", action="store_true", help="同时试采录屏")
     args = parser.parse_args(argv)
+    if args.layers and not args.plan:
+        parser.error("--layers 仅用于 --plan 离线预检")
     try:
         config = capture_pool.load(args.resources) if args.resources else {}
         if args.plan:
             if args.package or args.confirm_device or args.confirm_screenshot or args.record:
                 parser.error("离线检查不接受设备或试采参数")
-            cases = read_cases(args.plan)
-            result = feasibility({"evidence": {"plan": {"cases": cases}}})
+            layers = {} if args.layers else None
+            cases = read_cases(args.plan, performance=args.layers, layers=layers)
+            state = {"evidence": {"plan": {"cases": cases}}}
+            if args.layers:
+                state["engineering"] = {"efficiency_version": 1}
+                state["evidence"]["plan"]["layers"] = layers
+            result = feasibility(state)
             result["resources"] = capture_pool.inspect(args.root, config, cases)
+            if args.layers and result["layers"]["gaps"]:
+                result["error"] = "部分用例标注的测试层不足，请核对 layers.gaps"
             if result["resources"]["issues"]:
                 result["error"] = "部分用例的脚本或测试数据需要修正"
         else:

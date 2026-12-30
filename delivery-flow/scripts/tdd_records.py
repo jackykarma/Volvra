@@ -3,6 +3,8 @@ import hashlib
 import json
 import re
 
+import engineering_batch
+import engineering_reuse as reuse
 import engineering_stability as stability
 import slice_plan
 from engineering_evidence import EMPTY_RUN, NON_PASS, no_tests_passed
@@ -59,12 +61,16 @@ def _write(req, entry, output, reservation=None):
     entry["sha256"] = _checksum(header, output)
 
 
-def reserve(req, state, phase, test, command, commit):
+def reserve(req, state, phase, test, command, commit, *, batch=None):
     entry = _entry(state, phase, test, command, commit, None)
+    if batch is not None:
+        entry["batch"] = engineering_batch.reference(batch)
     if stability.enabled(state) and phase in FINAL:
         logs = stability.logs(req, state["engineering"], [test]).get(test)
         if logs:
             entry["diagnostic_logs"] = logs
+    if fingerprint := reuse.capture(req, state, entry):
+        entry["inputs_sha256"] = fingerprint
     entry["interrupted"] = True
     _write(req, entry, b"")
     return entry
@@ -72,8 +78,12 @@ def reserve(req, state, phase, test, command, commit):
 
 def record(req, state, phase, test, command, commit, output, exit_code, *, timed_out=False, reservation=None):
     entry = _entry(state, phase, test, command, commit, exit_code)
+    if reservation and "batch" in reservation:
+        entry["batch"] = reservation["batch"]
     if reservation and reservation.get("diagnostic_logs"):
         entry["diagnostic_logs"] = reservation["diagnostic_logs"]
+    if reservation and reservation.get("inputs_sha256") and reuse.capture(req, state, entry) == reservation["inputs_sha256"]:
+        entry["inputs_sha256"] = reservation["inputs_sha256"]
     if timed_out:
         entry["timed_out"] = True
     _write(req, entry, output, reservation)
@@ -81,7 +91,7 @@ def record(req, state, phase, test, command, commit, output, exit_code, *, timed
     return entry
 
 
-def read(req, entry):
+def read(req, entry, *, setups=None):
     path = local(req, entry["log"])
     if not path.is_file():
         raise ValueError(f"TDD 日志缺失或已改变 {entry['log']}")
@@ -91,6 +101,8 @@ def read(req, entry):
         raise ValueError(f"TDD 日志缺失或已改变 {entry['log']}")
     if header != _header(entry):
         raise ValueError("TDD 记录与日志不一致")
+    if "batch" in entry:
+        engineering_batch.check_log(req, entry["batch"], entry=entry, cache=setups)
     return output.decode(errors="replace")
 
 
@@ -110,6 +122,32 @@ def check_index(req, state, number):
     if pending:
         raise ValueError(f"TDD 有执行中或未登记的日志 {pending[0]}，请先核对命令和副作用，"
                          f"再执行 engineering_tdd.py {state['requirement_id']} recover")
+
+
+def pending_tests(state, number, *, phase=None):
+    eng = state["engineering"]
+    batches = [row for row in eng.get("batches", [])
+               if row["revision"] == state["revision"] and row["round"] == number
+               and (phase is None or row["phase"] == phase)]
+    if not batches:
+        return set()
+    # 只看计划登记后同一步骤的实跑。失败和跳过仍由原门禁拦截。
+    latest = {(r["phase"], r["test"]): r["number"] for r in eng.get("tdd_runs", [])
+              if r["revision"] == state["revision"] and r["round"] == number}
+    # 准备失败且从未启动的测试可撤销或改绑。已启动的绑定由切片登记门禁保护。
+    tests = eng.get("slice_registration", {}).get("tests", {})
+    return {name for row in batches for name in row["tests"]
+            if name in tests and row["phase"] in phases(tests[name])
+            and latest.get((row["phase"], name), 0) <= row["after"]}
+
+
+def check_pending(req, state, number, *, setups=None):
+    eng = state["engineering"]
+    if pending := pending_tests(state, number):
+        raise ValueError(f"批量准备后仍有未执行的测试，请单独补跑或重新组批 {sorted(pending)}")
+    for row in eng.get("batches", []):
+        if not row.get("interrupted") and (row["round"] == number or state["stage"] == "release-gate"):
+            engineering_batch.check_log(req, row, cache=setups)
 
 
 def _expected_exit(phase, code):
@@ -211,7 +249,7 @@ def _check_instability(req, item, runs, last):
                          f"在 instability 填写 failed={failed}、passed={last['number']}、cause 和 evidence")
 
 
-def _check_slice(item, runs, req, commit, *, review_evidence=False, extra=None, git=None, required=None):
+def _check_slice(item, runs, req, commit, *, review_evidence=False, extra=None, git=None, required=None, setups=None):
     test, steps = item["test"], phases(item)
     # 每步只采信最近一次，重跑上一步就要重跑后续各步。
     latest = {run["phase"]: run for run in runs if extra is None or run["phase"] != "diagnostic"}
@@ -223,20 +261,56 @@ def _check_slice(item, runs, req, commit, *, review_evidence=False, extra=None, 
                 or not _expected_exit(phase, run["exit_code"])
                 or phase in FINAL and run["commit"] != commit):
             raise ValueError(f"TDD {test} 的 {phase} 命令、退出码或最终提交不符")
-        check_output(test, read(req, run), phase, item)
+        check_output(test, read(req, run, setups=setups), phase, item)
     if extra is not None:
         for run in runs:
             if run["phase"] in (*FINAL, "diagnostic"):
-                read(req, run)
+                if run is not latest[steps[-1]]:
+                    read(req, run, setups=setups)
                 stability.verify_logs(req, run.get("diagnostic_logs", {}))
         stability.validate(item, runs, latest[steps[-1]], extra, git, required or {})
     elif review_evidence:
         _check_instability(req, item, runs, latest[steps[-1]])
 
 
-def validate(req, state, receipt, *, git=None):
+def reuse_plan(req, state, git, head, tests):
+    """只读复测建议。正式交回还会按真实差异、红灯断言和最终回执重算。"""
+    eng = state["engineering"]
+    number = eng["round"] + 1
+    check_index(req, state, number)
+    pending = pending_tests(state, number)
+    setups = {}
+    groups = {name: [] for name in tests}
+    for row in eng.get("tdd_runs", []):
+        if row["round"] == number and row["revision"] == state["revision"] and row["test"] in groups:
+            read(req, row, setups=setups)
+            groups[row["test"]].append(row)
+    diagnostics = stability.logs(req, eng, tests)
+    decision = reuse.Decision(req, state, git, head)
+    current, inherited, rerun = [], {}, {}
+    for name, runs in groups.items():
+        row = next((r for r in reversed(runs) if r["phase"] != "diagnostic"), None)
+        extra = diagnostics.get(name, {})
+        if name in pending or not row or row["phase"] not in FINAL or row["exit_code"] != 0 or row.get("unverified"):
+            rerun[name] = "尚无有效的最终验证"
+        elif row["commit"] == head:
+            passed = stability._attempts(runs, extra)
+            if (passed["passed"] != row["number"] or name in decision.required and len(passed["consecutive"]) < 2):
+                rerun[name] = "须核对失败和专项复验要求"
+            else:
+                current.append(name)
+        elif reason := decision.reason(row, runs, extra, decision.reg["paths"][name]):
+            rerun[name] = reason
+        else:
+            inherited[name] = reuse.source(row)
+    return dict(ok=True, mode="reuse", commit=head, current=current, reused=inherited, rerun=rerun)
+
+
+def validate(req, state, receipt, *, git=None, reused=None):
     eng = state["engineering"]
     check_index(req, state, eng["round"] + 1)
+    setups = {}
+    check_pending(req, state, eng["round"] + 1, setups=setups)
     items = receipt.get("tdd")
     commit = receipt["commit"]
     if not isinstance(items, list) or not items or not re.fullmatch(r"[0-9a-f]{40}", commit):
@@ -252,6 +326,7 @@ def validate(req, state, receipt, *, git=None):
     diagnostics = stability.logs(req, eng, groups) if stability.enabled(state) else None
     required = stability.obligations(eng, state["revision"])
     behaviors = set()
+    decision = None
     for item in items:
         if (not isinstance(item, dict) or not specific(item.get("behavior"))
                 or not specific(item.get("test")) or item["test"] not in groups):
@@ -259,7 +334,18 @@ def validate(req, state, receipt, *, git=None):
         test = item["test"]
         if item.get("kind") == "regression" and not slice_plan.enabled(state):
             raise ValueError("regression 仅用于切片计划中的旧行为保护")
-        _check_slice(item, groups.pop(test), req, commit, review_evidence=eng.get("review_evidence_version") == 1,
+        runs = groups.pop(test)
+        final = next((r for r in reversed(runs) if r["phase"] in FINAL), None)
+        expected = commit
+        if (final and final["commit"] != commit and reuse.enabled(state) and git is not None
+                and reused is not None):
+            if decision is None:
+                decision = reuse.Decision(req, state, git, commit, items=items)
+            if reason := decision.reason(final, runs, diagnostics.get(test, {}), item["paths"]):
+                raise ValueError(f"TDD {test} 请在最终提交复测，{reason}")
+            expected = final["commit"]
+            reused[test] = reuse.source(final)
+        _check_slice(item, runs, req, expected, setups=setups, review_evidence=eng.get("review_evidence_version") == 1,
                      extra=diagnostics.get(test, {}) if diagnostics is not None else None, git=git, required=required)
         if item.get("kind", "behavior") == "behavior":
             behaviors.add(test)
@@ -276,11 +362,20 @@ def validate(req, state, receipt, *, git=None):
 
 def recheck(req, state):
     eng = state["engineering"]
+    setups = {}
     if "tdd_version" in eng:
         check_index(req, state, eng["round"])
+        check_pending(req, state, eng["round"], setups=setups)
     if stability.enabled(state) and eng.get("trend"):
         for row in eng["trend"]:
             if row["round"] == eng["round"] or state["stage"] == "release-gate":
+                if eng.get("efficiency_version") == 1:
+                    latest = {r["test"]: r for r in eng.get("tdd_runs", []) if r["round"] == row["round"]
+                              and r["revision"] == row["revision"] and r["phase"] in FINAL}
+                    actual = {name: reuse.source(r) for name, r in latest.items()
+                              if r.get("inputs_sha256") and r["commit"] != row["commit"]}
+                    if actual != row.get("reused", {}):
+                        raise ValueError("切片复用记录与原始实测不一致")
                 for logs in row.get("diagnostic_logs", {}).values():
                     stability.verify_logs(req, logs)
         if state["stage"] == "engineering-review":
@@ -292,7 +387,7 @@ def recheck(req, state):
                     raise ValueError(f"{test} 交审后出现新的诊断失败，须退回核查")
     for run in eng.get("tdd_runs", []):
         if run["round"] == eng["round"] or state["stage"] == "release-gate":
-            read(req, run)
+            read(req, run, setups=setups)
 
 
 def check_order(state, phase, test, command):

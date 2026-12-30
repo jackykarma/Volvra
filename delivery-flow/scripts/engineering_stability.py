@@ -155,6 +155,12 @@ def _failed(run):
             or run.get("unverified"))
 
 
+def _conditions(run):
+    batch = run.get("batch")
+    prepared = (batch["command"], batch["artifacts_sha256"]) if batch else None
+    return run["command"], run["commit"], run["phase"], prepared
+
+
 def _attempts(runs, extra):
     failures, passes = [], []
     failed_logs = {path: v for path, v in extra.items() if v["failed"]}
@@ -165,7 +171,7 @@ def _attempts(runs, extra):
             failures.append(run["number"])
             passes.clear()
         elif run["phase"] != "diagnostic" and run["exit_code"] == 0:
-            if passes and any(passes[-1][k] != run[k] for k in ("command", "commit", "phase")):
+            if passes and _conditions(passes[-1]) != _conditions(run):
                 passes.clear()
             if failed_logs.items() <= run.get("diagnostic_logs", {}).items():
                 passes.append(run)

@@ -20,6 +20,8 @@ def bind(state, route):
         initial["review_evidence_version"] = 1
         state["engineering"]["stability_version"] = 1
         initial["stability_version"] = 1
+        state["engineering"]["efficiency_version"] = 1
+        initial["efficiency_version"] = 1
     state["entry_version"] = VERSION
     state["routing"] = route
     state["flags"].update(flags(route))
@@ -48,6 +50,11 @@ def check(state):
             and not any("route_sha256" in e for e in history)):
         return
     route = state.get("routing")
+    efficiency = state.get("engineering", {}).get("efficiency_version")
+    if ("efficiency_version" in first or efficiency is not None) and (
+            type(efficiency) is not int or efficiency != 1 or first.get("efficiency_version") != 1
+            or first.get("stability_version") != 1 or first.get("slice_version") != 1):
+        raise FlowError("批量测试与证据复用协议与首次分流记录不一致")
     if "stability_version" in first and (
             first["stability_version"] != 1 or state.get("engineering", {}).get("stability_version") != 1):
         raise FlowError("稳定性复验协议与首次分流记录不一致")

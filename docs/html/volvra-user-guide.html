@@ -530,7 +530,7 @@
           </div>
         </div>
         <div class="track-body" tabindex="0" role="region" aria-label="交付泳道图，可横向滚动">
-          <svg viewBox="0 0 1192 374" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="入口先核实授权。明确缺少许可时暂停，获准后回到入口。检查通过后按需自主设计、按稿补缺或沿用规范，技术方案和切片计划经适用的工程评审和质量挑战，再规划测试与评审用例。工程把设计风险绑定到测试，逐片实现或修复。遇到波动先做专项复验，再由独立评审者核实。验证与走查发现实现问题退回修复，产品或质量交付验收打回先由质量团队复核。准出评估和经验沉淀后交人决定。" font-family="HarmonyOS Sans SC, PingFang SC, Microsoft YaHei UI, Microsoft YaHei, sans-serif">
+          <svg viewBox="0 0 1192 374" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="入口先核实授权。明确缺少许可时暂停，获准后回到入口。检查通过后按需自主设计、按稿补缺或沿用规范，技术方案和切片计划经适用的工程评审和质量挑战，再按风险分层并评审用例。工程把设计风险绑定到测试，逐片实现或修复，按影响范围复测。遇到波动先做专项复验，再由独立评审者核实。验证与走查发现实现问题退回修复，产品或质量交付验收打回先由质量团队复核。准出评估和经验沉淀后交人决定。" font-family="HarmonyOS Sans SC, PingFang SC, Microsoft YaHei UI, Microsoft YaHei, sans-serif">
             <defs>
               <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                 <path d="M0 1 L10 5 L0 9 z" fill="#77818D"/>
@@ -627,11 +627,11 @@
               <text x="412" y="267" fill="#86460F">方案挑战</text>
               <!-- test-planning -->
               <rect x="464" y="244" width="80" height="36" rx="6" fill="#FBF0E4" stroke="#B05F17" stroke-width="1.4"/>
-              <text x="504" y="259" fill="#86460F">测试规划</text>
+              <text x="504" y="259" fill="#86460F">分层规划</text>
               <text x="504" y="274" fill="#86460F">用例评审</text>
               <!-- implementation -->
               <rect x="556" y="188" width="80" height="36" rx="6" fill="#E7F4EE" stroke="#23785A" stroke-width="1.4"/>
-              <text x="596" y="203" fill="#18573F">逐片实现</text>
+              <text x="596" y="203" fill="#18573F">逐片开发</text>
               <text x="596" y="218" fill="#18573F">评审与提测</text>
               <!-- fix -->
               <rect x="648" y="188" width="80" height="36" rx="6" fill="#FFFFFF" stroke="#23785A" stroke-width="1.4" stroke-dasharray="4 3"/>
@@ -906,7 +906,7 @@ python $flow --root $project preflight</code></pre>
             <div class="role" style="--c:var(--eng);--t:var(--eng-tint)">
               <div class="role-name">产品化工程<span class="role-id">volvra-dev-owner</span></div>
               <div>
-                <p>新项目先跑通最小工程，存量项目先调查调用方并测量基线。工程团队按用户行为切片，逐片实现或修复，并验证关联操作。作者简化并自审后，独立评审者核对可读性、职责和并发风险。构建与测试通过后才能提测。</p>
+                <p>新项目先跑通最小工程，存量项目先调查调用方并测量基线。工程团队按用户行为切片，逐片实现或修复。同一批测试可共用一次构建，每项单独记录。提交后按改动复测，保留联测与冒烟。作者简化并自审后，独立评审者核对可读性、职责和并发风险。构建与测试通过后才能提测。</p>
                 <div class="skills"><span>代码调查</span><span>技术方案</span><span>代码设计</span><span>接口设计</span><span>功能开发</span><span>单元测试</span><span>缺陷修复</span><span>重构</span><span>性能优化</span><span>代码简化</span><span>作者自审</span><span>独立工程代码评审</span><span>提测自检</span><span>合入检查</span><span>项目脚手架</span><span>另 7 项</span></div>
               </div>
             </div>
@@ -914,7 +914,7 @@ python $flow --root $project preflight</code></pre>
               <div class="role-name">质量<span class="role-id">volvra-qa-owner</span></div>
               <div>
                 <p>独立复现 Bug，按风险挑战技术方案、规划测试和审查代码。按有效条款验证提交，核对用例、专项证据和缺陷复验结果，再把准出建议交给负责人。质量团队不修改被测代码。</p>
-                <p>规划局部只读需求的测试时，质量团队看形式化验证和探索测试还能发现哪些问题。已有用例和必做专项足以覆盖的，写明编号和依据，避免重复派发。涉及红线的检查仍须独立执行，并在当前构建实测。</p>
+                <p>规划局部只读需求的测试时，质量团队看形式化验证和探索测试还能发现哪些问题。已有用例和必做专项足以覆盖的，写明编号和依据，避免重复派发。涉及红线的检查仍须独立执行，并在当前构建实测。独立代码审查通过后，回归和验收人员可核对本版工程原件，正式 QA 用例仍须自行取证。</p>
                 <div class="skills"><span>存量应用探索</span><span>方案挑战</span><span>测试策略</span><span>用例设计</span><span>独立代码审查</span><span>验收测试</span><span>集成测试</span><span>回归测试</span><span>UI 还原测试</span><span>探索测试</span><span>真机测试</span><span>形式化验证</span><span>缺陷报告</span><span>缺陷复验</span><span>准出评估</span><span>另 5 项</span></div>
               </div>
             </div>
@@ -1121,12 +1121,14 @@ python $flow --root $project preflight</code></pre>
                 <tr><td><code>abort ID --reason 原因</code></td><td>明确终止任务，保留历史，不自动回滚代码</td></tr>
                 <tr><td><code>trace ID</code></td><td>按文件和条款反查本修订测试。<code>--plan 草稿</code> 只读预检，<code>--check 回执</code> 核对本轮提交和实测日志。两者都不推进流程</td></tr>
                 <tr><td><code>trace ID --register 草稿</code></td><td>派发 <code>engineering.slices</code> 时，工程在本轮实现或修复前登记测试。预检通过后仍须登记，才能采集 TDD 证据</td></tr>
+                <tr><td><code>trace ID --reuse</code></td><td>新单在提交后只读核对复测范围。<code>current</code> 是本次提交的实测，<code>reused</code> 指向同轮早期实测，<code>rerun</code> 列出重跑原因</td></tr>
                 <tr><td><code>report ID</code><br><code>metrics ID</code></td><td>前者汇总阶段、决定和证据位置，后者给出可统计的 JSON 指标</td></tr>
               </tbody>
             </table>
           </div>
           <p>仅 <code>ui_scope=design</code> 时，按需给 <code>start</code> 增加设计参数。<code>--project new|existing</code> 选择设计依据。<code>--design-input both|visual|interaction|partial</code> 标注<a href="#design-input">正式稿覆盖范围</a>。<code>--style</code> 填已有偏好，参考图放在 <code>sources/reference/</code>。<code>--visual-source h5|external|skip</code> 选择交付方式。只有完整视觉稿可选 <code>external</code>，仅在无正式稿且无风格偏好时才可明确跳过视觉稿。</p>
           <p>接入自定义调度器时，按 <code>ux-design</code> 派发中的 <code>design_review.kind</code> 区分探索、按稿保真和沿用规范。评审者使用独立上下文，体验 Owner 汇总后在主会话提交一次回执。字段、示例和旧单兼容见<a href="../design/ux-design.md">体验设计协议</a>。</p>
+          <p>测试规划时，用 <code>qa_evidence.py --plan 用例文件 --layers</code> 检查测试层。比如把倍速取值组合放到单元测试，界面保留选择和回读，设备保留真实播放。收到 <code>engineering.tdd.efficiency</code> 后，可用 <code>engineering_tdd.py ID batch 计划文件</code> 共用准备。项目脚本须能读取共享制品并重置各项数据。准备失败整批待跑，单项失败先核对 <code>retry</code>。<a href="../design/test-execution.md">查看计划示例和复用条件</a>。</p>
           <p>新单按 <code>engineering.slices.design_risks</code> 登记 <code>risk_ids</code>。交审前，工程团队合并正式复测和补充日志，在 <code>instability</code> 关联失败、原因和补测结果。独立工程评审按 <code>evidence_review</code> 逐项核对。<a href="../design/engineering-quality.md#最终复测先失败后通过">查看示例</a>。</p>
           <p>例如一次播放超时，重启设备后又通过，工程团队仍需查明原因。用 <code>diagnostic</code> 补采诊断，<code>recheck</code> 只重跑这一项。若确认是环境波动，记录对照条件并在同一提交连续通过两次。<a href="../design/engineering-quality.md#补充诊断与专项复验">查看操作步骤</a>。</p>
           <p>模块检查只派 <code>delivery.ready_checks</code> 中的待办。核实同源后用同一 <code>issue_id</code> 共享复现证据，按模块逐项复验。缺少归属的测试文件仍需核对影响范围。<a href="../design/incremental-delivery.md#3-实现期间的独立检查">查看交接要求</a>。</p>

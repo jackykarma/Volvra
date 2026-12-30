@@ -3,6 +3,7 @@ import json
 import re
 
 import change_scope
+import quality_layers
 import quality_state
 import red_line_review
 from evidence_files import digest, local
@@ -75,7 +76,7 @@ def executor(data):
     return identity.strip()
 
 
-def read_task(req, key, task, binding, required_defects=None, pending=None):
+def read_task(req, key, task, binding, required_defects=None, pending=None, *, state=None, offers=None):
     path = local(req, task["receipt"])
     task["status"] = "ready"
     artifact = local(req, task["artifact"])
@@ -107,8 +108,14 @@ def read_task(req, key, task, binding, required_defects=None, pending=None):
             raise ValueError("专项报告缺少当前构建号")
     if "red_line" in task:
         red_line_review.check_artifact(artifact, task, binding)
+    worker = executor(data)
+    if state and quality_layers.enabled(state) and "engineering_refs" in data:
+        if not offers:
+            raise ValueError("本专项没有可引用的工程原件，不能提交 engineering_refs")
+        quality_layers.check_refs(req, state, worker, data["engineering_refs"], offers)
+        task["engineering_refs"] = data["engineering_refs"]
     task.update(status="done", digest=digest(path), result=result, summary=data["summary"],
-                defects=ids, exception_cases=exceptions, executor=executor(data))
+                defects=ids, exception_cases=exceptions, executor=worker)
     if key == "ui" and "page_checks" in data:
         task["page_checks"] = data["page_checks"]
 
@@ -154,6 +161,7 @@ def _prior_review(req, state, cycle, task):
 def board(req, state):
     cycle = quality_state.round_id(state)
     tasks = definitions(state)
+    offers = None
     required, owners, pending = {}, {}, {}
     for bug, row in quality_state.findings(state).items():
         if row["round"] == cycle and row["status"] != "dismissed":
@@ -181,9 +189,16 @@ def board(req, state):
             binding["executor"] = owners[key]
         if "red_line" in task:
             binding["records"] = red_line_review.records(state, task)
+        # 仅在独审已提交后提供给回归和验收人员。不把作者材料交给盲审或探索专项。
+        eligible = key in ("regression", "acceptance") and quality_layers.enabled(state)
+        if eligible and offers is None:
+            offers = quality_layers.candidates(state, tasks["review"])
         try:
-            read_task(req, key, task, binding, required.get(key), pending.get(key))
+            read_task(req, key, task, binding, required.get(key), pending.get(key),
+                      state=state, offers=offers if eligible else None)
         except (ValueError, OSError) as exc:
             task.update(status="invalid", error=str(exc))
+        if eligible and offers and task["status"] != "done":
+            task["engineering_evidence"] = offers
     return {"round": cycle, "tasks": tasks,
             "ready": [k for k, t in tasks.items() if t["status"] in ("ready", "invalid")]}

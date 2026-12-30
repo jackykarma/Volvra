@@ -7,6 +7,7 @@ import change_scope
 import defect_tracking
 import engineering_evidence as evidence
 import engineering_metrics as metrics
+import engineering_reuse as reuse
 import engineering_stability as stability
 import tdd_records as tdd
 import engineering_trace as trace
@@ -72,6 +73,11 @@ def dispatch(action, state, cfg, *, req=None):
                                     if r["round"] == number and r["revision"] == state["revision"]]}
             if stage == "engineering-review":
                 info["tdd"]["slices"] = eng["trend"][-1]["tdd"]
+                if reused := eng["trend"][-1].get("reused"):
+                    info["tdd"]["reused"] = reused
+            elif reuse.enabled(state):
+                info["tdd"]["efficiency"] = dict(version=1, batch="batch", inputs=reuse.MANIFEST,
+                                                  preview="trace --reuse", layers=[*reuse.LAYERS, "device"])
             if eng.get("review_evidence_version") == 1:
                 info["tdd"]["unstable"] = tdd.unstable(info["tdd"]["runs"])
                 if stage == "engineering-review":
@@ -189,7 +195,10 @@ def preview_trace(req, state, draft, *, head=None, git=None):
     items = draft.get("tdd")
     coverage = trace.validate(state, items, paths, planning=planning, fixes=fixes)
     if not planning:
-        tdd.validate(req, state, {**draft, "stage": state["stage"]}, git=git)
+        reused = {}
+        tdd.validate(req, state, {**draft, "stage": state["stage"]}, git=git, reused=reused)
+        if reused:
+            coverage["reused"] = reused
     return dict(ok=True, mode="plan" if planning else "check", commit=head, tests=len(items), **coverage)
 
 
@@ -217,7 +226,8 @@ def author(req, state, receipt, *, git=None):
         if trace.enabled(state):
             trace.validate(state, receipt.get("tdd"), state["delivery_risk"]["changed"],
                            fixes=receipt.get("fixes", []))
-        diagnostics = tdd.validate(req, state, receipt, git=git)
+        reused = {}
+        diagnostics = tdd.validate(req, state, receipt, git=git, reused=reused)
     if name not in eng["authors"]:
         eng["authors"].append(name)
     if receipt["verdict"] == "pass":
@@ -225,6 +235,8 @@ def author(req, state, receipt, *, git=None):
         metrics.measure(state, receipt)
         if "tdd_version" in eng:
             eng["trend"][-1]["tdd"] = receipt["tdd"]
+            if reused:
+                eng["trend"][-1]["reused"] = reused
             if diagnostics:
                 eng["trend"][-1]["diagnostic_logs"] = diagnostics
 
@@ -332,7 +344,7 @@ def current_execution(workflow, rid, state):
     changes = latest.get("history", [])[len(state.get("history", [])):]
     if (any(latest.get(k) != state.get(k) for k in ("revision", "stage", "status", "build_commit"))
             or any(eng.get(k) != state["engineering"].get(k)
-                   for k in ("round", "tdd_version", "tdd_runs", "commands", "checks"))
+                   for k in ("round", "tdd_version", "tdd_runs", "commands", "checks", "slice_registration", "batches"))
             or any(event.get("result") in ("paused", "resumed", "aborted") for event in changes)):
         raise ValueError("工程任务执行期间流程状态、提交或计划已变更，请核对原件")
     workflow.check_baselines(latest)

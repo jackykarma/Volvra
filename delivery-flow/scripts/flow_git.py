@@ -45,6 +45,13 @@ class GitOps:
             raise FlowError("无法确定当前分支，请运行 git status 核对仓库状态")
         return ref.stdout.strip().removeprefix("refs/heads/")
 
+    def tracked_inputs(self, commit):
+        """按提交一次取得普通文件清单，排除未跟踪文件、链接和子模块。"""
+        tree = self._run("ls-tree", "-rz", commit)
+        if tree.returncode or "\ufffd" in tree.stdout:
+            return set()
+        return {item.partition("\t")[2] for item in tree.stdout.split("\0") if item.startswith("100")}
+
     def clean_head(self, branch=None, *, tracked_only=False, validate_branch=None):
         """只豁免需求材料及用例库固定的声明式清单。实现、脚本和测试数据仍须提交。"""
         refs = ["HEAD^{commit}"]

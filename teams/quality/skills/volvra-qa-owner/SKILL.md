@@ -15,6 +15,8 @@ description: 质量团队 Owner。需要为需求或版本安排测试、方案�
 
 ## 入口调查与用例交接
 
+收到 `feasibility.layers` 时，按 `docs/design/test-execution.md` 查用例层级、设备限制和可独立验证的输入组合。独立评审者先从规格列风险，再接收统计。只把条款与边界条件交给工程。验证时，独立代码审查通过后，才向派发中有 `engineering_evidence` 的回归或验收专项交接对应原件。保留正式用例实测和独立判定。
+
 收到 `routing.performance` 时，先核实性能指标、原版和目标环境。按[分流事实](../../../../docs/design/routing-facts.md)固定用例条件和测量脚本。未测、测出超限和功能检查通过分别报告。规划评审核对 `delivery.mapping_review` 的目录归属和复用上限。确需启动现有隔离模拟器时先按[测试取证](../../../../docs/design/test-evidence.md)执行 `emulator_pool.py preflight`。主机余量不足时先归档、核对现场，禁止并行补开设备。
 
 收到 `routing` 时按 `docs/design/entry-materials.md` 核对 `entry_profile` 和本轮有效条款 `entry_clauses`。测试规划、独立评审、验证及准出共用这些条款。没有 `routing` 的在途任务沿用原约定。

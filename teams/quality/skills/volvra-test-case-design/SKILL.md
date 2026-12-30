@@ -5,6 +5,8 @@ description: 测试用例设计。从 Spec 条款和用户结果出发设计用�
 
 # 测试用例设计
 
+派发有 `feasibility.layers` 时，可在用例增加 `- 测试层：integration` 等标注。按 `docs/design/test-execution.md` 先用 `qa_evidence.py --plan <用例文件> --layers` 查草稿，再按本轮约束核对 `gaps` 和 `downshift`。取证标签、实际操作、独立回读和限真机条件必须保留。
+
 收到 `routing.performance` 时，按 `docs/design/routing-facts.md` 在对应测试用例填写“性能”行，在 `case_assets` 登记测量脚本。对照规格核实起止事件、环境、样本、目标和每次判断方法，覆盖刚好达标和超出阈值的反例。不能计时时单列未验证项，保留已有测试限制，继续设计可独立验证的功能用例。
 
 收到 `requirement-coverage.json` 时，按条款号查 `criteria`，将前提、操作、应发生和不应发生的结果、边界及异常写入用例。核对取证方法和环境能否支持判定。每条带 `performance` 的条款至少安排一条用例，在“追溯”行写明该条款号，在“性能”行原样填写相应的单行 JSON。独立评审时逐项比对 `metric`、`unit`、`op`、`target`、`environment` 和 `samples`。仅测功能、换用其他条款的指标或放宽阈值都不能算覆盖。

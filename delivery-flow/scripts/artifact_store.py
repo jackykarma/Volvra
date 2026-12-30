@@ -114,8 +114,13 @@ def _reference_errors(req, state, git, rows):
                 elif name not in rows:
                     errors.append(name)
     engineering = state.get("engineering", {})
+    batches = {(row["log"], row["sha256"]) for row in engineering.get("batches", []) if not row.get("interrupted")}
     for item in engineering.get("tdd_runs", []):
         check(item["log"], item["sha256"])
+        if batch := item.get("batch"):
+            batches.add((batch["log"], batch["sha256"]))
+    for name, sha in sorted(batches):
+        check(name, sha)
     for source, prefix in ((engineering, ""), (state.get("evidence", {}), "quality/evidence/")):
         for rel, sha in source.get("runs", {}).items():
             name = prefix + rel

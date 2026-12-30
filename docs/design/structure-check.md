@@ -29,7 +29,7 @@ python delivery-flow/scripts/structure_check.py architecture --root delivery-flo
 
 | 调用方 | 共用的模块与职责 |
 | --- | --- |
-| 工程取证、切片登记与提测检查 | `engineering_tdd.py` 负责运行命令和恢复登记。`tdd_records.py` 读写日志，核对执行顺序、摘要和回执。门禁复查日志时不会启动命令。 |
+| 工程取证、切片登记与提测检查 | `engineering_tdd.py` 负责运行命令和恢复登记。`engineering_batch.py` 管理准备制品和单项临时目录，`engineering_reuse.py` 按提交差异和输入判断复测范围。`tdd_records.py` 读写日志，核对执行顺序、摘要和回执。门禁复查日志时不会启动命令。 |
 | 证据采集、范围判断与补测 | `evidence_files.py` 校验路径和原件，筛选本轮记录，按执行顺序判定结果。补测和报告读取同一份记录。 |
 | 专项派发与实时缺陷处理 | `quality_state.py` 查询轮次、交接和缺陷。`quality_board.py` 根据计划、状态和回执计算任务依赖。上游回执无效时，下游继续等待。 |
 | 设备调度与模拟器管理 | `android_device.py` 负责设备探测和 ADB 操作。`device_leases.py` 负责锁、设备归属和现场保留。选机和实际调用前都要核对可用性。 |

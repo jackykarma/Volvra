@@ -4,6 +4,7 @@ import re
 import change_scope
 import defect_tracking as defects
 import live_quality
+import quality_layers
 import red_line_review
 import red_lines
 import routing
@@ -16,6 +17,9 @@ DIMENSIONS = ("完整性", "覆盖性", "正确性", "可信性", "独立性", "
 
 
 def plan(state, receipt):
+    if quality_layers.enabled(state) and state["evidence"]["plan"].get("layers"):
+        if gaps := quality_layers.summary(state)["gaps"]:
+            raise ValueError(f"测试层低于取证和风险要求，请核对 {gaps}")
     choices = receipt.get("specialists")
     if not isinstance(choices, dict) or choices.keys() != CHOICES.keys():
         raise ValueError("specialists 须逐项决定 formal 和 exploration 是否执行")
