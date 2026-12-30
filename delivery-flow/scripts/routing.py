@@ -208,13 +208,14 @@ def _apply(route, level, reason):
     return route
 
 
-def escalate(route, *, red_lines=(), modules=(), paths=(), concurrency=False, shared=False, unknown=False):
+def escalate(route, *, red_lines=(), modules=(), paths=(), concurrency=False, shared=False, unknown=False,
+             impact_modules=None):
     """仅返回新的建议，调用方决定是否要求修订，保留已知红线及等级下限。"""
     result = deepcopy(route)
     result["red_lines"] = sorted(set(route["red_lines"]).union(red_lines))
     result["modules"] = list(dict.fromkeys([*route["modules"], *modules]))
     level, reason = change_scope.observed(paths, unknown=unknown, risk=result["red_lines"] or concurrency,
-                                          shared=shared or len(result["modules"]) > 1)
+                                          shared=shared or len(result["modules"]) > 1, impact_modules=impact_modules)
     if level is None or LEVELS.index(level) <= LEVELS.index(route["impact_level"]):
         return result
     return _apply(result, level, reason)

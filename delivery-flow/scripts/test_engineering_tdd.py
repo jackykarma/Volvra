@@ -12,7 +12,7 @@ import engineering_quality as quality
 import engineering_tdd as tdd
 import tdd_records as records
 import flow
-from test_fixtures import FAILURE, HEAD, TEST, isolate_host, seed_tdd
+from test_fixtures import FAILURE, HEAD, TEST, isolate_host, isolated_cli, seed_tdd
 
 
 class TddTests(unittest.TestCase):
@@ -44,6 +44,57 @@ class TddTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "TDD"):
             self.author()
         del self.eng["tdd_version"]
+        self.author()
+
+    def test_same_commit_retry_requires_failure_log_and_independent_check(self):
+        self.eng["review_evidence_version"] = 1
+        runs = self.seed()
+        for code in (1, 1, 0):
+            records.record(self.req, self.state, "verify", TEST, runs[0]["command"], HEAD,
+                           f"{TEST} ... {'FAIL' if code else 'ok'}".encode(), code)
+        note = dict(failed=[4, 5], passed=6, cause="固定时钟在加载前启动", evidence="加载后计时为 300 毫秒")
+        item = self.receipt["tdd"][0]
+        self.assertEqual(records.unstable(runs)[0]["failed"], [4, 5])
+        for bad in (None, {}, dict(note, failed=[4]), dict(note, passed=3), dict(note, cause="待定"),
+                    dict(note, evidence="未验证"), dict(note, evidence=note["cause"])):
+            with patch.dict(item, instability=bad), self.assertRaisesRegex(ValueError, "不稳定"):
+                self.author()
+        item["instability"] = note
+        old = self.req / runs[3]["log"]
+        raw = old.read_bytes()
+        old.write_bytes(b"new")
+        with self.assertRaisesRegex(ValueError, "日志"):
+            self.author()
+        old.write_bytes(raw)
+        self.author()
+        self.assertEqual(quality.review_tests(self.eng), {TEST: {"instability": note}})
+        for verdict in ("pass", "fail"):
+            with self.assertRaisesRegex(ValueError, "evidence_review"):
+                quality.independent(self.req, self.state, {"verdict": verdict})
+
+    def test_instability_does_not_mix_commits_commands_and_development_steps(self):
+        self.eng["review_evidence_version"] = 1
+        runs = self.seed()
+        command = runs[0]["command"]
+        for commit, cmd in (("2" * 40, command), (HEAD, ["other"])):
+            records.record(self.req, self.state, "verify", TEST, cmd, commit, b"FAIL", 1)
+        records.record(self.req, self.state, "verify", TEST, command, HEAD, TEST.encode(), 0)
+        self.assertFalse(records.unstable(runs))
+        for other in ({"revision": 2}, {"round": 2}, {"phase": "green"}):
+            self.assertFalse(records.unstable([dict(runs[-1], exit_code=1, **other), runs[-1]]))
+        self.author()
+
+    def test_timeout_or_invalid_output_cannot_be_erased_by_a_pass(self):
+        self.eng["review_evidence_version"] = 1
+        runs = self.seed()
+        command = runs[0]["command"]
+        records.record(self.req, self.state, "verify", TEST, command, HEAD, b"timeout", None, timed_out=True)
+        records.record(self.req, self.state, "verify", TEST, command, HEAD, b"skipped", 0)["unverified"] = True
+        records.record(self.req, self.state, "verify", TEST, command, HEAD, TEST.encode(), 0)
+        self.assertEqual(records.unstable(runs)[0]["failed"], [4, 5])
+        with self.assertRaisesRegex(ValueError, "不稳定"):
+            self.author()
+        del self.eng["review_evidence_version"]
         self.author()
 
     def test_complete_cycle_and_review_rechecks_logs(self):
@@ -115,7 +166,7 @@ class TddTests(unittest.TestCase):
 
     def test_cli_pause_during_test_keeps_reservation_and_recovery_requires_rerun(self):
         workflow, rid = self.workflow()
-        args = [sys.executable, "-B", tdd.__file__, rid]
+        args = [*isolated_cli(tdd.__file__), rid]
         pause = [sys.executable, "-B", flow.__file__, "pause", rid, "--reason", "stop"]
         code = f"import subprocess; subprocess.run({pause!r},check=True);print({TEST!r})"
         attempt = subprocess.run([*args, "baseline", TEST, "--", sys.executable, "-B", "-c", code],
@@ -327,7 +378,7 @@ class TddTests(unittest.TestCase):
             return result.stdout.decode().strip()
 
         def capture(phase, expected):
-            return json.loads(command(sys.executable, tdd.__file__, "--root", str(root), rid, phase, TEST,
+            return json.loads(command(*isolated_cli(tdd.__file__), "--root", str(root), rid, phase, TEST,
                                       "--", sys.executable, "-B", "-m", "unittest", "-v", "test_days",
                                       expected=expected))
 

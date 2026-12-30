@@ -58,6 +58,38 @@ class EngineeringSlicesTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "boundary.*exception"):
             self.check()
 
+    def test_design_blockers_require_bound_owner_tests_and_cannot_be_moved(self):
+        self.eng["review_evidence_version"] = 1
+        self.state["review_cycle"] = {"design": {"risks": {"TR-01": {"clauses": [A, B]},
+                                                            "DC-01": {"clauses": [A]}}}}
+        a, b = self.items[0], self.items[2]
+        for ids in ([], ["TR-01"], ["other"], ["TR-01", "TR-01"], [None], "TR-01"):
+            with patch.dict(a, risk_ids=ids), self.assertRaisesRegex(ValueError, "risk_ids"):
+                self.check()
+        a["risk_ids"] = ["TR-01", "DC-01"]
+        with self.assertRaisesRegex(ValueError, "4.1.2"):
+            self.check()
+        b["risk_ids"] = ["TR-01"]
+        with patch.dict(self.items[3], risk_ids=["DC-01"]), self.assertRaisesRegex(ValueError, "DC-01"):
+            self.check()
+        with patch.dict(a, kind="visual", reason="纯界面"), self.assertRaisesRegex(ValueError, "TR-01"):
+            self.check()
+        self.register()
+        self.check(planning=False)
+        self.run_test("open_video")
+        a["risk_ids"].remove("DC-01")
+        self.items[1]["risk_ids"] = ["DC-01"]
+        with self.assertRaisesRegex(ValueError, "改绑"):
+            self.register()
+        with self.assertRaisesRegex(ValueError, "不一致"):
+            self.check(planning=False)
+
+    def test_untouched_risk_does_not_force_retesting_on_second_round(self):
+        self.eng.update(review_evidence_version=1, round=1, trend=[dict(revision=0, tdd=[])])
+        self.state["review_cycle"] = {"design": {"risks": {"TR-01": {"clauses": [A]}}}}
+        self.items = self.items[-1:]
+        self.assertEqual(self.check()["slices"], ["S3"])
+
     def test_first_integration_only_when_last_participant_available(self):
         row = self.items[3]
         for values in (dict(slice="S1"), dict(integrations=["I1", "I1"]), dict(integrations=["I8"]),

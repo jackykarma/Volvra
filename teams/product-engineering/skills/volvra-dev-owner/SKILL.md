@@ -158,7 +158,9 @@ description: 产品化工程师团队 Owner。负责存量调查、新工程架�
 
 收到 `delivery` 时按 `docs/design/incremental-delivery.md` 执行。按用户可见行为分片，先打通第一条真实路径。从用户入口确认初态，执行关键操作后核对状态变化，再验证失败与恢复、边界反例。每片复测原始反例、关联入口和相邻状态。权限、并发、写入和迁移还要覆盖中断及旧回调。
 
-每片提交后立即重读 `flow.py next`。逐项把 `delivery.pending_checks` 交给隔离评审者，按派发的完整提交号核对实际改动和反例，提交 `module-check`。评审期间作者可继续其他模块，不得改写评审基线。检查失败先查根因和其他调用方，修复后用新提交复验该模块。分片通过后整版仍需独立工程评审。自审按 `fidelity.required_pages`、`motion.required_ids` 提交，保留继承来源。
+每片提交后立即重读 `flow.py next`。只按 `delivery.ready_checks` 派隔离评审者，未提供该字段的旧版才用 `pending_checks`。在途检查不重派。按 `issue_groups` 复用同源证据，先修复再逐模块复验。通过回执用 `resolved` 按 `required_resolutions` 中的编号列实测结果。按完整提交号核对实际改动和反例，提交 `module-check`。已核实同源的失败填写同一 `issue_id`，各模块保留各自的差异。评审期间作者可继续其他模块，不得改写评审基线。检查失败先查根因和其他调用方，修复后用新提交复验该模块。分片通过后整版仍需独立工程评审。自审按 `fidelity.required_pages`、`motion.required_ids` 提交，保留继承来源。
+
+收到 `review.blocking_field` 时，设计阻塞项列出 `clauses`，复验在 `resolved` 写明脱敏的触发条件与核查依据。作者按 `engineering.slices.design_risks` 将 `risk_ids` 绑定到主责测试，首版用行为测试重现。遇到 `engineering.tdd.unstable` 时，核实全部失败和最后通过的日志，按 `docs/design/engineering-quality.md` 填 `instability`。独立工程评审按 `engineering.evidence_review` 的测试名核对设计反例与波动原因，在通过及退回回执中填写 `evidence_review`。证据不足要退回。
 
 收到提前修复任务，按 `docs/design/quality-delivery.md` 在原项目登记 `claim` 后进入返回的隔离工作树。候选完成后在原项目登记 `candidate`。不切换 QA 工作分支。正式修复采纳候选时在 `fixes` 对应条目写 `from_commit`，改用其他方案写 `replacement_reason`，仍须完成自审、独立评审和提测。
 

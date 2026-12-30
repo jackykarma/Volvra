@@ -4,8 +4,10 @@ import json
 import tempfile
 import unittest
 from copy import deepcopy
+from datetime import datetime
 from pathlib import Path
 
+import flow_budget
 import flow_reporting
 
 
@@ -44,6 +46,29 @@ class ProgressTests(unittest.TestCase):
         output = flow_reporting.progress_markdown(data)
         self.assertNotIn("受限内容", output + json.dumps(data, ensure_ascii=False))
         return data, output
+
+    def test_joint_return_counts_three_reworks_and_four_failed_receipts(self):
+        self.state.update(delivery_version=6, history=[
+            event(0, "entry", "pass"), event(1, "tech-review", "fail", review_return=False),
+            event(2, "design-challenge", "fail", review_return=True),
+            event(3, "test-planning", "format-error"), event(4, "test-planning", "gate-fail"),
+            event(5, "test-case-review", "fail"), event(6, "engineering-review", "fail")])
+        flow_budget.begin(self.state)
+        self.state["dispatch_budget"]["reworks"] = 3
+        flow_budget.record(self.state, self.state["history"][-1]["at"])
+        self.action["budget"] = flow_budget.inspect(self.state, self.state["history"][-1]["at"])
+        data, output = self.snapshot()
+        for text in (output, report(self.state)):
+            self.assertIn("正式返工 3 次", text)
+            self.assertIn("失败回执 4 份", text)
+            self.assertIn("格式补正 1 次", text)
+            self.assertIn("门禁补正 1 次", text)
+            self.assertNotIn("已打回", text)
+        runtime = data["runtime"]
+        self.assertEqual(sum(runtime["rework"].values()), 4)
+        fields = ("formal_reworks", "failed_receipts", "format_errors", "gate_failures")
+        for record in (runtime, flow_reporting.metrics(self.state, [])):
+            self.assertEqual([record.get(k) for k in fields], [3, 4, 1, 1])
 
     def write(self, path, record):
         file = self.req / path
@@ -268,6 +293,57 @@ class ProgressTests(unittest.TestCase):
         self.assertIn("真机验证尚未完成", output)
 
 class ReportingTests(unittest.TestCase):
+    def test_legacy_return_counts_use_the_final_review_and_exclude_release_denial(self):
+        state = sample(event(0, "tech-review", "fail", review_return=False))
+        self.assertEqual(flow_reporting.metrics(state, []).get("formal_reworks"), 0)
+        state["history"] += [event(1, "design-challenge", "pass", review_return=True),
+                             event(2, "release-gate", "fail")]
+        data = flow_reporting.metrics(state, [])
+        self.assertEqual(data["formal_reworks"], 1)
+        self.assertEqual(data["failed_receipts"], 2)
+        self.assertEqual(data["loop_backs"], 2)
+        self.assertIsNone(data["budget_seconds"])
+
+    def test_registered_entry_wait_includes_open_interval_and_stops_at_resume(self):
+        wait = event(5, "entry", "waiting", kind="entry-answer")
+        state = sample(event(0, "entry", "prepared"), wait, status="paused", stage="entry",
+                       pause={"kind": "entry-answer", "needs_answer": True, "since": wait["at"]})
+        now = datetime.fromisoformat(event(25, "entry", "prepared")["at"])
+
+        def durations():
+            data = flow_reporting._runtime(state, {}, {"cases": 0}, now)
+            return [data.get(k) for k in ("elapsed_seconds", "confirmation_wait_seconds", "current_wait_seconds")]
+
+        self.assertEqual(durations(), [25, 20, 20])
+        state["history"].append(event(20, "entry", "resumed", kind="entry-answer", actor="human"))
+        state.update(status="preparing", pause=None)
+        self.assertEqual(durations(), [25, 15, 0])
+
+    def test_confirmations_stop_at_mode_change_or_abort_and_skip_unmarked_gaps(self):
+        state = sample(event(0, "entry", "prepared"), event(12, "entry", "waiting", kind="requirements"),
+                       event(14, "tech-design", "mode-changed", kind="requirements"),
+                       event(20, "tech-design", "paused", source="interrupted"),
+                       event(30, "tech-design", "resumed", actor="auto"),
+                       event(31, "tech-design", "needs-human"), event(34, "tech-design", "aborted"),
+                       status="aborted")
+        data = flow_reporting.metrics(state, [])
+        self.assertEqual(data.get("elapsed_seconds"), 34)
+        self.assertEqual(data["confirmation_wait_seconds"], 5)
+        self.assertEqual(data["current_wait_seconds"], 0)
+        self.assertIn("未记录派发预算", report(state))
+        self.assertIn("不能据此推算实际工时", report(state))
+
+    def test_authorization_and_knowledge_wait_exclude_manual_pause(self):
+        state = sample(event(0, "entry", "paused", kind="authorization"),
+                       event(3, "entry", "resumed", kind="authorization", actor="human"),
+                       event(4, "tech-design", "pass", needs_answer=True, decisions=[]),
+                       event(9, "tech-design", "resumed", actor="human"),
+                       event(10, "test-planning", "paused"),
+                       event(20, "test-planning", "resumed", actor="human"))
+        data = flow_reporting.metrics(state, [])
+        self.assertEqual(data["confirmation_wait_seconds"], 8)
+        self.assertEqual(data["human_wait_seconds"], 18)
+
     def test_revise_preserves_old_failures_and_does_not_recount_carried_ux(self):
         state = sample(event(0, "entry", "prepared"), event(1, "entry", "pass"),
                        event(2, "ux-design", "pass"), event(3, "tech-design", "gate-fail"),

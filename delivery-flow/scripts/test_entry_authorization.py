@@ -10,6 +10,50 @@ GRANT = dict(approver="settings-owner", scope="仅替换帮助按钮的标题", 
 
 
 class EntryAuthorizationTest(FlowCase):
+    def test_entry_question_is_not_an_authorization_or_an_early_start(self):
+        self.flow.prepare(RID, auto=True, routing_data=facts(existing=False))
+        paused = self.flow.pause(RID, "等待负责人核对画像", waiting=True)
+        self.assertEqual(self.flow.pause(RID, "等待负责人核对画像", waiting=True), paused)
+        action = self.action()
+        self.assertEqual(action["continuation"], "await-decision")
+        self.assertFalse(paused["dispatch_budget"]["active"])
+        self.assertFalse(action["budget"]["reasons"])
+        self.assertTrue(action["progress"]["needs_user"])
+        self.assertIn("入口正在等待", str(self.flow.preflight(RID)))
+        for attempt in (lambda: self.flow.start(RID, False, False),
+                        lambda: self.flow.revise(RID, "requirements", "偷跑"),
+                        lambda: self.flow.pause(RID, "别的问题", waiting=True),
+                        lambda: self.flow.pause(RID, "待授权", waiting=True, approver="人", scope="项目"),
+                        lambda: self.flow.resume(RID, "已同意", "authorization"),
+                        lambda: self.flow.resume(RID, "", "entry-answer"),
+                        lambda: self.flow.resume(RID, "未脱敏 https://example.invalid", "entry-answer")):
+            with self.assertRaises(flow.FlowError):
+                attempt()
+        self.assertEqual(self.state(), paused)
+        result = self.flow.resume(RID, "按负责人答复继续核实", "entry-answer")
+        self.assertEqual(result["status"], "preparing")
+        self.assertTrue(result["dispatch_budget"]["active"])
+        self.assertNotIn("authorization", result)
+        self.assertNotIn("intake", result)
+        self.assertFalse(result["confirmations"])
+        self.assertEqual(self.action()["action"], "prepare")
+
+    def test_waiting_cli_and_explicit_authorization_are_separate(self):
+        self.hold()
+        with self.assertRaises(flow.FlowError):
+            self.flow.pause(RID, "等画像", waiting=True)
+        self.flow.resume(RID, json.dumps(GRANT), "authorization")
+        self.flow.prepare(RID, routing_data=facts())
+        grant = self.state()["authorization"]
+        command = (sys.executable, "-B", flow.SCRIPT_DIR / "flow.py")
+        action = json.loads(self.run_command(*command, "pause", RID, "--waiting", "--reason", "等答复"))
+        self.assertEqual(action["pause"]["kind"], "entry-answer")
+        path = self.root / "decision.txt"
+        path.write_text("继续准备\n", encoding="utf8")
+        result = json.loads(self.run_command(*command, "resume", RID, "--confirm", "entry-answer", "--decision", path))
+        self.assertEqual(result["action"], "prepare")
+        self.assertEqual(self.state()["authorization"], grant)
+
     def setUp(self):
         super().setUp()
         self.flow = flow.Flow(self.root, flow.load_json(flow.DEFAULT_CONFIG), self.git)

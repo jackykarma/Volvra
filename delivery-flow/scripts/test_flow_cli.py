@@ -7,6 +7,7 @@ from pathlib import Path
 from test_flow import (C1, DECISION, DEFECT, ENGINEERING_PLAN, FIX, GUARDS, HAPPY, ISSUE, NO_MOTION, PRD, RETEST, RID,
                        UPDATE, FlowCase, flow, profile_text)
 from test_modes import UX
+from test_fixtures import isolated_cli
 from test_routed_flow import facts
 from test_requirement_coverage import write_coverage
 import test_page_samples
@@ -23,7 +24,7 @@ class FlowCliTest(FlowCase):
             self.write("sources/request.md", test_page_samples.PAGE["quote"])
             flow.write_json(self.req / "routing.json", facts(ui="design", existing=False))
             args = (*args, "--routing", str(self.req / "routing.json"))
-        output = self.run_command(sys.executable, str(flow.SCRIPT_DIR / "flow.py"), command, RID, *args)
+        output = self.run_command(*isolated_cli(flow.SCRIPT_DIR / "flow.py"), command, RID, *args)
         return json.loads(output)
 
     def check_build(self, commit):
@@ -276,7 +277,7 @@ class FlowCliTest(FlowCase):
             complete(stage, old)
         # 导入失败记录的退出码是 1，执行记录仍须留在本次构建。
         sample = self.sample_evidence(failed=True)
-        result = subprocess.run([sys.executable, str(flow.SCRIPT_DIR / "flow.py"), "evidence", RID,
+        result = subprocess.run([*isolated_cli(flow.SCRIPT_DIR / "flow.py"), "evidence", RID,
                                  "TC-01", "--build", old, "--environment", "PC", "--summary", "回读不符",
                                  "--status", "failed", "--log", sample["log"], "--readback", sample["readback"]],
                                 cwd=self.root, capture_output=True)

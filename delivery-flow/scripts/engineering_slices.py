@@ -79,12 +79,45 @@ def _consumers(plan):
     return consumers
 
 
-def _bindings(items):
+def _bindings(state, items):
     # paths 在计划中是预计路径，交付时由追溯门禁用真实差异核实。
-    return {item["test"]: dict(slice=item["slice"], points=item["points"],
-                               integrations=sorted(item.get("integrations", [])),
-                               behavior=item["behavior"], counterexample=item["counterexample"],
-                               kind=item.get("kind", "behavior"), reason=item.get("reason")) for item in items}
+    risks = design_risks(state)
+    tests = {}
+    for item in items:
+        binding = {key: item[key] for key in ("slice", "points", "behavior", "counterexample")}
+        binding.update(integrations=sorted(item.get("integrations", [])),
+                       kind=item.get("kind", "behavior"), reason=item.get("reason"))
+        if risks and item.get("risk_ids"):
+            binding["risk_ids"] = sorted(item["risk_ids"])
+        tests[item["test"]] = binding
+    return tests
+
+
+def design_risks(state):
+    if state["engineering"].get("review_evidence_version") == 1:
+        return state.get("review_cycle", {}).get("design", {}).get("risks", {})
+    return {}
+
+
+def _risk_bindings(state, items, active, first, owners):
+    risks = design_risks(state)
+    allowed = {"behavior"} if first else {"behavior", "regression"}
+    covered = defaultdict(set)
+    for item in items:
+        ids = item.get("risk_ids", [])
+        if (not isinstance(ids, list) or any(not isinstance(key, str) or key not in risks for key in ids)
+                or len(ids) != len(set(ids))):
+            raise ValueError(f"{item['test']} 的 risk_ids 须为当前设计阻塞编号，不能重复")
+        for key in ids:
+            # 只采信本片承担的条款。首版不得借用后续切片的保护测试。
+            refs = set(risks[key]["clauses"]).intersection(item["clauses"], owners[item["slice"]]["owns"])
+            if not refs or item.get("kind", "behavior") not in allowed:
+                raise ValueError(f"{item['test']} 须用 {key} 所属切片的行为测试绑定风险")
+            covered[key].update(refs)
+    gaps = {key: sorted(missing) for key, row in risks.items()
+            if (missing := active.intersection(row["clauses"]) - covered[key])}
+    if gaps:
+        raise ValueError(f"请在主责测试的 risk_ids 中绑定设计阻塞项及受影响条款 {gaps}")
 
 
 def validate(state, items, required, *, planning):
@@ -109,6 +142,8 @@ def validate(state, items, required, *, planning):
     if not any(item.get("kind") != "regression" for item in items):
         raise ValueError("不能只登记旧行为保护测试，请补本次改动的测试")
     active = set(required) | set(covered)
+    if state["engineering"].get("review_evidence_version") == 1:
+        _risk_bindings(state, items, active, first, rows)
     affected = {sid for sid, row in rows.items() if active.intersection(row["owns"])}
     affected.update(seen)
     if first:
@@ -122,7 +157,7 @@ def validate(state, items, required, *, planning):
             missing.append(f"缺联测 {key}")
     if missing:
         raise ValueError("切片未覆盖：" + "，".join(missing))
-    if not planning and _registered(state)["tests"] != _bindings(items):
+    if not planning and _registered(state)["tests"] != _bindings(state, items):
         raise ValueError("回执与本轮登记的测试、切片、断言或反例不一致，请核对 trace --register")
     return {"slices": [sid for sid in rows if sid in seen], "integrations": sorted(tested)}
 
@@ -153,7 +188,7 @@ def _runs(state):
 
 
 def register(state, items):
-    tests = _bindings(items)
+    tests = _bindings(state, items)
     started = {run["test"] for run in _runs(state) if run["exit_code"] is not None
                or run.get("timed_out") or run.get("interrupted")}
     if started:
@@ -210,7 +245,15 @@ def context(state):
     info["order"] = [row["id"] for row in plan["slices"]]
     if state["stage"] == "tech-review":
         info["review_field"] = "slice_review"
+    if state["stage"] == "engineering-review" and design_risks(state):
+        # 只交接本轮绑定的设计依据，不把用例、作者自审或前轮代码评审交给独立评审者。
+        current = {key for item in state["engineering"]["trend"][-1]["tdd"] for key in item.get("risk_ids", [])}
+        info["design_risks"] = {key: {k: row[k] for k in ("stage", "clauses", "basis")}
+                                for key, row in design_risks(state).items() if key in current}
     if state["stage"] in change_scope.AUTHORS:
+        if risks := design_risks(state):
+            info["design_risks"] = risks
+            info["risk_field"] = "tdd[].risk_ids"
         info["registered"] = registered(state)
         tests = _registered(state)["tests"] if info["registered"] else {}
         info["progress"] = _progress(state, tests)

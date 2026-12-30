@@ -98,9 +98,11 @@
 
 | 派发模式 | 回执和报告 |
 | --- | --- |
-| `full` | 报告一次列齐已知阻塞项。回执示例为 `"blocking_issues": [{"id":"TR-01","severity":"P1","open":true,"blocks_release":true}]`。建议不阻塞。 |
+| `full` | 报告一次列齐已知阻塞项。方案评审示例为 `"blocking_issues": [{"id":"TR-01","severity":"P1","open":true,"blocks_release":true,"clauses":["4.1.1"]}]`。建议不阻塞。 |
 | `repair` | 回执按 `review.issues` 全部编号填 `"repairs": {"TR-01":"方案第 3 节限定并发解码上限"}`。作者不能代签验证。 |
 | `verify` | 在原报告逐项引用编号，更新修复和验证依据。回执用 `"resolved": {"TR-01":"第 3 节将解码限制为两路，窗口切换也共用上限"}` 记录已解决项。未解决项在 `blocking_issues` 沿用原编号。只有本次修改引入的阻塞风险可新增，并在该项的 `change` 写明变更和后果。无关建议不触发返工。 |
+
+方案评审和质量挑战收到 `review.blocking_field` 时，每个新增的设计阻塞项都要列出受影响的验收条款 `clauses`。同一编号不能换评审方或删减条款。复验时在 `resolved` 写清触发条件、错误后果与复核依据，内容须脱敏。即使另一方仍在复验，脚本也会保留已关闭项，供作者[登记工程测试](slice-plan.md#3-编码前登记测试)。用例评审不向作者交接 QA 用例。
 
 方案评审回执的 `decision_updates` 与派发的 `decision_ids` 一一对应。首轮覆盖全部决定。复验只覆盖本次新增或修改的决定、上轮关联阻塞的决定，以及保护边界变化影响的必验决定。用 `defects` 关联问题编号。没有派发编号时填空数组。
 

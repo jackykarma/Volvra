@@ -253,7 +253,8 @@
 | `flow.py support <需求标识> --file <文件>` | [核对旧回执、领取和交回独立检查](paused-work.md)。全自动模式每次读 `continuation` 和 `recovery` 继续调度 |
 | `flow.py test-policy <需求标识> --file <文件>` | [记录按范围生效的延期、真机限制和解除决定](paused-work.md) |
 | `flow.py pause <需求标识> [--interrupted] --reason <原因>` | 手动暂停。已核实执行中断时加 `--interrupted`，保留原阶段和回环次数 |
-| `flow.py resume <需求标识> [--confirm <类型>] --decision <决定文件>` | 按暂停类型恢复，UTF-8 答复追加到 `flow/decisions.md` |
+| `flow.py pause <需求标识> --waiting --reason <问题>` | 仅在完成分流后的准备期[登记等待答复](paused-work.md#准备阶段等待答复)。收到答复后用 `resume --confirm entry-answer --decision <文件>` 恢复准备。缺少授权另行处理 |
+| `flow.py resume <需求标识> [--confirm <类型>] --decision <决定文件>` | 按暂停类型恢复。入口答复和授权记入历史，其他 UTF-8 答复追加到 `flow/decisions.md` |
 | `flow.py abort <需求标识> --reason <原因>` | 终止在途任务，保留历史。已终止、已交付或已核实无需改动的任务不能再终止 |
 | `flow.py revise <需求标识> <目标> --reason <原因> [--routing <事实文件> --revision <当前修订号>]` | 纠正分流时按当前修订号提交新事实。修订需求、体验或技术方案，作废受影响的结果，保留原档案 |
 | `flow.py engineering-check <需求标识> --kind <检查项> --environment <环境> -- <命令及参数>` | 在独立副本中执行已登记的单项检查，保存退出码和原始日志 |
@@ -264,7 +265,7 @@
 | `flow.py artifacts <需求标识> --archive <新归档>` | 在项目外按内容去重，保留补充材料和历史，排除缓存与锁。受限原件只在本机保管 |
 | `flow.py artifacts <需求标识> --restore <归档> --output <新目录>` | 核验归档并还原到项目外。不会写回原单，也不改动流程状态 |
 | `flow.py restore <需求标识> <记录编号> --output <新目录> [--path <相对路径>]` | 校验并导出指定记录，保留当前文件与流程状态 |
-| `flow.py metrics <需求标识>` | 输出 JSON 格式的需求指标：总耗时、人工等待、各阶段耗时、门禁不通过与打回次数、暂停次数、人工决定数、一次通过率 |
+| `flow.py metrics <需求标识>` | 分列总历时、派发预算、确认等待、正式返工、失败回执与补正，保留各阶段耗时和一次通过率。详见[统计口径](paused-work.md#读懂用时和返工) |
 | `flow.py quality-feedback <需求标识> --file <反馈.json>` | 登记已核实的上线反馈。`metrics` 与 `report` 展示最新累计快照，保留历史和原准出建议 |
 
 在目标项目根目录运行 `python <Volvra目录>/delivery-flow/scripts/flow.py <命令>`，或在命令前加 `--root <项目根目录>`。流程状态保存在 `workspace/<需求标识>/flow/`。脚本不调用宿主的代理接口。
@@ -274,6 +275,8 @@
 `start` 只自动切换到同一提交。若当前 HEAD 游离、`workspace/` 外有未提交的已跟踪改动，或目标分支指向其他提交，先按提示核对并保存工作。工程及验证任务派发的 `target_branch` 是本需求的目标分支。收到 `branch-required` 时检查 `git status` 和提交位置，切回目标分支后重跑 `next`。切错分支不消耗门禁重试次数，提交仍须与回执一致。
 
 ## 8. 主会话如何调度
+
+新单将方案阻塞项交给[主责切片测试](slice-plan.md#3-编码前登记测试)。按[可派发模块](incremental-delivery.md#3-实现期间的独立检查)安排复核，同源问题复用证据。独立工程评审按测试名确认设计反例和[不稳定复测](engineering-quality.md#最终复测先失败后通过)。未核实的阻塞项照常退回。
 
 主会话运行 `flow.py next`。已有状态文件时从这里继续，不重复启动。收到 `prepare` 后按 `routing.required` 补齐变更单、规格或缺陷报告和适用的界面材料并运行 `start`。收到 `run-stage` 后，先按原命令运行可选的 `knowledge.command`，再按 `execution` 安排本次任务。
 

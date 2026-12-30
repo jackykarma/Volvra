@@ -16,6 +16,8 @@ def bind(state, route):
     if first_route and state.get("engineering", {}).get("trace_version") == 1:
         state["engineering"]["slice_version"] = 1
         initial["slice_version"] = 1
+        state["engineering"]["review_evidence_version"] = 1
+        initial["review_evidence_version"] = 1
     state["entry_version"] = VERSION
     state["routing"] = route
     state["flags"].update(flags(route))
@@ -44,6 +46,9 @@ def check(state):
             and not any("route_sha256" in e for e in history)):
         return
     route = state.get("routing")
+    if "review_evidence_version" in first and (
+            first["review_evidence_version"] != 1 or state.get("engineering", {}).get("review_evidence_version") != 1):
+        raise FlowError("工程风险验证协议与首次分流记录不一致")
     if "slice_version" in first:
         eng = state.get("engineering", {})
         if (first["slice_version"] != 1 or eng.get("slice_version") != 1
@@ -58,7 +63,8 @@ def check(state):
             or any(state["flags"].get(k) != v for k, v in flags(route).items())):
         raise FlowError("入口协议、分流依据或派发标志不一致，请恢复原任务或使用兼容版本")
     if (requirement_coverage.enabled(route) and state["status"] in ("running", "paused", "awaiting-decision")
-            and not (state["stage"] == "entry" and (state.get("pause") or {}).get("kind") == "authorization")):
+            and not (state["stage"] == "entry" and (state.get("pause") or {}).get("kind") in (
+                "authorization", "entry-answer"))):
         criteria = state.get("entry_criteria")
         proof = next((e["criteria_sha256"] for e in reversed(history) if "criteria_sha256" in e), None)
         if (not isinstance(criteria, dict) or not criteria or set(criteria) != set(state.get("entry_clauses", []))
@@ -181,7 +187,7 @@ def expansion(state, git):
             known = {row["source"] for row in route["basis"] if row["origin"] == "project"}
             unknown = changes is None or bool(set(missing) - known)
     risks = {risk for name in affected for risk in modules[name].get("risks", [])}
-    suggestion = routing.escalate(route, modules=sorted(affected), paths=paths,
+    suggestion = routing.escalate(route, modules=sorted(affected), paths=paths, impact_modules=modules,
                                   unknown=unknown or "global" in risks,
                                   concurrency=bool(risks or state["engineering"].get("concurrency")))
     if suggestion["level"] != route["level"]:

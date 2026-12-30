@@ -71,6 +71,10 @@ def dispatch(action, state, cfg):
                                     if r["round"] == number and r["revision"] == state["revision"]]}
             if stage == "engineering-review":
                 info["tdd"]["slices"] = eng["trend"][-1]["tdd"]
+            if eng.get("review_evidence_version") == 1:
+                info["tdd"]["unstable"] = tdd.unstable(info["tdd"]["runs"])
+                if stage == "engineering-review":
+                    info["evidence_review"] = review_tests(eng)
     if stage == "engineering-review":
         info["questions"] = ("复验范围",) if review_cycle.previous_commit(state) else QUESTIONS
         info["measurements"] = eng["trend"][-1]["values"]
@@ -220,10 +224,24 @@ def author(req, state, receipt):
             eng["trend"][-1]["tdd"] = receipt["tdd"]
 
 
+def review_tests(eng):
+    """按实际提交的测试合并复核任务。同一测试覆盖多个风险时只需交一次实测判断。"""
+    return {item["test"]: {k: item[k] for k in ("risk_ids", "instability") if item.get(k)}
+            for item in eng["trend"][-1]["tdd"] if item.get("risk_ids") or item.get("instability")}
+
+
 def independent(req, state, receipt):
     eng = state["engineering"]
     if receipt["verdict"] == "pass":
         tdd.recheck(req, state)
+    # 即使因其他模块退回，下轮也可能不再改动这些文件。本轮就要核清每份证据。
+    supplied = {}
+    if eng.get("review_evidence_version") == 1:
+        expected = review_tests(eng)
+        supplied = receipt.get("evidence_review", {})
+        if (not isinstance(supplied, dict) or expected.keys() != supplied.keys()
+                or not all(checked(v) for v in supplied.values())):
+            raise ValueError(f"须在 evidence_review 逐项复核设计反例和不稳定测试的实测依据 {sorted(expected)}")
     name = executor(receipt)
     used = set(eng["authors"] + eng["designers"]) | reviewers(eng)
     if receipt.get("isolation") != "isolated" or name in used:
@@ -236,8 +254,11 @@ def independent(req, state, receipt):
         if not valid(data[key]):
             raise ValueError(f"工程评审须写明「{key}」的判断依据，未核查不能通过")
     metrics.review(eng, receipt, text)
-    eng["reviews"].append({"executor": name, "commit": receipt["commit"], "revision": state["revision"],
-                           "verdict": receipt["verdict"], "round": eng["round"]})
+    review = {"executor": name, "commit": receipt["commit"], "revision": state["revision"],
+              "verdict": receipt["verdict"], "round": eng["round"]}
+    if supplied:
+        review["evidence_review"] = supplied
+    eng["reviews"].append(review)
 
 
 def check_evidence(req, state):

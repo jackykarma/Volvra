@@ -69,7 +69,7 @@ def _affected(data, root, base, head):
         return None
     paths = [p for p in paths if not p.startswith(("workspace/", ".volvra/knowledge/"))]
     direct, touched, unknown = change_scope.affected(data["modules"], paths)
-    if (unknown or any(change_scope.SYSTEM.search(p) or change_scope.SENSITIVE.search(p) for p in paths)
+    if (unknown or change_scope.protected_paths(data["modules"], paths)
             or any("global" in data["modules"][m].get("risks", []) for m in touched)):
         return None
     return touched
@@ -315,8 +315,8 @@ def recommend(req, state, git, stage, directory):
         for field in change_scope.LINK_FIELDS:
             merged[field] = sorted(set(merged.get(field, [])) | set(module.get(field, [])))
     direct, touched, unknown = change_scope.affected(modules, paths)
-    full = (not paths or unknown or any(change_scope.SYSTEM.search(p) or change_scope.SENSITIVE.search(p)
-                                        for p in paths) or any("global" in modules[k].get("risks", []) for k in touched))
+    full = (not paths or unknown or change_scope.protected_paths(modules, paths)
+            or any("global" in modules[k].get("risks", []) for k in touched))
     signatures = set(state.get("evidence", {}).get("plan", {}).get("signatures", {}).values())
     groups = {}
     for key, row in sorted(data["active"].items()):

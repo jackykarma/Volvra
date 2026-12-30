@@ -37,7 +37,11 @@ class BudgetTests(FlowCase):
         self.assertEqual(action["continuation"], "resolve")
         self.assertEqual(action["budget"]["reasons"], ["inactive"])
         self.assertNotIn("owner_skill", action)
-        self.assertIn("活动待核实", self.flow.report(RID))
+        report = self.flow.report(RID)
+        self.assertIn("活动待核实", report)
+        self.assertIn("未登记的离线时间无法单独核算", report)
+        self.assertEqual(action["progress"]["runtime"]["confirmation_wait_seconds"], 0)
+        self.assertEqual(action["progress"]["runtime"]["budget_seconds"], 1800)
         self.assertNotIn("token", action["progress"]["budget"])
         with self.assertRaisesRegex(flow.FlowError, "已改变"):
             self.flow.checkpoint(RID, self.decision(previous))
@@ -97,6 +101,27 @@ class BudgetTests(FlowCase):
         self.assertNotIn("parallel_review", action)
         with self.assertRaises(flow.FlowError):
             flow_budget.guard(self.state(), self.clock.isoformat())
+
+    def test_preparation_wait_is_in_elapsed_time_but_never_charged_to_dispatch(self):
+        self.flow.prepare(RID, auto=True, routing_data=facts(), budget_minutes=15)
+        self.after(5)
+        self.flow.pause(RID, "项目画像仍需确认", waiting=True)
+        original = self.state()
+        paused = self.after(60)
+        self.assertIn("项目画像仍需确认", paused["progress"]["next_step"])
+        fields = ("elapsed_seconds", "budget_seconds", "confirmation_wait_seconds", "current_wait_seconds")
+        for view in (paused["progress"]["runtime"], self.flow.metrics(RID)):
+            self.assertEqual([view.get(k) for k in fields], [3900, 300, 3600, 3600])
+        self.assertEqual(self.flow.metrics(RID)["human_wait_seconds"], 0)
+        self.assertEqual(self.flow.report(RID).count("本次已等 1 时 0 分"), 1)
+        self.assertEqual(self.state(), original)
+        self.flow.resume(RID, "确认按现有项目接入", "entry-answer")
+        resumed = self.after(1)
+        for view in (resumed["progress"]["runtime"], self.flow.metrics(RID)):
+            self.assertEqual([view[k] for k in fields], [3960, 360, 3600, 0])
+        self.assertEqual(self.flow.metrics(RID)["human_wait_seconds"], 3600)
+        self.assertEqual(resumed["budget"]["active_seconds"], 360)
+        self.assertEqual(self.after(9)["action"], "checkpoint")
 
     def test_interruption_keeps_the_stage_and_does_not_forget_earlier_failures(self):
         self.assertEqual(self.flow.start(RID, False, True, auto=True, routing_data=facts()), [])

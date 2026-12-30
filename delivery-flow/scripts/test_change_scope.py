@@ -1,12 +1,14 @@
 """真实流程入口、Git 差异、同版证据和增量复验契约。"""
 from copy import deepcopy
 import json
+from unittest.mock import patch
 
 import case_catalog
 import change_scope as scope
 import motion_checks
 import page_fidelity as fidelity
 import qa_evidence
+import quality_tasks
 import routing
 from test_flow import FlowCase, RID, C1, C2, HAPPY, flow
 import test_page_samples as samples
@@ -190,6 +192,80 @@ class ScopeTest(FlowCase):
         self.assertEqual(scope.affected(modules, ["ui"])[1], {"ui", "viewer"})
         self.assertEqual(scope.affected(modules, [], roots=["legacy"])[1], {"legacy", "index", "ui", "viewer"})
 
+    def test_owned_session_test_only_invalidates_its_module(self):
+        path = "app/src/test/java/practice/PracticeSessionTest.java"
+        modules = self.s["impact_map"]["modules"]
+        modules["star"]["test_paths"] = [path]
+        diff = Diff(path)
+        work = scope.prepare_author(self.s, diff, C2)
+        self.assertEqual((work["modules"], work["checks"], work["sensitive"]), (["star"], [], []))
+        self.assertEqual(self.s["delta"]["cases"], ["TC-02", "TC-03", "TC-04"])
+        self.assertTrue(scope._still_valid(modules, "gallery", [path]))
+        self.assertFalse(scope._still_valid(modules, "star", [path]))
+        with patch.object(case_catalog, "GitOps", return_value=diff):
+            self.assertEqual(case_catalog._affected(self.s["impact_map"], self.root, C1, C2), {"star"})
+        self.s.update(build_commit=C2, qa_anchor=dict(build=C1, revision=self.s["revision"], plan="abc"))
+        review = dict(binding={"build": C1}, result="failed")
+        self.s["quality"]["delivery"] = {"tasks": {"review": review}}
+        self.assertEqual(quality_tasks.review_scope(self.s, diff)["mode"], "fix")
+        self.s["flags"]["red_line_checks"] = True
+        self.assertEqual(quality_tasks.review_scope(self.s, diff)["mode"], "full")
+        self.s["build_commit"] = C1
+        self.assertEqual(scope.module_work(self.s, diff, C2)["checks"], ["star"])
+
+    def test_session_exemption_preserves_sensitive_shared_global_and_production_paths(self):
+        modules = self.s["impact_map"]["modules"]
+        base = "tests/PracticeSessionTest.java"
+        protected = ["tests/auth/PracticeSessionTest.java", "tests/Session/PracticeTest.java",
+                     "tests/SessionPermissionTest.java", "tests/shared/PracticeSessionTest.java",
+                     "tests/Session.sql", "src/star/PracticeSession.java"]
+        modules["star"]["test_paths"] = [base, *protected[:-1]]
+        for path in [*protected, "tests/OtherSessionTest.java"]:
+            with self.subTest(path=path):
+                self.assertTrue(scope.calculate(self.s, Diff(base, path), C1, C2)["full_reasons"])
+                self.assertFalse(scope._still_valid(modules, "editor", [base, path]))
+        modules["star"]["risks"] = ["global"]
+        self.assertTrue(scope.calculate(self.s, Diff(base), C1, C2)["full_reasons"])
+        modules["star"].pop("risks")
+        modules["gallery"]["test_paths"] = [base]
+        self.assertFalse(scope._still_valid(modules, "editor", [base]))
+        modules["gallery"].pop("test_paths")
+        modules["star"]["paths"].append("tests/")
+        self.assertEqual(scope.affected(modules, [base])[1], {"star", "index", "gallery"})
+        self.assertTrue(scope.calculate(self.s, Diff(base), C1, C2)["full_reasons"])
+        self.assertEqual(scope.module_work(self.s, Diff(base), C2)["checks"], ["star"])
+
+    def test_route_requires_test_ownership_to_ignore_session_in_filename(self):
+        self.write("sources/request.md", "只改设置测试")
+        self.s["routing"] = routing.build(self.root, dict(facts(), modules=["editor"], basis=[
+            dict(source="sources/request.md", finding="只改设置测试")]), req=self.req, git=self.git)
+        test = "tests/PracticeSessionTest.java"
+        self.git.head = C2
+        self.git.changed_files = lambda base, head: [test]
+        route = self.s["routing"]
+        self.assertEqual(routing.escalate(route, paths=[test])["level"], "high-risk")
+        self.assertEqual(flow.entry_protocol.expansion(self.s, self.git)["suggested_level"], "system")
+        self.s["impact_map"]["modules"]["editor"]["test_paths"] = [test]
+        for stage in scope.AUTHORS:
+            self.s["stage"] = stage
+            self.assertIsNone(flow.entry_protocol.expansion(self.s, self.git))
+            self.assertEqual(scope.classify(self.s, [test])["level"], route["level"])
+
+    def test_owned_test_change_keeps_unrelated_passes_including_late_reviews(self):
+        test = "tests/PracticeSessionTest.java"
+        self.s["impact_map"]["modules"]["star"]["test_paths"] = [test]
+        self.s["flags"]["red_line_checks"] = True
+        self.git.head = C2
+        self.git.changed_files = lambda base, head: ["src/star/Button.kt"]
+        for name in ("star", "gallery"):
+            self._review(name, "pass", observation="重进后没有标记")
+        self.git.head = "c" * 40
+        self.git.changed_files = lambda base, head: ["src/star/Button.kt", test] if base == C1 else [test]
+        self._review("index", "pass", commit=C2, observation="索引中的标记数为零")
+        self.assertEqual(self._checks()["ready_checks"], ["star"])
+        with self.assertRaisesRegex(ValueError, "重新核对"):
+            self._review("star", "pass", commit=C2)
+
     def test_test_path_guard_and_review_preview(self):
         test = "tests/gallery.py"
         mapping = deepcopy(MAP)
@@ -209,6 +285,9 @@ class ScopeTest(FlowCase):
         scope.dispatch(self.s, action, self.git, self.req)
         review = action["delivery"]["mapping_review"]
         self.assertEqual(review["unmapped"], ["New.java", "tests/new.py"])
+        self.assertEqual(review.get("unmapped_tests"), ["tests/new.py"])
+        work = scope.module_work(self.s, Diff(test, "tests/new.py", "New.java"), C2)
+        self.assertEqual(work["unmapped_tests"], ["tests/new.py"])
         self.assertEqual(review["undirected_data"], ["favorites"])
         self.assertEqual(review["reuse_ceiling"], {"cases": 3, "pages": 1, "motion": 1})
         self.assertEqual(action["delivery"]["impact_sha256"], scope.digest(mapping))
@@ -327,6 +406,171 @@ class ScopeTest(FlowCase):
         scope.validate(self.s, g, author)
         with self.assertRaisesRegex(ValueError, "module-check"):
             scope.validate(self.s, g, dict(author, commit="d" * 40))
+
+    def _review(self, name, verdict="fail", **fields):
+        data = dict(module=name, author="dev", executor="review-" + name, commit=self.git.head,
+                    isolation="isolated", verdict=verdict, test="removeFavorite",
+                    counterexample="取消后重新进入", observation=name + " 的收藏标记仍在")
+        scope.checkpoint(self.req, self.s, {**data, **fields}, self.git, self.git.head)
+
+    def _checks(self):
+        action = {}
+        scope.dispatch(self.s, action, self.git, self.req)
+        return action["delivery"]
+
+    def test_shared_issue_waits_for_relevant_changes_and_independent_checks_per_module(self):
+        self.git.head = C2
+        self.git.changed_files = lambda base, head: ["src/star/Button.kt"]
+        for name in ("star", "gallery"):
+            self._review(name, issue_id="FAV-1")
+        info = self._checks()
+        self.assertEqual(info["pending_checks"], ["gallery", "star"])
+        self.assertEqual(info.get("ready_checks"), [])
+        group, = info["issue_groups"]
+        self.assertEqual((group["issue_id"], group["modules"]), ("FAV-1", ["gallery", "star"]))
+        self.assertEqual(group["repair"], group["modules"])
+        self.assertEqual(info.get("required_resolutions"), {"gallery": ["MC-2"], "star": ["MC-1"]})
+        self.assertEqual([item["observation"] for item in group["evidence"]],
+                         ["gallery 的收藏标记仍在", "star 的收藏标记仍在"])
+        self.assertEqual(group["evidence"][0]["commit"], C2)
+        with self.assertRaisesRegex(ValueError, "修复"):
+            self._review("star", "pass")
+        # 只修图库，不能让同一问题的写入方提前复验。
+        self.git.head = "c" * 40
+        self.git.changed_files = lambda base, head: (
+            ["src/star/Button.kt", "src/gallery/List.kt"] if base == C1 else ["src/gallery/List.kt"])
+        info = self._checks()
+        group, = info["issue_groups"]
+        self.assertEqual((group["repair"], group["recheck"]), (["star"], ["gallery"]))
+        self.assertEqual(info["ready_checks"], ["gallery"])
+        with self.assertRaisesRegex(ValueError, "修复"):
+            self._review("star", "pass")
+        with self.assertRaisesRegex(ValueError, "隔离"):
+            self._review("gallery", "pass", executor="dev")
+        self._review("gallery", "pass", observation="图库重新打开后没有标记", resolved={"MC-2": "重进后无标记"})
+        self.assertEqual(self._checks()["pending_checks"], ["star"])
+        with self.assertRaisesRegex(ValueError, "module-check"):
+            scope.validate(self.s, self.git, dict(verdict="pass", commit=self.git.head, executor="dev"))
+        # 写入方修复后，图库上一次通过也须重验。
+        self.git.head = "d" * 40
+        self.git.changed_files = lambda base, head: ["src/star/Button.kt"]
+        self.assertEqual(self._checks()["ready_checks"], ["gallery", "star"])
+        info = self._checks()
+        self.assertEqual(info["required_resolutions"], {"star": ["MC-1"]})
+        self._review("star", "pass", observation="重进后没有标记", resolved={"MC-1": "写入后的标记数为零"})
+        self._review("gallery", "pass", observation="重进后没有标记")
+        self.assertEqual(self._checks()["issue_groups"], [])
+        scope.validate(self.s, self.git, dict(verdict="pass", commit=self.git.head, executor="dev"))
+
+    def test_resolutions_bind_each_failure_even_for_the_same_module_issue_and_commit(self):
+        test = "tests/PracticeSessionTest.java"
+        self.s["impact_map"]["modules"]["star"]["test_paths"] = [test]
+        self.git.head = C2
+        self.git.changed_files = lambda base, head: ["src/star/Button.kt"]
+        for number, name in enumerate(("cancel", "reopen", "restore")):
+            self._review("star", test=name, issue_id="BUG-1" if number != 1 else "BUG-2")
+        info = self._checks()
+        self.assertEqual([g["issue_id"] for g in info["issue_groups"]], ["BUG-1", "BUG-2"])
+        first, second = info["issue_groups"]
+        self.assertEqual(first["modules"], ["star"])
+        self.assertEqual([(row["test"], row["check_id"]) for row in first["evidence"]],
+                         [("cancel", "MC-1"), ("restore", "MC-3")])
+        self.assertEqual(second["evidence"][0]["check_id"], "MC-2")
+        self.git.head = "c" * 40
+        self.git.changed_files = lambda base, head: ["src/star/Button.kt", test] if base == C1 else [test]
+        resolutions = {"MC-1": "取消后待写入数为零", "MC-2": "重进后没有标记", "MC-3": "恢复后标记数仍为零"}
+        for fields in ({}, {"resolved": {"MC-2": "重进后没有标记"}}, {"resolved": []},
+                       {"resolved": {**resolutions, "MC-4": "无其他改动"}},
+                       {"resolved": {**resolutions, "MC-1": "未实测"}},
+                       {"resolved": {**resolutions, "MC-3": "通过"}}):
+            with self.subTest(fields=fields), self.assertRaisesRegex(ValueError, "resolved"):
+                self._review("star", "pass", test="other", **fields)
+        self.assertEqual(self._checks()["required_resolutions"], {"star": list(resolutions)})
+        self.assertEqual(self._checks()["pending_checks"], ["star"])
+        with self.assertRaisesRegex(ValueError, "resolved"):
+            self._review("star", "fail", resolved=resolutions)
+        self._review("star", "pass", resolved=resolutions)
+        self.assertFalse(self._checks()["pending_checks"])
+        self._review("star", issue_id="BUG-1")
+        self.assertEqual(self._checks()["required_resolutions"], {"star": ["MC-5"]})
+
+    def test_new_review_protocol_tracks_unlinked_failures_from_different_commits(self):
+        self.s["engineering"]["review_evidence_version"] = 1
+        self.git.head = C2
+        self.git.changed_files = lambda base, head: ["src/star/Button.kt"]
+        self._review("star", test="cancel")
+        self.git.head = "c" * 40
+        self._review("star", test="reopen")
+        self.git.head = "d" * 40
+        # 第二个反例已有相关改动，但第一个反例的原提交暂时无法核实。
+        self.git.changed_files = lambda base, head: None if base == C2 else ["src/star/Button.kt"]
+        results = {"MC-1": "取消后待写入数为零", "MC-2": "重进后没有标记"}
+        info = self._checks()
+        self.assertEqual(info.get("required_resolutions"), {"star": list(results)})
+        self.assertEqual(info["ready_checks"], [])
+        self.assertEqual(len(info["issue_groups"]), 2)
+        self.assertEqual(info["issue_groups"][0]["repair"], ["star"])
+        self.assertEqual(info["issue_groups"][1]["waiting"], ["star"])
+        self.assertFalse(info["issue_groups"][1]["recheck"])
+        with self.assertRaisesRegex(ValueError, "修复"):
+            self._review("star", "pass", resolved=results)
+        self.git.changed_files = lambda base, head: ["src/star/Button.kt"]
+        self.assertEqual(self._checks()["ready_checks"], ["star"])
+        with self.assertRaisesRegex(ValueError, "resolved"):
+            self._review("star", "pass")
+        self._review("star", "pass", resolved=results)
+        self.assertFalse(self._checks()["pending_checks"])
+
+    def test_unlinked_failures_remain_separate_and_ignore_unrelated_commits(self):
+        self.git.head = C2
+        self.git.changed_files = lambda base, head: ["src/star/Button.kt"]
+        for name in ("star", "gallery"):
+            self._review(name, observation="标记仍在")
+        self.git.head = "c" * 40
+        self.git.changed_files = lambda base, head: (
+            ["src/star/Button.kt", "photo/view"] if base == C1 else ["photo/view"])
+        info = self._checks()
+        self.assertEqual(info.get("ready_checks"), [])
+        self.assertEqual(info["required_resolutions"], {})
+        self.assertEqual([(g["issue_id"], g["repair"]) for g in info["issue_groups"]],
+                         [(None, ["gallery"]), (None, ["star"])])
+        self.s["revision"] += 1
+        self.assertEqual(self._checks()["issue_groups"], [])
+        self.assertEqual(self._checks()["pending_checks"], [])
+
+    def test_module_issue_id_requires_a_failure_and_an_explicit_identifier(self):
+        self.git.head = C2
+        self.git.changed_files = lambda base, head: ["src/star/Button.kt"]
+        for value in ("  ", ["BUG-1"], 0, None):
+            with self.subTest(issue_id=value), self.assertRaisesRegex(ValueError, "issue_id"):
+                self._review("star", issue_id=value)
+        with self.assertRaisesRegex(ValueError, "issue_id"):
+            self._review("star", "pass", issue_id="FAV-1")
+        self.assertFalse(self.s.get("module_checks"))
+
+    def test_failure_still_requires_review_after_reverting_module_diff(self):
+        self.git.head = C2
+        self.git.changed_files = lambda base, head: ["src/star/Button.kt"]
+        self._review("star")
+        self.git.head = "c" * 40
+        self.git.changed_files = lambda base, head: ["photo/view"] if base == C1 else ["src/star/Button.kt"]
+        self.assertEqual(self._checks()["pending_checks"], ["star"])
+        self.assertEqual(self._checks()["ready_checks"], ["star"])
+        self._review("star", "pass", observation="已撤回本次写入")
+        self.assertEqual(self._checks()["pending_checks"], [])
+
+    def test_unmapped_failure_waits_for_known_delta_and_an_unmapped_change(self):
+        self.git.head = C2
+        self.git.changed_files = lambda base, head: ["tests/SessionTest.java"]
+        self._review("@unmapped")
+        self.git.head = "c" * 40
+        for paths in (None, [], ["photo/view"]):
+            self.git.changed_files = lambda base, head: ["tests/SessionTest.java"] if base == C1 else paths
+            self.assertEqual(self._checks()["ready_checks"], [])
+            with self.assertRaisesRegex(ValueError, "修复"):
+                self._review("@unmapped", "pass")
+        self.git.changed_files = lambda base, head: ["tests/SessionTest.java"]
+        self.assertEqual(self._checks()["ready_checks"], ["@unmapped"])
 
     def test_qa_reuses_verified_result_only_explicitly_and_actual_failure_wins(self):
         self.s["stage"] = "verification"

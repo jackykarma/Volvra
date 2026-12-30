@@ -314,7 +314,7 @@
 
 调用总控的方式不变。直接调用脚本时，明确缺少授权可先登记暂停，无须提交分流事实。获准后若 `needs_routing=true`，按[事实文件](routing-facts.md)准备单项依据，执行 `prepare --routing`。其他新单在首次 `prepare` 或直接启动的 `start` 传 `--routing`。分流后从 `next.routing` 获取材料清单，不能固定读取 `prd.md` 或假设首次编码都是 `implementation`。`stages.json` 的 `schema_version` 为 2，独立 Bug 使用 `bug_order`，产品复核由调查结论单独触发。
 
-未声明入口协议的旧单继续用原阶段、回执和确认规则，包含已 `prepare` 但未 `start` 的任务。新单首次分流时同时保存 `entry_version`、`routing` 和分流事件。若首条历史是分流前的授权暂停，`before_routing=true` 标识该例外。取得授权后保留暂停与恢复历史，入口版本从首次分流事件核对。标记不符、应有的路由缺失或遇到未知版本时停止并提示恢复，不能自动改走旧流程。插件版本和任务协议分别管理。`change_scope.enabled` 目前判断 `delivery_version == 6`，直接把该值改成 7 会关闭增量能力。
+未声明入口协议的旧单继续用原阶段、回执和确认规则，包含已 `prepare` 但未 `start` 的任务。新单首次分流时同时保存 `entry_version`、`routing` 和分流事件。若首条历史是分流前的授权暂停，`before_routing=true` 标识该例外。取得授权后保留暂停与恢复历史，入口版本从首次分流事件核对。标记不符、应有的路由缺失或遇到未知版本时停止并提示恢复，不能自动改走旧流程。新单首次分流时同时登记 `engineering.review_evidence_version=1`，将[设计阻塞项绑定到主责测试](slice-plan.md#3-编码前登记测试)。已分流的旧单修订时保留原回执要求。插件版本和任务协议分别管理。`change_scope.enabled` 目前判断 `delivery_version == 6`，直接把该值改成 7 会关闭增量能力。
 
 修订分流保留原有覆盖协议。没有 `coverage_version` 的任务不追补需求覆盖材料。版本 1 继续分开评审，未知版本须恢复原状态或使用兼容版本。新单从微小需求改判为简版或完整规格时，按新派发补齐材料。
 

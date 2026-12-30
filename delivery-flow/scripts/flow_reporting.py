@@ -10,6 +10,7 @@ import defect_tracking
 import engineering_metrics
 import evidence_files
 import first_pass_metrics
+import flow_budget
 import flow_policy
 import flow_reconcile
 import flow_support
@@ -272,6 +273,8 @@ def _next(state, action, recovery, runnable, running):
         return owner, human, "核对材料差异，恢复误改或修订受影响的范围"
     if pause.get("kind") == "authorization":
         return "human", True, f"向 {pause['approver']} 核实是否同意「{pause['scope']}」"
+    if pause.get("kind") == "entry-answer":
+        return "human", True, f"答复准备阶段的待确认事项「{pause['reason']}」"
     if action.get("needs_routing"):
         return owner, False, "核对授权范围，补齐分流事实并执行 prepare --routing"
     if human:
@@ -337,12 +340,59 @@ def _blockers(state, defects, coverage, verification, policies):
     return reasons
 
 
+def _end_time(state, history, now):
+    if history and state["status"] in ("aborted", "awaiting-decision", "no-change"):
+        return parse_time(history[-1]["at"])
+    return now
+
+
+def _timing(state, history, end, budget=None):
+    """只统计有起点的确认等待。切换模式、修订或终止也可能结束确认。"""
+    if budget is None:
+        budget = flow_budget.inspect(state, end.isoformat())
+    waiting = None
+    closed = 0
+    for event in history:
+        result = event["result"]
+        if (result in ("waiting", "needs-human") or event.get("needs_answer") or event.get("decisions")
+                or (result == "paused" and event.get("kind") == "authorization")):
+            waiting = event["at"]
+        elif waiting and (result in ("resumed", "revised", "aborted") or
+                          (result == "mode-changed" and event.get("kind") in ("requirements", "style", "ux"))):
+            closed += max(0, int((parse_time(event["at"]) - parse_time(waiting)).total_seconds()))
+            waiting = None
+    pause = state.get("pause") or {}
+    current = 0
+    if state["status"] == "paused" and (pause.get("kind") or pause.get("needs_answer") or pause.get("decisions")):
+        since = waiting or pause.get("since")
+        if since:
+            current = max(0, int((end - parse_time(since)).total_seconds()))
+    return {
+        "elapsed_seconds": max(0, int((end - parse_time(history[0]["at"])).total_seconds())) if history else 0,
+        "budget_seconds": budget["active_seconds"] if budget else None,
+        "confirmation_wait_seconds": closed + current,
+        "current_wait_seconds": current,
+    }
+
+
+def _return_counts(state):
+    history = state["history"]
+    counts = Counter(e["result"] for e in history)
+    formal = state.get("dispatch_budget", {}).get("reworks")
+    if formal is None:
+        # 无整单预算的旧单沿用历史中的合并退回标记。准出不放行仍进入后续汇总。
+        formal = sum(e.get("review_return", e["result"] == "fail" and e["stage"] != "release-gate")
+                     for e in history)
+    return {"formal_reworks": formal, "failed_receipts": counts["fail"],
+            "format_errors": counts["format-error"], "gate_failures": counts["gate-fail"]}
+
+
 def _runtime(state, action, coverage, now):
     """按墙钟算流程时间，各任务仅统计开始和状态切换间隔，不相加推算总耗时。"""
     history = [item for item in state["history"] if item.get("at")]
     if not history:
         return {}
-    end = parse_time(history[-1]["at"]) if state["status"] in ("aborted", "awaiting-decision", "no-change") else now
+    end = _end_time(state, history, now)
     start = next((e for e in reversed(history) if e["result"] in ("pass", "fail", "revised")), history[0])
 
     def seconds(at, until=end):
@@ -386,7 +436,7 @@ def _runtime(state, action, coverage, now):
         recover.append("同一门禁连续报错，停止原样重试，核对原件与回执后只补缺项")
     retries = Counter(e["stage"] for e in history if e["result"] == "fail")
     if retries[state["stage"]] >= 2:
-        recover.append("重复返工，先核对原反例和相邻影响，再交独立复验")
+        recover.append("本阶段多次提交失败回执，先核对原反例和相邻影响，再交独立复验")
     rows = [row for key, row in quality_state.findings(state).items()
             if key not in state["quality"]["defects"] or row["status"] in ("working", "candidate")]
     counts = Counter(item["status"] for item in rows if item["status"] not in ("dismissed", "integrated", "replaced"))
@@ -397,13 +447,13 @@ def _runtime(state, action, coverage, now):
             and coverage["missing"] is not None and measured and not coverage["unreadable"]
             and start["stage"] in ("build-check", "implementation", "fix") and elapsed > 0):
         eta = round(elapsed * coverage["missing"] / measured)
-    return {"elapsed_seconds": seconds(history[0]["at"]), "stage_seconds": elapsed,
+    return {**_timing(state, history, end, action.get("budget")), **_return_counts(state), "stage_seconds": elapsed,
             "remaining_capture_seconds": eta, "tasks": entries, "rework": dict(retries),
             "live_findings": dict(counts), "unreported": len(qa.get("live", {}).get("missing", [])),
             "recovery": recover}
 
 
-def progress(req, state, action, head, stages, *, snapshot=None):
+def progress(req, state, action, head, stages, *, snapshot=None, now=None):
     """交付快照仅投递汇总和已知操作，不复制回执正文、受限用例、执行人或授权原文。"""
     ledger = state.get("quality", {})
     revision, build = _baseline(state)
@@ -436,7 +486,8 @@ def progress(req, state, action, head, stages, *, snapshot=None):
                          inherited_cases=action.get("delivery", {}).get("inherit"))
     defects = _defects(req, state, recovery)
     blockers = _blockers(state, defects, coverage, verification, policies)
-    runtime = _runtime(state, action, coverage, datetime.now().astimezone()) if state.get("delivery_version") == 6 else {}
+    instant = parse_time(now) if now else datetime.now().astimezone()
+    runtime = _runtime(state, action, coverage, instant) if state.get("delivery_version") == 6 else {}
     if runtime.get("live_findings") or runtime.get("unreported"):
         blockers.append("实时发现待核实、汇总或复验")
         if action.get("quality", {}).get("live", {}).get("repairs") and not human:
@@ -466,6 +517,23 @@ def _results(row):
     return f"通过 {row['passed']}、失败 {row['failed']}、不稳定 {row['unstable']}、未验证 {row['unverified']}"
 
 
+def _time_text(record):
+    budget = record["budget_seconds"]
+    charge = f"派发预算已用 {format_duration(budget)}" if budget is not None else "未记录派发预算"
+    current = record["current_wait_seconds"]
+    ongoing = f"（本次已等 {format_duration(current)}）" if current else ""
+    return (f"总历时 {format_duration(record['elapsed_seconds'])}，{charge}，"
+            f"已登记的确认等待 {format_duration(record['confirmation_wait_seconds'])}{ongoing}。"
+            "未登记的离线时间无法单独核算，不能据此推算实际工时。")
+
+
+def _return_text(record):
+    note = ("同版方案的双评审合并退回只计一次，准出不放行不计返工。"
+            if record["formal_reworks"] != record["failed_receipts"] else "")
+    return (f"正式返工 {record['formal_reworks']} 次，失败回执 {record['failed_receipts']} 份，"
+            f"格式补正 {record['format_errors']} 次，门禁补正 {record['gate_failures']} 次。{note}")
+
+
 def progress_markdown(progress):
     """与 next 和 report 共用同一份快照。"""
     p = progress
@@ -482,11 +550,14 @@ def progress_markdown(progress):
         f"R{p['revision']} · {stage} · {status}。{'需要用户答复' if p['needs_user'] else '当前无需用户答复'}。",
         f"下一步由{owner}{p['next_step']}。" if p["status"] != "aborted" else "需求已终止，停止执行。",
     ]
+    runtime = p.get("runtime")
+    if runtime:
+        lines += ["- " + _time_text(runtime), "- " + _return_text(runtime)]
     if budget:
-        lines.append(f"- 已用派发预算 {format_duration(budget['active_seconds'])}，"
-                     f"当前上限 {format_duration(budget['limit_seconds'])}。"
-                     f"累计返工 {budget['reworks']} 次，上限 {budget['limit_reworks']} 次。"
-                     f"最近活动 {budget['last_activity']}。")
+        if not runtime:
+            lines.append(f"- 派发预算已用 {format_duration(budget['active_seconds'])}，正式返工 {budget['reworks']} 次。")
+        lines.append(f"- 派发预算上限 {format_duration(budget['limit_seconds'])}，"
+                     f"正式返工上限 {budget['limit_reworks']} 次。最近活动 {budget['last_activity']}。")
     if route := p.get("routing"):
         if route.get("performance"):
             lines.append("- " + route["performance"]["advice"])
@@ -552,10 +623,8 @@ def progress_markdown(progress):
         lines.append("- 专项检查不能替代正式独立复验。")
     for policy in p["test_policies"]:
         lines.append(f"- {policy['scope']}（{'仅真机' if policy['rule'] == 'physical-only' else '延期'}）")
-    if runtime := p.get("runtime"):
-        lines += ["", "## 用时与任务", "",
-                  f"- 需求累计 {format_duration(runtime['elapsed_seconds'])}，"
-                  f"本阶段 {format_duration(runtime['stage_seconds'])}，已打回 {sum(runtime['rework'].values())} 次。"]
+    if runtime:
+        lines += ["", "## 用时与任务", "", f"- 本阶段历时 {format_duration(runtime['stage_seconds'])}。"]
         if runtime["remaining_capture_seconds"] is not None:
             lines.append("- 按本轮去重实测速度（未验证不计入实测），剩余首次取证约需 "
                          + format_duration(runtime["remaining_capture_seconds"]) + "。不含补测、修复和后续验收。")
@@ -566,7 +635,7 @@ def progress_markdown(progress):
             label = labels[task["status"]]
             if task["status"] == "waiting":
                 label += resources.get(task["resource"], "上游")
-            lines.append(f"- {key} {label}。已记录执行 {format_duration(task['running_seconds'])}，"
+            lines.append(f"- {key} {label}。记录为执行中 {format_duration(task['running_seconds'])}，"
                          f"等待 {format_duration(task['waiting_seconds'])}。")
         counts = runtime["live_findings"]
         lines.append(f"- 实时发现待核实 {counts.get('reported', 0)} 单，待领取 {counts.get('confirmed', 0)} 单，"
@@ -666,9 +735,10 @@ def participation(state):
     }
 
 
-def metrics(state, receipts):
+def metrics(state, receipts, *, now=None):
     """汇总耗时、门禁与回环、暂停与人工决定、一次通过率等指标。"""
     history = state["history"]
+    end = _end_time(state, history, parse_time(now) if now else datetime.now().astimezone())
     gates = Counter(e["stage"] for e in history if e["result"] == "gate-fail")
     skipped = 0
     blocking = 0
@@ -705,10 +775,10 @@ def metrics(state, receipts):
         "status": state["status"],
         "mode": state.get("mode", "legacy"),
         **participation(state),
+        **_timing(state, history, end),
+        **_return_counts(state),
         **first_attempts(history),
         "runs": dict(state["runs"]),
-        "format_errors": sum(e["result"] == "format-error" for e in history),
-        "gate_failures": sum(gates.values()),
         "gate_failures_by_stage": dict(gates),
         "loop_backs": sum(e.get("review_return", e["result"] == "fail") for e in history),
         "skipped_skills": skipped,
@@ -742,9 +812,9 @@ def _motion_report(state):
     return lines
 
 
-def report(state, receipts, documents, decisions):
+def report(state, receipts, documents, decisions, *, now=None, include_totals=True):
     rid = state["requirement_id"]
-    summary = metrics(state, receipts)
+    summary = metrics(state, receipts, now=now)
     lines = [
         f"需求：{rid}",
         f"模式：{summary['mode']}，修订轮次：{state.get('revision', 0)}",
@@ -832,13 +902,11 @@ def report(state, receipts, documents, decisions):
         lines.append(f"技术决策：{count} 项，见 engineering/technical-decisions.md 和 .json")
     if "documents" in state:
         lines += ["", "## 当前交付文件", *documents]
-    lines += [
-        "",
-        "## 指标",
-        f"- 总耗时：{format_duration(summary['total_seconds'])}，其中人工等待 {format_duration(summary['human_wait_seconds'])}（不含当前暂停）",
-    ]
+    lines += ["", "## 指标"]
+    if include_totals:
+        lines += ["- " + _time_text(summary), "- " + _return_text(summary)]
     for stage, seconds in summary["stage_seconds"].items():
-        lines.append(f"- 阶段耗时 {stage}：{format_duration(seconds)}")
+        lines.append(f"- {stage} 已记录的阶段间隔 {format_duration(seconds)}")
     human = summary["human_decisions_recorded"]
     decision_summary = f"已记录人工决定 {human} 项" if human else "人工决定未登记"
     rate = summary["first_pass_rate"]
@@ -847,8 +915,7 @@ def report(state, receipts, documents, decisions):
     if gates:
         lines.append(f"- 门禁不通过的阶段包括 {gates}")
     lines.extend([
-        f"- 格式补交 {summary['format_errors']} 次，门禁不通过 {summary['gate_failures']} 次，打回 {summary['loop_backs']} 次，暂停 {summary['pauses']} 次",
-        f"- 人工恢复 {summary['human_resumes']} 次，自动恢复 {summary['auto_resumes']} 次"
+        f"- 暂停 {summary['pauses']} 次，人工恢复 {summary['human_resumes']} 次，自动恢复 {summary['auto_resumes']} 次"
         f"（暂停 {format_duration(summary['auto_pause_seconds'])}），恢复来源未知 {summary['unknown_resumes']} 次"
         f"（暂停 {format_duration(summary['unknown_pause_seconds'])}）",
         f"- {decision_summary}，待答 {summary['pending_decisions']} 项，"

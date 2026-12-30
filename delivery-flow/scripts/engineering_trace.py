@@ -163,6 +163,10 @@ def report(state, cases):
                          counterexample=item["counterexample"], log=logs.get((row["round"], item["test"])))
             if slice_plan.enabled(state):
                 entry.update(slice=item["slice"], points=item["points"], integrations=item.get("integrations", []))
+            if item.get("risk_ids"):
+                entry["risk_ids"] = item["risk_ids"]
+            if item.get("instability"):
+                entry["instability"] = item["instability"]
             for ref in item["clauses"]:
                 clauses[ref]["tests"].append(entry)
     for case in cases:

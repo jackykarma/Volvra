@@ -530,7 +530,7 @@
           </div>
         </div>
         <div class="track-body" tabindex="0" role="region" aria-label="交付泳道图，可横向滚动">
-          <svg viewBox="0 0 1192 374" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="入口先核实授权。明确缺少许可时暂停，获准后回到入口。检查通过后按需自主设计、按稿补缺或沿用规范，技术方案和切片计划经适用的工程评审和质量挑战，再规划测试与评审用例。工程登记测试，逐片实现或修复，再评审和提测。验证与走查发现实现问题退回修复，产品或质量交付验收打回先由质量团队复核。准出评估和经验沉淀后交人决定。" font-family="HarmonyOS Sans SC, PingFang SC, Microsoft YaHei UI, Microsoft YaHei, sans-serif">
+          <svg viewBox="0 0 1192 374" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="入口先核实授权。明确缺少许可时暂停，获准后回到入口。检查通过后按需自主设计、按稿补缺或沿用规范，技术方案和切片计划经适用的工程评审和质量挑战，再规划测试与评审用例。工程把设计风险绑定到测试，逐片实现或修复，复核异常后再提测。验证与走查发现实现问题退回修复，产品或质量交付验收打回先由质量团队复核。准出评估和经验沉淀后交人决定。" font-family="HarmonyOS Sans SC, PingFang SC, Microsoft YaHei UI, Microsoft YaHei, sans-serif">
             <defs>
               <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                 <path d="M0 1 L10 5 L0 9 z" fill="#77818D"/>
@@ -1042,7 +1042,7 @@ python $flow --root $project preflight</code></pre>
           <p>可以直接问总控“每片负责哪些验收条款？哪些操作需要连起来测？还有哪些结果没验证？”新单的切片计划在需求目录的 <code>engineering/slice-plan.json</code>。每条验收要求都有一个主责切片。简单需求可以只用一片。</p>
           <p>例如，拖动进度和切换视频分开开发，单测都通过了，还要试着拖动视频 A 后立即切到 B。等 A 的跳转操作完成，检查 B 是否仍停在首帧。工程在编码前登记这类联测，QA 还要从原始需求独立设计用例，验证完整路径。若发现计划漏了操作，先修订方案再继续。<a href="../design/slice-plan.md">查看切片和联测示例</a>。</p>
           <p><a href="#track">图中的实现和修复</a>都要经过作者自审、独立工程评审和提测检查。工程在同一提交上逐项验证构建、静态检查、全量单测和回归或冒烟，再交 QA 独立验证。用 <code>report</code> 查看指标、技术债和日志位置。<a href="../design/engineering-quality.md">查看工程质量门禁</a>。</p>
-          <p>用 <code>trace</code> 从提交中的文件反查验收条款、反例和测试。进入 QA 验证后，还能查到用例结果与证据。用 <code>report</code> 查看独立首评和返工情况，未评审的版本单列为未知。</p>
+          <p>用 <code>trace</code> 从提交中的文件反查验收条款、设计风险、反例和测试。进入 QA 验证后，还能查到用例结果与证据。用 <code>report</code> 查看独立首评和返工情况，未评审的版本单列为未知。</p>
 
           <h3 id="bug">3. 报告独立 Bug</h3>
           <div class="prompt">
@@ -1058,7 +1058,9 @@ python $flow --root $project preflight</code></pre>
           </ul>
 
           <h3 id="resume">4. 处理暂停与返工</h3>
-          <p>新任务默认在累计运行 90 分钟或返工 4 次时检查进度，先到哪一项就先检查。等待你确认的时间不计入。总控会列出可用版本、实测结果和剩余风险。若有具体的新方案，可自主续办一次，至少保留 30 分钟和 2 次返工。再次达到上限，或你已指定预算并达到上限时，总控先等你决定。</p>
+          <p>进度页分列总历时、派发预算和确认等待。比如方案评审和质量挑战同时退回同一版，页面显示两份失败回执、一次正式返工。缺字段、缺证据等补正另列。</p>
+          <p>准备阶段要等你核对项目画像时，总控用 <code>pause ID --waiting --reason "等待核对画像"</code> 登记。收到答复后，用 <code>resume ID --confirm entry-answer --decision answer.txt</code> 恢复准备。答复不会自动授予权限或确认画像生效。未登记的离线时间无法事后扣除。<a href="../design/paused-work.md#读懂用时和返工">查看统计口径</a>。</p>
+          <p>新任务默认在已用派发预算达 90 分钟或正式返工 4 次时检查进度，先到哪一项就先检查。已登记的确认等待不占用预算。总控会列出可用版本、实测结果和剩余风险。若有具体的新方案，可自主续办一次，至少保留 30 分钟和 2 次返工。再次达到上限，或你已指定预算并达到上限时，总控先等你决定。</p>
           <p>你可以直接说“先用 45 分钟排查首页白屏，到时给我可测的结果”。总控按约定设置派发预算。检查点会停止新派发，已启动的命令可能稍后才结束。若连续 30 分钟没有活动，先核实进程、设备和已有记录，避免重复操作。</p>
           <div class="note warn">
             <div class="note-title">恢复前先查看原单的下一步</div>
@@ -1125,6 +1127,8 @@ python $flow --root $project preflight</code></pre>
           </div>
           <p>仅 <code>ui_scope=design</code> 时，按需给 <code>start</code> 增加设计参数。<code>--project new|existing</code> 选择设计依据。<code>--design-input both|visual|interaction|partial</code> 标注<a href="#design-input">正式稿覆盖范围</a>。<code>--style</code> 填已有偏好，参考图放在 <code>sources/reference/</code>。<code>--visual-source h5|external|skip</code> 选择交付方式。只有完整视觉稿可选 <code>external</code>，仅在无正式稿且无风格偏好时才可明确跳过视觉稿。</p>
           <p>接入自定义调度器时，按 <code>ux-design</code> 派发中的 <code>design_review.kind</code> 区分探索、按稿保真和沿用规范。评审者使用独立上下文，体验 Owner 汇总后在主会话提交一次回执。字段、示例和旧单兼容见<a href="../design/ux-design.md">体验设计协议</a>。</p>
+          <p>新单按 <code>engineering.slices.design_risks</code> 登记 <code>risk_ids</code>。同一提交的最终复测先失败后通过，要在 <code>instability</code> 关联失败和补测记录。独立工程评审按 <code>evidence_review</code> 逐项核对。<a href="../design/engineering-quality.md#最终复测先失败后通过">查看示例</a>。</p>
+          <p>模块检查只派 <code>delivery.ready_checks</code> 中的待办。核实同源后用同一 <code>issue_id</code> 共享复现证据，按模块逐项复验。缺少归属的测试文件仍需核对影响范围。<a href="../design/incremental-delivery.md#3-实现期间的独立检查">查看交接要求</a>。</p>
           <p>派发 <code>engineering.trace</code> 时，技术决定引用验收编号，TDD 记录增加 <code>clauses</code>、<code>paths</code> 和 <code>counterexample</code>。另有 <code>engineering.slices</code> 时按<a href="../design/slice-plan.md">切片协议</a>登记测试，逐项核对验收结果和跨片联测。未派发的在途任务沿用原回执。参见<a href="../design/engineering-trace.md">预检示例</a>、<a href="../design/structure-check.md">代码结构检查</a>和<a href="../design/mutation-check.md">变异测试</a>。</p>
           <p>工程和质量取证还要绑定构建与环境。按本轮派发查看<a href="../design/engineering-quality.md">工程检查</a>、<a href="../design/test-evidence.md">测试取证与中断恢复</a>和<a href="../design/test-assets.md">用例库维护</a>。跨需求可复用测试设计，不能直接沿用其他需求的通过结论。</p>
 

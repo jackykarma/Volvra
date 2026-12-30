@@ -6,7 +6,8 @@ from copy import deepcopy
 from unittest.mock import patch
 
 import engineering_tdd
-from test_flow import FlowCase, RID, flow
+from test_flow import CHALLENGE, FlowCase, RID, flow
+from test_fixtures import TEST as SAMPLE_TEST
 from test_requirement_coverage import coverage, write_coverage
 from test_routed_flow import facts
 
@@ -118,10 +119,58 @@ class SliceJourney(FlowCase):
         self.assertEqual(set(points["4.1.1"]), {"then", "forbidden", "boundary", "exception"})
         state = self.state()
         self.assertEqual(state["slice_dependencies"], refs)
+        self.assertEqual(state["engineering"]["review_evidence_version"], 1)
+        stripped = deepcopy(state)
+        del stripped["engineering"]["review_evidence_version"]
+        with self.assertRaisesRegex(flow.FlowError, "风险验证协议"):
+            flow.entry_protocol.check(stripped)
         for changed in (dict(state, slice_dependencies={}), dict(state, engineering={})):
             self.flow.save_state(RID, changed)
             with self.assertRaises(flow.FlowError):
                 self.action()
+
+    def test_blocker_from_design_follows_registered_test_until_independent_review(self):
+        self.prepare(real=True)
+        state = self.state()
+        state["engineering"]["review_evidence_version"] = 1
+        self.flow.save_state(RID, state)
+        self.passed("tech-design", tech_grade="standard", slice_plan=plan())
+        self.assertIn("blocking_field", self.action()["review"])
+        self.passed("tech-review", slice_review={"S1": "保留期边界已核实"})
+        doc = {"quality/design-challenge.md": "DC-01 保留期不足也被清理"}
+        bad = self.advance("design-challenge", "fail", files=doc, blocking_issues=[CHALLENGE])
+        self.assertFalse(bad[0])
+        self.assertIn("clauses", str(bad[1]))
+        ok, errors, _ = self.advance("design-challenge", "fail", files=doc,
+                                     blocking_issues=[dict(CHALLENGE, clauses=CLAUSES)])
+        self.assertTrue(ok, errors)
+        self.passed("tech-design", tech_grade="standard", slice_plan=plan(), repairs={"DC-01": "先比较保留天数"})
+        self.passed("design-challenge", files={"quality/design-challenge.md": "DC-01 复核阈值"},
+                    resolved={"DC-01": "第 29 天仍可恢复，第 30 天清理"})
+        self.passed("test-planning")
+        self.passed("test-case-review")
+        risks = self.action()["engineering"]["slices"]["design_risks"]
+        self.assertEqual(risks["DC-01"]["repair"], "先比较保留天数")
+        data = draft()
+        data["tdd"][0]["test"] = SAMPLE_TEST
+        with self.assertRaisesRegex(ValueError, "DC-01"):
+            self.flow.register_slices(RID, data)
+        data["tdd"][0]["risk_ids"] = ["DC-01"]
+        self.flow.register_slices(RID, data)
+        head = self.commit_implementation()
+        self.passed("implementation", commit=head)
+        review = self.action()["engineering"]
+        self.assertEqual(review["slices"]["design_risks"]["DC-01"], {
+            "stage": "design-challenge", "clauses": CLAUSES, "basis": "第 29 天仍可恢复，第 30 天清理"})
+        evidence = review["evidence_review"]
+        self.assertEqual(evidence[SAMPLE_TEST]["risk_ids"], ["DC-01"])
+        ok, errors, _ = self.advance("engineering-review", commit=head)
+        self.assertFalse(ok)
+        self.assertIn("evidence_review", str(errors))
+        self.passed("engineering-review", commit=head, evidence_review={SAMPLE_TEST: "第 29 天未清理，满 30 天才清理"})
+        self.assertIn(SAMPLE_TEST, self.state()["engineering"]["reviews"][-1]["evidence_review"])
+        self.flow.revise(RID, "tech", "改变保留范围")
+        self.assertFalse(self.state()["review_cycle"])
 
     def test_revision_rejects_a_changed_export_and_an_old_registration(self):
         self.prepare(real=True)

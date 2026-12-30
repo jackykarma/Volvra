@@ -507,6 +507,8 @@ class Flow:
         if state:
             if (state.get("pause") or {}).get("kind") == "authorization":
                 return ["入口缺少授权，按 next 核对授权人和操作范围"]
+            if (state.get("pause") or {}).get("kind") == "entry-answer":
+                return ["入口正在等待答复，请核对 next 并按原问题恢复"]
             if state.get("needs_routing"):
                 return ["先用 prepare --routing 补齐入口依据"]
             if routing_data is not None and state.get("routing", {}).get("facts") != routing_data:
@@ -981,7 +983,7 @@ class Flow:
             stages = list(state["completed"])
         head = self.git.head_commit()
         return flow_reporting.progress(self.req_dir(state["requirement_id"]), state, action, head, stages,
-                                       snapshot=snapshot)
+                                       snapshot=snapshot, now=now_text())
 
     def route(self, rid, state, *, preview=False, collecting=False):
         action = self._route(rid, state, preview, collecting)
@@ -1019,12 +1021,18 @@ class Flow:
             technical_decisions.export(self.req_dir(rid), state)
         base = {"requirement_id": rid, "status": state["status"], "mode": state.get("mode", "legacy"),
                 "revision": state.get("revision", 0)}
-        if (state.get("pause") or {}).get("kind") == "authorization":
-            recovery = flow_recovery.recovery(state)
-            recovery["resume_when"] = "核对指定授权人对原范围的明确许可，再用 resume --confirm authorization --decision 提交依据。"
-            return {**base, "action": "paused", "stage": "entry", "pause": state["pause"], "recovery": recovery}
         if state.get("authorization"):
             base["authorization"] = {k: v for k, v in state["authorization"].items() if k != "evidence"}
+        waiting_for = (state.get("pause") or {}).get("kind")
+        if waiting_for in ("authorization", "entry-answer"):
+            recovery = flow_recovery.recovery(state)
+            if waiting_for == "authorization":
+                recovery["resume_when"] = "核对指定授权人对原范围的明确许可，再用 resume --confirm authorization --decision 提交依据。"
+            else:
+                recovery["resume_when"] = "收到答复后用 resume --confirm entry-answer --decision 恢复准备，专项授权另行核对。"
+            if "dispatch_budget" in state:
+                base["budget"] = flow_budget.inspect(state, now_text())
+            return {**base, "action": "paused", "stage": "entry", "pause": state["pause"], "recovery": recovery}
         if state.get("needs_routing") and state["status"] == "preparing":
             return {**base, "action": "prepare", "stage": "entry", "needs_routing": True,
                     "next_step": "先按授权范围补齐分流事实，执行 prepare --routing，不得跳过入口检查。"}
@@ -1841,6 +1849,8 @@ class Flow:
             state["pause"] = {"reason": pause_reason, "stage": stage, "decisions": decisions, "source": source,
                               "needs_answer": source in ("decision", "knowledge"), "since": now_text()}
         event = {"stage": stage, "result": verdict, "commit": receipt.get("commit"), "decisions": decisions}
+        if (state.get("pause") or {}).get("needs_answer"):
+            event["needs_answer"] = True
         if stage == "ux-design" and verdict == "pass" and ux_design.kind_for(state):
             review = receipt["design_review"]
             event["design_review"] = {k: review[k] for k in ("kind", "isolation")}
@@ -2220,7 +2230,22 @@ class Flow:
         return state
 
     @serialized
-    def pause(self, rid, reason, *, interrupted=False, approver=None, scope=None, auto=False):
+    def pause(self, rid, reason, *, interrupted=False, approver=None, scope=None, auto=False, waiting=False):
+        if waiting:
+            if (interrupted or auto or approver is not None or scope is not None
+                    or not quality_gates.specific(reason) or flow_intake.PRIVATE.search(reason)):
+                raise FlowError("--waiting 只与脱敏的 --reason 同用，缺少授权须另用 --approver 和 --scope")
+            state = self.load_state(rid)
+            request = dict(kind="entry-answer", stage="entry", reason=reason.strip())
+            if state["status"] == "paused" and all((state["pause"] or {}).get(k) == v for k, v in request.items()):
+                return state
+            if state["status"] != "preparing" or state["stage"] != "entry" or state.get("needs_routing"):
+                raise FlowError("仅在已准备的入口等待答复时使用 --waiting")
+            state.update(status="paused", pause=dict(request, source="confirmation", needs_answer=True,
+                                                     decisions=[], since=now_text()))
+            self.append_history(state, dict(request, result="waiting"))
+            self.save_state(rid, state)
+            return state
         if approver is not None or scope is not None:
             if interrupted or any(not quality_gates.specific(s) or flow_intake.PRIVATE.search(s)
                                   for s in (approver, scope, reason)):
@@ -2268,6 +2293,17 @@ class Flow:
         if state["status"] != "paused":
             raise FlowError(f"当前状态为 {state['status']}，没有需要恢复的暂停")
         pause = state["pause"] or {}
+        if pause.get("kind") == "entry-answer":
+            answer = decision_text.strip()
+            if (confirm != "entry-answer" or state["stage"] != "entry" or not quality_gates.specific(answer)
+                    or flow_intake.PRIVATE.search(answer)):
+                raise FlowError("请用 --confirm entry-answer --decision 提交一行脱敏答复")
+            # 仅恢复准备，不写授权、画像生效或阶段确认。
+            state.update(status="preparing", pause=None)
+            self.append_history(state, dict(stage="entry", result="resumed", kind="entry-answer",
+                                            actor="human", has_decision=True, answer=answer))
+            self.save_state(rid, state)
+            return state
         if pause.get("kind") == "authorization":
             if confirm != "authorization" or state["stage"] != "entry":
                 raise FlowError("授权暂停须由原授权人确认原范围，使用 --confirm authorization --decision")
@@ -2350,6 +2386,8 @@ class Flow:
         state = self.load_state(rid)
         if (state.get("pause") or {}).get("kind") == "authorization":
             raise FlowError("缺少授权时不得用修订代替确认")
+        if (state.get("pause") or {}).get("kind") == "entry-answer":
+            raise FlowError("入口等待答复，先按原问题恢复准备再修订")
         if target == "requirements":
             state.pop("authorization", None)
         if live_quality.busy(state):
@@ -2552,7 +2590,7 @@ class Flow:
         return quality_feedback.summary(state)
 
     def metrics(self, rid):
-        return flow_reporting.metrics(self.load_state(rid), self.report_receipts(rid))
+        return flow_reporting.metrics(self.load_state(rid), self.report_receipts(rid), now=now_text())
 
     def current_documents(self, state):
         """从当前基线和有效阶段选取文件。旧稿仍在磁盘时也不会列入清单。"""
@@ -2573,9 +2611,10 @@ class Flow:
     def report(self, rid):
         state = self.load_state(rid)
         documents = self.current_documents(state) if "documents" in state else []
-        summary = flow_reporting.report(state, list(self.report_receipts(rid)), documents,
-                                        self.flow_dir(rid) / DECISIONS_NAME)
         progress = self.progress(state, self.route(rid, state, preview=True))
+        summary = flow_reporting.report(state, list(self.report_receipts(rid)), documents,
+                                        self.flow_dir(rid) / DECISIONS_NAME, now=now_text(),
+                                        include_totals="runtime" not in progress)
         return flow_reporting.progress_markdown(progress) + "\n\n" + summary
 
 
@@ -2746,11 +2785,12 @@ def build_parser():
     pause.add_argument("--scope", help="须与 --approver 同用，记录待授权的具体操作和范围")
     pause.add_argument("--auto", action="store_true", help="新单在入口等待授权，获准后按自动模式准备")
     pause.add_argument("--interrupted", action="store_true", help="已核实执行中断，按原阶段保留证据")
+    pause.add_argument("--waiting", action="store_true", help="准备期暂停等待答复，不能代替专项授权")
 
     resume = sub.add_parser("resume", help="人确认后恢复流程")
     resume.add_argument("requirement")
     resume.add_argument("--decision", type=Path, help="非空 UTF-8 决定记录文件")
-    resume.add_argument("--confirm", choices=("requirements", "style", "ux", "authorization"),
+    resume.add_argument("--confirm", choices=("requirements", "style", "ux", "authorization", "entry-answer"),
                         help="按 pause.kind 答复。authorization 提交 approver、scope、approved、evidence 四项 JSON")
 
     revise = sub.add_parser("revise", help="修订需求、体验设计或技术方案，撤销受影响的确认")
@@ -2938,7 +2978,7 @@ def dispatch(flow, args):
         return 0 if ok else 1
     if args.command == "pause":
         flow.pause(rid, args.reason, interrupted=args.interrupted, approver=args.approver,
-                   scope=args.scope, auto=args.auto)
+                   scope=args.scope, auto=args.auto, waiting=args.waiting)
         print_json(flow.next_action(rid))
         return 0
     if args.command == "resume":

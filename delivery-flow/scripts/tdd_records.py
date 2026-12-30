@@ -6,7 +6,7 @@ import re
 import slice_plan
 from engineering_evidence import EMPTY_RUN, NON_PASS, no_tests_passed
 from evidence_files import local, temporary_directory
-from quality_gates import specific
+from quality_gates import checked, specific
 
 PHASES = ("red", "green", "baseline", "verify", "alternative")
 EXCEPTIONS = ("visual", "scaffold", "spike")
@@ -162,7 +162,49 @@ def phases(item):
     raise ValueError("TDD 例外只允许纯视觉、空脚手架或隔离实验，须写明理由并实跑替代验证")
 
 
-def _check_slice(item, runs, req, commit):
+def unstable(runs):
+    """同一轮、同一提交的最终验证发生失败再通过。红灯和开发中的绿灯不参与。"""
+    groups = {}
+    for run in runs:
+        if run["phase"] not in FINAL or not run.get("commit"):
+            continue
+        key = (run["revision"], run["round"], run["test"], run["phase"], run["commit"], tuple(run["command"]))
+        groups.setdefault(key, []).append(run)
+    result = []
+    for group in groups.values():
+        last = group[-1]
+        phase = last["phase"]
+        if not _expected_exit(phase, last["exit_code"]) or last.get("unverified"):
+            continue
+        failed = [r["number"] for r in group[:-1] if r.get("timed_out") or r.get("unverified")
+                  or (r["exit_code"] is not None and not _expected_exit(phase, r["exit_code"]))]
+        if failed:
+            result.append(dict(test=last["test"], phase=phase, commit=last["commit"],
+                               failed=failed, passed=last["number"]))
+    return result
+
+
+def _check_instability(req, item, runs, last):
+    problem = next((row for row in unstable(runs) if row["passed"] == last["number"]), None)
+    if not problem:
+        if "instability" in item:
+            raise ValueError(f"TDD {item['test']} 当前提交没有对应的不稳定记录，请核对 instability")
+        return
+    failed = problem["failed"]
+    for run in runs:
+        if run["number"] in failed:
+            read(req, run)
+    note = item.get("instability")
+    if (not isinstance(note, dict) or note.get("failed") != failed
+            or any(type(n) is not int for n in note["failed"])
+            or type(note.get("passed")) is not int or note["passed"] != last["number"]
+            or not specific(note.get("cause")) or not checked(note.get("evidence"))
+            or note["cause"].strip() == note["evidence"].strip()):
+        raise ValueError(f"TDD {item['test']} 同一提交复测不稳定，请核实原因及补测结果，"
+                         f"在 instability 填写 failed={failed}、passed={last['number']}、cause 和 evidence")
+
+
+def _check_slice(item, runs, req, commit, *, review_evidence=False):
     test, steps = item["test"], phases(item)
     # 每步只采信最近一次，重跑上一步就要重跑后续各步。
     latest = {run["phase"]: run for run in runs}
@@ -175,6 +217,8 @@ def _check_slice(item, runs, req, commit):
                 or phase in FINAL and run["commit"] != commit):
             raise ValueError(f"TDD {test} 的 {phase} 命令、退出码或最终提交不符")
         check_output(test, read(req, run), phase, item)
+    if review_evidence:
+        _check_instability(req, item, runs, latest[steps[-1]])
 
 
 def validate(req, state, receipt):
@@ -200,7 +244,7 @@ def validate(req, state, receipt):
         test = item["test"]
         if item.get("kind") == "regression" and not slice_plan.enabled(state):
             raise ValueError("regression 仅用于切片计划中的旧行为保护")
-        _check_slice(item, groups.pop(test), req, commit)
+        _check_slice(item, groups.pop(test), req, commit, review_evidence=eng.get("review_evidence_version") == 1)
         if item.get("kind", "behavior") == "behavior":
             behaviors.add(test)
     # 误填标识且程序从未启动时仅留档。超时属于已启动，重跑失败也不能抹掉原执行。

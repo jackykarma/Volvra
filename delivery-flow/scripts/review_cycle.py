@@ -136,7 +136,7 @@ def _author(state, receipt, batch):
         _prepare_design(state, receipt, batch)
 
 
-def _review(req, receipt, batch):
+def _review(req, receipt, batch, state):
     stage = receipt["stage"]
     name = receipt["executor"].strip()
     if name in batch["authors"] or batch["reviewers"].get(name, stage) != stage:
@@ -162,6 +162,18 @@ def _review(req, receipt, batch):
             raise ValueError(f"阻塞编号 {key} 与另一评审重复，请分别编号")
         if "repairs" in batch and key not in previous and not specific(issue.get("change")):
             raise ValueError(f"{key} 超出原阻塞项，须在 change 说明本次修改引入的阻塞风险")
+        if stage in DESIGN and state.get("engineering", {}).get("review_evidence_version") == 1:
+            # 返工时保留最初的条款，避免关闭一项后在后续轮次丢掉测试义务。
+            risks = batch.setdefault("risks", {})
+            old = risks.get(key)
+            refs = issue.get("clauses", old and old["clauses"])
+            if (not isinstance(refs, list) or not refs
+                    or any(not isinstance(ref, str) or ref not in state["entry_clauses"] for ref in refs)
+                    or len(set(refs)) != len(refs)):
+                raise ValueError(f"设计阻塞项 {key} 的 clauses 须列出本修订受影响的验收条款")
+            if old and (old["stage"] != stage or not set(old["clauses"]) <= set(refs)):
+                raise ValueError(f"设计阻塞项 {key} 不得换来源或移除已有条款")
+            risks[key] = {"stage": stage, "clauses": sorted(refs)}
         pending.add(key)
     if bool(pending) != (receipt["verdict"] == "fail"):
         raise ValueError("评审退回须列出未关闭阻塞项，建议不阻塞通过")
@@ -169,6 +181,10 @@ def _review(req, receipt, batch):
     if (previous | pending) - references:
         raise ValueError(f"{report} 缺少阻塞项编号 {sorted((previous | pending) - references)}")
     _evidence(receipt.get("resolved", {}), previous - pending, "resolved")
+    for key in previous - pending:
+        if key in batch.get("risks", {}):
+            batch["risks"][key]["repair"] = batch["repairs"][key]
+            batch["risks"][key]["basis"] = receipt["resolved"][key]
     if pending:
         batch["open"][stage] = sorted(pending)
         if stage in DESIGN:
@@ -207,7 +223,7 @@ def validate(req, state, receipt):
         _author(state, receipt, batch)
     elif stage in REPORTS:
         batch = cycle["cases" if stage == CASES else "design"]
-        _review(req, receipt, batch)
+        _review(req, receipt, batch, state)
         if stage in DESIGN:
             _collect_updates(state, batch)
 
@@ -227,6 +243,8 @@ def dispatch(action, state):
         action["review"] = info
         if stage in DESIGN:
             info["design_attempt"] = batch["design_attempt"]
+            if state.get("engineering", {}).get("review_evidence_version") == 1:
+                info["blocking_field"] = "blocking_issues[].clauses"
             action["inputs"] = [p for p in action["inputs"] if p not in REPORTS.values()]
             if "repairs" not in batch:
                 action["review_inputs"] = [p for p in action["inputs"] if p.startswith("engineering/")]

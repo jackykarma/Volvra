@@ -60,7 +60,7 @@ def review_scope(state, git):
         paths = paths_since(previous)
         direct, touched, unknown = change_scope.affected(modules, paths or [])
         if (paths and not unknown and not any(modules[name].get("risks") for name in touched)
-                and not any(change_scope.SYSTEM.search(p) or change_scope.SENSITIVE.search(p) for p in paths)
+                and not change_scope.protected_paths(modules, paths)
                 and not state["flags"].get("red_line_checks") and not state.get("engineering", {}).get("concurrency")):
             return {"mode": "fix", "base": previous, "build": build, "changed": paths,
                     "direct": sorted(direct), "indirect": sorted(touched - direct),

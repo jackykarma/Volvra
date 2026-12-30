@@ -47,6 +47,8 @@ description: 在主会话处理一句话、问题报告、需求材料或已有�
 
 ### 派发预算与中断
 
+已完成分流的准备期，若须等待用户核对项目画像等问题、当前没有其他工作可推进，用 `pause <编号> --waiting --reason "<一行脱敏问题>"` 登记。得到答复后用 `resume <编号> --confirm entry-answer --decision <答复文件>` 恢复准备。按原规则另核画像生效或专项授权。用 `progress.runtime` 分列总历时、派发预算和已登记的确认等待。正式返工看 `formal_reworks`，失败回执和补正另列。
+
 每次派发前读 `next`。新单默认累计 90 分钟或返工 4 次先检查进度。用户另有明确时间预算时，首次 `prepare` 或直接 `start` 用 `--budget-minutes`。发现 `action=checkpoint` 时停止派发，包括并行修复。先向用户交代已用时间、已交付版本、目标实测、返工原因与剩余风险。按[检查点规则](../../../docs/design/paused-work.md)记录核实依据和下一步。`budget.needs_user` 为真时只能依据用户的新决定续办。重读状态、心跳和切换模式不能追加预算。
 
 长任务连续 15 分钟没有回执时，先查进程和新产物，确认有进展才用 `heartbeat`。禁止定时空报。30 分钟无更新时先核实原执行者，不能仅凭超时重派。已确认运行中断就用 `pause --interrupted` 记录，收齐在途结果，核对构建、设备和原件后再 `resume --decision`。保留已完成项，避免重放有副作用的操作。
@@ -56,7 +58,9 @@ description: 在主会话处理一句话、问题报告、需求材料或已有�
 - 规划时列出预计改动的生产代码和测试文件。明确只读和写入的共享数据分别写入 `reads`、`writes`，独立测试文件写入 `test_paths`。用例评审检查 `delivery.mapping_review`，对未归属文件、整页覆盖和复用上限为零逐一核对依据。保留真实的高风险关联。
 - 先读 `engineering.resources` 或 `delivery.capture`。本机余量不足时先交回已有结果，禁止增加设备和并行构建。启动已有隔离模拟器前按[测试取证](../../../docs/design/test-evidence.md)运行 `emulator_pool.py preflight`。未经过脚本分配的重任务先查 `capacity`，不要绕开名额另开工作树执行。
 
-收到 `delivery_version=6` 时先读 [增量交付](../../../docs/design/incremental-delivery.md)。按 `delivery.level`、实际模块和保护决策安排工作。产品只列本次受影响的页面和下游路径。工程逐片运行测试，第一次可运行就走核心路径。提交每片后重读 `next`，有 `delivery.pending_checks` 时立即派隔离工程评审者提交 `module-check`，作者接着做无关模块。正式交接前复核最新派发。
+收到 `delivery_version=6` 时先读 [增量交付](../../../docs/design/incremental-delivery.md)。按 `delivery.level`、实际模块和保护决策安排工作。产品只列本次受影响的页面和下游路径。工程逐片运行测试，第一次可运行就走核心路径。提交每片后重读 `next`，只按 `delivery.ready_checks` 派隔离评审者，未提供该字段的旧版才用 `pending_checks`。在途检查不重派。按 `issue_groups` 复用同源证据，先修复再逐模块复验。通过回执用 `resolved` 按 `required_resolutions` 中的编号列实测结果。用 `module-check` 交回，作者接着做无关模块。正式交接前复核最新派发。
+
+收到 `review.blocking_field` 时，设计阻塞项列出 `clauses`，复验在 `resolved` 写明脱敏的触发条件与核查依据。作者按 `engineering.slices.design_risks` 将 `risk_ids` 绑定到主责测试，首版用行为测试重现。遇到 `engineering.tdd.unstable` 时，核实全部失败和最后通过的日志，按 `docs/design/engineering-quality.md` 填 `instability`。独立工程评审按 `engineering.evidence_review` 的测试名核对设计反例与波动原因，在通过及退回回执中填写 `evidence_review`。证据不足要退回。
 
 - 质量规划前在 `context/test-planning.scope.json` 的 `paths` 写入预计改动文件，重读 `next`，按[项目测试资产](../../../docs/design/test-assets.md)处理 `case_library`。只把用例库交给质量规划者和验证汇总者。由质量团队按原编号维护已有行为，补齐新场景、失效资产、缺陷反例与移除项，随规划交 `impact_map`、`case_assets` 及适用的 `case_changes`。不让用户逐条维护。
 - 独立用例评审先交风险清单，再提供依赖表、`delivery.asset_review` 和对应的脱敏定义。通过时按派发交回 `impact_sha256`、`asset_sha256`。验证和准出后核对归档告警。交付前运行 `flow.py cases status`，说明变更、待复核和未导入的来源。按项目已确认的本地提交策略处理 `.volvra/testing/`，不可在复验中途改变待测提交，不自动推送。

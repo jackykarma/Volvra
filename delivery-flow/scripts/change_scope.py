@@ -92,13 +92,34 @@ def change_paths(req, state, git, stage):
     return paths if isinstance(paths, list) and all(isinstance(p, str) and p for p in paths) else []
 
 
+def _owners(modules, path):
+    production = {name for name, mod in modules.items() if any(
+        path == p or (p.endswith("/") and path.startswith(p)) for p in mod["paths"])}
+    tests = {name for name, mod in modules.items() if path in mod.get("test_paths", [])}
+    return production, tests
+
+
+def sensitive(modules, path):
+    """只对独立测试文件名中的 Session 消除歧义，目录和其他敏感词仍按原规则核查。"""
+    match = SENSITIVE.search(path)
+    if not match:
+        return False
+    if (match[0].lower() != "session" or match.start() < path.rfind("/") or SENSITIVE.search(path, match.end())
+            or not modules or not TEST_FILE.search(path) or SYSTEM.search(path)):
+        return True
+    production, tests = _owners(modules, path)
+    return bool(production) or len(tests) != 1
+
+
+def protected_paths(modules, paths):
+    return any(SYSTEM.search(p) or sensitive(modules, p) for p in paths)
+
+
 def affected(modules, paths, *, roots=()):
     """从生产改动沿调用方和写入影响传播。独立测试文件只触发其所有归属模块的复核。"""
     direct, tests, unknown = set(), set(), []
     for path in paths:
-        matches = {name for name, mod in modules.items() if any(
-            path == p or (p.endswith("/") and path.startswith(p)) for p in mod["paths"])}
-        owners = {name for name, mod in modules.items() if path in mod.get("test_paths", [])}
+        matches, owners = _owners(modules, path)
         if not matches and not owners:
             unknown.append(path)
         direct.update(matches)
@@ -117,12 +138,12 @@ def affected(modules, paths, *, roots=()):
 LEVELS = ("small", "local", "cross-module", "high-risk", "system")
 
 
-def observed(paths, *, unknown=False, risk=False, shared=False):
+def observed(paths, *, unknown=False, risk=False, shared=False, impact_modules=None):
     """派发、升档检查和回执使用相同的实际影响下限。"""
     common = re.compile(r"(^|/)shared/", re.I)
     if unknown or any(SYSTEM.search(p) and not common.search(p) for p in paths):
         return "system", "出现全局组件或无法归属的实际改动"
-    if risk or any(SENSITIVE.search(p) for p in paths):
+    if risk or any(sensitive(impact_modules, p) for p in paths):
         return "high-risk", "发现红线、并发或敏感路径"
     if shared or any(common.search(p) for p in paths):
         return "cross-module", "调查或提交涉及共享模块"
@@ -134,14 +155,15 @@ def classify(state, paths=None):
     modules = state.get("impact_map", {}).get("modules", {})
     paths = paths or []
     _, touched, unknown = affected(modules, paths)
-    risky = [p for p in paths if SENSITIVE.search(p)]
+    risky = [p for p in paths if sensitive(modules, p)]
+    unmapped_tests = [p for p in unknown if TEST_FILE.search(p)]
     high = [name for name in sorted(touched) if modules[name].get("risks")]
     inputs = state.get("scope_inputs", {})
     if route := state.get("routing"):
         # Bug 的影响范围用于安排检查，保持 routing.level 为空。技术方案等级不决定需求范围。
         known = {row["source"] for row in route["basis"] if row["origin"] == "project"}
         unknown = sorted(set(unknown) - known)
-        scope, _ = observed(paths,
+        scope, _ = observed(paths, impact_modules=modules,
                             unknown=unknown or any("global" in modules[m].get("risks", []) for m in touched),
                             risk=high or inputs.get("red_lines") or flags.get("red_line_checks")
                             or state.get("engineering", {}).get("concurrency"),
@@ -162,6 +184,7 @@ def classify(state, paths=None):
     else:
         level = "local"
     return {"level": level, "sensitive": risky, "risk_modules": high, "unknown": unknown,
+            "unmapped_tests": unmapped_tests,
             "policy": {"small": "focused", "local": "feature", "cross-module": "dependencies",
                        "high-risk": "independent-risk-review", "system": "full"}[level]}
 
@@ -178,7 +201,7 @@ def calculate(state, git, base, head, *, tdd=None):
         reasons.append("没有可核对的增量")
     if unknown:
         reasons.append("存在未归属的文件")
-    if any(SYSTEM.search(p) or SENSITIVE.search(p) for p in paths or []):
+    if protected_paths(modules, paths or []):
         reasons.append("全局组件、工程配置或敏感路径发生变化")
     if any("global" in modules[m].get("risks", []) for m in touched):
         reasons.append("变更涉及全局模块")
@@ -401,6 +424,23 @@ def inherited(state, req=None, *, verify=True):
     return {k: v for k, v in reuse["proofs"].items() if k in candidates}
 
 
+def _latest_checks(state):
+    return {row["module"]: row for row in state.get("module_checks", []) if row["revision"] == state["revision"]}
+
+
+def _open_failures(state):
+    """按追加顺序编号，旧记录无需迁移。同一模块再次失败不能覆盖先前的反例。"""
+    failures = {}
+    for index, row in enumerate(state.get("module_checks", []), 1):
+        if row["revision"] != state["revision"]:
+            continue
+        if row["verdict"] == "pass":
+            failures.pop(row["module"], None)
+        else:
+            failures.setdefault(row["module"], {})[f"MC-{index}"] = row
+    return failures
+
+
 def module_work(state, git, head):
     base = state.get("build_commit") or state.get("delivery_base")
     paths = changed(git, base, head)
@@ -409,6 +449,8 @@ def module_work(state, git, head):
     direct, touched, unknown = affected(modules, paths or [])
     # 有红线时未归属变更也要独立检查。首次范围以技术方案和本次实际变更共同决定。
     high = set(result["risk_modules"])
+    # 失败后即使撤回整片改动，仍须独立确认。通过后再改同一模块也须重新核对。
+    high.update(_open_failures(state))
     high.update(row["module"] for row in state.get("module_checks", [])
                 if row["module"] in touched and row["revision"] == state["revision"] and row["verdict"] == "fail")
     if base and paths is None and hasattr(git, "changed_files"):
@@ -425,17 +467,61 @@ def module_work(state, git, head):
     return result
 
 
-def _still_valid(modules, name, paths):
-    if paths is None or name == "@unmapped" or any(SYSTEM.search(p) or SENSITIVE.search(p) for p in paths):
-        return False
+def _valid_modules(modules, paths):
+    """同一评审提交后的差异只需追踪一次。未归属检查始终绑定原提交。"""
+    if paths is None or protected_paths(modules, paths):
+        return set()
     _, touched, unknown = affected(modules, paths)
-    return not unknown and name not in touched and not any(
-        "global" in modules[m].get("risks", []) for m in touched)
+    if unknown or any("global" in modules[m].get("risks", []) for m in touched):
+        return set()
+    return modules.keys() - touched - {"@unmapped"}
 
 
-def _last_check(state, name):
-    return next((r for r in reversed(state.get("module_checks", [])) if r["module"] == name
-                 and r["revision"] == state["revision"]), None)
+def _still_valid(modules, name, paths):
+    return name in _valid_modules(modules, paths)
+
+
+def _pending_repairs(modules, git, head, failures, targets):
+    """逐条从失败提交核对相关差异。同一提交只读一次，派发和接收回执共用此规则。"""
+    waiting = set()
+    for key, row in failures.items():
+        base = row["commit"]
+        if base not in targets:
+            paths = changed(git, base, head) if base != head else []
+            _, touched, unknown = affected(modules, paths or [])
+            if unknown:
+                touched.add("@unmapped")
+            targets[base] = touched
+        if row["module"] not in targets[base]:
+            waiting.add(key)
+    return waiting
+
+
+def _issue_id(row):
+    value = row.get("issue_id")
+    if isinstance(value, str) and value and not any(c.isspace() for c in value):
+        return value
+    return None
+
+
+def _required_resolutions(state, failures):
+    strict = state.get("engineering", {}).get("review_evidence_version") == 1
+    return [key for key, row in failures.items() if strict or _issue_id(row)]
+
+
+def _validate_resolutions(state, data, git, modules):
+    if data["verdict"] == "fail":
+        if "resolved" in data:
+            raise ValueError("失败记录不能用 resolved 关闭反例")
+        return
+    failures = _open_failures(state).get(data["module"], {})
+    if _pending_repairs(modules, git, data["commit"], failures, {}):
+        raise ValueError("反例未解决，请提交相关模块的修复后重新检查")
+    required = _required_resolutions(state, failures)
+    resolved = data.get("resolved", {})
+    if (not isinstance(resolved, dict) or set(resolved) != set(required)
+            or not all(quality_gates.checked(value) for value in resolved.values())):
+        raise ValueError(f"resolved 须按本模块的失败检查编号逐项填写实测结果：{required}")
 
 
 def checkpoint(req, state, data, git, head):
@@ -458,6 +544,8 @@ def checkpoint(req, state, data, git, head):
             not isinstance(data.get(key), str) or not data[key].strip()
             for key in ("executor", "author", "test", "counterexample", "observation")):
         raise ValueError("请记录模块作者、独立检查人、测试、反例、实测结果和判定")
+    if "issue_id" in data and (data["verdict"] != "fail" or not _issue_id(data)):
+        raise ValueError("仅失败记录可填写 issue_id，须为不含空白的非空编号")
     if data["verdict"] == "pass" and state.get("path_checks_version") == 1:
         if not quality_gates.checked(data["observation"]):
             raise ValueError("分片评审通过须写明反例的实测结果")
@@ -466,28 +554,57 @@ def checkpoint(req, state, data, git, head):
     if data["executor"] in [data["author"], *eng["authors"], *eng["designers"],
                             *(row["executor"] for row in eng["reviews"])]:
         raise ValueError("模块评审与设计或实现人员必须隔离")
-    previous = _last_check(state, name)
-    if previous and previous["verdict"] == "fail" and data["verdict"] == "pass":
-        paths = changed(git, previous["commit"], reviewed)
-        _, touched, unknown = affected(modules, paths or [])
-        if not paths or (not unknown if name == "@unmapped" else name not in touched):
-            raise ValueError("反例未解决，请提交相关模块的修复后重新检查")
+    _validate_resolutions(state, data, git, modules)
     state.setdefault("module_checks", []).append({**data, "revision": state["revision"]})
 
 
 def outstanding(state, git, work, author=None):
     missing = []
     modules = state.get("impact_map", {}).get("modules", {})
+    latest, valid = _latest_checks(state), {}
     for name in work["checks"]:
-        row = _last_check(state, name)
+        row = latest.get(name)
         if not row or row["verdict"] != "pass" or row["executor"] == author:
             missing.append(name)
             continue
         if row["commit"] != work["build"]:
-            paths = changed(git, row["commit"], work["build"])
-            if not _still_valid(modules, name, paths):
+            base = row["commit"]
+            if base not in valid:
+                valid[base] = _valid_modules(modules, changed(git, base, work["build"]))
+            if name not in valid[base]:
                 missing.append(name)
     return missing
+
+
+def _check_queue(state, git, work):
+    """只合并明确同源的修复，模块反例、提交差异和通过判定仍逐项核对。"""
+    modules = state.get("impact_map", {}).get("modules", {})
+    pending, failures = outstanding(state, git, work), _open_failures(state)
+    groups, targets, required, waiting = {}, {}, {}, set()
+    for name in pending:
+        if name not in failures:
+            continue
+        if ids := _required_resolutions(state, failures[name]):
+            required[name] = ids
+        repairs = _pending_repairs(modules, git, work["build"], failures[name], targets)
+        if repairs:
+            waiting.add(name)
+        for check_id, row in failures[name].items():
+            issue = _issue_id(row)
+            key = (issue, None if issue else check_id)
+            group = groups.setdefault(key, {"issue_id": issue, "modules": [], "evidence": [], "repair": []})
+            if name not in group["modules"]:
+                group["modules"].append(name)
+            if check_id in repairs and name not in group["repair"]:
+                group["repair"].append(name)
+            evidence = {k: row[k] for k in ("module", "commit", "executor", "test", "counterexample", "observation")
+                        if k in row}
+            group["evidence"].append({"check_id": check_id, **evidence})
+    for group in groups.values():
+        group["recheck"] = [m for m in group["modules"] if m not in waiting]
+        group["waiting"] = [m for m in group["modules"] if m in waiting and m not in group["repair"]]
+    return {"pending_checks": pending, "ready_checks": [m for m in pending if m not in waiting],
+            "required_resolutions": required, "issue_groups": list(groups.values())}
 
 
 def prepare_author(state, git, head, *, tdd=None):
@@ -565,6 +682,7 @@ def mapping_review(state, req):
                if not asset.get("restricted") for p in asset.get("scripts", [])}
     _, _, missing = affected(modules, sorted(set(paths) | scripts))
     preview["unmapped"] = missing
+    preview["unmapped_tests"] = [p for p in missing if TEST_FILE.search(p)]
     return preview
 
 
@@ -627,7 +745,7 @@ def dispatch(state, action, git, req=None):
         head = git.head_commit()
         if head and head != (state.get("build_commit") or state.get("delivery_base")):
             work = prepare_author(state, git, head)
-            info.update(work, pending_checks=outstanding(state, git, work),
+            info.update(work, **_check_queue(state, git, work),
                         delta={k: v for k, v in state["delta"].items() if k not in ("cases", "integrations")})
         else:
             # 改完才知道最终差异。不能把未变更的 HEAD 当成可继承的结论。

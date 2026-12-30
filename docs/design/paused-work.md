@@ -31,6 +31,22 @@ python delivery-flow/scripts/flow.py pause REQ-20261230-catalog-edit-1 --auto --
 
 执行 `python delivery-flow/scripts/flow.py resume REQ-20261230-catalog-edit-1 --confirm authorization --decision grant.json`。脚本要求授权人、范围与暂停记录一致，明确同意且有依据。身份和依据真实性由总控核实，示例不能作为许可。拒绝、范围变化或证据不足时不得继续原操作。授权通过后回到准备阶段，保留历史。若返回 `needs_routing=true`，补齐事实后执行 `prepare --routing`。已完成分流的任务继续原有入口检查，范围修订后重新核实权限。
 
+## 准备阶段等待答复
+
+完成 `prepare` 后，若项目画像等信息须由用户确认，先在原单登记等待，再把问题交给用户。仅限 `stage=entry` 且 `status=preparing`、分流已完成的需求。把问题写成一行脱敏文字，它会出现在进度页。
+
+```text
+python delivery-flow/scripts/flow.py pause REQ-20261230-catalog-edit-1 --waiting --reason "请确认项目画像中的最低支持版本"
+```
+
+`pause.kind=entry-answer` 时停止准备和预算计时。重复登记同一问题或读取 `next` 都不会重置等待起点。收到答复后，把一行脱敏记录存为 UTF-8 文本，在原单执行以下命令。
+
+```text
+python delivery-flow/scripts/flow.py resume REQ-20261230-catalog-edit-1 --confirm entry-answer --decision answer.txt
+```
+
+恢复后继续准备，按原要求核对项目画像和入口材料。此命令只登记答复，不会自动确认画像或批准操作。缺少执行许可时按[入口授权](#入口缺少指定授权)处理。只登记实际发生的等待，不能追扣过去的离线时间。
+
 ## 整单预算与执行中断
 
 阶段回环次数只能约束单个阶段。同一版先后在方案、用例、工程和提测退回时，各阶段都可能没有超限。新任务另存 `dispatch_budget`。`next` 在准备材料和派发阶段前检查整单预算。`status` 返回原始状态和当前 `budget`，`report` 说明停派原因。旧单不追补预算或改写历史。
@@ -41,7 +57,24 @@ python delivery-flow/scripts/flow.py pause REQ-20261230-catalog-edit-1 --auto --
 | 自主续办后再次达到任一上限，或用户指定了整单预算并达到任一上限 | `budget.needs_user=true`，全自动也停止新派发。交代可用成果和未验证范围。只按用户明确决定续办或终止，不把沉默当成授权。 |
 | 连续 30 分钟没有状态写入或已核实的心跳 | `budget.reasons` 含 `inactive`。核实原进程、设备和最近证据。超时本身不证明任务退出，禁止重复启动。单独核实失联不增加额度。 |
 
-首次 `prepare` 或直接 `start` 可按用户约定传 `--budget-minutes 45`。计时从首次落盘开始，含准备、开发、评审、等待子任务及允许独立工作的自动暂停。固定确认、人工暂停和已登记的执行中断不计。时间按两次记录之间的实际间隔计算，未登记的离线时间无法单独扣除。方案双评审收齐后只计一次返工，准出不放行、回执格式错误和资料补正不计入整单返工。修订、切换模式和普通恢复均不重置。进度里的“已打回”按失败回执统计，可能高于预算中的返工数。
+首次 `prepare` 或直接 `start` 可按用户约定传 `--budget-minutes 45`。修订、切换模式和普通恢复均不重置预算。
+
+### 读懂用时和返工
+
+进度页、`next` 的 `progress.runtime` 和 `metrics` 按下表统计。时间单位为秒。
+
+| 指标 | 计算方式 |
+| --- | --- |
+| 总历时 `elapsed_seconds` | 从首条历史记录到查询时刻，含等待和中断。流程终止、调查结束或已交负责人作准出决定时，计至最后一条记录。 |
+| 已用派发预算 `budget_seconds` | 与 `budget.active_seconds` 一致。从预算首次落盘起，计入准备、开发、评审、等待子任务及允许独立工作的自动暂停。已登记的确认等待、手动暂停和执行中断不计。旧单没有预算时为 `null`。 |
+| 确认等待 `confirmation_wait_seconds` | 从明确登记等待到恢复，含仍在等待的时间 `current_wait_seconds`。修订、终止或切换模式解除确认时，等待也随之结束。 |
+| 正式返工 `formal_reworks` | 以整单预算的返工次数为准。旧单按历史退回记录统计。同版技术方案收齐两方评审后合并退回只计一次。准出不放行不计返工。 |
+| 失败回执 `failed_receipts` | 每份已受理的 `fail` 回执计一份。两方评审都失败、另有两次单独退回时，共 4 份失败回执、3 次正式返工。 |
+| 格式补正 `format_errors` 和门禁补正 `gate_failures` | 分别按 `format-error` 和 `gate-fail` 记录计次。均不占返工额度，也不计入失败回执。 |
+
+例如，准备 5 分钟后登记等待，1 小时后收到答复，再准备 1 分钟，总历时为 66 分钟，已用预算 6 分钟，确认等待 60 分钟。预算按状态记录间的时间计算。未登记的离线空档可能已计入预算，无法据此推算实际工时，也不能把总历时与预算的差额全部算作确认等待。
+
+原有字段保留原口径。`metrics.total_seconds` 只算首末历史记录的间隔，`human_wait_seconds` 只算已恢复的人工暂停，`loop_backs` 按历史回环标记统计，缺少标记时计入所有 `fail`。`progress.runtime.rework` 仍按阶段列出失败回执数。
 
 ### 核对和恢复
 
