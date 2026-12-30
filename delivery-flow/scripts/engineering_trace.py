@@ -154,7 +154,7 @@ def report(state, cases):
                for ref in state["entry_clauses"]}
     files = {}
     logs = {(r["round"], r["test"]): r["log"] for r in state["engineering"].get("tdd_runs", [])
-            if r["revision"] == state["revision"] and r.get("commit")}
+            if r["revision"] == state["revision"] and r.get("commit") and r.get("phase") != "diagnostic"}
     for row in _rounds(state):
         for item in row["tdd"]:
             for path in item["paths"]:
@@ -167,6 +167,8 @@ def report(state, cases):
                 entry["risk_ids"] = item["risk_ids"]
             if item.get("instability"):
                 entry["instability"] = item["instability"]
+            if extra := row.get("diagnostic_logs", {}).get(item["test"]):
+                entry["diagnostic_logs"] = extra
             for ref in item["clauses"]:
                 clauses[ref]["tests"].append(entry)
     for case in cases:

@@ -118,6 +118,8 @@ python $flow next $rid
 
 ## 4. 逐片取证，整版复测
 
+首次登记同时记录补充日志的基线。若 `engineering.stability.required` 列出未关闭的阻塞项，保留测试名及原条款，按[专项复验要求](engineering-quality.md#补充诊断与专项复验)验证。补登记不能清除已记录的失败。
+
 按[工程质量契约](engineering-quality.md)先确认失败，再写实现、运行全量测试、简化、自审和提交。后续片开始前，先完成前序片的测试。`next.engineering.slices.progress` 中 `pending` 表示本轮仍有测试待通过，`tested` 只表示最近执行结果满足继续条件。每片按派发完成高风险模块复核。最后在同一干净提交上复测，补齐提交号和红灯断言原文。
 
 ```powershell

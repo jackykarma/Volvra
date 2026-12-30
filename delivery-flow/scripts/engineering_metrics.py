@@ -3,6 +3,7 @@ import json
 import math
 import re
 
+import engineering_stability as stability
 from evidence_files import local
 from quality_gates import specific
 
@@ -85,9 +86,12 @@ def review(eng, receipt, report):
                 or key in eng["issues"] or key not in references):
             raise ValueError("新发现须有唯一 ENG-数字 编号，且在评审报告中引用")
         required = {"location", "evidence", "change", "benefit", "risk", "verify"}
+        if eng.get("stability_version") == 1 and "stability" in item:
+            stability.bind_finding(eng, item)
+            required.add("stability")
         if item["level"] == "debt":
             required.update(("owner", "trigger"))
-        if not all(specific(item.get(k)) for k in required) or set(item) - required - {"id", "level"}:
+        if not all(specific(item.get(k)) for k in required - {"stability"}) or set(item) - required - {"id", "level"}:
             raise ValueError(f"{key} 需填写 {sorted(required)}，不能添加自定义处理状态")
         eng["issues"][key] = {**item, "commit": receipt["commit"], "round": eng["round"]}
     blockers = [k for k, v in open_items(eng).items() if v["level"] == "blocker"]

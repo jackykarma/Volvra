@@ -48,7 +48,7 @@ python $flow trace $rid --plan $draft
 
 ## 提交后核对证据
 
-新单在登记时绑定[设计评审的风险编号](slice-plan.md#3-编码前登记测试)。提交后，`trace --check` 与正式交回都核对 `risk_ids` 和[不稳定的最终复测](engineering-quality.md#最终复测先失败后通过)。缺少解释时补充原测试的 `instability`，不用改动已登记的行为或重跑无关测试。通过后，`trace` 按条款返回测试、日志、对应的风险编号和不稳定记录。
+新单在登记时绑定[设计评审的风险编号](slice-plan.md#3-编码前登记测试)。提交后，`trace --check` 与正式交回都核对 `risk_ids` 和[补充诊断与专项复验](engineering-quality.md#补充诊断与专项复验)。交回后，`trace` 按条款列出正式测试、风险编号和 `instability`。外部结果单列为 `diagnostic_logs`，另跑的诊断命令不会覆盖正式复测的日志引用。
 
 1. 先按原协议运行红灯、绿灯和最终提交复测，保留失败原文。纯重构及允许的例外仍按各自规则验证。需要检查测试是否有效时，在开发中先做[变异测试](mutation-check.md)。按同一口径对照[代码结构基线](structure-check.md)。
 2. 在原草稿中补上顶层 `commit`，填写完整提交号。行为切片补 `failure`，引用目标断言原文。修复同时交 `fixes`，对应的 `regression` 指向本轮实际执行的行为测试。独立 Bug 的回归测试须覆盖复现时确认的条款，同源变体和相邻用例不能代替原反例。

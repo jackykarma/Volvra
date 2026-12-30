@@ -3,12 +3,13 @@ import hashlib
 import json
 import re
 
+import engineering_stability as stability
 import slice_plan
 from engineering_evidence import EMPTY_RUN, NON_PASS, no_tests_passed
 from evidence_files import local, temporary_directory
 from quality_gates import checked, specific
 
-PHASES = ("red", "green", "baseline", "verify", "alternative")
+PHASES = ("red", "green", "baseline", "verify", "alternative", "diagnostic")
 EXCEPTIONS = ("visual", "scaffold", "spike")
 FINAL = ("verify", "alternative")
 
@@ -60,6 +61,10 @@ def _write(req, entry, output, reservation=None):
 
 def reserve(req, state, phase, test, command, commit):
     entry = _entry(state, phase, test, command, commit, None)
+    if stability.enabled(state) and phase in FINAL:
+        logs = stability.logs(req, state["engineering"], [test]).get(test)
+        if logs:
+            entry["diagnostic_logs"] = logs
     entry["interrupted"] = True
     _write(req, entry, b"")
     return entry
@@ -67,6 +72,8 @@ def reserve(req, state, phase, test, command, commit):
 
 def record(req, state, phase, test, command, commit, output, exit_code, *, timed_out=False, reservation=None):
     entry = _entry(state, phase, test, command, commit, exit_code)
+    if reservation and reservation.get("diagnostic_logs"):
+        entry["diagnostic_logs"] = reservation["diagnostic_logs"]
     if timed_out:
         entry["timed_out"] = True
     _write(req, entry, output, reservation)
@@ -204,10 +211,10 @@ def _check_instability(req, item, runs, last):
                          f"在 instability 填写 failed={failed}、passed={last['number']}、cause 和 evidence")
 
 
-def _check_slice(item, runs, req, commit, *, review_evidence=False):
+def _check_slice(item, runs, req, commit, *, review_evidence=False, extra=None, git=None, required=None):
     test, steps = item["test"], phases(item)
     # 每步只采信最近一次，重跑上一步就要重跑后续各步。
-    latest = {run["phase"]: run for run in runs}
+    latest = {run["phase"]: run for run in runs if extra is None or run["phase"] != "diagnostic"}
     if tuple(sorted(latest, key=lambda p: latest[p]["number"])) != steps:
         raise ValueError(f"TDD {test} 须按顺序执行 {steps}")
     for phase in steps:
@@ -217,11 +224,17 @@ def _check_slice(item, runs, req, commit, *, review_evidence=False):
                 or phase in FINAL and run["commit"] != commit):
             raise ValueError(f"TDD {test} 的 {phase} 命令、退出码或最终提交不符")
         check_output(test, read(req, run), phase, item)
-    if review_evidence:
+    if extra is not None:
+        for run in runs:
+            if run["phase"] in (*FINAL, "diagnostic"):
+                read(req, run)
+                stability.verify_logs(req, run.get("diagnostic_logs", {}))
+        stability.validate(item, runs, latest[steps[-1]], extra, git, required or {})
+    elif review_evidence:
         _check_instability(req, item, runs, latest[steps[-1]])
 
 
-def validate(req, state, receipt):
+def validate(req, state, receipt, *, git=None):
     eng = state["engineering"]
     check_index(req, state, eng["round"] + 1)
     items = receipt.get("tdd")
@@ -236,6 +249,8 @@ def validate(req, state, receipt):
                 or run["log"] != _path(run)):
             raise ValueError("TDD 证据与本轮需求、阶段或路径不一致")
         groups.setdefault(run["test"], []).append(run)
+    diagnostics = stability.logs(req, eng, groups) if stability.enabled(state) else None
+    required = stability.obligations(eng, state["revision"])
     behaviors = set()
     for item in items:
         if (not isinstance(item, dict) or not specific(item.get("behavior"))
@@ -244,7 +259,8 @@ def validate(req, state, receipt):
         test = item["test"]
         if item.get("kind") == "regression" and not slice_plan.enabled(state):
             raise ValueError("regression 仅用于切片计划中的旧行为保护")
-        _check_slice(item, groups.pop(test), req, commit, review_evidence=eng.get("review_evidence_version") == 1)
+        _check_slice(item, groups.pop(test), req, commit, review_evidence=eng.get("review_evidence_version") == 1,
+                     extra=diagnostics.get(test, {}) if diagnostics is not None else None, git=git, required=required)
         if item.get("kind", "behavior") == "behavior":
             behaviors.add(test)
     # 误填标识且程序从未启动时仅留档。超时属于已启动，重跑失败也不能抹掉原执行。
@@ -255,12 +271,25 @@ def validate(req, state, receipt):
     if ((receipt["stage"] == "fix" and not behaviors)
             or any(fix["regression"] not in behaviors for fix in receipt.get("fixes", []))):
         raise ValueError("TDD 缺陷修复须用 fixes.regression 对应的反例完成红灯、绿灯和复测")
+    return diagnostics
 
 
 def recheck(req, state):
     eng = state["engineering"]
     if "tdd_version" in eng:
         check_index(req, state, eng["round"])
+    if stability.enabled(state) and eng.get("trend"):
+        for row in eng["trend"]:
+            if row["round"] == eng["round"] or state["stage"] == "release-gate":
+                for logs in row.get("diagnostic_logs", {}).values():
+                    stability.verify_logs(req, logs)
+        if state["stage"] == "engineering-review":
+            current = eng["trend"][-1]
+            extra = stability.logs(req, eng, [item["test"] for item in current["tdd"]])
+            for test, logs in extra.items():
+                saved = current.get("diagnostic_logs", {}).get(test, {})
+                if any(row["failed"] and path not in saved for path, row in logs.items()):
+                    raise ValueError(f"{test} 交审后出现新的诊断失败，须退回核查")
     for run in eng.get("tdd_runs", []):
         if run["round"] == eng["round"] or state["stage"] == "release-gate":
             read(req, run)
@@ -270,7 +299,7 @@ def check_order(state, phase, test, command):
     eng = state["engineering"]
     previous = next((r for r in reversed(eng.get("tdd_runs", []))
                      if r["test"] == test and r["round"] == eng["round"] + 1
-                     and r["revision"] == state["revision"] and r["phase"] != phase), None)
+                     and r["revision"] == state["revision"] and r["phase"] not in (phase, "diagnostic")), None)
     required = {"green": ("red",), "verify": ("green", "baseline")}.get(phase)
     if required and (not previous or previous.get("unverified") or previous["phase"] not in required
                      or not _expected_exit(previous["phase"], previous["exit_code"])

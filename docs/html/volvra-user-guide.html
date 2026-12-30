@@ -530,7 +530,7 @@
           </div>
         </div>
         <div class="track-body" tabindex="0" role="region" aria-label="交付泳道图，可横向滚动">
-          <svg viewBox="0 0 1192 374" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="入口先核实授权。明确缺少许可时暂停，获准后回到入口。检查通过后按需自主设计、按稿补缺或沿用规范，技术方案和切片计划经适用的工程评审和质量挑战，再规划测试与评审用例。工程把设计风险绑定到测试，逐片实现或修复，复核异常后再提测。验证与走查发现实现问题退回修复，产品或质量交付验收打回先由质量团队复核。准出评估和经验沉淀后交人决定。" font-family="HarmonyOS Sans SC, PingFang SC, Microsoft YaHei UI, Microsoft YaHei, sans-serif">
+          <svg viewBox="0 0 1192 374" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="入口先核实授权。明确缺少许可时暂停，获准后回到入口。检查通过后按需自主设计、按稿补缺或沿用规范，技术方案和切片计划经适用的工程评审和质量挑战，再规划测试与评审用例。工程把设计风险绑定到测试，逐片实现或修复。遇到波动先做专项复验，再由独立评审者核实。验证与走查发现实现问题退回修复，产品或质量交付验收打回先由质量团队复核。准出评估和经验沉淀后交人决定。" font-family="HarmonyOS Sans SC, PingFang SC, Microsoft YaHei UI, Microsoft YaHei, sans-serif">
             <defs>
               <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                 <path d="M0 1 L10 5 L0 9 z" fill="#77818D"/>
@@ -1127,7 +1127,8 @@ python $flow --root $project preflight</code></pre>
           </div>
           <p>仅 <code>ui_scope=design</code> 时，按需给 <code>start</code> 增加设计参数。<code>--project new|existing</code> 选择设计依据。<code>--design-input both|visual|interaction|partial</code> 标注<a href="#design-input">正式稿覆盖范围</a>。<code>--style</code> 填已有偏好，参考图放在 <code>sources/reference/</code>。<code>--visual-source h5|external|skip</code> 选择交付方式。只有完整视觉稿可选 <code>external</code>，仅在无正式稿且无风格偏好时才可明确跳过视觉稿。</p>
           <p>接入自定义调度器时，按 <code>ux-design</code> 派发中的 <code>design_review.kind</code> 区分探索、按稿保真和沿用规范。评审者使用独立上下文，体验 Owner 汇总后在主会话提交一次回执。字段、示例和旧单兼容见<a href="../design/ux-design.md">体验设计协议</a>。</p>
-          <p>新单按 <code>engineering.slices.design_risks</code> 登记 <code>risk_ids</code>。同一提交的最终复测先失败后通过，要在 <code>instability</code> 关联失败和补测记录。独立工程评审按 <code>evidence_review</code> 逐项核对。<a href="../design/engineering-quality.md#最终复测先失败后通过">查看示例</a>。</p>
+          <p>新单按 <code>engineering.slices.design_risks</code> 登记 <code>risk_ids</code>。交审前，工程团队合并正式复测和补充日志，在 <code>instability</code> 关联失败、原因和补测结果。独立工程评审按 <code>evidence_review</code> 逐项核对。<a href="../design/engineering-quality.md#最终复测先失败后通过">查看示例</a>。</p>
+          <p>例如一次播放超时，重启设备后又通过，工程团队仍需查明原因。用 <code>diagnostic</code> 补采诊断，<code>recheck</code> 只重跑这一项。若确认是环境波动，记录对照条件并在同一提交连续通过两次。<a href="../design/engineering-quality.md#补充诊断与专项复验">查看操作步骤</a>。</p>
           <p>模块检查只派 <code>delivery.ready_checks</code> 中的待办。核实同源后用同一 <code>issue_id</code> 共享复现证据，按模块逐项复验。缺少归属的测试文件仍需核对影响范围。<a href="../design/incremental-delivery.md#3-实现期间的独立检查">查看交接要求</a>。</p>
           <p>派发 <code>engineering.trace</code> 时，技术决定引用验收编号，TDD 记录增加 <code>clauses</code>、<code>paths</code> 和 <code>counterexample</code>。另有 <code>engineering.slices</code> 时按<a href="../design/slice-plan.md">切片协议</a>登记测试，逐项核对验收结果和跨片联测。未派发的在途任务沿用原回执。参见<a href="../design/engineering-trace.md">预检示例</a>、<a href="../design/structure-check.md">代码结构检查</a>和<a href="../design/mutation-check.md">变异测试</a>。</p>
           <p>工程和质量取证还要绑定构建与环境。按本轮派发查看<a href="../design/engineering-quality.md">工程检查</a>、<a href="../design/test-evidence.md">测试取证与中断恢复</a>和<a href="../design/test-assets.md">用例库维护</a>。跨需求可复用测试设计，不能直接沿用其他需求的通过结论。</p>

@@ -13,6 +13,8 @@ description: 在 engineering-review 阶段独立评审实现或修复提交，�
 
 ## 先核实，再判断
 
+收到 `engineering.stability` 时，按[工程质量要求](../../../../docs/design/engineering-quality.md#补充诊断与专项复验)对照原始失败、补充诊断和连续复测。核对计时边界、环境对照和断言。通过或退回都填写派发的 `evidence_review`。稳定性阻塞项在 `findings` 附上 `stability`，列出 `category` 和本轮实际测试名 `tests`。无法归因时填 `unknown`。收到 `review.scope.coverage=stability` 时，复验原问题、测试判据和相邻影响。保留其他必查项。
+
 收到 `engineering.trace` 时，先独立写下最易漏掉的禁止结果和失败顺序，再看 `engineering.tdd.slices`。沿真实入口核对每项阻塞条款、对应的技术决定和变更位置，从文件反查调用方和旧规则。多个条款共用一条测试时，逐项指出能区分正误的断言。只改测试掩盖缺陷、绕开真实入口或缺少关键保护时退回。
 
 收到 `engineering.slices` 时，对照[切片计划](../../../../docs/design/slice-plan.md)核实实际差异与主责范围。按登记的 `points` 查断言能否发现相反结果，再从共享读写、异步回调和中断恢复反查遗漏的联测。缺实现或证据退回作者，切片范围或保护方案失效时交总控修订。

@@ -54,6 +54,7 @@ import flow_reconcile
 import flow_recovery
 import flow_support
 import engineering_quality
+import engineering_stability
 import engineering_trace
 import engineering_slices
 import slice_plan
@@ -1272,7 +1273,7 @@ class Flow:
             if state["flags"].get("red_line_scope"):
                 red_line_review.dispatch(action, state)
         if "engineering" in state:
-            engineering_quality.dispatch(action, state, cfg)
+            engineering_quality.dispatch(action, state, cfg, req=self.req_dir(rid))
         review_cycle.dispatch(action, state)
         if "routing" in state:
             bug_reproduction.dispatch(self.req_dir(rid), state, action)
@@ -1544,6 +1545,11 @@ class Flow:
         engineering_quality.check_branch(rid, self.git)
         tdd_records.check_index(req, state, state["engineering"]["round"] + 1)
         registration = engineering_slices.register(state, draft["tdd"])
+        if engineering_stability.enabled(state):
+            # 补登测试不能把已经出现的失败重新划进开工前的日志。
+            registration["prior_logs"] = (state["engineering"]["slice_registration"]["prior_logs"]
+                                          if engineering_slices.registered(state)
+                                          else engineering_stability.baseline(req))
         if not engineering_slices.registered(state):
             head = engineering_quality.checked_head(state, self.git)
             base = state.get("build_commit") or state["engineering"].get("slice_base") or state["delivery_base"]

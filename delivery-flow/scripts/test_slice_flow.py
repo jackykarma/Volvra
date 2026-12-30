@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import engineering_tdd
 from test_flow import CHALLENGE, FlowCase, RID, flow
+from test_fixtures import isolated_cli
 from test_fixtures import TEST as SAMPLE_TEST
 from test_requirement_coverage import coverage, write_coverage
 from test_routed_flow import facts
@@ -120,6 +121,11 @@ class SliceJourney(FlowCase):
         state = self.state()
         self.assertEqual(state["slice_dependencies"], refs)
         self.assertEqual(state["engineering"]["review_evidence_version"], 1)
+        self.assertEqual(state["engineering"]["stability_version"], 1)
+        changed = deepcopy(state)
+        del changed["engineering"]["stability_version"]
+        with self.assertRaisesRegex(flow.FlowError, "稳定性复验协议"):
+            flow.entry_protocol.check(changed)
         stripped = deepcopy(state)
         del stripped["engineering"]["review_evidence_version"]
         with self.assertRaisesRegex(flow.FlowError, "风险验证协议"):
@@ -191,6 +197,47 @@ class SliceJourney(FlowCase):
         self.assertFalse(self.action()["engineering"]["slices"]["registered"])
         self.trace("--register", old, rejected=True)
         self.trace("--register", dict(old, revision=1))
+
+    def test_stability_recheck_uses_original_command_and_keeps_the_current_round(self):
+        self.prepare(real=True)
+        state = self.state()
+        state["engineering"].update(stability_version=1, review_evidence_version=1)
+        self.flow.save_state(RID, state)
+        self.to_implementation()
+        data = draft()
+        self.write("checks/old.log", f"FAILED {TEST}")
+        self.flow.register_slices(RID, data)
+        command = [sys.executable, "-B", "-c",
+                   f"from retention import expired; print('{TEST}'); assert expired(30), 'retention boundary'"]
+        (self.root / "retention.py").write_text("def expired(days): return days > 30\n", encoding="utf8")
+        engineering_tdd.capture(self.flow, RID, "red", TEST, command)
+        (self.root / "retention.py").write_text("def expired(days): return days >= 30\n", encoding="utf8")
+        engineering_tdd.capture(self.flow, RID, "green", TEST, command)
+        head = self.commit_implementation()
+        engineering_tdd.capture(self.flow, RID, "verify", TEST, command)
+        data.update(commit=head)
+        item = data["tdd"][0]
+        item["failure"] = "AssertionError: retention boundary"
+        self.trace("--check", data)
+        self.write("checks/warm.log", f"FAILED {TEST} - AssertionError: worker busy")
+        self.flow.register_slices(RID, data)
+        self.trace("--check", data, rejected=True)
+        probe = [sys.executable, "-B", "-c", f"print('FAILED {TEST}'); raise SystemExit(1)"]
+        engineering_tdd.capture(self.flow, RID, "diagnostic", TEST, probe)
+        task = self.action()["engineering"]["stability"]["recheck"][TEST]
+        self.assertEqual((task["failed"], task["logs"]), ([4], ["checks/warm.log"]))
+        reply = json.loads(self.run_command(*isolated_cli(engineering_tdd.__file__), RID, "recheck", TEST))
+        self.assertEqual([r["command"] for r in reply["attempts"]], [command, command])
+        self.assertEqual(self.state()["engineering"]["round"], 0)
+        self.trace("--check", data, rejected=True)
+        item["instability"] = dict(category="environment", cause="前一次测试进程占用资源",
+                                   control="保持原提交，清空测试队列", evidence="两次保留期边界值均正确",
+                                   failed=[4], logs=["checks/warm.log"], passed=6)
+        self.trace("--check", data)
+        self.passed("implementation", commit=head, tdd=data["tdd"])
+        self.assertIn(TEST, self.action()["engineering"]["evidence_review"])
+        self.passed("engineering-review", commit=head, evidence_review={TEST: "复查两次日志，边界值均正确"})
+        self.assertEqual(self.action()["stage"], "build-check")
 
     def test_registration_binds_real_test_before_execution_and_final_receipt(self):
         self.prepare(real=True)

@@ -5,6 +5,8 @@ description: 单元测试。编写能区分“真正确”与“看似正确”�
 
 # 单元测试
 
+派发 `engineering.stability` 时，按[专项复验](../../../../docs/design/engineering-quality.md#补充诊断与专项复验)保留每次结果。额外仪器通过 `engineering_tdd.py <编号> diagnostic <测试名> -- <命令>` 采集。修复后用 `recheck <测试名>` 重放正式命令。测试脚本改变时，注入原错误确认断言仍然有效。
+
 测试要回答一个问题：如果代码写错了，这个测试会失败吗？
 
 合格标准见 `teams/product-engineering/standards/coding-and-test-standard.md` 第三节 D 组。

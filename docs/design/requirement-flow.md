@@ -276,7 +276,7 @@
 
 ## 8. 主会话如何调度
 
-新单将方案阻塞项交给[主责切片测试](slice-plan.md#3-编码前登记测试)。按[可派发模块](incremental-delivery.md#3-实现期间的独立检查)安排复核，同源问题复用证据。独立工程评审按测试名确认设计反例和[不稳定复测](engineering-quality.md#最终复测先失败后通过)。未核实的阻塞项照常退回。
+新单将方案阻塞项交给[主责切片测试](slice-plan.md#3-编码前登记测试)。按[可派发模块](incremental-delivery.md#3-实现期间的独立检查)安排复核，同源问题复用证据。作者在交审前[合并诊断并按原命令复测](engineering-quality.md#补充诊断与专项复验)。独立工程评审按测试名核实设计反例和失败原因，符合条件的测试改动走[稳定性专项复验](incremental-delivery.md#稳定性专项复验)。未核实的阻塞项照常退回。
 
 主会话运行 `flow.py next`。已有状态文件时从这里继续，不重复启动。收到 `prepare` 后按 `routing.required` 补齐变更单、规格或缺陷报告和适用的界面材料并运行 `start`。收到 `run-stage` 后，先按原命令运行可选的 `knowledge.command`，再按 `execution` 安排本次任务。
 

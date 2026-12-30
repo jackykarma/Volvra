@@ -18,6 +18,8 @@ def bind(state, route):
         initial["slice_version"] = 1
         state["engineering"]["review_evidence_version"] = 1
         initial["review_evidence_version"] = 1
+        state["engineering"]["stability_version"] = 1
+        initial["stability_version"] = 1
     state["entry_version"] = VERSION
     state["routing"] = route
     state["flags"].update(flags(route))
@@ -46,6 +48,9 @@ def check(state):
             and not any("route_sha256" in e for e in history)):
         return
     route = state.get("routing")
+    if "stability_version" in first and (
+            first["stability_version"] != 1 or state.get("engineering", {}).get("stability_version") != 1):
+        raise FlowError("稳定性复验协议与首次分流记录不一致")
     if "review_evidence_version" in first and (
             first["review_evidence_version"] != 1 or state.get("engineering", {}).get("review_evidence_version") != 1):
         raise FlowError("工程风险验证协议与首次分流记录不一致")

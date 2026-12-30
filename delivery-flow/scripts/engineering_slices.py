@@ -3,6 +3,7 @@ import json
 from collections import defaultdict
 
 import change_scope
+import engineering_stability as stability
 import slice_plan
 import tdd_records
 
@@ -142,6 +143,13 @@ def validate(state, items, required, *, planning):
     if not any(item.get("kind") != "regression" for item in items):
         raise ValueError("不能只登记旧行为保护测试，请补本次改动的测试")
     active = set(required) | set(covered)
+    pending = stability.obligations(state["engineering"], state["revision"])
+    by_test = {item["test"]: item for item in items}
+    for name, task in pending.items():
+        test = by_test.get(name, {})
+        if (test.get("kind", "behavior") not in ("behavior", "regression")
+                or not set(task["clauses"]) <= set(test.get("clauses", []))):
+            raise ValueError(f"专项复验须保留 {name} 的原条款和反例 {task}")
     if state["engineering"].get("review_evidence_version") == 1:
         _risk_bindings(state, items, active, first, rows)
     affected = {sid for sid, row in rows.items() if active.intersection(row["owns"])}
@@ -201,7 +209,7 @@ def register(state, items):
 
 def _progress(state, tests):
     # 只显示准备情况。最终判断仍须检查命令、阶段次序、失败原文、日志摘要和提交。
-    latest = {r["test"]: r for r in _runs(state)}
+    latest = {r["test"]: r for r in _runs(state) if r["phase"] != "diagnostic"}
     grouped = defaultdict(list)
     for name, row in tests.items():
         run = latest.get(name, {})
@@ -218,6 +226,8 @@ def before_capture(state, test, phase):
     tests = _registered(state)["tests"]
     if test not in tests:
         raise ValueError(f"{test} 尚未登记，请用 trace --register 补充测试计划")
+    if phase == "diagnostic" and state["engineering"].get("stability_version") == 1:
+        return
     if phase not in tdd_records.phases(tests[test]):
         raise ValueError(f"{test} 不能用 {phase} 替代已登记的测试步骤")
     if phase == "verify" or phase == "baseline" and tests[test]["kind"] == "regression":

@@ -7,6 +7,7 @@ import change_scope
 import defect_tracking
 import engineering_evidence as evidence
 import engineering_metrics as metrics
+import engineering_stability as stability
 import tdd_records as tdd
 import engineering_trace as trace
 import engineering_slices as slices
@@ -36,7 +37,7 @@ def initial():
             "tdd_version": 1, "trace_version": 1}
 
 
-def dispatch(action, state, cfg):
+def dispatch(action, state, cfg, *, req=None):
     stage = action["stage"]
     if stage not in (*AUTHORS, *GATES, "tech-design", "tech-review", "design-challenge", "knowledge-capture"):
         return
@@ -75,6 +76,8 @@ def dispatch(action, state, cfg):
                 info["tdd"]["unstable"] = tdd.unstable(info["tdd"]["runs"])
                 if stage == "engineering-review":
                     info["evidence_review"] = review_tests(eng)
+            if stability.enabled(state) and req is not None:
+                info["stability"] = stability.preview(req, eng, info["tdd"]["runs"], state["revision"])
     if stage == "engineering-review":
         info["questions"] = ("复验范围",) if review_cycle.previous_commit(state) else QUESTIONS
         info["measurements"] = eng["trend"][-1]["values"]
@@ -186,11 +189,11 @@ def preview_trace(req, state, draft, *, head=None, git=None):
     items = draft.get("tdd")
     coverage = trace.validate(state, items, paths, planning=planning, fixes=fixes)
     if not planning:
-        tdd.validate(req, state, {**draft, "stage": state["stage"]})
+        tdd.validate(req, state, {**draft, "stage": state["stage"]}, git=git)
     return dict(ok=True, mode="plan" if planning else "check", commit=head, tests=len(items), **coverage)
 
 
-def author(req, state, receipt):
+def author(req, state, receipt, *, git=None):
     eng = state["engineering"]
     commit = receipt["commit"]
     name = executor(receipt)
@@ -214,7 +217,7 @@ def author(req, state, receipt):
         if trace.enabled(state):
             trace.validate(state, receipt.get("tdd"), state["delivery_risk"]["changed"],
                            fixes=receipt.get("fixes", []))
-        tdd.validate(req, state, receipt)
+        diagnostics = tdd.validate(req, state, receipt, git=git)
     if name not in eng["authors"]:
         eng["authors"].append(name)
     if receipt["verdict"] == "pass":
@@ -222,12 +225,18 @@ def author(req, state, receipt):
         metrics.measure(state, receipt)
         if "tdd_version" in eng:
             eng["trend"][-1]["tdd"] = receipt["tdd"]
+            if diagnostics:
+                eng["trend"][-1]["diagnostic_logs"] = diagnostics
 
 
 def review_tests(eng):
     """按实际提交的测试合并复核任务。同一测试覆盖多个风险时只需交一次实测判断。"""
-    return {item["test"]: {k: item[k] for k in ("risk_ids", "instability") if item.get(k)}
-            for item in eng["trend"][-1]["tdd"] if item.get("risk_ids") or item.get("instability")}
+    current = eng["trend"][-1]
+    tasks = {item["test"]: {k: item[k] for k in ("risk_ids", "instability") if item.get(k)}
+             for item in current["tdd"] if item.get("risk_ids") or item.get("instability")}
+    for name, task in stability.obligations(eng, current["revision"]).items():
+        tasks.setdefault(name, {})["issues"] = task["issues"]
+    return tasks
 
 
 def independent(req, state, receipt):
@@ -360,7 +369,7 @@ def validate(req, state, receipt, git):
             and receipt["commit"] != checked_head(state, git)):
         raise ValueError("工程回执必须绑定当前需求分支干净工作区的完整 HEAD，请核对提交与回执")
     if stage in AUTHORS:
-        author(req, state, receipt)
+        author(req, state, receipt, git=git)
     elif stage == "engineering-review":
         independent(req, state, receipt)
     elif stage == "build-check":

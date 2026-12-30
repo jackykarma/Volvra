@@ -2,6 +2,7 @@
 import re
 
 import change_scope
+import engineering_stability as stability
 import red_lines
 from quality_gates import specific
 
@@ -52,6 +53,10 @@ def _engineering_scope(state, previous):
         base, paths = previous, work["changed"]
         direct, modules = set(work["direct"]), set(work["modules"])
         instruction = "核对原阻塞项、改动路径、直接和间接受影响的模块，逐项在复验范围写明依据。"
+        if tasks := stability.targeted(state, paths):
+            return {"coverage": "stability", "base": base, "build": build, "changed": paths,
+                    "direct": sorted(direct), "indirect": sorted(modules - direct), "tests": tasks,
+                    "instruction": "专项复验原反例、相邻影响与测试判据。核实失败诊断及连续复测，不重复全量审查。"}
     return {"coverage": "requirement" if full else "delta", "base": base, "build": build,
             "changed": [p for p in paths if not p.startswith(("workspace/", ".volvra/"))] if paths else None,
             "direct": sorted(direct), "indirect": sorted(modules - direct), "instruction": instruction}

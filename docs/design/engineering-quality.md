@@ -131,20 +131,47 @@ python $tdd --root D:/Product $rid recover
 
 新单的 `engineering.tdd.unstable` 列出本轮同一测试、同一提交、同一命令和阶段先失败后通过的记录。仅统计 `verify` 和 `alternative`。超时、输出无法核实也要查明原因。预期失败的红灯、开发中的绿灯、没有启动的命令和不同提交分开处理。最近一次仍失败时不能交通过。
 
-先核对原日志。代码有问题就修复，在新提交复测。若证据足以解释波动，在对应的 `tdd` 项补充 `instability`，列出该提交的全部失败序号、最后通过的序号、原因和补测结果。例如测试设备先前被另一项任务占用，核实排队记录和重新实测的结果后可这样填写。
+### 补充诊断与专项复验
+
+首次分流写入 `engineering.stability_version=1` 的新单，以 `engineering.stability` 为准。先读 `recheck` 中的失败序号、日志、最后通过序号和连续通过记录。它保留本轮不同候选提交的失败。已分流的旧单继续按原派发执行。
+
+在实现或修复阶段，连续复测用原来的 `verify` 或 `alternative` 命令。另开诊断时用 `diagnostic` 绑定已登记的测试名、实际命令、当前干净提交和原始输出。诊断日志要包含测试名和真实结果。诊断通过不能代替正式验证。排除原因后，用 `recheck` 重放本轮该测试最后一次正式命令，不能另传命令。例如在项目根目录运行以下命令。
+
+```powershell
+python $tdd $rid diagnostic Player.resume -- python tools/probe.py Player.resume
+python $tdd $rid recheck Player.resume
+```
+
+`recheck` 在同一提交最多执行两次，失败即停。每次单独校验资源、预算、状态和提交。只复验该测试，不增加开发轮次。若修复产生新提交，仍须在最终提交复测本轮全部登记测试。
+
+流程也读取本需求 `checks/` 和 `engineering/diagnostics/` 下的 UTF-8 `.log`。首次 `trace --register` 记录已有日志的摘要，后续补登不重置。脚本在新增或改变的日志中查找含完整测试名和逐例结果的同一行，如 `FAILED Player.resume`、`Player.resume ... ok` 或 `Player.resume passed=1 skipped=0 failed=0`。同一文件中失败优先。外部记录不证明执行命令或提交，无法自动识别的格式、其他目录的结果和专用仪器必须走 `diagnostic`。每次实测使用新文件，保留原件。已绑定的日志被改写或删除时先恢复原件。
+
+例如正式复测通过后，另一次测量超时。即使之后的外部日志通过，仍要用原命令复测。将 `recheck` 给出的全部失败序号、失败日志相对路径和最后一次通过的序号写入该测试的 `instability`，说明原因及实际结果。没有正式或诊断命令失败时 `failed` 填空数组。没有外部失败时 `logs` 可省略。
+
+| `category` | 交审前需要的证据 |
+| --- | --- |
+| `product` 产品行为错误 | 修复实现，用 `base` 指明失败候选的完整提交号，`fix_path` 指向本测试关联且实际修改的实现文件。在新提交验证原反例。 |
+| `test` 测试或仪器错误 | 同样核对 `base`、`fix_path` 与修复差异。另在 `negative_control` 写清注入错误后原断言仍能检出的证据。 |
+| `environment` 环境波动 | 在 `control` 说明改变的环境条件和保持不变的条件。同一提交、同一正式命令连续通过至少两次。 |
+| `unknown` 原因未明 | 保留失败，补采诊断。单次通过、重启后恢复或仅超出少量时间都不足以归因。 |
+
+以下样例中，记录 32、33 及补充日志均显示设备队列争用。解除占用后，记录 36、37 在同一提交连续通过。
 
 ```json
 {
   "instability": {
+    "category": "environment",
     "failed": [32, 33],
+    "logs": ["checks/warm/attempt-3.log"],
     "passed": 37,
-    "cause": "两次日志都显示设备正在等待前一个任务释放",
-    "evidence": "核对设备释放时间后用原命令补测，记录 37 显示播放结束一次，进度与时长同时保存"
+    "cause": "设备排队记录显示前一个任务未释放设备，三次均在取得设备前超时",
+    "control": "保留原安装包、样本和时限，前一任务释放设备后重试",
+    "evidence": "记录 36、37 均只结束一次，进度与时长同时保存"
   }
 }
 ```
 
-测试登记不接受事后改绑。编号对不上、原件损坏或漏填说明时，`trace --check` 和正式回执都不会通过。脚本只能核实记录及其关联，原因和断言是否可信由独立评审者判断。旧单没有这项新增要求。
+测试登记不接受事后改绑。编号对不上、原件损坏或漏填说明时，`trace --check` 和正式回执都不会通过。脚本核实记录及其关联，独立评审者核实归因、测量方法和断言。交审后又出现新的诊断失败时，评审者须退回核查。
 
 ### 提交工程报告
 
@@ -158,6 +185,8 @@ python $tdd --root D:/Product $rid recover
 报告字段用“字段名：内容”。各报告提交号都写完整 SHA。作者自审尚需修改时先解决再交通过。未解决的 P0、P1 不能随通过回执提交。候选构建、工程评审、提测和下游验证均针对同一提交。除 `workspace/` 流程材料外，代码、测试和配置必须已提交。
 
 ## 4. 独立工程代码评审
+
+新单退回稳定性问题时，在 `findings` 的阻塞项中附上 `"stability": {"category": "test", "tests": ["Player.resume"]}`。原因未明用 `unknown`。同一修订内，`engineering.stability.required` 保留未关闭问题的原测试与条款，下一轮须在最终提交连续通过两次。评审者按 `review.scope` 决定[专项复验范围](incremental-delivery.md#稳定性专项复验)，按原编号填写 `resolved`。混有其他阻塞项时不能只验测试脚本。
 
 若派发的 `engineering.evidence_review` 非空，按测试名对照 `engineering.slices.design_risks`、提交差异、失败与通过日志逐项核实。一个测试关联多个风险或同时出现波动时，一次说明各个判断。回执顶层可写 `"evidence_review": {"test_cancel": "复测记录 37 显示撤权后写入次数为零，重开仍为原分数"}`。通过与退回都须覆盖本轮全部待核测试，防止局部返工后漏查。证据不足时写清缺口并用 `findings` 登记阻塞项。不得把原因说明当作通过证明。
 

@@ -84,6 +84,19 @@ class EngineeringSlicesTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "不一致"):
             self.check(planning=False)
 
+    def test_stability_finding_keeps_original_test_and_clauses_until_closed(self):
+        original = deepcopy(self.items)
+        name = original[0]["test"]
+        issue = dict(round=1, level="blocker", stability={"category": "test", "tests": [name]})
+        self.eng.update(stability_version=1, round=1, issues={"ENG-01": issue},
+                        trend=[dict(revision=0, round=1, tdd=original)])
+        self.check()
+        self.items[0]["test"] = "unrelated"
+        with self.assertRaisesRegex(ValueError, "专项复验"):
+            self.check()
+        issue["resolution"] = {"evidence": "原反例已核实"}
+        self.check()
+
     def test_untouched_risk_does_not_force_retesting_on_second_round(self):
         self.eng.update(review_evidence_version=1, round=1, trend=[dict(revision=0, tdd=[])])
         self.state["review_cycle"] = {"design": {"risks": {"TR-01": {"clauses": [A]}}}}
