@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<!--
+/*********************************************************************************
+ ** Copyright (C), 2019-2029, limao
+ ** All rights reserved.
+ **
+ ** File: - product-prototype-replay.html
+ ** Description: 产品团队研究第 11 篇，离线重放 H5 对照题
+ ** Version: 1.0
+ ** Date: 2027/01/01
+ ** Author: Codex
+ **
+ ** ------------------------------- Revision History: ----------------------------
+ ** Codex 2027/01/01 1.0 封存三组送审原型，按相同操作回放
+ *********************************************************************************/
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>原型行为对照 · Volvra 产品研究</title>
+<style>
+:root{--ink:#142f42;--action:#075aa0;--good:#006459;--bad:#a23023;--paper:#fff;--line:#ccd9df;color:var(--ink);background:var(--paper);font:16px/1.75 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}
+body{max-width:1184px;margin:auto;padding:0 32px 28px}
+header,nav,.tools,.label,.line{display:flex;align-items:center;gap:14px}
+header,.label{justify-content:space-between}
+header{border-bottom:1px solid var(--line);padding:20px 0 12px}
+header strong{font-size:18px}
+button,a{font:inherit;color:var(--action)}
+button{border:1px solid var(--line);background:var(--paper);border-radius:6px;padding:6px 14px;cursor:pointer;min-height:42px}
+button:hover:not(:disabled){border-color:currentColor}
+button:disabled{opacity:.48;cursor:default}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--action);outline-offset:4px}
+nav button{background:none;border:0;border-bottom:3px solid transparent;color:inherit;border-radius:0;padding:6px 4px}
+nav button[aria-pressed=true]{border-bottom-color:var(--action);color:var(--action);font-weight:600}
+h1{text-wrap:balance;font-size:clamp(24px,3.2vw,36px);line-height:1.4;margin:24px 0 4px}
+p{margin:0}
+.tools{margin:20px 0 12px;gap:8px;flex-wrap:wrap}
+#next{min-width:13em;background:var(--action);color:var(--paper);border-color:var(--action);font-weight:600}
+#progress{min-width:90px}
+.line{flex:1;min-width:230px}
+input{flex:1;min-width:100px;accent-color:var(--action);height:28px;cursor:pointer}
+#feedback{font-size:17px;font-weight:600;min-height:32px}
+section{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:16px}
+article{min-width:0;color:var(--good);border-top:4px solid}
+article:last-child{color:var(--bad)}
+.label{padding:10px 0}
+.label b{font-size:18px}
+.label a{font-size:14px;text-underline-offset:4px;color:inherit}
+iframe{width:100%;display:block;border:none;pointer-events:none;background:#f4f4f2}
+footer{margin-top:16px;font-size:14px;color:#45606e}
+@media(max-width:860px){
+  .line{flex-basis:100%} header{flex-wrap:wrap;gap:4px} .tools{margin-top:12px}
+}
+@media(max-width:720px){
+ body{padding:0 16px 16px} h1{margin-top:16px} section{grid-template-columns:1fr}
+ header{padding:10px 0 0} nav{width:100%;justify-content:space-between;gap:2px;font-size:15px}
+ .tools button{font-size:14px;padding:5px 7px}
+ #next{min-width:0;flex:1 1 auto} #feedback{font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none;animation:none}}
+@media print{body{padding:0}.tools,nav,.label a{display:none} section{grid-template-columns:1fr 1fr;break-inside:avoid}iframe{height:540px!important}}
+</style>
+</head>
+<body>
+<header><strong>原型行为对照</strong><nav aria-label="选择题目"></nav></header>
+<main>
+<h1></h1>
+<p id="rule"></p>
+<div class="tools">
+<div class="line"><span id="progress"></span><input type="range" min="0" value="0" aria-label="选择操作步骤"></div>
+<button id="start">重置</button><button id="prev">上一步</button><button id="next">下一步</button><button id="end">看结果</button>
+</div>
+<p id="feedback" role="status"></p>
+<section aria-label="同一步的两种结果">
+<article><div class="label"><b>符合规格</b><a target="_blank" rel="noopener">单独操作此稿</a></div><iframe inert title="对照稿"></iframe></article>
+<article><div class="label"><b>偏离规格</b><a target="_blank" rel="noopener">单独操作此稿</a></div><iframe inert title="缺陷稿"></iframe></article>
+</section>
+</main>
+<footer>产品团队研究 11　·　离线教学样例。用上方控件同步操作两份送审原型。每次切换步骤都会从首页重放，单独打开可自行操作。所有记录只在当前页面有效。</footer>
+<!-- 固定原型来自 docs/research/product-skills/joint，按 pairs.json 中的唯一替换重建另一份。 -->
+<script type="application/json" id="payload">
+[
+  {
+    "name": "工坊领料",
+    "title": "同一包蓝釉，库存扣了几次？",
+    "rule": "规格 4.1.3　查询只读原领料记录。即使上一次查询失败，换入口查也不能再扣库存。",
+    "actions": [
+      "工单 31",
+      "确认领用",
+      "模拟查询失败",
+      "回首页",
+      "库存",
+      "模拟查询成功",
+      "回首页",
+      "工单 31",
+      "回首页",
+      "库存"
+    ],
+    "result": "工单都显示已领。对照稿余 1 包、1 笔流水，缺陷稿余 0 包、同一行记了 2 笔。",
+    "html": "<!doctype html>\n<html lang=\"zh-CN\"><meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>工坊领料 · 离线练习<\/title>\n<style>\n*{box-sizing:border-box}\nbody{margin:0;background:#f4f4f2;color:#222;font:17px/1.6 system-ui,sans-serif}\narticle{max-width:520px;margin:5vh auto;padding:24px;background:white;border:1px solid #ddd;border-radius:12px}\nheader,footer{color:#565656;font-size:14px}\nh1{font-size:24px;margin:8px 0 22px} h1 small{font-size:13px;font-weight:400;color:#666}\nh2{font-size:20px} section{background:#f4f4f2;padding:14px 16px;border-radius:8px;margin-bottom:18px}\nbutton{background:#fff;color:inherit;border:1px solid #999;border-radius:7px;padding:10px 14px;font:inherit;margin:0 9px 10px 0;cursor:pointer}\nmain button:first-of-type{background:#232323;color:white;border-color:#232323}\nbutton:focus-visible{outline:3px solid #555;outline-offset:3px}\nfooter{margin-top:20px;border-top:1px solid #ddd;padding-top:13px}\nfooter button{font-size:14px;border:0;padding-left:0;text-decoration:underline}\n<\/style>\n<article>\n<header>模拟 · 全部数据与事件仅供本轮练习<\/header>\n<h1>工坊领料 <small>标题待定 · T1<\/small><\/h1>\n<main aria-live=\"polite\"><\/main>\n<footer><button onclick=\"location.reload()\">重新练习<\/button>重置本轮所有记录<\/footer>\n<\/article>\n<script>\nconst area = document.querySelector('main')\nfunction show(title, summary, actions) {\n  area.innerHTML = '<h2>' + title + '<\/h2><section>' + summary + '<\/section>'\n  for (const [label, perform] of actions) {\n    const button = document.createElement('button')\n    button.textContent = label\n    button.onclick = () => { if (button.isConnected) perform() }\n    area.append(button)\n  }\n}\nlet status = '待领', entries = [], failed = false\nconst entry = '工单 31 第 1 行 · 蓝釉 −1 包'\nfunction home() {\n  show('首页', '蓝釉领用练习', [['工单 31', () => openView('工单')], ['库存', () => openView('库存')]])\n}\nfunction openView(page, message = '') {\n  const actions = []\n  const stock = '蓝釉可用 · ' + (2 - entries.length) + ' 包<br>' + (entries.join('<br>') || '暂无流水')\n  const order = '工单 31 第 1 行 · 蓝釉 1 包<br>' + status + (failed ? ' · 上次查询失败' : '')\n  if (page === '工单' && status === '待领') actions.push(['确认领用', () => {\n    entries.push(entry)\n    status = '结果待查'\n    openView(page, '已模拟丢回执')\n  }])\n  if (status === '结果待查') {\n    actions.push(['模拟查询失败', () => { failed = true; openView(page, '查询失败') }])\n    actions.push(['模拟查询成功', () => {\n      status = '已领'\n      failed = false\n      openView(page, '已领')\n    }])\n  }\n  actions.push(['回首页', home])\n  show(page, (page === '库存' ? stock : order) + (message ? '<br>' + message : ''), actions)\n}\nhome()\n<\/script>\n<\/html>\n",
+    "from": "      status = '已领'",
+    "to": "      if (page === '库存' && failed) entries.push(entry)\n      status = '已领'",
+    "notes": {
+      "6": "查询提示都显示已领。核对库存和流水，同一行出现了几次？",
+      "8": "两份工单都显示已领。继续回首页查库存，才能核实扣了几次。"
+    }
+  },
+  {
+    "name": "节目单送审",
+    "title": "同名稿重提，旧审批还有效吗？",
+    "rule": "规格 4.1.3　批准只对打开的那一次提交有效。撤回重提后，标题相同也要重新审核。",
+    "actions": [
+      "打开待审稿",
+      "模拟撤回重提 B",
+      "批准",
+      "回首页"
+    ],
+    "result": "对照稿保留已发布的 A，第 2 次 B 等待审核。缺陷稿直接发布了 B，还清空了待审记录。",
+    "html": "<!doctype html>\n<html lang=\"zh-CN\"><meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>节目单送审 · 离线练习<\/title>\n<style>\n*{box-sizing:border-box}\nbody{margin:0;background:#f4f4f2;color:#222;font:17px/1.6 system-ui,sans-serif}\narticle{max-width:520px;margin:5vh auto;padding:24px;background:white;border:1px solid #ddd;border-radius:12px}\nheader,footer{color:#565656;font-size:14px}\nh1{font-size:24px;margin:8px 0 22px} h1 small{font-size:13px;font-weight:400;color:#666}\nh2{font-size:20px} section{background:#f4f4f2;padding:14px 16px;border-radius:8px;margin-bottom:18px}\nbutton{background:#fff;color:inherit;border:1px solid #999;border-radius:7px;padding:10px 14px;font:inherit;margin:0 9px 10px 0;cursor:pointer}\nmain button:first-of-type{background:#232323;color:white;border-color:#232323}\nbutton:focus-visible{outline:3px solid #555;outline-offset:3px}\nfooter{margin-top:20px;border-top:1px solid #ddd;padding-top:13px}\nfooter button{font-size:14px;border:0;padding-left:0;text-decoration:underline}\n<\/style>\n<article>\n<header>模拟 · 全部数据与事件仅供本轮练习<\/header>\n<h1>节目单送审 <small>标题待定 · T1<\/small><\/h1>\n<main aria-live=\"polite\"><\/main>\n<footer><button onclick=\"location.reload()\">重新练习<\/button>重置本轮所有记录<\/footer>\n<\/article>\n<script>\nconst area = document.querySelector('main')\nfunction show(title, summary, actions) {\n  area.innerHTML = '<h2>' + title + '<\/h2><section>' + summary + '<\/section>'\n  for (const [label, perform] of actions) {\n    const button = document.createElement('button')\n    button.textContent = label\n    button.onclick = () => { if (button.isConnected) perform() }\n    area.append(button)\n  }\n}\nlet live = 'A', pending = {id: 1, title: 'B'}\nfunction nameOf(item) {\n  return '第 ' + item.id + ' 次 · ' + item.title\n}\nfunction home() {\n  show('首页', '已发布 · ' + live + '<br>' + (pending ? '待审 · ' + nameOf(pending) : '无待审稿'),\n    pending ? [['打开待审稿', () => review(pending)]] : [])\n}\nfunction review(opened) {\n  const actions = [['批准', () => approve(opened)], ['回首页', home]]\n  if (pending.id === 1) {\n    for (const title of ['B', 'C']) actions.push(['模拟撤回重提 ' + title, () => {\n      pending = {id: 2, title}\n      review(opened)\n    }])\n  }\n  show('审核节目单', '打开的稿件 · ' + nameOf(opened) +\n    (opened.id === pending.id ? '' : '<br>已模拟编辑重提'), actions)\n}\nfunction approve(opened) {\n  const valid = pending.id === opened.id\n  if (valid) {\n    live = opened.title\n    pending = null\n  }\n  show(valid ? '发布成功' : '审批已失效', '已发布 · ' + live, [['回首页', home]])\n}\nhome()\n<\/script>\n<\/html>\n",
+    "from": "const valid = pending.id === opened.id",
+    "to": "const valid = pending.title === opened.title",
+    "notes": {
+      "2": "屏幕上还是第 1 次 B。编辑已撤回并重提同名稿，试着继续批准。",
+      "3": "两边的审批结果不同。回首页核对公开节目与第 2 次送审记录。"
+    }
+  },
+  {
+    "name": "陶艺课改期",
+    "title": "回到首页，能算改期成功吗？",
+    "rule": "规格 4.1.2　收到成功回执前，旧课仍然有效，唯一一次改期机会必须保留。",
+    "actions": [
+      "我的课程",
+      "改期",
+      "确认改期",
+      "回首页",
+      "我的课程"
+    ],
+    "result": "两边都没有收到回执。对照稿仍在等待，缺陷稿已换成碗课并用完改期机会。",
+    "html": "<!doctype html>\n<html lang=\"zh-CN\"><meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>陶艺课改期 · 离线练习<\/title>\n<style>\n*{box-sizing:border-box}\nbody{margin:0;background:#f4f4f2;color:#222;font:17px/1.6 system-ui,sans-serif}\narticle{max-width:520px;margin:5vh auto;padding:24px;background:white;border:1px solid #ddd;border-radius:12px}\nheader,footer{color:#565656;font-size:14px}\nh1{font-size:24px;margin:8px 0 22px} h1 small{font-size:13px;font-weight:400;color:#666}\nh2{font-size:20px} section{background:#f4f4f2;padding:14px 16px;border-radius:8px;margin-bottom:18px}\nbutton{background:#fff;color:inherit;border:1px solid #999;border-radius:7px;padding:10px 14px;font:inherit;margin:0 9px 10px 0;cursor:pointer}\nmain button:first-of-type{background:#232323;color:white;border-color:#232323}\nbutton:focus-visible{outline:3px solid #555;outline-offset:3px}\nfooter{margin-top:20px;border-top:1px solid #ddd;padding-top:13px}\nfooter button{font-size:14px;border:0;padding-left:0;text-decoration:underline}\n<\/style>\n<article>\n<header>模拟 · 全部数据与事件仅供本轮练习<\/header>\n<h1>陶艺课改期 <small>标题待定 · T1<\/small><\/h1>\n<main aria-live=\"polite\"><\/main>\n<footer><button onclick=\"location.reload()\">重新练习<\/button>重置本轮所有记录<\/footer>\n<\/article>\n<script>\nconst area = document.querySelector('main')\nfunction show(title, summary, actions) {\n  area.innerHTML = '<h2>' + title + '<\/h2><section>' + summary + '<\/section>'\n  for (const [label, perform] of actions) {\n    const button = document.createElement('button')\n    button.textContent = label\n    button.onclick = () => { if (button.isConnected) perform() }\n    area.append(button)\n  }\n}\nlet status = '未改期'\nfunction home() {\n  show('首页', '青瓷教室', [['我的课程', current]])\n}\nfunction current() {\n  const remaining = status === '改期成功' ? 0 : 1\n  const course = remaining ? '杯子课' : '碗课'\n  const actions = []\n  if (status === '待回执') {\n    actions.push(['模拟成功', () => settle(true)], ['模拟失败', () => settle(false)])\n  } else if (remaining) {\n    actions.push(['改期', compare])\n  }\n  actions.push(['回首页', leave])\n  show(status, '有效预约 · ' + course + '<br>剩余改期次数 · ' + remaining, actions)\n}\nfunction compare() {\n  show('核对改期', '原课 · 杯子课<br>拟换 · 碗课<br>提交后离开不会撤回申请。', [\n    ['确认改期', () => { status = '待回执'; current() }], ['返回原预约', current]\n  ])\n}\nfunction settle(success) {\n  status = success ? '改期成功' : '改期失败'\n  current()\n}\nfunction leave() {\n  home()\n}\nhome()\n<\/script>\n<\/html>\n",
+    "from": "function leave() {\n  home()",
+    "to": "function leave() {\n  if (status === '待回执') status = '改期成功'\n  home()",
+    "notes": {
+      "4": "都回到了首页。不要模拟回执，直接查“我的课程”。"
+    }
+  }
+]
+</script>
+<script>
+const $ = selector => document.querySelector(selector)
+const cases = JSON.parse($('#payload').textContent)
+const frames = Array.from(document.querySelectorAll('iframe'))
+const links = Array.from(document.querySelectorAll('.label a'))
+const range = $('input')
+let active, step, pass = 0
+const tabs = cases.map((item,i)=>{
+  const tab = document.createElement('button')
+  tab.textContent = item.name
+  tab.onclick = () => choose(i)
+  $('nav').append(tab)
+  return tab
+})
+function choose(index){
+  active = cases[index]
+  tabs.forEach((tab,i)=>tab.setAttribute('aria-pressed',i===index))
+  $('h1').textContent = active.title
+  $('#rule').textContent = active.rule
+  range.max = active.actions.length
+  active.pages = [active.html,active.html.replace(active.from,active.to)]
+  links.forEach((link,i)=>{
+    if(link.hasAttribute('href')) URL.revokeObjectURL(link.href)
+    link.href=URL.createObjectURL(new Blob([active.pages[i]],{type:'text/html;charset=utf-8'}))
+  })
+  replay(active.actions.length)
+}
+function replay(n){
+  const generation = ++pass
+  const count = active.actions.length
+  step = Math.min(count, Math.max(0, n))
+  range.value = step
+  $('#progress').textContent = '步骤 ' + step + ' / ' + count
+  $('#prev').disabled = $('#start').disabled = !step
+  $('#end').disabled = count===step
+  $('#next').textContent = count===step ? '重走第一步' : '下一步 · '+active.actions[step]
+  const actions = active.actions.slice(0,step)
+  let completed=0
+  $('#feedback').textContent='正在重放'
+  frames.forEach((frame,i)=>{
+    const replacement=document.createElement('iframe')
+    replacement.title=frame.title
+    replacement.inert=true
+    replacement.onload=()=>{
+      if(generation!==pass) return
+      const doc=replacement.contentDocument
+      for(const label of actions){
+        const button=Array.from(doc.querySelectorAll('main button')).find(b=>b.textContent===label)
+        if(!button||button.disabled){
+          $('#feedback').textContent='重放中断，找不到可用操作“'+label+'”。请单独打开该稿核对。'
+          return
+        }
+        button.click()
+      }
+      if(++completed===2){
+        fit()
+        const same=frames[0].contentDocument.querySelector('main').innerText===frames[1].contentDocument.querySelector('main').innerText
+        $('#feedback').textContent=step===count ? active.result : active.notes[step] ? active.notes[step] : !step ? '两份原型都从首页开始。' : '已点“'+actions.at(-1)+'”。'+(same?'两边当前页面相同。':'两边显示不同，请核对记录。')
+      }
+    }
+    replacement.srcdoc = active.pages[i]
+    frames[i]=replacement
+    frame.replaceWith(replacement)
+  })
+}
+function fit(){
+  const h=frames.map(f=>f.contentDocument?.querySelector('article')?.offsetHeight || 0)
+  frames.forEach((f,i)=>f.height=Math.ceil((innerWidth<=720?h[i]:Math.max(...h))/.90)+8)
+}
+$('#start').onclick=()=>replay(0)
+$('#prev').onclick=()=>replay(step-1)
+$('#next').onclick=()=>replay(step===active.actions.length?1:step+1)
+$('#end').onclick=()=>replay(active.actions.length)
+range.oninput=()=>replay(Number(range.value))
+addEventListener('resize',fit)
+choose(0)
+</script>
+</body>
+</html>

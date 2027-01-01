@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<!--
+/*********************************************************************************
+ ** Copyright (C), 2019-2029, limao
+ ** All rights reserved.
+ **
+ ** File: - product-deliverable-review.html
+ ** Description: 产品规格书与 H5 原型离线试评表
+ ** Version: 1.1
+ ** Date: 2027/01/01
+ ** Author: Codex
+ **
+ ** ------------------------------- Revision History: ----------------------------
+ ** Codex 2027/01/01 1.0 初版，参照产品团队研究第 04 篇
+ ** Codex 2027/01/01 1.1 S4 只评非功能需求。读入旧稿时保留证据，重评该项
+ *********************************************************************************/
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>产品交付评审表 · Volvra</title>
+<style>
+:root{
+  --ink:#192f43;--blue:#194ea6;--ice:#eaf1fc;--rule:#cbd6df;--muted:#526579;--red:#a33527;
+  color:var(--ink);background:#fff;font:16px/1.75 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+*{box-sizing:border-box}
+body,h1,h2,h3,p{margin:0}
+button,select,textarea,input{font:inherit;color:inherit;accent-color:var(--blue)}
+button,select{cursor:pointer;background:white;border:1px solid var(--rule);border-radius:6px;padding:7px 14px;font-size:15px}
+button:hover,select:hover{border-color:var(--blue);color:var(--blue)}
+button.primary{background:var(--blue);color:white;border-color:var(--blue)}
+.primary:hover{background:var(--ink)}
+:focus-visible{outline:3px solid #da8610;outline-offset:3px}
+[hidden]{display:none!important}
+a{color:var(--blue);text-underline-offset:4px}
+header{border-bottom:1px solid var(--rule)}
+.wrap{width:min(1180px,92%);margin:auto}
+.bar,.brand,.tools,.pair,.summary,.section-top,.meta-line{display:flex;align-items:center}
+.bar,.pair,.section-top,.meta-line{justify-content:space-between;gap:12px}
+.bar{padding:15px 0;flex-wrap:wrap}
+.brand{font-size:23px;font-weight:730;letter-spacing:-.7px;gap:13px}
+.brand small{font-size:14px;color:var(--muted);font-weight:500;letter-spacing:0;border-left:1px solid var(--rule);padding-left:13px}
+.tools{flex-wrap:wrap;gap:8px}
+.intro{padding:30px 0 24px}
+h1{font:700 38px/1.35 "Songti SC","STSong","SimSun",serif}
+.intro p,.muted{color:var(--muted)}
+.intro p{margin-top:7px}
+.grid{display:grid;grid-template-columns:290px minmax(0,1fr);align-items:start;gap:clamp(28px,4vw,64px);padding-bottom:72px}
+.side{position:sticky;top:16px}
+.overview{border-top:5px solid var(--blue);background:var(--ice);padding:20px 22px;border-radius:0 0 9px 9px}
+#verdict{font-weight:690;color:var(--blue);font-size:25px}
+#grade{font-size:14px;font-weight:600}
+#total{font-size:52px;line-height:1.25;letter-spacing:-2px;font-weight:650}
+.suffix{font-size:16px;color:var(--muted);margin-left:7px}
+#message{overflow-wrap:anywhere;margin:8px 0 0;font-size:15px}
+.overview.reject{border-color:var(--red);background:#fdf0ee}
+.reject #verdict,.warning{color:var(--red)}
+nav{margin-top:14px}
+nav a{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:11px 3px;border-bottom:1px solid var(--rule);text-decoration:none;color:var(--ink)}
+nav a:hover{text-decoration:underline}
+nav small{font-size:14px;color:var(--muted)}
+#jump{width:100%;margin:17px 0 10px;color:var(--blue)}
+.help{font-size:14px;color:var(--muted);margin-top:9px}
+.help summary{color:var(--blue);cursor:pointer}
+.help p{margin-top:7px}
+.record{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px}
+.record label,.label{font-weight:600;font-size:15px;display:block}
+.record .wide{grid-column:1/-1}
+input[type=text],textarea,select{display:block;margin:4px 0 0;border:1px solid #acbdcb;border-radius:6px;width:100%;min-width:0;padding:9px 12px;font-size:16px;line-height:1.55;font-weight:400;background:#fff}
+textarea{resize:vertical;min-height:72px}
+::placeholder{color:#647687}
+.section-top{margin:30px 0 6px;scroll-margin-top:14px}
+h2{font-size:21px;line-height:1.55;letter-spacing:.1px}
+.section-top small{color:var(--muted);font-size:14px}
+.note{color:var(--muted);margin:0 0 12px;font-size:15px}
+.sheet{border-top:2px solid var(--ink)}
+.entry{border-bottom:1px solid var(--rule);scroll-margin:10px}
+.summary{cursor:pointer;list-style:none;padding:14px 4px;gap:13px;min-height:61px}
+.summary::-webkit-details-marker{display:none}
+.summary::after{content:"+";color:var(--blue);font-size:22px;line-height:1;width:16px;text-align:center}
+[open]>.summary::after{content:"−"}
+.summary:hover{background:#f6f9fe}
+.code{color:var(--blue);font-weight:700;min-width:26px}
+.title{font-size:17px;font-weight:630}
+.weight,.state{font-size:14px;color:var(--muted)}
+.state{margin-left:auto;white-space:nowrap}
+.state.alert{color:var(--red);font-weight:600}
+.body{padding:0 5px 18px 43px}
+.points{display:grid;grid-template-columns:1fr 1fr;gap:8px 20px;padding:1px 0 15px}
+.point{display:flex;gap:9px;align-items:baseline;cursor:pointer;line-height:1.65;padding:3px 0}
+input[type=checkbox]{height:18px;width:18px;flex:none;position:relative;top:3px;margin:0;cursor:pointer}
+.must{font-size:13px;color:var(--blue);background:var(--ice);font-weight:650;border-radius:4px;padding:2px 5px;white-space:nowrap;margin-right:5px}
+.evidence{display:grid;grid-template-columns:minmax(0,1fr) 160px;align-items:start;gap:16px}
+.evidence textarea{min-height:74px}
+.evidence select{height:46px}
+#veto{padding-top:1px}
+.veto-item{display:block;border-bottom:1px solid var(--rule);padding:11px 3px;cursor:pointer}
+.veto-item .point{font-weight:560}
+.veto-item small{display:block;font-size:14px;margin-left:37px;color:var(--muted)}
+.final{display:grid;gap:14px;margin-top:22px}
+#ackLabel{color:var(--blue);font-weight:630}
+#notification{margin-top:12px;color:var(--blue);font-size:14px}
+#notification:empty{display:none}
+#printout{display:none}
+@media(max-width:930px){
+ .grid{grid-template-columns:238px minmax(0,1fr);gap:24px}
+ .points{grid-template-columns:1fr;gap:5px}
+ .body{padding-left:5px}
+ .evidence{grid-template-columns:1fr}
+}
+@media(max-width:730px){
+ .wrap{width:calc(100% - 32px)}
+ .bar{gap:9px;padding:11px 0}
+ .brand{font-size:20px}
+ .tools{width:100%;gap:6px}
+ .tools button{flex:auto;padding:6px 7px;font-size:14px}
+ .grid{display:block}
+ .side{position:static;margin-bottom:22px}
+ .intro{padding:20px 0 17px}
+ h1{font-size:29px}
+ .intro p{font-size:15px}
+ .overview{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:12px 15px;border-top-width:4px}
+ #verdict{font-size:21px}
+ #total{font-size:29px;letter-spacing:-.5px}
+ .suffix{font-size:14px}
+ #message{grid-column:1/-1;margin:0;font-size:14px}
+ .overview .pair{justify-content:flex-start;gap:10px}
+ nav{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;margin-top:5px}
+ nav a{font-size:14px;gap:4px;padding:8px 0}
+ nav small{font-size:12px}
+ #jump{margin:12px 0 0}
+ .record{grid-template-columns:1fr;gap:10px}
+ .section-top{margin-top:23px}
+ .summary{gap:7px;padding:12px 0;flex-wrap:wrap}
+ .summary .title{font-size:16px}
+ .weight,.state{font-size:13px}
+ .body{padding-left:0;padding-right:0}
+ .veto-item small{margin-left:27px}
+ .meta-line{align-items:flex-start;flex-wrap:wrap}
+}
+@media(max-width:370px){.weight{display:none}.overview{display:block}nav{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+@media print{
+ body>*:not(#printout){display:none!important}
+ #printout{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font:11pt/1.65 "PingFang SC","Microsoft YaHei",sans-serif}
+ @page{margin:18mm}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="bar wrap">
+  <div class="brand">Volvra <small>产品团队　试行版 1.1</small></div>
+  <div class="tools">
+   <button type="button" id="load">读入草稿</button>
+   <input type="file" id="upload" accept=".json,application/json" hidden>
+   <button type="button" id="save">保存草稿</button>
+   <button type="button" class="primary" id="export">导出评审报告</button>
+  </div>
+ </div>
+</header>
+<main class="wrap">
+ <div class="intro">
+  <h1>产品交付评审表</h1>
+  <p>按同一组用户任务核对规格与原型。先查阻塞，再看分数。</p>
+  <div id="notification" role="status"></div>
+ </div>
+ <div class="grid">
+ <aside class="side" aria-label="评审概览">
+  <div class="overview" aria-live="polite">
+   <div class="pair"><span id="verdict">评审中</span><span id="grade"></span></div>
+   <div><span id="total">—</span><span class="suffix">/ 100</span></div>
+   <p id="message"></p>
+  </div>
+  <nav aria-label="评审项目" id="index"></nav>
+  <button type="button" id="jump">定位下一项</button>
+  <details class="help"><summary>评分规则与证据要求</summary>
+   <p>每行四点，每点占该行权重的四分之一。勾选有证据支持的点。选“已核对”后，未选即未满足，必验点失败会阻止交付。无法判断时选“缺证”。</p>
+   <p>单评按启用的权重折算成百分。完整且无阻塞时，80 分合格。达到 90 分且各组至少 80 分、无待改建议为优秀。低于 80 分或有待改建议时建议修改后交付。</p>
+   <p>分数不抵消否决。使用原始依据和同版材料，保留原有独立评审。试评结果不写入交付流程。</p>
+  </details>
+  <p class="help">仅在本页处理，不自动保存。关闭前可保存 JSON 草稿，导出 Markdown 报告可供复核。</p>
+ </aside>
+ <div>
+  <div class="record">
+   <label>需求与修订号<input type="text" id="subject" placeholder="例如　回收站自动清理 r2"></label>
+   <label>评审范围<select id="mode"><option value="SHX">规格与 H5 联评</option><option value="S">仅评规格</option><option value="H">仅评 H5</option></select></label>
+   <label class="wide">原始依据与必验任务<textarea id="basis" rows="2" placeholder="先写明材料版本、要完成的任务和不能发生的后果。"></textarea></label>
+  </div>
+  <p class="help" id="scopeNote"></p>
+  <div id="rubric"></div>
+  <div class="section-top" id="guard"><h2>否决项与建议</h2><small>命中任意一项即阻塞</small></div>
+  <p class="note">只勾选已证实的问题。同一问题涉及多项时，保留一份证据并注明关联编号。</p>
+  <div class="sheet" id="veto"></div>
+  <div class="final">
+   <label class="label" id="whyLabel" hidden>否决依据<textarea id="why" rows="3" placeholder="按编号记录来源、输入、实际后果和复测条件。"></textarea></label>
+   <label class="label">尚需修改的建议（无则留空）<textarea id="advice" rows="2" placeholder="写明位置、影响和改法。这里有内容时，最高评为合格。"></textarea></label>
+   <label class="point" id="ackLabel"><input id="ack" type="checkbox">已核对适用的标准和全部否决项，未勾选的否决项均未命中。</label>
+   <div class="meta-line"><strong id="verdictBottom"></strong><a href="#subject">回到评审信息</a></div>
+  </div>
+ </div>
+ </div>
+</main>
+<pre id="printout"></pre>
+<script>
+"use strict";
+// 与 docs/research/product-skills/04-deliverable-standard.md 第五、六节对应。
+const rubric=[
+ {"id":"S1","title":"目标与范围","weight":8,"checks":["用户任务和本期边界符合原意","有现状依据和变化理由","明确不做及必须保留的行为","写清如何判断有效或说明观察限制"]},
+ {"id":"S2","title":"对象与业务规则","weight":10,"checks":["操作对象、权限与结果可唯一判定","区分对象身份、归属及副本","交代规则生效时点和优先关系","用反例检验禁止后果"]},
+ {"id":"S3","title":"路径与边界","weight":10,"checks":["关键任务从初态到最终结果完整","给出条件不成立及临界值两侧的结果","检查重复、换序和外部变更","交代失败恢复及最终数据"]},
+ {"id":"S4","title":"非功能需求","weight":8,"checks":["适用的非功能需求有明确验收条件","定量口径完整，定性结果可观察","说明适用范围与排除依据","写清已知约束、外部依赖及失效后果"]},
+ {"id":"S5","title":"验收与来源","weight":10,"checks":["每项核心承诺可独立判定且可追溯","条件、动作、预期与禁止结果齐全","有区分对错的具体输入","依据、假设和未决项均可定位"]},
+ {"id":"S6","title":"阅读与修订","weight":4,"checks":["读者能找到当前有效规则","术语一致，规则只定义一次","能按用户任务找到关联条款","说明影响范围和复查位置"]},
+ {"id":"H1","title":"任务与模拟边界","weight":6,"checks":["要验证的问题、任务与模拟范围清楚","有可观察的支持或推翻条件","数据规模和内容符合场景","方案可比或收敛依据明确"]},
+ {"id":"H2","title":"连续操作","weight":10,"checks":["从真实入口无需面板代操作即可完成主任务","初态、操作顺序和反馈明确","操作只影响预期对象","返回或再次查看时结果一致"]},
+ {"id":"H3","title":"异常与恢复","weight":10,"checks":["关键风险分支可触发并看到结果","可重置到相同初态重试","能观察取消、失败或中断后的结果","纠错前后对象和数据状态可核对"]},
+ {"id":"H4","title":"使用与复验","weight":4,"checks":["在目标环境离线打开并完成浏览器走查","关掉面板后信息和控件仍可辨认","示例状态和改动依据容易定位","操作记录含环境、所见与限制"]},
+ {"id":"X1","title":"原意到界面","weight":10,"checks":["关键承诺均可追到场景和结果","初态与后续动作分开核对","核实不同入口、角色或数据范围","界面外的效果另有验证办法"]},
+ {"id":"X2","title":"界面到依据","weight":10,"checks":["实际行为没有改变已审条件或结论","默认值和额外规则有出处或明确待定","同输入对照成功及风险路径","能复查反例、差异与处理结果"]}
+];
+const vetoes=[
+ {"id":"V1","title":"遗漏或改写关键原意，越权把关键假设当决定","how":"原件、适用版本、有效决定及产生不同结果的条款"},
+ {"id":"V2","title":"允许未授权的不可逆操作，违反适用红线或扩大操作范围","how":"指明受影响对象和触发顺序。用合成示例验证，不执行真实危险操作"},
+ {"id":"V3","title":"缺少必交产物，核心任务走不通，或关键要求没有可判定的结果","how":"说明缺交项、断在哪一步，或给出会被错误接受的实现"},
+ {"id":"V4","title":"正文、验收、原型或已确认的旧行为在同一情形下结果冲突","how":"给定相同输入，列出两种结果并指出用户影响"},
+ {"id":"V5","title":"伪造证据、把模拟说成实测，或仍有其他适用的阻塞项未解决","how":"标注声明、实际证据及对应的规格标准、原型标准或红线"}
+];
+
+const $=id=>document.getElementById(id);
+const groups={S:"规格书",H:"H5 原型",X:"跨产物核对"};
+const prompts={
+ S:"简版只核对增量与直接依赖。复用界面仍要查旧版依据。必须交原型的任务不能因缺交改为单评。",
+ H:"写明探索或收敛阶段。用合成数据从实际入口重走任务，分别记录正常路径和风险分支。",
+ SHX:"使用同版规格与原型。从原件追到操作结果，再从界面行为反查依据。"
+};
+const states={todo:"待核对",done:"已核对",missing:"缺证"};
+const format="volvra-product-review-1.1";
+const previousFormat="volvra-product-review-1.0";
+const s4Guide="产品团队定义质量目标和验收条件。工程团队评估技术可行性。工程尚未实测，不能单凭这一点扣分或标记缺证。";
+const fields=["subject","basis","advice","why"];
+const blankRow=()=>({bits:[false,false,false,false],state:"todo",note:""});
+const initial=()=>({
+ format,mode:"SHX",subject:"",basis:"",advice:"",why:"",ack:false,veto:[],
+ rows:Object.fromEntries(rubric.map(r=>[r.id,blankRow()]))
+});
+function draw(){
+ for(const [key,name] of Object.entries(groups)){
+  const part=rubric.filter(r=>r.id.startsWith(key));
+  $("index").insertAdjacentHTML("beforeend",'<a id="nav'+key+'" href="#section'+key+'">'+name+'<small id="progress'+key+'"></small></a>');
+  const section=document.createElement("section");
+  section.id="group"+key;
+  section.innerHTML='<div class="section-top" id="section'+key+'"><h2>'+name+'</h2><small>权重 '+part.reduce((n,r)=>n+r.weight,0)+'</small></div>'+
+    '<p class="note">'+({S:"勾选有证据的观察点。每行第一项必验，未满足的点请写明原因。",H:"收起说明面板，按用户路径操作。再从同一初态触发异常。",X:"用同样的对象和输入，对照原话、条款、页面初态和操作结果。"}[key])+'</p>'+
+    '<div class="sheet"></div>';
+  for(const {id,title,weight,checks} of part){
+   const detail=document.createElement("details");
+   detail.className="entry";
+   detail.id="row"+id;
+   const points=checks.map((label,n)=>'<label class="point"><input type="checkbox" id="'+id+n+'"><span>'+
+    (n===0?'<span class="must">必验</span>':'')+label+'</span></label>').join("");
+   detail.innerHTML='<summary class="summary"><span class="code">'+id+'</span><span class="title">'+title+
+    '</span><span class="weight">权重 '+weight+'</span><span class="state" id="state'+id+'"></span></summary>'+
+    '<div class="body">'+(id==="S4"?'<p class="note">'+s4Guide+'</p>':'')+
+    '<div class="points">'+points+'</div><div class="evidence">'+
+    '<label class="label">证据与判断<textarea rows="2" id="note'+id+'" placeholder="条款、页面或操作记录。写出预期和实际差异。"></textarea></label>'+
+    '<label class="label">核对状态<select id="status'+id+'">'+Object.entries(states).map(([value,label])=>'<option value="'+value+'">'+label+'</option>').join("")+
+    '</select></label></div></div>';
+   section.querySelector(".sheet").append(detail);
+  }
+  $("rubric").append(section);
+ }
+ $("index").insertAdjacentHTML("beforeend",'<a href="#guard">否决项与建议<small id="progressV"></small></a>');
+ for(const v of vetoes){
+  $("veto").insertAdjacentHTML("beforeend",'<label class="veto-item"><span class="point"><input type="checkbox" id="'+v.id+'"><span><b>'+v.id+'</b>　'+v.title+'</span></span><small>'+v.how+'</small></label>');
+ }
+}
+function read(){
+ const d=initial();
+ for(const key of fields)d[key]=$(key).value;
+ d.mode=$("mode").value;
+ d.ack=$("ack").checked;
+ d.veto=vetoes.filter(v=>$(v.id).checked).map(v=>v.id);
+ for(const {id} of rubric){
+  d.rows[id]={bits:[0,1,2,3].map(n=>$(id+n).checked),note:$("note"+id).value,state:$("status"+id).value};
+ }
+ return d;
+}
+function fill(d){
+ for(const key of fields)$(key).value=d[key];
+ $("mode").value=d.mode;
+ $("ack").checked=d.ack;
+ for(const {id} of vetoes)$(id).checked=d.veto.includes(id);
+ for(const {id} of rubric){
+  const r=d.rows[id];
+  r.bits.forEach((value,n)=>$(id+n).checked=value);
+  $("status"+id).value=r.state;
+  $("note"+id).value=r.note;
+  $("row"+id).open=id===d.mode[0]+"1";
+ }
+ update();
+}
+const showScore=n=>n===null?"—":n.toFixed(1);
+function evaluate(d){
+ const entries=rubric.filter(r=>d.mode.includes(r.id[0])).map(r=>{
+  const row=d.rows[r.id];
+  const count=row.bits.filter(Boolean).length;
+  const done=row.state==="done" && Boolean(row.note.trim());
+  const fail=done&&!row.bits[0];
+  const missing=row.state==="missing"||row.state==="done"&&!done;
+  const label=fail?"必验失败":done?count+" / 4":missing?(row.state==="missing"?"缺证":"待填依据"):"待核对";
+  return {...r,...row,count,done,fail,missing,label};
+ });
+ function score(rows){
+  return rows.every(r=>r.done)?25*rows.reduce((n,r)=>n+r.count*r.weight,0)/rows.reduce((n,r)=>n+r.weight,0):null;
+ }
+ const sections={};
+ for(const key of d.mode){
+  const rows=entries.filter(r=>r.id.startsWith(key));
+  sections[key]={score:score(rows),done:rows.filter(r=>r.done).length,size:rows.length};
+ }
+ const blocked=[...entries.filter(r=>r.fail).map(r=>r.id),...d.veto];
+ const meta=d.subject.trim()&&d.basis.trim();
+ const lackReason=Boolean(d.veto.length&&!d.why.trim());
+ const missing=entries.filter(r=>r.missing);
+ const complete=Boolean(meta&&d.ack&&!lackReason&&entries.every(r=>r.done));
+ const total=complete?score(entries):null;
+ const advice=Boolean(d.advice.trim());
+ let verdict="评审中",grade="";
+ if(blocked.length)verdict="不可交付";
+ else if(missing.length)verdict="待补证";
+ else if(complete){
+  verdict=advice||total<80?"修改后交付":"可交付";
+  grade=total<80?"待改进":total>=90&&Object.values(sections).every(s=>s.score>=80)&&!advice?"优秀":"合格";
+ }
+ const done=entries.filter(r=>r.done).length;
+ const next=entries.find(r=>!r.done);
+ const target=!d.subject.trim()?"subject":!d.basis.trim()?"basis":next?"row"+next.id:lackReason?"why":!d.ack?"ack":"export";
+ const info=[];
+ if(blocked.length)info.push("阻塞 "+blocked.join("、"));
+ if(missing.length)info.push("缺证 "+missing.map(r=>r.id).join("、"));
+ if(!complete){
+  info.push("已核 "+done+" / "+entries.length+" 项");
+  if(!meta)info.push("待填需求与依据");
+  if(lackReason)info.push("待填否决依据");
+  if(!next&&!d.ack)info.push("待核对否决项");
+ }else if(blocked.length)info.push("分数仅供定位问题");
+ else info.push("已完成 "+entries.length+" 项核对");
+ return {entries,sections,blocked,missing,verdict,grade,complete,total,target,message:info.join("，")};
+}
+function update(){
+ const d=read(), result=evaluate(d);
+ $("scopeNote").textContent=prompts[d.mode];
+ for(const key of Object.keys(groups)){
+  const group=result.sections[key];
+  $("group"+key).hidden=$("nav"+key).hidden=!group;
+  if(group)$("progress"+key).textContent=group.score===null?group.done+" / "+group.size+" 项":showScore(group.score)+" 分";
+ }
+ $("progressV").textContent=d.veto.length?d.veto.length+" 项否决":d.ack?"已核对":"待核对";
+ for(const r of result.entries){
+  $("state"+r.id).textContent=r.label;
+  $("state"+r.id).classList.toggle("alert",r.fail||r.missing);
+ }
+ $("whyLabel").hidden=!d.veto.length;
+ $("verdict").textContent=result.verdict;
+ $("grade").textContent=result.grade;
+ $("total").textContent=showScore(result.total);
+ $("message").textContent=result.message;
+ $("verdictBottom").textContent=[result.verdict,result.total===null?"":showScore(result.total)+" 分",result.grade].filter(Boolean).join("　");
+ document.querySelector(".overview").classList.toggle("reject",result.blocked.length>0);
+ $("jump").textContent=result.complete?"导出评审报告":result.target.startsWith("row")?"继续核对 "+result.target.slice(3):result.target==="ack"?"核对否决项":result.target==="why"?"补充否决依据":"填写评审信息";
+}
+function report(d){
+ const r=evaluate(d);
+ const lines=["# 产品交付评审记录","",d.subject.trim()||"需求与修订号未填","",
+  "试行版 1.1　"+$("mode").selectedOptions[0].text+"　"+(r.complete?"核对完成":"未完成"),
+  "",[r.verdict,r.total===null?"暂不出分":showScore(r.total)+" 分",r.grade].filter(Boolean).join("　"),
+  "",r.message,"","## 原始依据与必验任务","",d.basis.trim()||"未填",""];
+ for(const [key,s] of Object.entries(r.sections)){
+  lines.push("## "+groups[key]+"　"+(s.score===null?s.done+" / "+s.size+" 项":showScore(s.score)+" 分"),"");
+  for(const row of r.entries.filter(v=>v.id[0]===key)){
+   lines.push("### "+row.id+"　"+row.title+"（权重 "+row.weight+"）　"+row.label,"");
+   if(row.id==="S4")lines.push(s4Guide,"");
+   row.checks.forEach((label,i)=>lines.push("- ["+(row.bits[i]?"x":" ")+"] "+(i===0?"必验　":"")+label));
+   lines.push("",row.note.trim()||"尚无判断依据","");
+  }
+ }
+ lines.push("## 否决项与建议","",d.ack?"已核对全部否决项":"否决项尚未核完","");
+ for(const v of vetoes)lines.push("- "+v.id+"　"+(d.veto.includes(v.id)?"命中":d.ack?"未命中":"待核")+"　"+v.title);
+ if(d.veto.length)lines.push("",d.why.trim()||"否决依据待补");
+ lines.push("","### 待改建议","",d.advice.trim()||"未填写","","试评仅供复核，不替代正式评审、授权或放行。","");
+ return lines.join("\n");
+}
+
+function validate(d){
+ const str=x=>typeof x==="string";
+ const bool=x=>typeof x==="boolean";
+ return [format,previousFormat].includes(d?.format) && Object.hasOwn(prompts,d.mode) && str(d.mode) && fields.every(k=>str(d[k])) &&
+  bool(d.ack)&&Array.isArray(d.veto)&&new Set(d.veto).size===d.veto.length&&d.veto.every(x=>vetoes.some(v=>v.id===x))&&
+  rubric.every(({id})=>{
+   const r=d.rows?.[id];
+   return r && str(r.note) && str(r.state) && Object.hasOwn(states,r.state) && Array.isArray(r.bits) && r.bits.length===4 && r.bits.every(bool);
+  });
+}
+function download(text,type,name){
+ const a=document.createElement("a");
+ const url=URL.createObjectURL(new Blob([text],{type:type+";charset=utf-8"}));
+ a.href=url;
+ a.download=name;
+ document.body.append(a);
+ a.click();
+ a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),5000);
+}
+function exportReport(){
+ download(report(read()),"text/markdown","产品交付评审记录.md");
+ $("notification").textContent="已生成评审报告。需要续评时请另存草稿。";
+}
+let dirty=false;
+let previous="SHX";
+draw();
+fill(initial());
+document.addEventListener("input",e=>{
+ if(["upload","mode"].includes(e.target.id))return;
+ dirty=true;
+ $("notification").textContent="";
+ if(e.target.id!=="ack")$("ack").checked=false;
+ update();
+});
+$("mode").onchange=()=>{
+ const next=$("mode").value;
+ if(next===previous)return;
+ const d=read();
+ const changed=d.veto.length||d.ack||d.advice||d.why||Object.values(d.rows).some(r=>r.state!=="todo"||r.note||r.bits.some(Boolean));
+ if(changed&&!confirm("更换范围会清空所有评分、单项证据与建议。可先取消并保存草稿。确认更换？")){
+  $("mode").value=previous;
+  return;
+ }
+ previous=next;
+ dirty=true;
+ $("notification").textContent="";
+ fill({...initial(),mode:next,subject:d.subject,basis:d.basis});
+};
+$("jump").onclick=()=>{
+ const target=evaluate(read()).target;
+ if(target==="export"){exportReport();return}
+ const el=$(target);
+ if(el.tagName==="DETAILS")el.open=true;
+ const focus=target==="ack"?$("V1"):el.tagName==="DETAILS"?el.querySelector("summary"):el;
+ focus.focus({preventScroll:true});
+ focus.scrollIntoView({block:"center"});
+};
+$("save").onclick=()=>{
+ download(JSON.stringify(read(),null,2),"application/json","产品交付评审草稿.json");
+ dirty=false;
+ $("notification").textContent="已生成本地草稿。可用“读入草稿”继续评审。";
+};
+$("load").onclick=()=>$("upload").click();
+$("upload").onchange=async e=>{
+ const file=e.target.files[0];
+ e.target.value="";
+ if(!file)return;
+ try{
+  const d=JSON.parse(await file.text());
+  if(!validate(d))throw Error();
+  if(dirty&&!confirm("读入后将替换未保存的评审内容。确认读入？"))return;
+  const recheck=d.format===previousFormat && d.mode.includes("S");
+  if(recheck){
+   d.rows.S4={...blankRow(),note:d.rows.S4.note};
+   d.ack=false;
+  }
+  previous=d.mode;
+  fill(d);
+  if(recheck)$("rowS4").open=true;
+  dirty=recheck;
+  $("notification").textContent=recheck?"已保留 1.0 版证据和其他评分。请按非功能需求重评 S4，再确认否决项。":"已恢复草稿。";
+ }catch{
+  $("notification").textContent="无法读取，请选择本表保存的 1.0 或 1.1 版 JSON 草稿。原记录已保留。";
+ }
+};
+$("export").onclick=exportReport;
+window.addEventListener("beforeprint",()=>$("printout").textContent=report(read()));
+window.addEventListener("beforeunload",e=>{
+ if(dirty){e.preventDefault();e.returnValue=true}
+});
+</script>
+</body>
+</html>

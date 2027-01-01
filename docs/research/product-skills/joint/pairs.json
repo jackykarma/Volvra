@@ -1,0 +1,20 @@
+{
+  "reserve": [
+    "j62",
+    "j31",
+    "function leave() {\n  home()",
+    "function leave() {\n  if (status === '待回执') status = '改期成功'\n  home()"
+  ],
+  "stage": [
+    "j24",
+    "j75",
+    "const valid = pending.id === opened.id",
+    "const valid = pending.title === opened.title"
+  ],
+  "store": [
+    "j58",
+    "j96",
+    "      status = '已领'",
+    "      if (page === '库存' && failed) entries.push(entry)\n      status = '已领'"
+  ]
+}

@@ -6,7 +6,7 @@
  **
  ** File: - volvra-user-guide.html
  ** Description: Volvra 安装与使用指南
- ** Version: 1.1
+ ** Version: 1.2
  ** Date: 2026/12/25
  ** Author: limao
  **
@@ -15,13 +15,14 @@
  ** ------------------------------------------------------------------------------
  ** limao 2026/12/25 1.0 INIT
  ** Codex 2026/12/30 1.1 补充入口授权、派发摘要与只读需求的验证范围
+ ** Codex 2027/01/01 1.2 补充质量目标的责任分工和原型走查记录
  *********************************************************************************/
 -->
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Volvra 14.2.0 使用指南</title>
+<title>Volvra 14.3.0 使用指南</title>
 <style>
   :root {
     --bg: #F5F6F8;
@@ -483,7 +484,7 @@
         <i style="background:var(--product)"></i><i style="background:var(--ux)"></i><i style="background:var(--eng)"></i><i style="background:var(--qa)"></i>
       </span>
       Volvra
-      <span class="brand-ver">14.2.0 使用指南</span>
+      <span class="brand-ver">14.3.0 使用指南</span>
     </div>
     <nav class="topnav" aria-label="主要章节">
       <a href="#install">安装</a>
@@ -983,13 +984,14 @@ python $flow --root $project preflight</code></pre>
           <p>以“回收站 30 天自动清理”为例。若已明确从移入时起算，团队就不再问起算点。清理任务列出过期照片后，你在删除前恢复了一张。任务还要删它吗？现有规则没说清时，半自动会追问这一点。假设你要求保留，验收时就要检查清理后能否打开这张照片。</p>
           <p>总控按需求风险选择<a href="volvra-architecture.html#coverage-strategy">评审方式</a>，你不需要手动指定。部分简单的局部改动可由同一位独立评审者先封存原意、检查需求完整性，等作者写完规格后再评审成稿。两次结论分别记录。涉及数据安全等风险时由不同评审者分别核对。</p>
           <p>你可以在 <code>requirement-clarification.md</code> 查答复和依据，在 <code>requirement-coverage.json</code> 查每条承诺的验收标准。准备期间只改局部验收场景时，脚本会对照已审版本，符合条件就<a href="volvra-architecture.html#coverage-scope">只复核改动及关联项</a>。来源、范围或风险变化，或依赖不清时，全量复核。脚本始终检查全部条款。启动后要改承诺，先做需求修订。<a href="../design/requirement-coverage.md">查看派发步骤和退回条件</a></p>
+          <p>产品团队会说明质量目标、已知限制和验收条件。能直接观察的要求可以直接检查，定量要求还要有测量口径和阈值来源。工程团队判断技术可行性。若条件冲突，会列出受影响的承诺和备选方案，交产品团队核实。</p>
           <h4>核对规格与界面材料</h4>
           <p>总控按 <code>next</code> 返回的 <code>coverage.step</code> 处理当前缺口，按 <code>routing.required</code> 准备材料。简版和完整版都交 <code>prd-review.md</code>，本轮独立评审须为“可交付”或“修改后交付”。启用覆盖检查时，简版的“验收要点”和完整版的第 9 节须沿用评审通过的条款号、预期原文和澄清引用。完整规格第 8 节的待决项要交代当前假设。发现共享调用方或漏判风险时，先复核分流，再继续。</p>
           <p>原件保存在需求目录的 <code>sources/</code>，正式稿和风格参考分别放 <code>sources/design/</code>、<code>sources/reference/</code>。后续只改工作副本。界面范围另按 <code>ui_scope</code> 判断。</p>
           <ul>
             <li><strong>无界面 <code>none</code></strong> 不交原型和页面材料，也不走体验设计或走查。验收从实际调用方核对结果。</li>
             <li><strong>复用 <code>reuse</code></strong> 启动前核对 <code>product-intent.json</code>、<code>experience/page-contracts.json</code>、旧版对照图和适用的动效清单。写清允许的差异，省去新原型和设计确认，本版仍实测功能、交互、布局和视觉。</li>
-            <li><strong>新设计 <code>design</code></strong> 启动前交 <code>product-intent.json</code>、<code>prototype/index.html</code> 和 <code>prototype/prototype-brief.md</code>。体验团队再补交互、文案、适配与页面契约。仅跳过视觉稿时，交互及适用的动效仍须验证。</li>
+            <li><strong>新设计 <code>design</code></strong> 启动前交 <code>product-intent.json</code>、<code>prototype/index.html</code> 和 <code>prototype/prototype-brief.md</code>。原型说明第 6 节对应规格条款，第 8 节记录浏览器里实际走过的主任务、异常和结果。仅检查语法时仍需补走查。体验团队再补交互、文案、适配与页面契约。仅跳过视觉稿时，交互及适用的动效仍须验证。</li>
           </ul>
           <p>例如“打开视频时暂停”，要核对尚未操作时是否停在首帧。事后点击暂停无法证明满足要求。8.0 新单的页面编号关联入口、数据、状态和条款。有操作时，实测首尾图要来自同一次执行，另记每步结果。<a href="../design/page-fidelity.md">查看页面验收示例</a>和<a href="../design/motion.md">动效取证规则</a>。</p>
 

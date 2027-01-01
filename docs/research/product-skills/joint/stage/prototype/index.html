@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>节目单送审 · 离线练习</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f4f2;color:#222;font:17px/1.6 system-ui,sans-serif}
+article{max-width:520px;margin:5vh auto;padding:24px;background:white;border:1px solid #ddd;border-radius:12px}
+header,footer{color:#565656;font-size:14px}
+h1{font-size:24px;margin:8px 0 22px} h1 small{font-size:13px;font-weight:400;color:#666}
+h2{font-size:20px} section{background:#f4f4f2;padding:14px 16px;border-radius:8px;margin-bottom:18px}
+button{background:#fff;color:inherit;border:1px solid #999;border-radius:7px;padding:10px 14px;font:inherit;margin:0 9px 10px 0;cursor:pointer}
+main button:first-of-type{background:#232323;color:white;border-color:#232323}
+button:focus-visible{outline:3px solid #555;outline-offset:3px}
+footer{margin-top:20px;border-top:1px solid #ddd;padding-top:13px}
+footer button{font-size:14px;border:0;padding-left:0;text-decoration:underline}
+</style>
+<article>
+<header>模拟 · 全部数据与事件仅供本轮练习</header>
+<h1>节目单送审 <small>标题待定 · T1</small></h1>
+<main aria-live="polite"></main>
+<footer><button onclick="location.reload()">重新练习</button>重置本轮所有记录</footer>
+</article>
+<script>
+const area = document.querySelector('main')
+function show(title, summary, actions) {
+  area.innerHTML = '<h2>' + title + '</h2><section>' + summary + '</section>'
+  for (const [label, perform] of actions) {
+    const button = document.createElement('button')
+    button.textContent = label
+    button.onclick = () => { if (button.isConnected) perform() }
+    area.append(button)
+  }
+}
+let live = 'A', pending = {id: 1, title: 'B'}
+function nameOf(item) {
+  return '第 ' + item.id + ' 次 · ' + item.title
+}
+function home() {
+  show('首页', '已发布 · ' + live + '<br>' + (pending ? '待审 · ' + nameOf(pending) : '无待审稿'),
+    pending ? [['打开待审稿', () => review(pending)]] : [])
+}
+function review(opened) {
+  const actions = [['批准', () => approve(opened)], ['回首页', home]]
+  if (pending.id === 1) {
+    for (const title of ['B', 'C']) actions.push(['模拟撤回重提 ' + title, () => {
+      pending = {id: 2, title}
+      review(opened)
+    }])
+  }
+  show('审核节目单', '打开的稿件 · ' + nameOf(opened) +
+    (opened.id === pending.id ? '' : '<br>已模拟编辑重提'), actions)
+}
+function approve(opened) {
+  const valid = pending.id === opened.id
+  if (valid) {
+    live = opened.title
+    pending = null
+  }
+  show(valid ? '发布成功' : '审批已失效', '已发布 · ' + live, [['回首页', home]])
+}
+home()
+</script>
+</html>

@@ -6,7 +6,7 @@
  **
  ** File: - volvra-architecture.html
  ** Description: Volvra 架构设计、模块详解与决策索引
- ** Version: 2.7
+ ** Version: 2.8
  ** Date: 2026/12/26
  ** Author: Codex
  **
@@ -22,6 +22,7 @@
  ** Codex 2026/12/29 2.5 绘制跨模块协作全图，串联入口、交付、返工和改进路径
  ** Codex 2026/12/29 2.6 按阶段配置核对条件产物、双评派发、复用验收、独立调查与知识导入
  ** Codex 2026/12/30 2.7 同步入口授权暂停、派发摘要与局部只读需求的分析分工
+ ** Codex 2027/01/01 2.8 明确产品规格与工程验证分工，补充原型复验和返工条件
  *********************************************************************************/
 -->
 <html lang="zh-CN">
@@ -1325,13 +1326,13 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <a href="#index"><span>6.4</span>设计决策、阶段与源码索引</a>
 </details>
 </nav>
-<div class="nav-bottom">Volvra v14.2.0<br><a href="../../VERSION">查看 VERSION</a></div>
+<div class="nav-bottom">Volvra v14.3.0<br><a href="../../VERSION">查看 VERSION</a></div>
 </aside>
 <main>
 <section id="overview" aria-labelledby="title">
 <div class="hero">
 <div class="hero-copy">
-<div class="stamp"><b>v14.2.0</b>6 篇<a href="#module-flows">16 张模块图</a><a href="#skill-flows">28 张协作图</a></div>
+<div class="stamp"><b>v14.3.0</b>6 篇<a href="#module-flows">16 张模块图</a><a href="#skill-flows">28 张协作图</a></div>
 <h1 id="title">Volvra 架构设计<br>与模块详解</h1>
 <p>从一句需求到放行建议，五个团队如何分工？沿一条需求看交接过程，或从具体问题查方案、判断依据和返工去向。</p>
 <div class="jump"><a class="read" href="#pipeline">对比交付路径 <svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a><a href="#index">查设计索引 <svg aria-hidden="true" class="icon"><use href="#i-next"/></svg></a></div>
@@ -2698,7 +2699,7 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <tr><td data-label="准备步骤"><code>prd</code></td><td data-label="谁负责、交什么">完整性评审通过后，作者用 <code>coverage.acceptance_lines</code> 填写 <code>prd.md</code> 的验收要点。独立评审者对照封存的原意核对成稿，在 <code>prd-review.md</code> 追加结论。</td><td data-label="何时退回">条款、预期原文或澄清引用不一致时修正文稿。承诺改变要先更新澄清和验收标准，重新复核。</td></tr>
 <tr><td data-label="准备步骤"><code>ready</code></td><td data-label="谁负责、交什么">本项检查通过，总控继续核对其余入口材料。</td><td data-label="何时退回">带编号预检和启动均重新检查。材料摘要过期时，按提示回到相应步骤。</td></tr>
 </tbody></table>
-<p>澄清时逐项检查目标、范围、前提、规则、异常、术语与状态、冲突、AI 能力八个维度，另查九类异常和 <a href="#skill-volvra-nonfunctional-requirements">17 类非功能需求</a>。适用项关联承诺，允许排除的项目写明理由。每条承诺都要能判定正常、边界与异常结果。</p>
+<p>澄清时逐项检查目标、范围、前提、规则、异常、术语与状态、冲突、AI 能力八个维度，另查九类异常和 <a href="#skill-volvra-nonfunctional-requirements">17 类非功能需求</a>。适用项关联承诺，允许排除的项目写明理由。每条承诺都要能判定正常、边界与异常结果。产品定义质量目标、验收条件和已知约束，工程评估技术可行性，质量团队在构建上取证。目标与限制冲突时，工程说明影响，交产品团队核实。</p>
 <p id="combined-analysis"><strong>何时可合并作者的分析？</strong> 仅限影响已经查清的存量单模块只读需求，无界面、无共享改动、可撤回，也没有关联事项或未知风险。<a href="../../delivery-flow/scripts/routing.py">分流脚本</a>还会核对变更类别与红线。项目红线或 R02、R03 以外的全局红线都排除合并。收到 <code>coverage.combine_analysis</code> 时，产品 Owner 在同一上下文完成其中列出的非隔离分析。独立挑战、完整性评审和成稿评审仍按原规则执行，红线和方案等级不变。</p>
 <h5 id="coverage-strategy">哪些评审可以由同一人接续？</h5>
 <p>脚本先从<a href="#levels">分流事实</a>推导 <code>coverage.strategy</code>，再按覆盖矩阵复核策略。策略决定评审怎样交接，不改变入口等级、验收要求或工程方案下限。</p>
@@ -2997,7 +2998,7 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <dt>设计目标</dt><dd>明确哪些质量要求适用、依据是什么、如何判定。</dd>
 <dt>方案设计</dt><dd>按 17 类约束逐项核查。适用项关联承诺，排除项写清哪个前提不成立。</dd>
 <dt>选择与代价</dt><dd>复用已有目标前先核对设备、数据量和使用条件。材料未提到或暂时测不了，都不能直接排除。</dd>
-<dt>工作原理</dt><dd>对可量化的目标核对样本、环境、起止点、统计方法、单位、比较符和阈值来源。禁止后果可用观察或数据回读验证。</dd>
+<dt>工作原理</dt><dd>区分用户能否独立完成任务与服务是否可访问。对定量目标核对样本、环境、起止点、统计方法、单位、比较符和阈值来源。禁止后果可用观察或数据回读验证。</dd>
 <dt>执行与交接</dt><dd>与需求分析并行核查质量要求。交产品 Owner 汇总，有分歧先查证，已明确的承诺直接用于制定验收标准。</dd>
 <dt>异常处理</dt><dd>发现未登记的性能目标或风险，交总控复核分流。缺测时保留验证缺口。</dd>
 <dt>验证依据</dt><dd>在 <code>requirement-coverage.json</code> 中反查适用项的澄清依据和验收方法，核实排除理由。</dd></dl>
@@ -3072,7 +3073,7 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <dt>设计目标</dt><dd>使工程、设计和测试能独立根据同一条款判定输入、状态、用户结果及不得出现的后果。</dd>
 <dt>方案设计</dt><dd>按入口在 <code>prd.md</code> 写简版或完整规格。简版聚焦本次增量、异常与不变项。完整规格补前提、状态、授权、待决事项及适用的 AI 质量下限。</dd>
 <dt>选择与代价</dt><dd>完整结构便于复杂依赖交接，小改动逐章补空项反而模糊重点。微小变更走变更单，独立缺陷使用 QA 的 <code>bug.md</code>。</dd>
-<dt>工作原理</dt><dd>为规则和例子保留稳定编号。新界面原意按入口、数据范围和状态拆分，收到路径检查要求时用 initial 与 steps 分开描述初态和操作结果。</dd>
+<dt>工作原理</dt><dd>为规则和例子保留稳定编号。定性要求写出可观察的结果，定量要求保留统计口径、阈值和来源。新界面原意按入口、数据范围和状态拆分，收到路径检查要求时用 initial 与 steps 分开描述初态和操作结果。</dd>
 <dt>执行与交接</dt><dd>用 <code>coverage.acceptance_lines</code> 复用已审条款号、预期原文和澄清引用。回查原话、有效澄清和存量影响，列目标与排除项，写规则、负向条件及红线验收。同步适用原型和 <code>product-intent.json</code> 后交独立评审。</dd>
 <dt>异常处理</dt><dd>无法唯一判定时返回澄清。全自动授权内假设写明依据和推翻办法。改动一项决定时同步修正引用它的例子与断言。</dd>
 <dt>验证依据</dt><dd>从验收要点反查有效条款和澄清编号，再分别推演正常、失败和恢复路径。完整 PRD 第 9 节应能直接指导用例规划。</dd></dl>
@@ -3094,8 +3095,8 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <dt>选择与代价</dt><dd>只把影响当前判断的部分做真，其他维度从简。用户说喜欢只能提供初步线索，实际付费或长期使用仍需另行验证。</dd>
 <dt>工作原理</dt><dd>把每个关键页面、可进入状态、触发方式和结果与条款关联。存量改动先还原旧版，再标出新增与变化，防止误改原有导航。</dd>
 <dt>执行与交接</dt><dd>读原话和现有稿件，列状态清单，搭建离线可操作页面。需要新设计时，即便只有正式静态稿也补齐异常与交互，随后交独立评审。</dd>
-<dt>异常处理</dt><dd>无界面及复用旧界面任务省去新原型。演示中出现规格未定的规则时列为待决，不能让样例替人做决定。</dd>
-<dt>验证依据</dt><dd>断网打开 <code>prototype/index.html</code>，按 <code>prototype/prototype-brief.md</code> 操作正常、取消和失败路径，检查真实功能与模拟内容的边界与条款对应。</dd></dl>
+<dt>异常处理</dt><dd>无界面及复用旧界面任务省去新原型。规格未定的规则标待决。只查语法时标明交互未验证，补走查后再判通过。阻塞项须解决并复验。</dd>
+<dt>验证依据</dt><dd>断网打开 <code>prototype/index.html</code>，从实际入口操作，复位后再试关键异常。同一操作有多个入口时，分别核对中止后的页面和数据。面板可触发外部事件。用 <code>prototype/prototype-brief.md</code> 第 6、8 节核对条款、操作和实见结果。</dd></dl>
 
 <section class="worked-example" id="eg-skill-volvra-h5-prototype" data-ref="skill-volvra-h5-prototype">
 <div class="example-caption"><span>情境示例</span><a href="#skill-volvra-h5-prototype">技能 · H5 原型输出</a></div>
@@ -3136,7 +3137,7 @@ td .related { margin:6px 0; font-size:13px; column-gap:11px }
 <dt>方案设计</dt><dd>隔离作者对话，先读原件并封存原意清单，再读工作稿和适用原型。简版评本次变化及依赖，变更单由独立用例评审者核对原意。</dd>
 <dt>选择与代价</dt><dd>首轮列全阻塞项，集中修改后第二轮只复验原问题和联动条款，避免每轮重审全文。新的需求修订要核对对应版本。</dd>
 <dt>工作原理</dt><dd>用独立复述、验收样例和反例检验条款。例如让播放器先自动播放再暂停，可以揭露“可暂停”遗漏了进入时机。</dd>
-<dt>执行与交接</dt><dd>核对原话、红线和澄清，再双向比对条款及页面原意。按问题编号列出影响和修法，给出可交付、修改后交付或不可交付的结论。</dd>
+<dt>执行与交接</dt><dd>核对原话、红线和澄清，再用同一输入对照正文和验收。需新原型时独立复走主任务和风险分支，把实见与未验证项写进检查覆盖。按问题编号列出影响和修法，给出可交付、修改后交付或不可交付的结论。</dd>
 <dt>异常处理</dt><dd>无法隔离时自查只能作参考。缺原件注明未核对原意。两轮后仍有分歧，集中处理决定并核对落实情况，阻塞未清不得开工。</dd>
 <dt>验证依据</dt><dd>核对 <code>flow/review/原意清单.md</code> 和 <code>prd-review.md</code> 最新追加记录，分清记录序号、评审轮次与本次需求修订号。启用需求覆盖检查时，最新一轮的“覆盖核对”须匹配 <code>prd_sha256</code>。版本 2 同时核对“评审者”所填会话标识。</dd></dl>
 
@@ -7911,7 +7912,7 @@ python -m unittest discover -s scripts</pre>
 </div>
 </article>
 </section>
-<footer class="foot"><span>Volvra 架构设计说明书　v14.2.0</span><a href="#overview">返回架构总览</a></footer>
+<footer class="foot"><span>Volvra 架构设计说明书　v14.3.0</span><a href="#overview">返回架构总览</a></footer>
 </main>
 </div>
 <dialog id="map-dialog" aria-labelledby="map-title" aria-describedby="map-summary">

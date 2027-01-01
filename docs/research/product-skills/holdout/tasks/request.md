@@ -1,0 +1,1 @@
+请为这次已选定的改动写一份精炼的中文 PRD，再做一份与它配套的可点击 H5，供产品同事现场走查。依据在 input.md。单独使用本目录的 volvra-prd-writing 和 volvra-h5-prototype 两项技能及其引用的标准，不启动总控。只做评审工作稿，需求方暂时不能补充答复，未定事项请保留。使用合成数据离线演示，手机竖屏，聚焦本次核心任务。请交 out/prd.md、out/prototype/index.html 和 out/prototype/prototype-brief.md。

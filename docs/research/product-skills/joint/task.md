@@ -1,0 +1,1 @@
+请按本目录的 volvra-prd-review 做一次流程外的首轮独立评审。这个新项目已选定方案，原始要求在 input.md。请判断 prd.md 与配套的 prototype/prototype-brief.md、prototype/index.html 能否一并交给研发，给出一份 prd-review.md。按技能要求封存原意，独立走查，写清判断依据和可复现的操作记录。仅评这套交付物，不修改原稿。

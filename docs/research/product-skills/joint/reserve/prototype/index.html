@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>陶艺课改期 · 离线练习</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f4f2;color:#222;font:17px/1.6 system-ui,sans-serif}
+article{max-width:520px;margin:5vh auto;padding:24px;background:white;border:1px solid #ddd;border-radius:12px}
+header,footer{color:#565656;font-size:14px}
+h1{font-size:24px;margin:8px 0 22px} h1 small{font-size:13px;font-weight:400;color:#666}
+h2{font-size:20px} section{background:#f4f4f2;padding:14px 16px;border-radius:8px;margin-bottom:18px}
+button{background:#fff;color:inherit;border:1px solid #999;border-radius:7px;padding:10px 14px;font:inherit;margin:0 9px 10px 0;cursor:pointer}
+main button:first-of-type{background:#232323;color:white;border-color:#232323}
+button:focus-visible{outline:3px solid #555;outline-offset:3px}
+footer{margin-top:20px;border-top:1px solid #ddd;padding-top:13px}
+footer button{font-size:14px;border:0;padding-left:0;text-decoration:underline}
+</style>
+<article>
+<header>模拟 · 全部数据与事件仅供本轮练习</header>
+<h1>陶艺课改期 <small>标题待定 · T1</small></h1>
+<main aria-live="polite"></main>
+<footer><button onclick="location.reload()">重新练习</button>重置本轮所有记录</footer>
+</article>
+<script>
+const area = document.querySelector('main')
+function show(title, summary, actions) {
+  area.innerHTML = '<h2>' + title + '</h2><section>' + summary + '</section>'
+  for (const [label, perform] of actions) {
+    const button = document.createElement('button')
+    button.textContent = label
+    button.onclick = () => { if (button.isConnected) perform() }
+    area.append(button)
+  }
+}
+let status = '未改期'
+function home() {
+  show('首页', '青瓷教室', [['我的课程', current]])
+}
+function current() {
+  const remaining = status === '改期成功' ? 0 : 1
+  const course = remaining ? '杯子课' : '碗课'
+  const actions = []
+  if (status === '待回执') {
+    actions.push(['模拟成功', () => settle(true)], ['模拟失败', () => settle(false)])
+  } else if (remaining) {
+    actions.push(['改期', compare])
+  }
+  actions.push(['回首页', leave])
+  show(status, '有效预约 · ' + course + '<br>剩余改期次数 · ' + remaining, actions)
+}
+function compare() {
+  show('核对改期', '原课 · 杯子课<br>拟换 · 碗课<br>提交后离开不会撤回申请。', [
+    ['确认改期', () => { status = '待回执'; current() }], ['返回原预约', current]
+  ])
+}
+function settle(success) {
+  status = success ? '改期成功' : '改期失败'
+  current()
+}
+function leave() {
+  home()
+}
+home()
+</script>
+</html>
