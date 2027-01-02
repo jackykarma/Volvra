@@ -84,6 +84,9 @@ class PlanTest(FlowCase):
         task = self.task()
         self.assertEqual(task["strategy"], "simple")
         self.assertEqual(len(task["parallel"]), 4)
+        self.assertEqual([(p["focus"], p["output"]) for p in task["parallel"]
+                          if p["skill"] == "volvra-requirement-analysis" and not p["isolation"]],
+                         [("analysis", "findings"), ("nonfunctional", "findings")])
         self.assertEqual([p["skill"] for p in task["parallel"] if p["isolation"]], [task["skill"]])
         self.assertEqual(set(task["inputs"]), {"sources/request.md", "settings.py"})
         self.assertNotIn("volvra-impact-analysis", [p["skill"] for p in plan.parallel(facts(existing=False))])

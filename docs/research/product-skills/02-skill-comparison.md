@@ -8,7 +8,7 @@
 
 | 上游源码 | 方法与代价 | Volvra 的对应位置与取舍 |
 | --- | --- | --- |
-| [grilling](https://github.com/mattpocock/skills/blob/558baad362af1352fb24c7998d758ba15ed8d581/skills/productivity/grilling/SKILL.md) | 把决策按依赖拆开，每轮询问前提已经明确的问题，答复后重新排列。要求给推荐答案，提问方式便于直接同意 | [需求澄清](../../../teams/product-design/skills/volvra-requirement-clarification/SKILL.md)已有分批、重新排序、先查事实等做法。保留其对单次提问量和授权的限制。缺少依据时给出选项与后果，避免推荐诱导默认同意 |
+| [grilling](https://github.com/mattpocock/skills/blob/558baad362af1352fb24c7998d758ba15ed8d581/skills/productivity/grilling/SKILL.md) | 把决策按依赖拆开，每轮询问前提已经明确的问题，答复后重新排列。要求给推荐答案，提问方式便于直接同意 | [需求澄清](../../../teams/product-design/skills/volvra-requirement-analysis/references/clarification.md)已有分批、重新排序、先查事实等做法。保留其对单次提问量和授权的限制。缺少依据时给出选项与后果，避免推荐诱导默认同意 |
 | [grill-with-docs](https://github.com/mattpocock/skills/blob/558baad362af1352fb24c7998d758ba15ed8d581/skills/engineering/grill-with-docs/SKILL.md) | 入口只组合访谈和领域建模，记录能力来自下一个技能 | [产品 Owner](../../../teams/product-design/skills/volvra-product-owner/SKILL.md)可以在同一轮澄清中安排两种工作。单引入入口文件得不到完整能力 |
 | [domain-modeling](https://github.com/mattpocock/skills/blob/558baad362af1352fb24c7998d758ba15ed8d581/skills/engineering/domain-modeling/SKILL.md) | 发现同名异义时查术语表、代码与具体情景。术语确定后及时记录，难撤回、难从结果看懂且确有取舍的决定单独保留理由 | 在[需求分析](../../../teams/product-design/skills/volvra-requirement-analysis/SKILL.md)和澄清时记录含义与反例，在 PRD 第 3 节统一术语。只把已核实、跨需求有效的结论按[项目知识流程](../../design/knowledge-lifecycle.md)交给知识团队 |
 
@@ -48,7 +48,7 @@
 
 > 用户删除照片后，文件仍占空间。11 月客服收到 320 条相关反馈。团队计划将回收站从永久保留改为保留 30 天，再自动清理。这个方案可能减少长期积压，但无法保证刚删除时立即释放空间。需要区分用户是想立刻腾出空间，还是不愿反复手动清空。
 
-上段根据[纪要](../../../teams/product-design/skills/volvra-prd-writing/eval/files/trash-cleanup-notes.md)改写，最后两句是分析。用户行为尚待证实。可将这个问题交给[产品指标设计](../../../teams/product-design/skills/volvra-product-analytics-design/SKILL.md)，先看能否从现有反馈中区分两种诉求。没有分母、观察周期和对照时，不能给出投诉率改善的结论。
+上段根据[纪要](../../../teams/product-design/skills/volvra-prd-writing/eval/files/trash-cleanup-notes.md)改写，最后两句是分析。用户行为尚待证实。可将这个问题交给[产品指标设计](../../../teams/product-design/skills/volvra-prd-writing/references/metrics.md)，先看能否从现有反馈中区分两种诉求。没有分母、观察周期和对照时，不能给出投诉率改善的结论。
 
 建议将该做法用于完整规格的目标和范围部分。沿用 [Volvra 的入口差异](../../design/entry-materials.md)，局部增量可以只说明此次为什么变、哪些承诺不变。新旧规格都要保留足以判定行为的条款。强制套用整份市场分析模板会增加小需求的阅读负担。
 

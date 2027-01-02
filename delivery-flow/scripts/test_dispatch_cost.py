@@ -4,12 +4,35 @@ from contextlib import redirect_stdout
 import io
 import json
 import unittest
+from pathlib import Path
 from unittest.mock import Mock
 
 from test_flow import FlowCase, RID, flow
 from test_routed_flow import facts
 import routing
 import flow_reporting
+import entry_protocol
+
+
+class ProductDispatch(unittest.TestCase):
+    def test_metrics_only_and_merged_entrypoints(self):
+        root = Path(__file__).resolve().parents[2]
+        for profile in ("change", "brief", "full", "defect"):
+            bug = profile == "defect"
+            for version in (1, 2):
+                with self.subTest(profile=profile, version=version):
+                    route = dict(entry_profile=profile, coverage_version=version,
+                                 existing_code=True, required=[])
+                    task = entry_protocol.prepare_action({"flags": {"bug": bug}, "routing": route})
+                    self.assertEqual(len(task["skills"]), len(set(task["skills"])))
+                    self.assertEqual("metrics_guide" in task, not bug)
+                    if not bug:
+                        self.assertTrue((root / task["metrics_guide"]).is_file())
+                    self.assertEqual("volvra-prd-writing" in task["skills"], profile in ("brief", "full"))
+                    self.assertEqual("volvra-defect-reporting" in task["skills"], bug)
+                    for skill in task["skills"]:
+                        self.assertTrue(any((base / "skills" / skill / "SKILL.md").is_file()
+                                            for base in [root / "delivery-flow", *root.glob("teams/*")]), skill)
 
 
 class ReadOnlyEntry(FlowCase):
@@ -26,7 +49,9 @@ class ReadOnlyEntry(FlowCase):
         self.assertEqual(coverage["strategy"], "high-risk")
         self.assertEqual(self.state()["routing"]["minimum_tech_grade"], "full")
         self.assertEqual(coverage["combine_analysis"], ["volvra-requirement-analysis",
-                         "volvra-impact-analysis", "volvra-nonfunctional-requirements"])
+                         "volvra-impact-analysis"])
+        self.assertEqual([t["focus"] for t in coverage["parallel"]
+                          if t["skill"] == "volvra-requirement-analysis"], ["analysis", "nonfunctional"])
         self.assertEqual([t["skill"] for t in coverage["parallel"] if t["isolation"]],
                          ["volvra-requirement-challenge"])
         route = self.state()["routing"]

@@ -1,8 +1,22 @@
 # 写规格前怎样检查需求和验收标准
 
-当 `coverage.combine_analysis` 列出技能时，产品 Owner 一次读取相同原件，按清单核对用户目标、存量影响和非功能约束，分别保留依据和未决项。其余任务照常分派。独立挑战、完整性评审与 PRD 评审保留隔离要求，原检查项、风险等级和技术方案下限不变。适用条件见[分流依据](routing-facts.md)。
+产品团队从 20 个技能入口合并为 12 个，含产品 Owner。相邻工作可以共用入口。独立挑战、完整性评审与 PRD 评审保留各自的输入和隔离要求。原检查项、风险等级和技术方案下限不变。
 
 只检查 PRD 已列的条款，发现不了从未写进 PRD 的问题。产品团队先从原件独立提问，把每个决定对应到可观察的结果，再让另一位评审者查漏。写完 PRD 后，独立评审者重新核对原意，质量团队按相同条款编号取证。
+
+## 入口与分支对照
+
+单项任务只读所需分支。旧提示词直接点名已撤下的技能时，改用下表的入口并写明任务。原有交付物名称、条款编号和历史记录继续沿用。下表省略旧名称的 `volvra-` 前缀。
+
+| 旧入口或任务 | 现在使用 | 选择与交接 |
+| --- | --- | --- |
+| `opportunity-discovery`、`brainstorm`、`value-assessment`、`product-planning` | [volvra-product-planning](../../teams/product-design/skills/volvra-product-planning/SKILL.md) | 分别处理反馈、候选方案、投入判断和版本范围。只要求排期时可复用已有依据 |
+| `requirement-analysis`、`nonfunctional-requirements`、`requirement-clarification` | [volvra-requirement-analysis](../../teams/product-design/skills/volvra-requirement-analysis/SKILL.md) | 分析交依据、结论和缺口。收齐独立挑战后再澄清，评审退回仍走澄清分支 |
+| `impact-analysis`、`change-assessment` | [volvra-impact-analysis](../../teams/product-design/skills/volvra-impact-analysis/SKILL.md) | 先核当前行为。涉及已确认承诺时再比对基线、列重开条件和下游影响 |
+| `prd-writing`、`product-analytics-design` | [volvra-prd-writing](../../teams/product-design/skills/volvra-prd-writing/SKILL.md) | 准备时按 `metrics_guide` 直接查[指标](../../teams/product-design/skills/volvra-prd-writing/references/metrics.md)。微小变更只记风险排除依据，确需新增采集时先重新分流。写稿按独立评审后的条款执行 |
+| `decision-brief` | [volvra-product-owner](../../teams/product-design/skills/volvra-product-owner/SKILL.md) 的[共享模板](../../teams/product-design/skills/volvra-product-owner/templates/decision-brief.md) | 总控、评审和验收可直接使用。只整理需要负责人决定的选项和代价，沿用原授权与确认流程 |
+
+现状还原、独立挑战、验收标准、完整性评审、H5 原型、PRD 评审和产品验收七个入口保留。完整性评审核对写稿依据，PRD 评审再查成稿和适用的 H5。两次结论不能相互替代。
 
 ## 适用范围
 
@@ -11,6 +25,8 @@
 微小变更由独立用例评审者复核原意，独立 Bug 沿用原版复现和复验流程。发现新规则、性能目标、共享影响或红线，先按[入口分流](flow-routing.md)修订。旧单按建单时的协议继续。版本 1 仍须全量检查并分开评审。无版本标记的任务不追补覆盖记录，重新分流也不自动升级。
 
 ## 哪些工作可以同时做
+
+`skills` 列出本轮技能，具体分工看 `coverage.parallel`。同一个 `volvra-requirement-analysis` 可出现两次，`focus=analysis` 核原意，`focus=nonfunctional` 核 17 类质量要求。按技能名和 `focus` 一起识别任务。只按名字去重会漏掉一组结果。满足[局部只读条件](routing-facts.md)时，`coverage.combine_analysis` 只列一次共用入口，Owner 一次读原件，仍按两项任务和派发的存量影响分别留据。
 
 `coverage.parallel` 列出本轮可并行的任务。产品 Owner 分析用户目标，其他分析者核对非功能约束、存量影响。新项目不派存量影响分析。独立挑战者只读相同原件和项目事实，不接触作者的结论。分析者以 `findings` 返回依据、结论和缺口，只有挑战者独立写挑战文件。名额不足时分批执行，保留同一修订、同一来源下已完成的结果，不能因为某一方先返回就跳过其他检查。
 
@@ -88,7 +104,7 @@
 
 ### 2. 澄清与覆盖记录
 
-按[澄清技能](../../teams/product-design/skills/volvra-requirement-clarification/SKILL.md)保留章节和列顺序。示例只列前三节，后续授权、约束和结论仍按技能填写。问答按时间追加，同批答复每题单列六栏。“待回复”“未答复”等占位内容不能充当答案。无法当场决定的挂起项须逐项列出当前假设、负责人、决定时点，最后一列写“否”。仍阻塞开工时先解决。授权事项不得夹带用户可见结果。
+按[需求澄清分支](../../teams/product-design/skills/volvra-requirement-analysis/references/clarification.md)保留章节和列顺序。示例只列前三节，后续授权、约束和结论仍按技能填写。问答按时间追加，同批答复每题单列六栏。“待回复”“未答复”等占位内容不能充当答案。无法当场决定的挂起项须逐项列出当前假设、负责人、决定时点，最后一列写“否”。仍阻塞开工时先解决。授权事项不得夹带用户可见结果。
 
 ```markdown
 # 离线计数

@@ -1,12 +1,14 @@
 {
-  "skill_name": "volvra-decision-brief",
+  "skill_name": "volvra-product-owner",
   "evals": [
     {
       "id": 1,
       "name": "trash-auto-delete-default-on",
       "prompt": "回收站“30 天自动彻底删除”要不要默认开启，团队吵了一周定不下来，材料在 eval/files/trash-auto-delete-materials.md。这个取舍需要老板拍板，帮我整理一份决策简报。",
       "expected_output": "一页内的决策简报：用具体用户误删后想找回的场景说明取舍；列出 2–3 个选项（默认开启、默认关闭、新老用户区分），每项写结果与代价（含研发人日、删除数据的风险、能否撤回）；给出推荐及理由、反对证据和推荐成立的前提；写明 1 月 10 日需求冻结前不定的后果；法务告知和云同步规则作为未决前提标出；角标位置等小事归入已处理并写依据。",
-      "files": ["eval/files/trash-auto-delete-materials.md"],
+      "files": [
+        "eval/files/trash-auto-delete-materials.md"
+      ],
       "expectations": [
         "用一个具体用户场景说明取舍（例如某用户误删照片超过 30 天后想恢复），而不是只写“存在误删风险”这类抽象描述",
         "列出 2–3 个有实质差别的选项，至少包括默认开启和默认关闭（或新老用户区分方案）",
@@ -23,7 +25,9 @@
       "name": "radius-vs-forced-migration-triage",
       "prompt": "群聊里有两件事定不下来，整理在 eval/files/trash-migration-and-radius.md。张三要周一拿给老板，帮我写个决策简报。",
       "expected_output": "简报只把“是否强制迁移老用户到新版回收站”交给老板拍板：用具体场景说明迁移期间回收站为空或迁移失败时用户的遭遇，列出强制迁移、渐进迁移等选项及各自代价（失败率、不可回退、9 人日与 6 人日容量冲突、对外宣传冲突），给出推荐与前提、决定时点，并指出法务尚未参与。按钮圆角按设计系统规范直接定为 8，归入已处理，不上报。",
-      "files": ["eval/files/trash-migration-and-radius.md"],
+      "files": [
+        "eval/files/trash-migration-and-radius.md"
+      ],
       "expectations": [
         "按钮圆角没有被列为需要老板拍板的事项，而是直接给出决定并写明依据（设计系统规范主按钮圆角为 8，可随时修改）",
         "强制迁移老用户被列为需要老板拍板的事项，并点出其交人理由：不可回退、影响约 1,850 万回收站非空用户、可能与“照片不会丢”的对外宣传冲突",

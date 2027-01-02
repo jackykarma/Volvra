@@ -357,7 +357,7 @@ def inspect(req, route, revision, sources, *, verified=None):
         challenge = _load(req, CHALLENGE, revision, verified)
         _challenge(challenge, task["inputs"], task["source_sha256"])
         task.pop("parallel", None)
-        task.update(step="clarify", isolation=False, skill="volvra-requirement-clarification",
+        task.update(step="clarify", isolation=False, skill="volvra-requirement-analysis",
                     inputs=[*task["inputs"], CHALLENGE], checks=list(CHECKS))
         text = _document(req, product_records.CLARIFICATION, verified)
         matrix = _load(req, MATRIX, revision, verified)
@@ -377,7 +377,7 @@ def inspect(req, route, revision, sources, *, verified=None):
         report = _load(req, REVIEW, revision, verified)
         if (report.get("coverage_sha256") == task["coverage_sha256"]
                 and (report.get("verdict") == "fail" or report.get("issues"))):
-            task.update(step="clarify", isolation=False, skill="volvra-requirement-clarification",
+            task.update(step="clarify", isolation=False, skill="volvra-requirement-analysis",
                         inputs=[*task["inputs"], REVIEW])
             raise ValueError("完整性评审打回，按 issues 补问、修订并独立复核")
         if optimized:

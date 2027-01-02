@@ -34,11 +34,11 @@ def strategy(route, matrix=None):
 
 def parallel(route):
     """四个视角共用原件，只有挑战者独立交文件。"""
-    skills = ["volvra-requirement-analysis"]
+    analysis = {"skill": "volvra-requirement-analysis", "isolation": False, "output": "findings"}
+    work = [dict(analysis, focus="analysis")]
     if route["existing_code"]:
-        skills.append("volvra-impact-analysis")
-    skills.append("volvra-nonfunctional-requirements")
-    work = [{"skill": skill, "isolation": False, "output": "findings"} for skill in skills]
+        work.append({"skill": "volvra-impact-analysis", "isolation": False, "output": "findings"})
+    work.append(dict(analysis, focus="nonfunctional"))
     work.append({"skill": "volvra-requirement-challenge", "isolation": True, "output": "challenge"})
     return work
 

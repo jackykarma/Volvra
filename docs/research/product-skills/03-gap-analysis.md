@@ -10,11 +10,11 @@
 
 | 环节 | 现有能力与依据 | 需要继续核实的地方 |
 | --- | --- | --- |
-| 判断需求是否值得做 | [需求分析](../../../teams/product-design/skills/volvra-requirement-analysis/SKILL.md)区分事实、决定、建议和推断。[价值评估](../../../teams/product-design/skills/volvra-value-assessment/SKILL.md)有竞争解释和推翻条件。[产品规划](../../../teams/product-design/skills/volvra-product-planning/SKILL.md)区分承诺和押注 | 已给定方案的任务可跳过部分规划。成稿能否讲清方案如何改善目标、哪项前提仍不确定？ |
-| 理解业务 | [需求分析第 5 步](../../../teams/product-design/skills/volvra-requirement-analysis/SKILL.md#L63)已要求按对象走生命周期、交换事件顺序。[独立挑战](../../../teams/product-design/skills/volvra-requirement-challenge/SKILL.md)另找反例。[存量还原](../../../teams/product-design/skills/volvra-product-reconstruction/SKILL.md)有对象、规则与正反例 | 术语定义、对象关系和不变条件能否被 PRD、H5 与评审者一致采用？尤其注意同名操作改变数据范围的情况 |
-| 澄清与验收 | [澄清](../../../teams/product-design/skills/volvra-requirement-clarification/SKILL.md)按依赖追问。[验收标准](../../../teams/product-design/skills/volvra-acceptance-criteria/SKILL.md)有初态、触发、禁止后果、边界和失败。[完整性评审](../../../teams/product-design/skills/volvra-requirement-completeness-review/SKILL.md)要求尝试相反实现 | 哪些反例真正区分了正确和错误实现？作者修订后能否重做同一判断？ |
+| 判断需求是否值得做 | [需求分析](../../../teams/product-design/skills/volvra-requirement-analysis/SKILL.md)区分事实、决定、建议和推断。[价值评估](../../../teams/product-design/skills/volvra-product-planning/references/value.md)有竞争解释和推翻条件。[产品规划](../../../teams/product-design/skills/volvra-product-planning/SKILL.md)区分承诺和押注 | 已给定方案的任务可跳过部分规划。成稿能否讲清方案如何改善目标、哪项前提仍不确定？ |
+| 理解业务 | [需求分析第 5 步](../../../teams/product-design/skills/volvra-requirement-analysis/references/analysis.md#L58)已要求按对象走生命周期、交换事件顺序。[独立挑战](../../../teams/product-design/skills/volvra-requirement-challenge/SKILL.md)另找反例。[存量还原](../../../teams/product-design/skills/volvra-product-reconstruction/SKILL.md)有对象、规则与正反例 | 术语定义、对象关系和不变条件能否被 PRD、H5 与评审者一致采用？尤其注意同名操作改变数据范围的情况 |
+| 澄清与验收 | [澄清](../../../teams/product-design/skills/volvra-requirement-analysis/references/clarification.md)按依赖追问。[验收标准](../../../teams/product-design/skills/volvra-acceptance-criteria/SKILL.md)有初态、触发、禁止后果、边界和失败。[完整性评审](../../../teams/product-design/skills/volvra-requirement-completeness-review/SKILL.md)要求尝试相反实现 | 哪些反例真正区分了正确和错误实现？作者修订后能否重做同一判断？ |
 | 成稿与走查 | [产品 Owner](../../../teams/product-design/skills/volvra-product-owner/SKILL.md)要求规格与适用原型同步修订。[PRD 评审](../../../teams/product-design/skills/volvra-prd-review/SKILL.md#L76)要求核对正文、时机、禁止后果和实际原型 | 成功、失败或未执行的关键操作能否追到现场结果？页面能切换时，任务能否从真实入口完成？ |
-| 产品效果 | [指标设计](../../../teams/product-design/skills/volvra-product-analytics-design/SKILL.md)要求说明指标用途及分母。[产品验收](../../../teams/product-design/skills/volvra-product-acceptance/SKILL.md)区分履约、准出和产品效果 | 产品决策、工程可行性、原型表现与上线效果能否各自给出恰当的证据？ |
+| 产品效果 | [指标设计](../../../teams/product-design/skills/volvra-prd-writing/references/metrics.md)要求说明指标用途及分母。[产品验收](../../../teams/product-design/skills/volvra-product-acceptance/SKILL.md)区分履约、准出和产品效果 | 产品决策、工程可行性、原型表现与上线效果能否各自给出恰当的证据？ |
 
 这里有两个容易误判的地方。第一，仓库已有不少领域分析方法，增设一个同名技能并不能保证成稿会使用分析结论。第二，非功能需求在[新分流的简版和完整规格](../../design/entry-materials.md)中都要检查。缺少独立章节不能直接证明漏做分析。
 
@@ -102,15 +102,15 @@ PY
 | 建议 | 具体改在哪里 | 怎样看出有效 |
 | --- | --- | --- |
 | 统一阻塞、待决和未验证的含义 | 修正上表两处题目期望。对齐 [H5 技能第 8 步](../../../teams/product-design/skills/volvra-h5-prototype/SKILL.md#L88)、原型标准与 PRD 评审报告中的检查覆盖 | 同一问题的证据、严重性、最终结论一致。没有浏览器操作记录时不会宣称已走通 |
-| 保留决定结果的条件 | 在 [PRD 第 4 节](../../../teams/product-design/skills/volvra-prd-writing/SKILL.md#L135)靠近规则写清对象、时机、例外、禁止后果。第 9 节仍按原格式引用。评审核对关键场景时，在现有验收用例草稿中保留能区分两种解释的一组输入 | 读者能根据正文和明确引用的资料识别“每次”和“平均”。正文改错时能说明谁会判错、为什么 |
+| 保留决定结果的条件 | 在 [PRD 第 4 节](../../../teams/product-design/skills/volvra-prd-writing/references/spec.md#L130)靠近规则写清对象、时机、例外、禁止后果。第 9 节仍按原格式引用。评审核对关键场景时，在现有验收用例草稿中保留能区分两种解释的一组输入 | 读者能根据正文和明确引用的资料识别“每次”和“平均”。正文改错时能说明谁会判错、为什么 |
 | 验证 H5 的完整操作 | 复用 [页面原意](../../design/page-fidelity.md)中的入口、初态、步骤和条款。在原型说明第 6、8 节关联操作、观察结果及未验证部分。用可重置的数据模拟中断、失败和外部事件 | 从入口走完一次主任务和风险分支。面板可准备异常条件，不能替用户完成要验证的动作。结果须能在列表、目标页或反馈中核对 |
 
 ### 第二批　补强业务分析和规格表达
 
 | 建议 | 改动位置和适用范围 | 用什么反例复查 |
 | --- | --- | --- |
-| 对重要术语补上对象关系和不得改变的事实 | [需求澄清](../../../teams/product-design/skills/volvra-requirement-clarification/SKILL.md#L63)、PRD 第 3 至 5 节。仅在权限、归属、状态、操作范围或多副本有分歧时展开 | 一个文件被两个相册引用。移除一处引用，另一相册和云端副本会怎样？先查事实，不能假定三者同步删除 |
-| 修订 B1 的措辞，区分易用性和服务可用性 | [Spec B1、B6](../../../teams/product-design/standards/spec-standard.md#L49)、[非功能分析](../../../teams/product-design/skills/volvra-nonfunctional-requirements/SKILL.md#L24)和 [PRD 写作第 3 步](../../../teams/product-design/skills/volvra-prd-writing/SKILL.md#L56)。每条可判定，定量承诺再写阈值。沿用现有“可用性”键，分别核实两类条件 | 无 GPS 时不显示地点行，不需编数字。服务一直在线，用户却找不到恢复入口，服务可访问和用户能完成任务应分开判断 |
+| 对重要术语补上对象关系和不得改变的事实 | [需求澄清](../../../teams/product-design/skills/volvra-requirement-analysis/references/clarification.md#L58)、PRD 第 3 至 5 节。仅在权限、归属、状态、操作范围或多副本有分歧时展开 | 一个文件被两个相册引用。移除一处引用，另一相册和云端副本会怎样？先查事实，不能假定三者同步删除 |
+| 修订 B1 的措辞，区分易用性和服务可用性 | [Spec B1、B6](../../../teams/product-design/standards/spec-standard.md#L49)、[非功能分析](../../../teams/product-design/skills/volvra-requirement-analysis/references/nonfunctional.md#L19)和 [PRD 写作第 3 步](../../../teams/product-design/skills/volvra-prd-writing/references/spec.md#L51)。每条可判定，定量承诺再写阈值。沿用现有“可用性”键，分别核实两类条件 | 无 GPS 时不显示地点行，不需编数字。服务一直在线，用户却找不到恢复入口，服务可访问和用户能完成任务应分开判断 |
 | 让跨功能质量要求容易找到 | 在完整 PRD 第 4 节下按现有编号集中列跨功能承诺及适用场景，单功能约束就近说明。简版只写受影响内容。测量细节可指向覆盖记录 | 读者能查到适用的网络限制、样本、统计口径和禁止后果。正文不重复整份 34 项检查表 |
 | 为产品目标和关键依赖保留依据 | 目标段简述用户原做法、预期变化及最可能落空的前提。卡住承诺的能力交工程做[技术验证](../../../teams/product-engineering/skills/volvra-technical-spike/SKILL.md)，结论回到约束或待决项 | 离线地理编码在目标设备上不可用时，查得到受影响的功能和决定人。不得凭 H5 的成功示例承诺所有设备可用 |
 

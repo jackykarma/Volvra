@@ -103,7 +103,7 @@ description: 在主会话处理一句话、问题报告、需求材料或已有�
 
 ### 按入口准备
 
-按 `delivery-flow/skills/volvra-redline-assessment/SKILL.md` 组织红线评估，先核对智能体自身的操作边界。需求涉及产品指标与埋点时交产品 Owner 按 `volvra-product-analytics-design` 评估。两种模式都不允许绕过红线。
+按 `delivery-flow/skills/volvra-redline-assessment/SKILL.md` 组织红线评估，先核对智能体自身的操作边界。需求涉及产品指标与埋点时交产品 Owner 按 `teams/product-design/skills/volvra-prd-writing/references/metrics.md` 评估。两种模式都不允许绕过红线。
 
 收到 `action=prepare` 时，从已有材料继续。原话、原始 PRD、规格书、原型或截图可组合提供。把原件保存到 `sources/`，正式稿放 `sources/design/`，参考图和风格案例放 `sources/reference/`。无法复制的外部稿记录链接、版本和采用范围，先核对可读性。修订只改工作副本。
 
@@ -123,7 +123,7 @@ description: 在主会话处理一句话、问题报告、需求材料或已有�
 
 按当前 `coverage.strategy` 安排工作。风险上升后以新派发为准，不能自行降级。旧单未派发策略时，作者分析和独立挑战仍分别执行，两次评审仍分开。下列工作在准备期完成，不为子任务另开交付单。
 
-1. `challenge`。先派不继承对话的独立挑战者。收到 `coverage.combine_analysis` 时，产品 Owner 在同一个作者上下文按列出的技能一次核对需求、存量影响和非功能约束，各自保留依据与缺口。否则按 `coverage.parallel` 分派分析。只交本步 `inputs`、修订号、来源摘要、技能及产物约定。挑战者独立写挑战记录，不能向其透露其他人的结论。保留有效成果，只补缺项。
+1. `challenge`。先派不继承对话的独立挑战者。收到 `coverage.combine_analysis` 时，产品 Owner 在同一个作者上下文按列出的技能一次核对需求、存量影响和非功能约束，各自保留依据与缺口。否则按 `coverage.parallel` 逐项分派。需求分析和非功能核对共用入口，两种方式都须区分 `focus=analysis` 与 `focus=nonfunctional`。只交本步 `inputs`、修订号、来源摘要、技能、对应的 `focus` 及产物约定。挑战者独立写挑战记录，不能向其透露其他人的结论。保留有效成果，只补缺项。
 2. `clarify`。Owner 收齐同一修订和来源的结果再合并，统一维护澄清和覆盖记录。逐项检查全部 34 项。可并行拟定互不依赖的验收标准。收到完整性评审问题时先补问、修订，不能原样送审。
 3. `review`。另派独立执行者做完整性评审，不能沿用作者或挑战者。`simple` 首轮可先只交 `seal_inputs` 封存原意，重读 `next` 后再交 `inputs` 并让评审者登记 `intent_sha256`。若已读工作稿，分开评审。只有派发 `review_scope.mode=incremental` 且能确认关联完整时，才可按 `required` 复核并交 `base_sha256`。否则按 `checks_required` 全查。复杂和高风险需求分别核对跨模块影响和适用的专项风险，始终全查。
 4. `prd`。按 `coverage.skill` 写规格与适用的原型，直接采用 `acceptance_lines`。仅 `resume_reviewer` 指定的独立评审者可续审首稿，另派时先只交 `coverage.inputs` 封存原意。重读 `next`，交评审者 `review_inputs` 和 `prd_sha256`。评审不通过按当前派发退给作者。若承诺改变，先退回澄清。
@@ -135,7 +135,7 @@ description: 在主会话处理一句话、问题报告、需求材料或已有�
 
 1. 同一需求只做一轮全量评审。要求评审者一次列齐阻塞项，逐项编号，另列建议。结论为“不可交付”时，在主会话按原模式集中修订 PRD 和原型。
 2. 第 2 轮是修复验证。交接原编号、修改位置和依据，只核对阻塞项、改动条款及直接引用，逐项记录结果。
-3. 第 2 轮仍不通过时，用 `volvra-decision-brief` 汇总未决项。全自动先按依据处理可自主决定的问题，剩余阻塞集中交人。半自动集中收集答复。按决定修订后只做落实核对，不开第 3 轮评审。
+3. 第 2 轮仍不通过时，用 `teams/product-design/skills/volvra-product-owner/templates/decision-brief.md` 汇总未决项。全自动先按依据处理可自主决定的问题，剩余阻塞集中交人。半自动集中收集答复。按决定修订后只做落实核对，不开第 3 轮评审。
 
 ### 启动检查
 

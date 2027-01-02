@@ -69,7 +69,7 @@
 
 ## 4. 怎样理解现有 17 类非功能检查
 
-[ISO/IEC 25010:2023](https://www.iso.org/standard/25010)给出九项产品质量特性。下表参考[特性说明上篇](https://iso25000.com/index.php/en/iso-25000-standards/iso-25010)和[下篇](https://iso25000.com/index.php/en/iso-25000-standards/iso-25010?start=5)，对照 Volvra 的[非功能分析](../../../teams/product-design/skills/volvra-nonfunctional-requirements/SKILL.md)和[全局红线](../../../delivery-flow/standards/red-lines.md)。它们的用途和粒度不同，表中列出相近的检查入口，不能据此认定覆盖了全部子特性。
+[ISO/IEC 25010:2023](https://www.iso.org/standard/25010)给出九项产品质量特性。下表参考[特性说明上篇](https://iso25000.com/index.php/en/iso-25000-standards/iso-25010)和[下篇](https://iso25000.com/index.php/en/iso-25000-standards/iso-25010?start=5)，对照 Volvra 的[非功能分析](../../../teams/product-design/skills/volvra-requirement-analysis/references/nonfunctional.md)和[全局红线](../../../delivery-flow/standards/red-lines.md)。它们的用途和粒度不同，表中列出相近的检查入口，不能据此认定覆盖了全部子特性。
 
 | 质量视角 | 现有检查入口 | 容易漏问的内容 |
 | --- | --- | --- |

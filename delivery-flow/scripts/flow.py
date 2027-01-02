@@ -1085,7 +1085,9 @@ class Flow:
                 base.update(self.project_setup())
             if red_lines.active(state):
                 base["design_guards"] = {"guide": red_lines.GUIDE, "rules": "delivery-flow/red-lines.json"}
-                base["skills"] = ["volvra-redline-assessment", "volvra-product-analytics-design"]
+                if "routing" not in state:
+                    base["skills"] = ["volvra-redline-assessment"]
+                    base["metrics_guide"] = entry_protocol.METRICS_GUIDE
             task = (entry_protocol.prepare_action(state) if "routing" in state
                     else {"owner": "volvra-product-owner"})
             if requirement_coverage.enabled(state.get("routing", {})):
@@ -1093,8 +1095,9 @@ class Flow:
                 coverage = task["coverage"]
                 if (coverage["step"] == "challenge" and coverage.get("parallel")
                         and routing.local_read_only(state["routing"])):
-                    coverage["combine_analysis"] = [job["skill"] for job in coverage["parallel"]
-                                                    if job["isolation"] is False]
+                    # 入口只读一次，核对项仍按 parallel 中的各个 focus 执行。
+                    coverage["combine_analysis"] = list(dict.fromkeys(
+                        job["skill"] for job in coverage["parallel"] if not job["isolation"]))
             return {**base, **task, "action": "prepare", "stage": "entry",
                     "owner_skill": str(owner_skill_path(task["owner"]))}
         if state["status"] in ("running", "paused"):

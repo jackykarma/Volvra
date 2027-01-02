@@ -1,8 +1,3 @@
----
-name: volvra-product-analytics-design
-description: 在 PRD 和产品验收中判断是否需要行为数据，定义用户结果、指标口径、采集成本和退出条件。适用于新增埋点、指标变更、复用事件、实验或决定暂不采集。
----
-
 # 产品指标与埋点
 
 从需求条款、待验证假设、已有指标字典和可用反馈出发。在规格的目标部分记录结论，供工程团队使用 `volvra-observability-design` 核算成本。`routing.entry_profile=change` 时，在变更单的风险排除依据中说明为何无需新增采集。确有新增埋点需求时交总控重新分级。已有结论可直接引用。

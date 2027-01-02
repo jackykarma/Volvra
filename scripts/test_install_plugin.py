@@ -18,6 +18,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -32,6 +33,23 @@ SKILL = "---\nname: {name}\ndescription: 演示技能\n---\n\n# {name}\n"
 
 
 class OwnerSkillCase(unittest.TestCase):
+    def test_product_skill_resources_and_examples(self):
+        product = ip.ROOT / "teams/product-design/skills"
+        for entry in product.glob("*/SKILL.md"):
+            guide = entry.parent
+            examples = guide / "eval/evals.json"
+            if not examples.exists():
+                continue
+            with self.subTest(skill=guide.name):
+                data = ip.load_json(examples)
+                self.assertEqual(data["skill_name"], guide.name)
+                for field in ("id", "name"):
+                    values = [case[field] for case in data["evals"]]
+                    self.assertEqual(len(values), len(set(values)))
+                for case in data["evals"]:
+                    for rel in case["files"]:
+                        self.assertTrue((guide / rel).is_file(), rel)
+
     def test_flow_and_team_owners_are_skills_only(self):
         config = ip.load_json(ip.ROOT / "delivery-flow/stages.json")
         owners = {stage["owner"] for stage in config["stages"].values()}
@@ -79,6 +97,9 @@ class OwnerSkillCase(unittest.TestCase):
         files = [ip.CURSOR_MANIFEST, ip.CODEX_MANIFEST, "VERSION", "delivery-flow/stages.json"]
         for folder in ip.skill_dirs(ip.ROOT):
             files.extend(path.relative_to(ip.ROOT).as_posix() for path in (ip.ROOT / folder).glob("*/SKILL.md"))
+        product = ip.ROOT / "teams/product-design/skills"
+        for folder in ("references", "templates"):
+            files.extend(p.relative_to(ip.ROOT).as_posix() for p in product.glob(f"*/{folder}/*.md"))
         files.append("teams/quality/skills/volvra-eval/agents/openai.yaml")
         files.append("delivery-flow/skills/volvra-rsi/agents/openai.yaml")
         files.extend(ip.INIT_RESOURCES)
@@ -94,6 +115,13 @@ class OwnerSkillCase(unittest.TestCase):
                     self.assertEqual(skills, plugin / "skills")
                     self.assertFalse(list((plugin / ".agents/skills").glob("volvra-*-owner")))
                     self.assertEqual({p.name for p in skills.glob("volvra-*-owner")}, owners)
+                    # 安装副本从扁平目录发现技能，跨技能引用也须在此处可读。
+                    for entry in product.glob("*/SKILL.md"):
+                        installed = skills / entry.parent.name
+                        for guide in [installed / "SKILL.md", *installed.glob("references/*.md")]:
+                            for rel in re.findall(r"\]\(([^)]+\.md)\)", guide.read_text(encoding="utf-8")):
+                                if rel.startswith(("references/", "templates/", "../")):
+                                    self.assertTrue((guide.parent / rel).is_file(), (guide, rel))
                     for name in ("volvra-eval", "volvra-rsi"):
                         entry = skills / name
                         header = (entry / "SKILL.md").read_text(encoding="utf-8").split("\n---\n", 1)[0]

@@ -18,7 +18,7 @@
 
 ## 二、Spec 要写到什么程度
 
-读者应当能根据正文和明确引用的材料独立完成下列判断。适用的要求可以就近写在规则旁，跨功能约束集中说明一次。表中对应[完整 PRD 的现有结构](../../../teams/product-design/skills/volvra-prd-writing/SKILL.md#L113)，简版沿用原字段，不新增必填章节。
+读者应当能根据正文和明确引用的材料独立完成下列判断。适用的要求可以就近写在规则旁，跨功能约束集中说明一次。表中对应[完整 PRD 的现有结构](../../../teams/product-design/skills/volvra-prd-writing/references/spec.md#L108)，简版沿用原字段，不新增必填章节。
 
 | 内容 | 完整规格位置 | 写到读者能回答 | 常见遗漏 |
 | --- | --- | --- | --- |
@@ -34,7 +34,7 @@
 
 ### S4 的职责边界
 
-- **产品团队定义要求。** 按[非功能需求分析](../../../teams/product-design/skills/volvra-nonfunctional-requirements/SKILL.md)核对适用场景、依据和验收条件，记录已知约束、外部依赖和失效时的用户结果。易用性看用户能否独立完成任务，服务可用性看约定时段内能否访问。两者分别判定。
+- **产品团队定义要求。** 按[非功能需求分析](../../../teams/product-design/skills/volvra-requirement-analysis/references/nonfunctional.md)核对适用场景、依据和验收条件，记录已知约束、外部依赖和失效时的用户结果。易用性看用户能否独立完成任务，服务可用性看约定时段内能否访问。两者分别判定。
 - **工程团队判断技术可行性。** 按[技术方案标准 B6 和第五节](../../../teams/product-engineering/standards/tech-design-standard.md#五检验方法)评估实现方案与证据。关键选型依赖未知能力时，按需做[技术验证](../../../teams/product-engineering/skills/volvra-technical-spike/SKILL.md)。若无法满足目标，工程说明受影响的条款、条件和备选方案，交产品团队决定是否调整范围或要求。
 - **质量团队验证交付结果。** 按已确认的验收条件核对当前构建。目标写得清楚、方案有可行依据和构建实测达标是三个独立判断。
 

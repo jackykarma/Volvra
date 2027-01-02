@@ -2,7 +2,7 @@
 
 要回答的问题：什么样的机会判断和产品规划算合格？
 
-判定依据和研究来源见 [01 篇](../deepthinking/01-value-and-responsibility.md)、[02 篇](../deepthinking/02-opportunity-and-planning.md)和 [03 篇](../deepthinking/03-decision-boundary.md)。本标准供 `volvra-opportunity-discovery`、`volvra-requirement-analysis`、`volvra-brainstorm`、`volvra-value-assessment`、`volvra-product-planning` 自检和评审使用。
+判定依据和研究来源见 [01 篇](../deepthinking/01-value-and-responsibility.md)、[02 篇](../deepthinking/02-opportunity-and-planning.md)和 [03 篇](../deepthinking/03-decision-boundary.md)。本标准供 [机会发现](../skills/volvra-product-planning/references/opportunity.md)、`volvra-requirement-analysis`、[方案发散](../skills/volvra-product-planning/references/brainstorm.md)、[价值评估](../skills/volvra-product-planning/references/value.md)、`volvra-product-planning` 自检和评审使用。
 
 ## 一、定义
 
@@ -99,14 +99,14 @@
 
 | 技能 | 主要适用的检查项 | 防止的问题 |
 | :--- | :--- | :--- |
-| `volvra-opportunity-discovery` | A 组 | 凭空编造，或把个别意见当普遍需求 |
+| [机会发现](../skills/volvra-product-planning/references/opportunity.md) | A 组 | 凭空编造，或把个别意见当普遍需求 |
 | `volvra-requirement-analysis`、`volvra-requirement-challenge` | B 组，挑战者独立从原件和项目事实出发 | 把用户给的方案当目标，或漏掉关键风险场景 |
-| `volvra-requirement-clarification` | B3–B5，澄清范围见 Spec 质量标准 A–F 组 | 带着空白写 PRD，或替需求方补产品决定 |
-| `volvra-brainstorm` | C 组 | 方案同质化，或被第一个想法锚定 |
-| `volvra-value-assessment` | D 组、F1–F3 | 盲目乐观，混淆事实和假设 |
+| [需求澄清](../skills/volvra-requirement-analysis/references/clarification.md) | B3–B5，澄清范围见 Spec 质量标准 A–F 组 | 带着空白写 PRD，或替需求方补产品决定 |
+| [方案发散](../skills/volvra-product-planning/references/brainstorm.md) | C 组 | 方案同质化，或被第一个想法锚定 |
+| [价值评估](../skills/volvra-product-planning/references/value.md) | D 组、F1–F3 | 盲目乐观，混淆事实和假设 |
 | `volvra-product-planning` | E 组、F3–F4 | 功能堆砌，边界和节奏不清 |
 
-各技能交付前还要满足第二节的门槛。需要负责人拍板时，交 `volvra-decision-brief` 整理选项和代价。
+各技能交付前还要满足第二节的门槛。需要负责人拍板时，按[决策简报模板](../skills/volvra-product-owner/templates/decision-brief.md) 整理选项和代价。
 
 ## 五、评审结论格式
 

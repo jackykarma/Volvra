@@ -7,6 +7,7 @@ from flow_git import FlowError
 
 VERSION = 1
 DEFECT_STAGES = ("bug-reproduce", "bug-assessment")
+METRICS_GUIDE = "teams/product-design/skills/volvra-prd-writing/references/metrics.md"
 
 
 def bind(state, route):
@@ -216,17 +217,20 @@ def expansion(state, git):
 def prepare_action(state):
     bug = state["flags"]["bug"]
     owner = "volvra-qa-owner" if bug else "volvra-product-owner"
-    skills = ["volvra-redline-assessment",
-              "volvra-defect-reporting" if bug else "volvra-product-analytics-design"]
-    if requirement_coverage.enabled(state["routing"]):
+    skills = ["volvra-redline-assessment"]
+    if bug:
+        skills.append("volvra-defect-reporting")
+    elif requirement_coverage.enabled(state["routing"]):
         if state["routing"]["existing_code"]:
             skills.append("volvra-impact-analysis")
         skills.extend(["volvra-requirement-analysis", "volvra-requirement-challenge",
-                       "volvra-requirement-clarification", "volvra-nonfunctional-requirements",
                        "volvra-acceptance-criteria", "volvra-requirement-completeness-review",
                        "volvra-prd-writing", "volvra-prd-review"])
-    return {"owner": owner, "skills": skills, "artifacts": state["routing"]["required"],
+    task = {"owner": owner, "skills": skills, "artifacts": state["routing"]["required"],
             "execution": "subagent" if bug else "inline"}
+    if not bug:
+        task["metrics_guide"] = METRICS_GUIDE
+    return task
 
 
 def finish_investigation(state, receipt):

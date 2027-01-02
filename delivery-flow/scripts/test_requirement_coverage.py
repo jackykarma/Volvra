@@ -235,6 +235,7 @@ class CoverageTest(FlowCase):
         flow.write_json(path, dict(report, verdict="fail", issues=["检查时区"]))
         task = self.action()["coverage"]
         self.assertEqual((task["step"], task["isolation"]), ("clarify", False))
+        self.assertEqual(task["skill"], "volvra-requirement-analysis")
         self.assertIn(coverage.REVIEW, task["inputs"])
         flow.write_json(path, report)
         flow.write_json(self.req / coverage.MATRIX, dict(matrix, questions={"D-01": ["C-01"]}))
@@ -261,6 +262,7 @@ class CoverageTest(FlowCase):
             with self.subTest(key=key):
                 flow.write_json(self.req / coverage.MATRIX, {**matrix, key: values})
                 self.assertEqual(self.action()["coverage"]["step"], "clarify")
+                self.assertEqual(self.action()["coverage"]["skill"], "volvra-requirement-analysis")
         for key in (*coverage.SCENARIO, "blocking"):
             bad = deepcopy(matrix)
             del bad["criteria"]["4.1.2"][key]

@@ -1,13 +1,8 @@
----
-name: volvra-opportunity-discovery
-description: 需求发现。从用户反馈、使用数据、客服记录、竞品动态和技术变化中找出值得关注的用户问题与机会：区分事实、观点和推断，给每条结论标明来源和证据强度，归纳未满足的用户任务，输出带不确定性和验证建议的机会清单。用户拿来一堆反馈、数据或竞品信息问“有什么值得做的方向”“用户反馈很多，帮我看看机会在哪”“竞品动了，我们要不要跟”“下个版本做什么好”，或者要从零散吐槽、老板的一句话里判断是不是真需求时，都使用本技能，即使用户没有说出“需求发现”或“机会”。
----
-
 # 需求发现
 
 需求发现的任务是从手头的材料里找出值得团队花时间的用户问题，并让每个判断都能追溯到证据。最常见的失败有两种：凭空编出一个听起来合理的需求，或者把一两个人的意见、老板的一句话、竞品的一次发布当成普遍需求。两种失败的后果相同，团队会把资源押在不存在或不重要的问题上，而且到上线后才发现。
 
-这个技能只负责“发现和陈述机会”，不负责决定做不做。是否值得投入由 `volvra-value-assessment` 判断，排期和范围由 `volvra-product-planning` 决定。合格标准见 `teams/product-design/standards/opportunity-and-roadmap-standard.md`（下称“标准”），判定依据见 `teams/product-design/deepthinking/02-opportunity-and-planning.md`。
+本分支只陈述机会。评估投入时读[价值评估](value.md)，定排期和范围时读[规划](planning.md)。合格标准见 `teams/product-design/standards/opportunity-and-roadmap-standard.md`（下称“标准”），判定依据见 `teams/product-design/deepthinking/02-opportunity-and-planning.md`。
 
 ## 输入与输出
 
@@ -63,11 +58,11 @@ description: 需求发现。从用户反馈、使用数据、客服记录、竞�
 
 ### 6. 输出机会清单与不确定性
 
-每个机会写清：问题陈述、涉及的用户和场景、支持与反向证据、证据强度、关键不确定性、最低成本的验证办法。排列顺序按证据强度和问题代价给出建议，不给“做/不做”结论，那是 `volvra-value-assessment` 的工作。
+每个机会写清：问题陈述、涉及的用户和场景、支持与反向证据、证据强度、关键不确定性、最低成本的验证办法。排列顺序按证据强度和问题代价给出建议，不给“做/不做”结论，那是 [价值评估](value.md) 的工作。
 
 材料里没有的数字（影响用户数、频率、转化率）不要估出来写成事实。确实需要量级判断时，写“建议，待确认”并说明依据和验证方式。
 
-交付前：中文正文按 `.agents/skills/humanizer-zh/SKILL.md` 润色；告诉用户文件位置、机会数量、证据最弱但被寄予厚望的几条，并建议对排在前面的机会接着做 `volvra-value-assessment`。
+交付前：中文正文按 `.agents/skills/humanizer-zh/SKILL.md` 润色；告诉用户文件位置、机会数量、证据最弱但被寄予厚望的几条，并建议对排在前面的机会接着做 [价值评估](value.md)。
 
 ## 常见误区
 
